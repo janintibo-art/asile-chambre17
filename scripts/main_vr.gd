@@ -1,10 +1,13 @@
 class_name MainVR
 extends XRController3D
 ## Une main en VR : rayon de visée, saisie (poignée), action (gâchette),
-## aimantation des objets dans leur logement, appui direct du doigt sur le digicode.
+## aimantation des objets dans leur logement, appui direct du doigt sur le digicode,
+## gestes à la main (tirer un tiroir, pousser une porte, dévisser au poignet).
 
 const PORTEE := 3.5
 const RAYON_PRISE := 0.10
+## Point de la main qui saisit les poignées : au creux des doigts repliés.
+const POINT_GESTE := Vector3(0, -0.025, -0.035)
 
 var joueur: Node
 var gauche := false
@@ -18,6 +21,15 @@ var etiquette: Label3D
 var _mat_rayon: StandardMaterial3D
 var _appui_doigt := AppuiDoigt.new()
 var _survol: Node = null
+## Pièce tenue à la main (tiroir, porte...), ou null.
+var geste_tenu: Geste = null
+var _devissage := Devissage.new()
+var _degres_vibration := 0.0
+var _poignee_proche: Geste = null
+var _doigts: Array = []
+var _phalanges: Array = []
+var _pouce: Node3D
+var _index: Node3D
 
 
 func _ready() -> void:
@@ -69,23 +81,93 @@ func _ready() -> void:
 
 func _modele() -> void:
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color("#3a3f44")
-	m.roughness = 0.6
+	m.albedo_color = Color("#4a5157")
+	m.roughness = 0.8
 	var s := -1.0 if gauche else 1.0
 	var racine := Node3D.new()
 	racine.name = "Gant"
 	racine.position = Vector3(0, -0.01, 0.05)
 	add_child(racine)
-	Fab.boite(racine, Vector3(0.075, 0.025, 0.09), Vector3(0, -0.01, 0.02), m)
+	# Paume : capsule aplatie
+	var paume := _capsule(racine, 0.042, 0.11, m)
+	paume.name = "Paume"
+	paume.position = Vector3(0, -0.01, 0.028)
+	paume.rotation_degrees = Vector3(90, 0, 0)
+	paume.scale = Vector3(1.0, 1.0, 0.38)
+	# Doigts en deux phalanges, articulés : ils se plient quand on serre la poignée ou la gâchette.
+	var longueurs := [0.075, 0.08, 0.075, 0.062]
 	for i in 4:
-		var lg := 0.07 if i > 0 else 0.075
-		var x := (-0.027 + i * 0.018) * s
-		var doigt := Fab.boite(racine, Vector3(0.016, 0.018, lg), Vector3(x, -0.008, -0.025 - lg / 2 + (0.0 if i == 0 else 0.015)), m)
-		if i > 0:
-			doigt.rotation_degrees = Vector3(-35, 0, 0)
-			doigt.position.y -= 0.012
-	Fab.boite(racine, Vector3(0.018, 0.018, 0.05), Vector3(0.045 * -s, -0.012, 0.0), m, Vector3(0, -30 * s, 0))
-	Fab.boite(racine, Vector3(0.07, 0.03, 0.03), Vector3(0, -0.012, 0.08), Fab.simple("poignet", Color("#2a2d30"), 0.7))
+		var lg: float = longueurs[i]
+		var base := Node3D.new()
+		base.name = "Doigt%d" % i
+		base.position = Vector3((-0.027 + i * 0.018) * s, -0.008, -0.022)
+		racine.add_child(base)
+		var p1 := _capsule(base, 0.0085, lg * 0.58, m)
+		p1.position = Vector3(0, 0, -lg * 0.27)
+		p1.rotation_degrees = Vector3(90, 0, 0)
+		var milieu := Node3D.new()
+		milieu.name = "Phalange"
+		milieu.position = Vector3(0, 0, -lg * 0.52)
+		base.add_child(milieu)
+		var p2 := _capsule(milieu, 0.008, lg * 0.52, m)
+		p2.position = Vector3(0, 0, -lg * 0.23)
+		p2.rotation_degrees = Vector3(90, 0, 0)
+		if i == 0:
+			_index = base
+		else:
+			_doigts.append(base)
+		_phalanges.append(milieu)
+	_pouce = Node3D.new()
+	_pouce.name = "Pouce"
+	_pouce.position = Vector3(0.036 * -s, -0.014, 0.038)
+	racine.add_child(_pouce)
+	var pc := _capsule(_pouce, 0.0095, 0.055, m)
+	pc.position = Vector3(0, 0, -0.024)
+	pc.rotation_degrees = Vector3(90, 0, 0)
+	var poignet := Fab.simple("poignet", Color("#2a2d30"), 0.7)
+	var manchette := _capsule(racine, 0.036, 0.075, poignet)
+	manchette.position = Vector3(0, -0.012, 0.1)
+	manchette.rotation_degrees = Vector3(90, 0, 0)
+	manchette.scale = Vector3(1.0, 1.0, 0.75)
+	plier_doigts(0.0, 0.0)
+
+
+func _capsule(parent: Node3D, rayon: float, hauteur: float, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var c := CapsuleMesh.new()
+	c.radius = rayon
+	c.height = maxf(hauteur, rayon * 2.0 + 0.001)
+	c.radial_segments = 10
+	c.rings = 3
+	mi.mesh = c
+	mi.material_override = mat
+	parent.add_child(mi)
+	return mi
+
+
+## Pose du gant : serrer (0 à 1) plie les trois doigts et le pouce, gachette (0 à 1) plie l'index.
+## Main ouverte : l'index reste tendu pour appuyer sur les touches.
+func plier_doigts(serrer: float, gachette: float) -> void:
+	var s := -1.0 if gauche else 1.0
+	for k in _doigts.size():
+		var a := 18.0 + 62.0 * serrer
+		(_doigts[k] as Node3D).rotation_degrees = Vector3(-a, 0, 0)
+		(_phalanges[k + 1] as Node3D).rotation_degrees = Vector3(-a * 1.1, 0, 0)
+	if _index != null:
+		var ai := 60.0 * gachette + 12.0 * serrer
+		_index.rotation_degrees = Vector3(-ai, 0, 0)
+		(_phalanges[0] as Node3D).rotation_degrees = Vector3(-ai * 1.1, 0, 0)
+	if _pouce != null:
+		_pouce.rotation_degrees = Vector3(-8.0 * serrer, (-32.0 - 28.0 * serrer) * s, 0)
+
+
+func _pose_du_gant() -> void:
+	var serrer := 1.0 if (tenu != null or geste_tenu != null) else get_float("grip")
+	plier_doigts(clampf(serrer, 0.0, 1.0), clampf(get_float("trigger"), 0.0, 1.0))
+
+
+func point_geste() -> Vector3:
+	return global_transform * POINT_GESTE
 
 
 func bout_du_doigt() -> Vector3:
@@ -108,11 +190,18 @@ func peut_interagir_monde() -> bool:
 
 func _physics_process(_delta: float) -> void:
 	_viser()
+	_pose_du_gant()
 	if not peut_interagir_monde():
+		if geste_tenu != null:
+			lacher_geste()
 		return
-	if tenu != null:
+	if geste_tenu != null:
+		_suivre_geste()
+	elif tenu != null:
 		_aimanter()
+		_devisser()
 	_poke()
+	_indiquer_poignee()
 
 
 func _viser() -> void:
@@ -157,7 +246,7 @@ func _viser() -> void:
 ## Les objets tenus s'insèrent tout seuls quand on les approche de leur logement.
 func _aimanter() -> void:
 	for n in get_tree().get_nodes_in_group("reception"):
-		if n == tenu or not is_instance_valid(n) or not (n as Node3D).is_visible_in_tree():
+		if not aimantable(n, tenu):
 			continue
 		if not n.peut_recevoir(tenu):
 			continue
@@ -169,6 +258,75 @@ func _aimanter() -> void:
 				tenu = null
 			vibrer(0.6, 0.1)
 			return
+
+
+## Ce logement prend-il tout seul l'objet tenu ? Les vis demandent un vrai geste.
+static func aimantable(n: Node, o: Objet) -> bool:
+	if n == o or not is_instance_valid(n) or not (n as Node3D).is_visible_in_tree():
+		return false
+	if n is Interactif and not (n as Interactif).aimant:
+		return false
+	return true
+
+
+## La pièce suit la main ; vibrations légères pendant le mouvement, plus fortes en butée.
+func _suivre_geste() -> void:
+	if geste_tenu.main != self or not geste_tenu.tenue:
+		geste_tenu = null
+		return
+	var r := geste_tenu.suivre(point_geste())
+	if r.lache:
+		lacher_geste()
+		vibrer(0.3, 0.04)
+		return
+	if r.butee:
+		vibrer(0.5, 0.05)
+	elif r.mouvement > 0.004:
+		vibrer(clampf(r.mouvement * 6.0, 0.05, 0.25), 0.02)
+
+
+func lacher_geste() -> void:
+	if geste_tenu != null and geste_tenu.main == self:
+		geste_tenu.finir()
+	geste_tenu = null
+
+
+## Tournevis en main : la pointe dans une vis, on tourne le poignet pour dévisser.
+func _devisser() -> void:
+	if tenu == null or tenu.id_objet != "T01":
+		_devissage.oublier()
+		return
+	var r := _devissage.mettre_a_jour(tenu.global_transform, get_tree().get_nodes_in_group("vis"))
+	if r.vis == null:
+		return
+	if r.nouvelle:
+		vibrer(0.35, 0.04)
+		_degres_vibration = 0.0
+		return
+	if r.degres > 0.0 and r.vis is Bouton and (r.vis as Bouton).sur_rotation.is_valid():
+		(r.vis as Bouton).sur_rotation.call(r.degres)
+		_degres_vibration += r.degres
+		while _degres_vibration >= 30.0:
+			_degres_vibration -= 30.0
+			vibrer(0.25, 0.02)
+
+
+## Main ouverte près d'une poignée : petite vibration et indication.
+func _indiquer_poignee() -> void:
+	var g: Geste = null
+	if tenu == null and geste_tenu == null:
+		g = Geste.a_portee(get_tree(), point_geste())
+	if g != _poignee_proche and g != null:
+		vibrer(0.12, 0.02)
+	_poignee_proche = g
+	if g == null or etiquette.visible or not Jeu.reglages["indications"]:
+		return
+	var texte := g.texte_invite()
+	if texte == "":
+		return
+	etiquette.text = texte
+	etiquette.global_position = g.point_poignee() + Vector3(0, 0.07, 0)
+	etiquette.visible = true
 
 
 ## Appui direct de l'index sur les touches du digicode : un seul chiffre par contact.
@@ -195,6 +353,9 @@ func _appui(nom: String) -> void:
 
 
 func _relache(nom: String) -> void:
+	if nom == "grip_click" and geste_tenu != null:
+		lacher_geste()
+		return
 	if nom == "grip_click" and tenu != null:
 		var o := tenu
 		tenu = null
@@ -202,9 +363,19 @@ func _relache(nom: String) -> void:
 
 
 func _saisir() -> void:
-	if tenu != null:
+	if tenu != null or geste_tenu != null:
 		return
 	var o := _objet_proche()
+	# Une poignée plus proche que l'objet : on prend la pièce (tiroir, porte, cadre...).
+	var p := point_geste()
+	var g := Geste.a_portee(get_tree(), p)
+	if g != null and (o == null or g.distance(p) < o.global_position.distance_to(prise.global_position)):
+		if g.commencer(p, self):
+			geste_tenu = g
+			vibrer(0.4, 0.05)
+		else:
+			vibrer(0.7, 0.08)
+		return
 	if o == null and cible is Objet and (cible as Objet).peut_etre_saisi():
 		o = cible
 	if o == null and cible is Objet and (cible as Objet).tenu:

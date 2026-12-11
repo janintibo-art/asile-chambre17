@@ -36,6 +36,9 @@ static func utiliser_sur(cible: Node, tenu: Objet) -> bool:
 		var b: Interactif = cible
 		if b.desactive:
 			return false
+		# Une main tient déjà la pièce : l'action à distance attend qu'elle la lâche.
+		if b.geste != null and b.geste.tenue:
+			return false
 		if tenu != null and b.peut_recevoir(tenu):
 			b.recevoir(tenu)
 		else:

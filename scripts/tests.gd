@@ -67,6 +67,18 @@ func _lancer() -> void:
 	await _fichiers()
 	await _audit()
 	print("=== %d réussis, %d échoués ===" % [reussites, echecs])
+	# On range avant de quitter : aucun son ne doit rester en cours à la sortie.
+	if ch != null:
+		for n in ch.find_children("*", "AudioStreamPlayer3D", true, false):
+			(n as AudioStreamPlayer3D).stop()
+	if Sons.has_method("arreter_tout"):
+		Sons.call("arreter_tout")
+	await attendre(0.3)
+	if ch != null:
+		ch.queue_free()
+		ch = null
+	for k in 3:
+		await get_tree().process_frame
 	get_tree().quit(1 if echecs > 0 else 0)
 
 
@@ -349,6 +361,7 @@ func _audit() -> void:
 	await _audit_neon()
 	await _meubles_3d()
 	await _lumiere_et_sons()
+	await _gestes_vr()
 
 
 # Lumière et sons (v9) : orage, couloir étouffé, pas variés, lampe de chevet
@@ -380,6 +393,199 @@ func _lumiere_et_sons() -> void:
 	Jeu.reglages["sans_clignotement"] = false
 	ok(ch.chevet_lumiere.shadow_enabled == (not Jeu.mobile) and ch.chevet_ampoule.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "S09 lampe de chevet : l'abat-jour fait de l'ombre, pas l'ampoule")
 	ok(ch.get_node_or_null("Poussiere") != null or Jeu.mobile, "S10 poussière dans la lumière (PC)")
+
+
+# Gestes à la main en VR (v10) : la main simulée tire, pousse, soulève et dévisse.
+# On passe par les mêmes fonctions que les mains du casque (Geste, Devissage).
+var _dernier_message := ""
+
+
+func _tourner_autour(p: Vector3, pivot: Vector3, axe: Vector3, degres: float) -> Vector3:
+	return pivot + (p - pivot).rotated(axe.normalized(), deg_to_rad(degres))
+
+
+func _tirer_droit(g, depart: Vector3, deplacement: Vector3, etapes := 12) -> void:
+	for k in etapes:
+		g.suivre(depart + deplacement * float(k + 1) / etapes)
+
+
+func _tourner_main(g, depart: Vector3, pivot: Vector3, axe: Vector3, degres: float, etapes := 16) -> void:
+	for k in etapes:
+		g.suivre(_tourner_autour(depart, pivot, axe, degres * float(k + 1) / etapes))
+
+
+func _outil_dans(v: Node3D, roulis: float) -> Transform3D:
+	var n := v.global_basis.z.normalized()
+	var base := Basis.looking_at(-n, Vector3.UP if absf(n.y) < 0.9 else Vector3.FORWARD)
+	base = Basis(n, deg_to_rad(roulis)) * base
+	var tete := v.global_transform * Vector3(0, 0, 0.008)
+	return Transform3D(base, tete + n * 0.16)
+
+
+func _gestes_vr() -> void:
+	print("-- Gestes à la main en VR --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	var GesteS = load("res://scripts/geste.gd")
+	var DevissageS = load("res://scripts/devissage.gd")
+	var MainS = load("res://scripts/main_vr.gd")
+	await nouvelle_chambre()
+	# Tiroir du bas : tirer, butée, lâcher, pousser
+	var g = ch.tiroir_bas.get("geste")
+	ok(g != null, "G01 les tiroirs, l'armoire, le cache, la porte, le matelas, le tableau et l'horloge ont un geste à la main")
+	if g == null:
+		return
+	var p0: Vector3 = g.point_poignee()
+	ok(GesteS.a_portee(get_tree(), p0 + Vector3(0, 0.02, 0.03)) == g and GesteS.a_portee(get_tree(), p0 + Vector3(0, 0, 0.6)) == null, "G02 la poignée se saisit à la main, pas de loin")
+	var z0: float = ch.tiroir_bas.position.z
+	var pris: bool = g.commencer(p0, prise)
+	_tirer_droit(g, p0, Vector3(0, 0, 0.20))
+	ok(pris and absf(ch.tiroir_bas.position.z - z0 - 0.20) < 0.002, "G03 tiroir tiré : il suit la main sur sa glissière (20 cm)")
+	var butee := false
+	for k in 6:
+		var r: Dictionary = g.suivre(p0 + Vector3(0, 0, 0.22 + k * 0.02))
+		butee = butee or r.butee
+	ok(butee and is_equal_approx(ch.tiroir_bas.position.z, g.ouvert), "G04 butée : le tiroir ne sort pas du meuble, la main le sent")
+	g.finir()
+	await attendre(0.6)
+	ok(ch.tiroir_bas_ouvert and is_equal_approx(ch.tiroir_bas.position.z, g.ouvert) and ch.etat_pieces()["tiroir_bas"] == true, "G05 lâché ouvert : il reste ouvert et la partie le retient")
+	p0 = g.point_poignee()
+	g.commencer(p0, prise)
+	_tirer_droit(g, p0, Vector3(0, 0, -0.05))
+	ok(Interaction.utiliser_sur(ch.tiroir_bas, null) == false and ch.tiroir_bas_ouvert, "G06 une main tient le tiroir : la gâchette de l'autre main attend")
+	g.finir()
+	await attendre(0.6)
+	var resta_ouvert: bool = ch.tiroir_bas_ouvert
+	p0 = g.point_poignee()
+	g.commencer(p0, prise)
+	_tirer_droit(g, p0, Vector3(0, 0, -0.25))
+	g.finir()
+	await attendre(0.6)
+	ok(resta_ouvert and not ch.tiroir_bas_ouvert and is_equal_approx(ch.tiroir_bas.position.z, g.ferme), "G07 poussé un peu il reste ouvert, poussé franchement il se ferme")
+	p0 = g.point_poignee()
+	g.commencer(p0, prise)
+	var r2: Dictionary = g.suivre(p0 + Vector3(0.5, 0, 0))
+	ok(r2.lache, "G08 la main s'éloigne trop : la pièce est lâchée")
+	g.finir()
+	await attendre(0.5)
+	# Tiroir du haut verrouillé
+	var gh = ch.tiroir_haut.get("geste")
+	_dernier_message = ""
+	var zh: float = ch.tiroir_haut.position.z
+	var refuse: bool = not gh.commencer(gh.point_poignee(), prise)
+	await attendre(0.3)
+	ok(refuse and is_equal_approx(ch.tiroir_haut.position.z, zh) and _dernier_message.contains("verrouillé"), "G09 tiroir du haut fermé à clé : il tremble, le message le dit")
+	# Armoire : la porte tourne autour de sa charnière
+	var ga = ch.armoire_portes[0].get("geste")
+	var pa: Vector3 = ga.point_poignee()
+	ga.commencer(pa, prise)
+	_tourner_main(ga, pa, ch.armoire_portes[0].global_position, Vector3.UP, -80.0)
+	ga.finir()
+	await attendre(0.8)
+	ok(ch.armoire_ouverte[0] and absf(ch.armoire_portes[0].rotation_degrees.y + 105.0) < 0.5, "G10 porte de l'armoire ouverte en tirant la poignée autour de la charnière")
+	# Porte de la chambre : verrouillée, puis entrouverte, puis ouverte
+	var gp = ch.porte.get("geste")
+	var pp: Vector3 = gp.point_poignee()
+	_dernier_message = ""
+	ok(not gp.commencer(pp, prise) and _dernier_message.contains("Verrouillée"), "G11 porte verrouillée : la poignée ne cède pas")
+	Jeu.poser("digicode_alimente")
+	code(Jeu.CODE)
+	await attendre(0.3)
+	gp.commencer(pp, prise)
+	_tourner_main(gp, pp, ch.porte.global_position, Vector3.UP, 15.0)
+	gp.finir()
+	await attendre(0.8)
+	ok(not ch.porte_ouverte and absf(ch.porte.rotation_degrees.y) < 0.5 and not ch.bloqueur_porte.disabled, "G12 porte entrouverte puis lâchée : elle se referme")
+	pp = gp.point_poignee()
+	gp.commencer(pp, prise)
+	_tourner_main(gp, pp, ch.porte.global_position, Vector3.UP, 40.0)
+	gp.finir()
+	await attendre(2.2)
+	ok(ch.porte_ouverte and Jeu.a("porte_ouverte") and absf(ch.porte.rotation_degrees.y - 95.0) < 0.5 and ch.bloqueur_porte.disabled and not Sons.couloir_etouffe(), "G13 porte tirée franchement : elle s'ouvre, le couloir s'entend, le passage est libre")
+	ok(GesteS.a_portee(get_tree(), ch.porte.get("geste").point_poignee()) == null, "G14 porte ouverte : plus de poignée à saisir")
+	# Vis : le tournevis dans la vis, on tourne le poignet
+	await nouvelle_chambre()
+	var gc = ch.cache.get("geste")
+	ok(not gc.commencer(gc.point_poignee(), prise), "G15 cache vissé : il ne s'ouvre pas à la main")
+	var v0: Node3D = ch.vis[0]
+	var v1: Node3D = ch.vis[1]
+	var t := obj("T01")
+	ok(not MainS.aimantable(v0, t) and MainS.aimantable(ch.logement, obj("F01")), "G16 la vis ne se dévisse plus toute seule à l'approche de l'outil")
+	var dv = DevissageS.new()
+	var r3: Dictionary = dv.mettre_a_jour(_outil_dans(v0, 0.0), ch.vis)
+	var engage: bool = r3.vis == v0 and r3.nouvelle
+	var faux := _outil_dans(v0, 0.0)
+	faux.basis = Basis(Vector3.UP, deg_to_rad(80.0)) * faux.basis
+	var dv2 = DevissageS.new()
+	var r4: Dictionary = dv2.mettre_a_jour(faux, ch.vis)
+	ok(engage and r4.vis == null, "G17 la pointe entre dans la vis seulement si l'outil la vise")
+	for k in 12:
+		var r5: Dictionary = dv.mettre_a_jour(_outil_dans(v0, -20.0 * (k + 1)), ch.vis)
+		if r5.degres > 0.0:
+			ch.tourner_vis(0, r5.degres)
+	ok(not ch.vis_retirees[0] and ch.progres_vis[0] == 0.0, "G18 tourner dans le sens des aiguilles d'une montre ne dévisse pas")
+	var angle := -240.0
+	var cycles := 0
+	while not ch.vis_retirees[0] and cycles < 20:
+		cycles += 1
+		for k in 4:
+			angle += 20.0
+			var r6: Dictionary = dv.mettre_a_jour(_outil_dans(v0, angle), ch.vis)
+			if r6.degres > 0.0:
+				ch.tourner_vis(0, r6.degres)
+		for k in 4:
+			angle -= 20.0
+			dv.mettre_a_jour(_outil_dans(v0, angle), ch.vis)
+	ok(ch.vis_retirees[0] and cycles == 5, "G19 petits coups de poignet, comme un cliquet : la vis sort après un tour (%d coups)" % cycles)
+	var dv3 = DevissageS.new()
+	dv3.mettre_a_jour(_outil_dans(v1, 0.0), ch.vis)
+	for k in 20:
+		var r7: Dictionary = dv3.mettre_a_jour(_outil_dans(v1, 20.0 * (k + 1)), ch.vis)
+		if r7.degres > 0.0:
+			ch.tourner_vis(1, r7.degres)
+	ok(ch.vis_retirees[1] and Jeu.a("vis_retirees"), "G20 les deux vis retirées au poignet : l'énigme avance")
+	await attendre(0.9)
+	var pc: Vector3 = gc.point_poignee()
+	ok(gc.commencer(pc, prise), "G21 le cache se saisit une fois dévissé")
+	_tourner_main(gc, pc, ch.cache.global_position, Vector3.UP, -60.0)
+	gc.finir()
+	await attendre(0.8)
+	ok(ch.cache_ouvert and Jeu.a("panneau_ouvert") and not ch.logement.desactive, "G22 cache ouvert à la main : le logement du fusible apparaît")
+	# Matelas, tableau, horloge
+	var gm = ch.matelas.get("geste")
+	var pm: Vector3 = ch.matelas.global_transform * Vector3(0.88, 0.12, 0.3)
+	gm.commencer(pm, prise)
+	_tourner_main(gm, pm, ch.matelas.global_position, Vector3(0, 0, 1), 15.0)
+	gm.finir()
+	await attendre(1.2)
+	ok(ch.matelas_leve and obj("K01").actif and GesteS.a_portee(get_tree(), pm) == null, "G23 matelas soulevé par le bord : la clé apparaît")
+	var gt = ch.tableau.get("geste")
+	var pt: Vector3 = gt.point_poignee() + Vector3(0, -0.15, 0)
+	gt.commencer(pt, prise)
+	_tirer_droit(gt, pt, Vector3(0, 0.06, 0))
+	gt.finir()
+	await attendre(1.4)
+	ok(Jeu.a("tableau_retire") and obj("F01").actif, "G24 tableau soulevé de son clou : il se décroche, la cartouche apparaît")
+	var gho = ch.horloge.get("geste")
+	var pho: Vector3 = gho.point_poignee()
+	gho.commencer(pho, prise)
+	_tirer_droit(gho, pho, Vector3(0, 0.05, 0))
+	gho.finir()
+	await attendre(1.4)
+	ok(ch.horloge_decrochee and Jeu.a("heure_observee"), "G25 horloge soulevée : elle se décroche et montre son dos")
+	# Gant : doigts pliés quand on serre, index tendu pour les touches
+	var main = MainS.new()
+	main._modele()
+	main.plier_doigts(1.0, 0.0)
+	var plie: bool = (main._doigts[0] as Node3D).rotation_degrees.x < -70.0 and absf(main._index.rotation_degrees.x) < 25.0
+	main.plier_doigts(0.0, 0.0)
+	var ouvert: bool = (main._doigts[0] as Node3D).rotation_degrees.x > -30.0 and absf(main._index.rotation_degrees.x) < 0.1
+	main.free()
+	ok(plie and ouvert, "G26 gant : les doigts se plient quand on serre, l'index reste tendu pour les touches")
+
+
+func _noter_message(texte: String, _duree: float) -> void:
+	_dernier_message = texte
 
 
 # Meubles en 3D (modeles/meubles.glb) : tous présents, branchés sur les bonnes pièces mobiles

@@ -8,6 +8,8 @@ var sur_recevoir: Callable
 var condition_recevoir: Callable
 var fn_invite: Callable
 var touche_poke := false
+## Vis : appelé avec les degrés tournés au poignet avec l'outil.
+var sur_rotation: Callable
 
 
 func invite(tenu: Objet) -> String:

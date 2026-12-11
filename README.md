@@ -38,6 +38,7 @@ L'artefact `asile-2-pc-vr-et-outils` contient aussi les fichiers `.bat` de test 
 - Meubles et décor en 3D : lit, matelas, couverture, oreiller, table de nuit, tiroirs, armoire, vêtements, lavabo, bureau, chaise (v7), puis porte et huisserie, fenêtre et grille, radiateur, poubelle, lampe de chevet, horloge et aiguilles, tableau, panneau électrique (cache, vis, logement du fusible), digicode et touches, haut-parleur, réglette du néon (v8). Modèles faits par le projet avec Blender, sans droits tiers. Le script `outils/modeles/meubles.py` les fabrique dans `modeles/meubles.glb` (33 modèles, environ 58 000 triangles, mêmes cotes que le plan). Dans le jeu, leurs matériaux sont remplacés par les matériaux usés de `fab.gd`. Les collisions et les énigmes ne dépendent pas des modèles.
 - Signature de l'APK : une clé jetable est créée par `keytool` à chaque compilation, puis effacée. Rien n'est stocké (ni dans le dépôt, ni dans les secrets GitHub). Chaque `.apk` a donc sa propre signature : il faut désinstaller l'ancienne version avant d'installer la nouvelle (`5_installer_sur_le_quest.bat` le propose). Une clé permanente sera nécessaire plus tard pour le Play Store ou des mises à jour sans désinstaller.
 - Sons (v9) : pluie dehors et sur la vitre, orage (éclairs doux à la fenêtre, aucun flash en mode sans clignotement, puis tonnerre), quatre bruits de pas sur le carrelage, radiateur qui cogne, porte métallique qui grince, pas et porte au loin dans le couloir. Le couloir s'entend étouffé tant que la porte de la chambre est fermée (bus audio « Couloir » avec filtre passe-bas). Tous ces sons sont synthétisés par `outils/sons/sons.py` (numpy, scipy, ffmpeg), sans enregistrement ni droits tiers.
+- Gestes à la main en VR (v10) : on serre la poignée près d'une pièce et elle suit la main. Tiroirs sur leur glissière, portes de l'armoire, cache du panneau et porte de la chambre autour de leur charnière, matelas soulevé par le bord, tableau et horloge soulevés de leur clou. En lâchant, la pièce finit sa course vers l'état le plus proche. Les vis se dévissent au poignet : la pointe du tournevis dans la vis, on tourne dans le sens inverse des aiguilles d'une montre, par petits coups comme un cliquet (un tour complet par vis). Le gant a des doigts en deux phalanges qui se plient avec la poignée et la gâchette. La gâchette à distance garde son action habituelle (aide pour jouer assis), et la version PC Écran ne change pas.
 - La voix de l'interphone est une voix de synthèse provisoire (espeak-ng + MBROLA fr1, licence non commerciale) : à remplacer par une vraie voix avant toute diffusion publique.
 
 ## Organisation
@@ -54,6 +55,8 @@ scripts/
   sons.gd                sons 3D et ambiances
   joueur_vr.gd           joueur VR (déplacement, téléportation, rotation, mode assis)
   main_vr.gd             mains VR (prendre, lancer, viser, appuyer, vibrations)
+  geste.gd               gestes à la main en VR (pièce sur glissière ou charnière)
+  devissage.gd           dévissage au poignet avec le tournevis
   appui_doigt.gd         appui du doigt sur le digicode (un appui par contact)
   interface_vr.gd        menus, sous-titres et lecture en VR
   joueur_pc.gd           joueur écran (clavier, souris)

@@ -61,6 +61,8 @@ var rabat_pochette: MeshInstance3D
 var _charniere_pochette: Node3D
 var vis: Array = []
 var vis_retirees := [false, false]
+## Dévissage au poignet en VR : degrés déjà tournés pour chaque vis.
+var progres_vis := [0.0, 0.0]
 var cache: Bouton
 var cache_ouvert := false
 var logement: Bouton
@@ -124,6 +126,7 @@ func _ready() -> void:
 	_decor_mural()
 	_lumieres()
 	_ambiances()
+	_gestes()
 	lot.valider(self, "Decor")
 	Jeu.source_pieces = etat_pieces
 	Jeu.reglages_changes.connect(_sur_reglages)
@@ -304,7 +307,7 @@ func soulever_matelas(avec_animation: bool) -> void:
 	var cle: Objet = Jeu.objets.get("K01")
 	if avec_animation:
 		Sons.jouer("sfx_tissu", matelas.global_position + Vector3(0.6, 0.2, -0.6))
-		var tw := create_tween()
+		var tw := Geste.animation(matelas)
 		tw.tween_property(matelas, "rotation_degrees:z", 28.0, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		tw.tween_callback(func():
 			if cle and not cle.consomme and not Jeu.a("cle"):
@@ -389,7 +392,7 @@ func _tiroir(pos_face: Vector3, nom: String) -> Bouton:
 
 func _animer_tiroir(t: Bouton, ouvert: bool, z_ferme: float) -> void:
 	Sons.jouer("sfx_tiroir", t.global_position)
-	var tw := create_tween()
+	var tw := Geste.animation(t)
 	tw.tween_property(t, "position:z", z_ferme + (0.28 if ouvert else 0.0), 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
@@ -479,8 +482,8 @@ func _basculer_armoire(i: int) -> void:
 	var angle := 0.0
 	if armoire_ouverte[i]:
 		angle = -105.0 if i == 0 else 105.0
-	Sons.jouer("sfx_porte", p.global_position + Vector3(0, 1, 0), -10.0, 1.6)
-	var tw := create_tween()
+	Sons.jouer("sfx_porte", p.global_position + Vector3(0, 1, 0), 0.0, 1.6)
+	var tw := Geste.animation(p)
 	tw.tween_property(p, "rotation_degrees:y", angle, 0.6).set_trans(Tween.TRANS_SINE)
 
 
@@ -1022,7 +1025,11 @@ func _porte_et_panneau() -> void:
 		v.rayon_reception = 0.07
 		v.sur_recevoir = func(_o): retirer_vis(k, true)
 		v.sur_activer = func(_t): Jeu.dire("Une vis cruciforme. Il faudrait un outil.")
-		v.fn_invite = func(t): return "Dévisser" if (t != null and t.id_objet == "T01") else "Vis (il faut un outil)"
+		v.fn_invite = func(t): return _invite_vis(t)
+		# En VR, la vis se dévisse au poignet (pointe dans la vis, on tourne) : pas d'aimant.
+		v.aimant = false
+		v.add_to_group("vis")
+		v.sur_rotation = func(d): tourner_vis(k, d)
 		vis.append(v)
 
 	# Digicode : X 3,60, Y 1,20
@@ -1085,6 +1092,29 @@ func _activer_cache() -> void:
 		fermer_cache(true)
 
 
+func _invite_vis(t: Objet) -> String:
+	if t == null or t.id_objet != "T01":
+		return "Vis (il faut un outil)"
+	return "Pointe dans la vis, tourner le poignet" if Jeu.en_vr else "Dévisser"
+
+
+## Tournevis dans la vis, en VR : la vis tourne et sort peu à peu ; un tour complet la libère.
+func tourner_vis(k: int, degres: float) -> void:
+	if vis_retirees[k] or degres <= 0.0:
+		return
+	var avant: float = progres_vis[k]
+	var apres := minf(avant + degres, Devissage.TOUR)
+	progres_vis[k] = apres
+	var v: Bouton = vis[k]
+	Geste.arreter_animation(v)
+	v.rotation_degrees.z = apres
+	v.position.z = 0.016 + 0.006 * apres / Devissage.TOUR
+	if int(avant / 90.0) != int(apres / 90.0):
+		Sons.jouer("sfx_clic", v.global_position, -14.0, 1.7)
+	if apres >= Devissage.TOUR:
+		retirer_vis(k, true)
+
+
 func retirer_vis(k: int, avec_animation: bool) -> void:
 	if vis_retirees[k]:
 		return
@@ -1109,7 +1139,7 @@ func ouvrir_cache(avec_animation: bool) -> void:
 	logement.desactive = false
 	if avec_animation:
 		Sons.jouer("sfx_trappe", cache.global_position)
-		create_tween().tween_property(cache, "rotation_degrees:y", -115.0, 0.5).set_trans(Tween.TRANS_SINE)
+		Geste.animation(cache).tween_property(cache, "rotation_degrees:y", -115.0, 0.5).set_trans(Tween.TRANS_SINE)
 	else:
 		cache.rotation_degrees.y = -115.0
 	Jeu.poser("panneau_ouvert")
@@ -1120,7 +1150,7 @@ func fermer_cache(avec_animation: bool) -> void:
 	logement.desactive = true
 	if avec_animation:
 		Sons.jouer("sfx_trappe", cache.global_position, 0.0, 0.8)
-		create_tween().tween_property(cache, "rotation_degrees:y", 0.0, 0.4).set_trans(Tween.TRANS_SINE)
+		Geste.animation(cache).tween_property(cache, "rotation_degrees:y", 0.0, 0.4).set_trans(Tween.TRANS_SINE)
 	else:
 		cache.rotation_degrees.y = 0.0
 	if Jeu.a("fusible_installe"):
@@ -1234,7 +1264,7 @@ func ouvrir_porte(avec_animation: bool) -> void:
 	bloqueur_porte.set_deferred("disabled", true)
 	if avec_animation:
 		Sons.jouer("sfx_porte", porte.global_position + Vector3(0.5, 1.0, 0), 6.0)
-		create_tween().tween_property(porte, "rotation_degrees:y", 95.0, 2.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		Geste.animation(porte).tween_property(porte, "rotation_degrees:y", 95.0, 2.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		Sons.etouffer_couloir(false, 2.0)
 	else:
 		porte.rotation_degrees.y = 95.0
@@ -1650,6 +1680,147 @@ func _papier(id: String, nom: String, taille: Vector3, pos: Vector3, rot: Vector
 	l.width = (taille.x - 0.012) / 0.00042
 	l.name = "Texte"
 	return o
+
+
+# =========================================================================
+# Gestes à la main en VR : tiroirs, armoire, cache, porte, matelas, tableau, horloge.
+# La gâchette à distance garde l'action habituelle (aide pour jouer assis).
+# =========================================================================
+
+func _gestes() -> void:
+	var z_tiroir := 0.875 + 0.275
+	for t in [tiroir_haut, tiroir_bas]:
+		var g := Geste.sur(t, Geste.Type.GLISSIERE)
+		g.propriete = NodePath("position:z")
+		g.ferme = z_tiroir
+		g.ouvert = z_tiroir + 0.28
+		g.axe_local = Vector3(0, 0, 1)
+		g.poignee = Vector3(0, -0.035, 0.034)
+		g.rayon = 0.09
+		g.seuil = 0.4
+		g.son = "sfx_tiroir"
+		g.invite_ouvrir = "Tirer le tiroir"
+		g.invite_fermer = "Pousser le tiroir"
+	tiroir_haut.geste.verrouille = func(): return not Jeu.a("tiroir_ouvert")
+	tiroir_haut.geste.sur_bloque = _activer_tiroir_haut
+	tiroir_haut.geste.invite_bloque = "Tiroir verrouillé"
+	tiroir_haut.geste.sur_fin = func(o):
+		tiroir_haut_ouvert = o
+		Jeu.demander_sauvegarde()
+	tiroir_bas.geste.sur_fin = func(o):
+		tiroir_bas_ouvert = o
+		Jeu.demander_sauvegarde()
+
+	for i in armoire_portes.size():
+		var p: Bouton = armoire_portes[i]
+		var g := Geste.sur(p, Geste.Type.CHARNIERE)
+		g.propriete = NodePath("rotation_degrees:y")
+		g.ferme = 0.0
+		g.ouvert = -105.0 if i == 0 else 105.0
+		g.axe_local = Vector3.UP
+		g.poignee = Vector3(-0.032, 1.0, (1.0 if i == 0 else -1.0) * 0.5)
+		g.rayon = 0.12
+		g.seuil = 0.4
+		g.duree_max = 0.6
+		g.son = "sfx_porte"
+		g.son_hauteur = 1.6
+		g.invite_ouvrir = "Ouvrir l'armoire"
+		g.invite_fermer = "Fermer l'armoire"
+		g.sur_fin = func(o):
+			armoire_ouverte[i] = o
+			Jeu.demander_sauvegarde()
+
+	var gc := Geste.sur(cache, Geste.Type.CHARNIERE)
+	gc.propriete = NodePath("rotation_degrees:y")
+	gc.ferme = 0.0
+	gc.ouvert = -115.0
+	gc.axe_local = Vector3.UP
+	gc.poignee = Vector3(0.21, 0, 0.014)
+	gc.rayon = 0.08
+	gc.seuil = 0.4
+	gc.invite_ouvrir = "Ouvrir le cache"
+	gc.invite_fermer = "Refermer le cache"
+	gc.invite_bloque = "Cache vissé"
+	gc.verrouille = func(): return not (vis_retirees[0] and vis_retirees[1])
+	gc.sur_bloque = func():
+		Sons.jouer("sfx_clic", cache.global_position, -6.0, 0.6)
+		Jeu.dire("Le cache est tenu par deux vis.")
+	gc.sur_fin = func(o):
+		if o and not cache_ouvert:
+			ouvrir_cache(true)
+		elif not o and cache_ouvert:
+			fermer_cache(true)
+
+	var gp := Geste.sur(porte, Geste.Type.CHARNIERE)
+	gp.propriete = NodePath("rotation_degrees:y")
+	gp.ferme = 0.0
+	gp.ouvert = 95.0
+	gp.axe_local = Vector3.UP
+	gp.poignee = Vector3(0.90, 1.05, -0.07)
+	gp.rayon = 0.12
+	gp.seuil = 0.25
+	gp.duree_max = 1.6
+	gp.son = "sfx_porte"
+	gp.son_db = 6.0
+	gp.invite_ouvrir = "Tirer la porte"
+	gp.invite_bloque = "Porte verrouillée"
+	gp.disponible = func(): return not porte_ouverte
+	gp.verrouille = func(): return not Jeu.a("porte_deverrouillee")
+	gp.sur_bloque = _activer_porte
+	gp.sur_fin = func(o):
+		if o and not porte_ouverte:
+			_porte_ouverte_a_la_main()
+
+	var gm := Geste.sur(matelas, Geste.Type.CHARNIERE)
+	gm.propriete = NodePath("rotation_degrees:z")
+	gm.ferme = 0.0
+	gm.ouvert = 28.0
+	gm.axe_local = Vector3(0, 0, 1)
+	gm.poignee = Vector3(0.88, 0.12, -0.9)
+	gm.poignee_b = Vector3(0.88, 0.12, 0.9)
+	gm.rayon = 0.14
+	gm.seuil = 0.4
+	gm.invite_ouvrir = "Soulever le matelas"
+	gm.disponible = func(): return not matelas_leve
+	gm.sur_fin = func(o):
+		if o:
+			soulever_matelas(true)
+
+	var gt := Geste.sur(tableau, Geste.Type.GLISSIERE)
+	gt.propriete = NodePath("position:y")
+	gt.ferme = 1.40
+	gt.ouvert = 1.47
+	gt.axe_local = Vector3.UP
+	gt.poignee = Vector3(0, 0, 0.02)
+	gt.rayon = 0.28
+	gt.seuil = 0.5
+	gt.invite_ouvrir = "Soulever le cadre"
+	gt.sur_fin = func(o):
+		if o:
+			decrocher_tableau(true)
+
+	var gh := Geste.sur(horloge, Geste.Type.GLISSIERE)
+	gh.propriete = NodePath("position:y")
+	gh.ferme = 1.55
+	gh.ouvert = 1.61
+	gh.axe_local = Vector3.UP
+	gh.poignee = Vector3(0, 0, 0.03)
+	gh.rayon = 0.2
+	gh.seuil = 0.5
+	gh.invite_ouvrir = "Décrocher l'horloge"
+	gh.disponible = func(): return not horloge_decrochee
+	gh.sur_fin = func(o):
+		if o and not horloge_decrochee:
+			basculer_horloge()
+
+
+## Porte tirée à la main au-delà du premier quart : elle s'ouvre pour de bon.
+func _porte_ouverte_a_la_main() -> void:
+	porte_ouverte = true
+	bloqueur_porte.set_deferred("disabled", true)
+	porte.rotation_degrees.y = 95.0
+	Sons.etouffer_couloir(false, 1.5)
+	Jeu.poser("porte_ouverte")
 
 
 # =========================================================================

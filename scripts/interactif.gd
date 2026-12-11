@@ -10,6 +10,10 @@ var accepte: Array = []
 var point_reception := Vector3.ZERO
 var rayon_reception := 0.10
 var desactive := false
+## Geste à la main en VR (tiroir, porte...), ou null.
+var geste: Geste = null
+## En VR, un objet tenu approché du logement s'y met tout seul (false : il faut un geste).
+var aimant := true
 
 
 func _init() -> void:

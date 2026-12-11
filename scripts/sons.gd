@@ -110,6 +110,17 @@ func jouer(nom: String, position: Vector3, volume_db := 0.0, hauteur := 1.0, bus
 	p.play()
 
 
+## Coupe tous les sons ponctuels et vide le cache (fin des tests : rien ne reste en mémoire).
+func arreter_tout() -> void:
+	for c in _pool:
+		c.stop()
+		c.stream = null
+	for c in _pool2d:
+		c.stop()
+		c.stream = null
+	_cache.clear()
+
+
 ## Son non spatialisé (interface).
 func jouer_ui(nom: String, volume_db := -6.0) -> void:
 	var s := flux(nom)
