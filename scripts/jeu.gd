@@ -54,6 +54,7 @@ var reglages := {
 	"vol_effets": 1.0,
 	"indications": true,
 	"sensibilite": 1.0,
+	"plein_ecran": true,
 }
 
 var _sauvegarde_demandee := false

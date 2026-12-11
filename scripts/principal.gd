@@ -1,6 +1,7 @@
 extends Node3D
 ## Scène principale : choisit VR ou écran, construit la chambre, gère l'introduction,
 ## la reprise de sauvegarde, la fin du chapitre et les modes de test.
+## L'édition « écran » (export avec la fonction personnalisée "ecran") ne lance jamais la VR.
 
 var chambre: Chambre
 var joueur: Node3D
@@ -22,6 +23,8 @@ var _fin := false
 
 func _ready() -> void:
 	var args := OS.get_cmdline_args() + OS.get_cmdline_user_args()
+	if OS.has_feature("ecran"):
+		forcer_ecran = true
 	for a in args:
 		if a == "--ecran":
 			forcer_ecran = true
@@ -37,6 +40,8 @@ func _ready() -> void:
 		add_child(t)
 		return
 	_initialiser_xr()
+	if not Jeu.en_vr:
+		_preparer_fenetre()
 	_environnement()
 	_construire()
 	if dossier_captures != "":
@@ -80,6 +85,32 @@ func _session_commencee() -> void:
 	if freq > 0.0:
 		Engine.physics_ticks_per_second = int(round(freq))
 		Engine.max_physics_steps_per_frame = 4
+
+
+# --- Fenêtre sur écran -----------------------------------------------------------------
+
+func _preparer_fenetre() -> void:
+	# L'interface garde ses proportions quelle que soit la taille de l'écran.
+	var w := get_window()
+	w.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	w.content_scale_size = Vector2i(1600, 900)
+	if dossier_captures != "":
+		return
+	Jeu.reglages_changes.connect(_appliquer_plein_ecran)
+	_appliquer_plein_ecran()
+
+
+func _appliquer_plein_ecran() -> void:
+	var voulu: bool = Jeu.reglages["plein_ecran"]
+	var mode := DisplayServer.window_get_mode()
+	var actuel := mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+	if voulu == actuel:
+		return
+	if voulu:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 
 
 # --- Environnement et qualité ------------------------------------------------------------
@@ -172,7 +203,13 @@ func _demarrer() -> void:
 	var ex := Jeu.examiner_sauvegarde()
 	match ex["statut"]:
 		"aucune":
-			_nouvelle_partie()
+			if Jeu.en_vr:
+				_nouvelle_partie()
+			else:
+				interface.ouvrir_ecran("",
+					"Chapitre 1 : la chambre 17. Tu te réveilles enfermé, sans souvenirs. Trouve comment sortir.",
+					[["Nouvelle partie", func(): _nouvelle_partie()], ["Quitter", func(): quitter()]], true)
+				interface.regler_fondu(0.85)
 		"illisible":
 			interface.ouvrir_ecran("Sauvegarde illisible",
 				"La sauvegarde est endommagée et aucune copie précédente n'est valide. Rien n'a été effacé.",
@@ -183,8 +220,8 @@ func _demarrer() -> void:
 			var texte := "Une partie est en cours."
 			if ex["statut"] == "precedente":
 				texte = "La dernière sauvegarde était incomplète : la copie précédente sera utilisée."
-			interface.ouvrir_ecran("ASILE — Le Protocole 17", texte,
-				[["Continuer", func(): _continuer(d)], ["Nouvelle partie", func(): _confirmer_nouvelle(d)], ["Quitter", func(): quitter()]])
+			interface.ouvrir_ecran("ASILE — Le Protocole 17" if Jeu.en_vr else "", texte,
+				[["Continuer", func(): _continuer(d)], ["Nouvelle partie", func(): _confirmer_nouvelle(d)], ["Quitter", func(): quitter()]], true)
 			interface.regler_fondu(0.85)
 
 
@@ -277,7 +314,7 @@ func _ecran_fin() -> void:
 	_bloquer(true)
 	interface.ouvrir_ecran("Chapitre 1 terminé",
 		"La porte s'est ouverte sur un couloir obscur. La chambre 17 semble être la seule encore occupée.\n\nObjectif : " + Jeu.objectif() + "\n\nLa suite (chapitre 2, l'aile abandonnée) arrivera dans une prochaine version.",
-		[["Rejouer la chambre 17", func(): recommencer()], ["Quitter", func(): quitter()]])
+		[["Rejouer la chambre 17", func(): recommencer()], ["Quitter", func(): quitter()]], true)
 
 
 # --- Actions des menus ---------------------------------------------------------------------------

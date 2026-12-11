@@ -343,7 +343,7 @@ func fermer_lecture() -> void:
 
 # --- Écrans d'accueil et de fin -----------------------------------------------------
 
-func ouvrir_ecran(titre: String, texte: String, boutons: Array) -> void:
+func ouvrir_ecran(titre: String, texte: String, boutons: Array, _avec_logo := false) -> void:
 	fermer_ecran()
 	fermer_menu()
 	ecran = Node3D.new()

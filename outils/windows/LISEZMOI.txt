@@ -8,11 +8,25 @@ Ce dossier sert à jouer et à tester le jeu sur le PC.
 Sur GitHub, dépôt janintibo-art/asile-chambre17 :
 onglet « Actions », dernière compilation avec une coche verte,
 tout en bas « Artifacts » :
-  - asile-chambre17-windows-hd : le jeu PC (.exe) et ces fichiers .bat
-  - asile-chambre17-quest      : le jeu Quest 3 (.apk)
-Décompresse les deux dans CE dossier (remplacer les fichiers si demandé).
+  - asile-chambre17-installateurs-windows : les deux installateurs (le plus simple)
+  - asile-chambre17-windows-hd    : le jeu PC VR (.exe) et ces fichiers .bat
+  - asile-chambre17-windows-ecran : le jeu PC sans VR (.exe), clavier et souris
+  - asile-chambre17-quest         : le jeu Quest 3 (.apk)
+Pour les tests, décompresse windows-hd et quest dans CE dossier
+(remplacer les fichiers si demandé).
 
-2) Les fichiers .bat (double-clic)
+2) Installer le jeu sur le PC (le plus simple)
+----------------------------------------------
+Dans asile-chambre17-installateurs-windows :
+  Installer_Asile_Chambre17_VR.exe     version VR (Quest 3 relié au PC)
+  Installer_Asile_Chambre17_Ecran.exe  version écran (clavier et souris, sans casque)
+Double-clic, puis suivre les pages. Pas besoin des droits administrateur.
+Les deux versions peuvent être installées en même temps et partagent la même sauvegarde.
+Si Windows affiche « Windows a protégé votre ordinateur » (l'installateur n'est pas signé) :
+cliquer « Informations complémentaires » puis « Exécuter quand même ».
+Pour désinstaller : Paramètres > Applications > ASILE - Le Protocole 17.
+
+3) Les fichiers .bat (double-clic)
 ----------------------------------
 1_jouer_en_vr.bat            Jouer en VR sur le PC (Quest 3 relié par Link ou Air Link).
 2_jouer_sur_ecran.bat        Jouer sans casque, clavier et souris.
@@ -20,14 +34,15 @@ Décompresse les deux dans CE dossier (remplacer les fichiers si demandé).
 4_captures_ecran.bat         Prend 18 captures de la chambre dans le dossier « captures ».
 5_installer_sur_le_quest.bat Installe le .apk dans le Quest 3 par câble USB.
 
-3) Jouer en VR sur le PC (version HD)
+4) Jouer en VR sur le PC (version HD)
 -------------------------------------
 - Ouvre l'application Meta Quest Link sur le PC.
 - Paramètres > Général > Runtime OpenXR : « Définir Meta Quest Link comme actif ».
 - Mets le casque, active Link (câble) ou Air Link (Wi-Fi), puis lance 1_jouer_en_vr.bat.
 Si aucun casque n'est détecté, le jeu démarre tout seul sur l'écran.
+(Pour jouer sans casque, la version écran est plus simple : voir le point 2.)
 
-4) Installer la version légère sur le Quest 3 (.apk)
+5) Installer la version légère sur le Quest 3 (.apk)
 ---------------------------------------------------
 - Le mode développeur doit être activé (application Meta Horizon sur le téléphone :
   Appareils > le casque > Paramètres du casque > Mode développeur).
@@ -35,7 +50,7 @@ Si aucun casque n'est détecté, le jeu démarre tout seul sur l'écran.
   mets le casque et accepte « Autoriser le débogage USB ».
 - Dans le casque : Bibliothèque > Sources inconnues > Asile Chambre 17.
 
-5) Commandes
+6) Commandes
 ------------
 VR (manettes Quest 3)
   Joystick gauche      : marcher (ou téléportation selon le réglage)
@@ -51,6 +66,6 @@ VR (manettes Quest 3)
   E ou clic      : prendre / utiliser
   F : utiliser l'objet tenu   R : lire   G : lâcher
   Clic droit maintenu : tourner l'objet tenu
-  Tab : carnet   H : aides   Échap : menu
+  Tab : carnet   H : aides   Échap : menu   F11 : plein écran
 
 La sauvegarde est automatique.

@@ -59,13 +59,13 @@ func _unhandled_input(e: InputEvent) -> void:
 		var m := e as InputEventMouseMotion
 		if _rotation_objet and tenu != null:
 			var b := tenu.decalage.basis
-			b = Basis(Vector3.UP, m.relative.x * 0.01) * b
-			b = Basis(Vector3.RIGHT, m.relative.y * 0.01) * b
+			b = Basis(Vector3.UP, m.screen_relative.x * 0.01) * b
+			b = Basis(Vector3.RIGHT, m.screen_relative.y * 0.01) * b
 			tenu.decalage.basis = b.orthonormalized()
 		else:
 			var s := 0.0022 * float(Jeu.reglages["sensibilite"])
-			rotate_y(-m.relative.x * s)
-			_tangage = clamp(_tangage - m.relative.y * s, -1.45, 1.45)
+			rotate_y(-m.screen_relative.x * s)
+			_tangage = clamp(_tangage - m.screen_relative.y * s, -1.45, 1.45)
 			camera.rotation.x = _tangage
 	elif e is InputEventMouseButton:
 		var b2 := e as InputEventMouseButton

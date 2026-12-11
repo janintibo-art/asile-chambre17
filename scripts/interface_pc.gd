@@ -22,6 +22,7 @@ var contenu: VBoxContainer
 var ecran: PanelContainer
 var ecran_contenu: VBoxContainer
 var noir: ColorRect
+var logo: TextureRect
 var aide_touches: Label
 var _fin_sous_titre := 0.0
 var _fin_message := 0.0
@@ -74,7 +75,7 @@ func _ready() -> void:
 	aide_touches.offset_top = 16
 	aide_touches.offset_bottom = 120
 	aide_touches.modulate = Color(1, 1, 1, 0.55)
-	aide_touches.text = "ZQSD / WASD : marcher   •   E ou clic : prendre / utiliser\nF : utiliser l'objet tenu   •   R : lire   •   G : lâcher\nClic droit maintenu : tourner l'objet   •   Tab : carnet   •   Échap : menu"
+	aide_touches.text = "ZQSD / WASD : marcher   •   E ou clic : prendre / utiliser\nF : utiliser l'objet tenu   •   R : lire   •   G : lâcher\nClic droit maintenu : tourner l'objet   •   Tab : carnet   •   Échap : menu\nF11 : plein écran"
 	racine.add_child(aide_touches)
 
 	boite_sous_titres = PanelContainer.new()
@@ -169,6 +170,19 @@ func _ready() -> void:
 	noir.set_anchors_preset(Control.PRESET_FULL_RECT)
 	noir.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	racine.add_child(noir)
+
+	logo = TextureRect.new()
+	logo.texture = load("res://images/logo.png")
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	logo.offset_left = -330
+	logo.offset_right = 330
+	logo.offset_top = 36
+	logo.offset_bottom = 466
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	logo.visible = false
+	racine.add_child(logo)
 	racine.move_child(ecran, racine.get_child_count() - 1)
 
 	Jeu.sous_titre.connect(_sur_sous_titre)
@@ -230,6 +244,7 @@ func _process(delta: float) -> void:
 		message.visible = false
 	var libre := not menu_ouvert() and not lecture_ouverte() and not ecran_bloquant()
 	viseur.visible = libre
+	aide_touches.visible = not ecran_bloquant()
 	var inv := joueur.invite() if libre else ""
 	invite.text = ("E : " + inv) if inv != "" else ""
 	var o := joueur.tenu
@@ -255,6 +270,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo):
 		return
 	var k := (e as InputEventKey).physical_keycode
+	if k == KEY_F11:
+		Jeu.regler("plein_ecran", not bool(Jeu.reglages["plein_ecran"]))
+		get_viewport().set_input_as_handled()
+		return
 	if ecran_bloquant():
 		return
 	if lecture_ouverte() and (k == KEY_R or k == KEY_E or k == KEY_ESCAPE):
@@ -364,7 +383,7 @@ func _remplir_menu() -> void:
 	_poser(contenu, menu.entrees(), func(): _remplir_menu())
 
 
-func _poser(parent: VBoxContainer, entrees: Array, apres: Callable) -> void:
+func _poser(parent: VBoxContainer, entrees: Array, apres: Callable, largeur := 820) -> void:
 	var t := float(Jeu.reglages["taille_texte"])
 	for e in entrees:
 		match e["type"]:
@@ -377,7 +396,7 @@ func _poser(parent: VBoxContainer, entrees: Array, apres: Callable) -> void:
 				var l2 := _label(int(19 * t), HORIZONTAL_ALIGNMENT_LEFT)
 				l2.text = e["texte"]
 				l2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				l2.custom_minimum_size = Vector2(820, 0)
+				l2.custom_minimum_size = Vector2(largeur, 0)
 				parent.add_child(l2)
 			"bouton":
 				var b := Button.new()
@@ -395,22 +414,38 @@ func _poser(parent: VBoxContainer, entrees: Array, apres: Callable) -> void:
 
 # --- Écrans d'accueil et de fin ----------------------------------------------------------
 
-func ouvrir_ecran(titre: String, texte: String, boutons: Array) -> void:
+func ouvrir_ecran(titre: String, texte: String, boutons: Array, avec_logo := false) -> void:
 	fermer_menu()
 	for c in ecran_contenu.get_children():
 		c.queue_free()
-	var entrees := [{"type": "titre", "texte": titre}]
+	logo.visible = avec_logo
+	var largeur := 820
+	if avec_logo:
+		largeur = 560
+		ecran.offset_left = -310
+		ecran.offset_right = 310
+		ecran.offset_top = 50
+		ecran.offset_bottom = 60
+	else:
+		ecran.offset_left = -420
+		ecran.offset_right = 420
+		ecran.offset_top = -230
+		ecran.offset_bottom = 230
+	var entrees := []
+	if titre != "":
+		entrees.append({"type": "titre", "texte": titre})
 	if texte != "":
 		entrees.append({"type": "texte", "texte": texte})
 	for b in boutons:
 		entrees.append({"type": "bouton", "texte": b[0], "action": b[1]})
-	_poser(ecran_contenu, entrees, Callable())
+	_poser(ecran_contenu, entrees, Callable(), largeur)
 	ecran.visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func fermer_ecran() -> void:
 	ecran.visible = false
+	logo.visible = false
 	if not menu_ouvert():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 

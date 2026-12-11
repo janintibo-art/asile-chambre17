@@ -142,8 +142,10 @@ func _confort() -> Array:
 	var r := []
 	r.append(_titre("Confort"))
 	if not Jeu.en_vr:
-		r.append(_texte("Ces réglages concernent surtout la VR. Sur PC : ZQSD ou WASD pour marcher, souris pour regarder."))
+		r.append(_texte("ZQSD ou WASD (ou les flèches) pour marcher, souris pour regarder. F11 : plein écran."))
 		r.append(_cycle("sensibilite", [0.6, 1.0, 1.5, 2.0], ["basse", "normale", "haute", "très haute"], "Sensibilité de la souris"))
+		r.append(_cycle("vitesse", [1.0, 1.6, 2.2], ["lent", "normal", "rapide"], "Vitesse de marche"))
+		return r
 	r.append(_cycle("deplacement", ["continu", "teleportation"], ["continu", "téléportation"], "Déplacement"))
 	r.append(_cycle("vitesse", [1.0, 1.6, 2.2], ["lent", "normal", "rapide"], "Vitesse"))
 	r.append(_cycle("rotation", ["crans", "fluide"], ["par crans", "fluide"], "Rotation"))
@@ -158,6 +160,8 @@ func _confort() -> Array:
 func _affichage() -> Array:
 	var r := []
 	r.append(_titre("Affichage et son"))
+	if not Jeu.en_vr:
+		r.append(_oui_non("plein_ecran", "Plein écran"))
 	r.append(_oui_non("sous_titres", "Sous-titres"))
 	r.append(_cycle("taille_texte", [1.0, 1.3, 1.6], ["normale", "grande", "très grande"], "Taille du texte"))
 	r.append(_oui_non("sans_clignotement", "Mode sans clignotement"))

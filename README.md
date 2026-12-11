@@ -5,9 +5,12 @@ Escape game horrifique en réalité virtuelle pour **Meta Quest 3**, en deux ver
 | Version | Fichier | Pour |
 |---|---|---|
 | HD (PC VR) | `Asile_Chambre17.exe` | PC Windows + Quest 3 relié par Link / Air Link (ou SteamVR) |
+| Écran (PC sans VR) | `Asile_Chambre17_Ecran.exe` | PC Windows, clavier et souris, sans casque |
 | Légère | `Asile_Chambre17_Quest.apk` | Quest 3 tout seul (installation par câble) |
 
-Sans casque, le .exe se joue aussi sur l'écran au clavier et à la souris.
+Les deux versions PC ont chacune un installateur Windows (logo, images du jeu, raccourcis) :
+`Installer_Asile_Chambre17_VR.exe` et `Installer_Asile_Chambre17_Ecran.exe`.
+La version écran n'active jamais la VR (fonction d'export `ecran`, `xr/openxr/enabled.ecran=false`).
 
 Seule la **chambre 17** (chapitre 1) est construite pour l'instant : on la peaufine avant d'ouvrir la suite.
 
@@ -16,10 +19,12 @@ Seule la **chambre 17** (chapitre 1) est construite pour l'instant : on la peauf
 Chaque envoi sur GitHub lance la compilation automatique (onglet **Actions**) :
 
 1. import du projet avec Godot 4.7.2 ;
-2. tests automatiques de la chambre (la compilation s'arrête si un test échoue) ;
-3. export Windows HD (`.exe`) et export Quest 3 (`.apk`, plugin Meta OpenXR 5.2.1) ;
-4. deux artefacts à télécharger, gardés 7 jours :
-   `asile-chambre17-windows-hd` et `asile-chambre17-quest`.
+2. tests automatiques de la chambre (les jeux PC ne sont pas fabriqués si un test échoue) ;
+3. export Windows VR et Windows écran (`.exe`), puis les deux installateurs (Inno Setup 6.7.4, sur un serveur Windows) ;
+4. en parallèle, export Quest 3 (`.apk`, plugin Meta OpenXR 5.2.1) ;
+5. quatre artefacts à télécharger, gardés 7 jours :
+   `asile-chambre17-installateurs-windows`, `asile-chambre17-windows-hd`,
+   `asile-chambre17-windows-ecran` et `asile-chambre17-quest`.
 
 L'artefact Windows contient aussi les fichiers `.bat` de test (voir `outils/windows/LISEZMOI.txt`).
 
@@ -29,14 +34,15 @@ L'artefact Windows contient aussi les fichiers `.bat` de test (voir `outils/wind
 - PC : rendu Forward+ (ombres, occlusion ambiante, brouillard volumétrique sur écran), Vulkan.
 - Quest 3 : rendu Mobile, fovéation dynamique, 72 Hz, une seule ombre dynamique.
 - Physique Jolt. Décor statique regroupé en quelques maillages (peu d'appels de rendu).
-- Textures, sons et décor générés par le code (aucun fichier lourd) : le dépôt pèse environ 1 Mo.
+- Textures, sons et décor générés par le code (aucun fichier lourd) : le dépôt pèse environ 5 Mo, surtout à cause des images du logo et des installateurs.
 - La voix de l'interphone est une voix de synthèse provisoire (espeak-ng + MBROLA fr1, licence non commerciale) : à remplacer par une vraie voix avant toute diffusion publique.
 
 ## Organisation
 
 ```
 project.godot            réglages du projet (OpenXR activé)
-export_presets.cfg       exports « Windows HD » et « Quest 3 »
+export_presets.cfg       exports « Windows HD », « Windows Ecran » et « Quest 3 »
+images/                  logo, icône (.png et .ico), écran de démarrage, icônes du Quest
 scenes/main.tscn         scène de départ
 scripts/
   principal.gd           démarrage, VR ou écran, introduction, fin du chapitre
@@ -56,6 +62,7 @@ scripts/
 shaders/                 peinture usée, carrelage, pluie, vitre, fondu, vignette
 audio/                   sons et ambiances (.ogg)
 outils/                  clé de signature Android, fichiers .bat pour Windows
+outils/installateur/     script Inno Setup (asile.iss) et images des installateurs
 .github/workflows/       compilation automatique
 ```
 
