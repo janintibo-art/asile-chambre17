@@ -10,7 +10,14 @@ const MASQUE_UI := 16
 
 
 static func cible_depuis(collider: Object) -> Node:
-	if collider is Objet or collider is Interactif:
+	if collider is Interactif:
+		var b: Interactif = collider
+		if b.renvoi.is_valid():
+			var o = b.renvoi.call()
+			if o is Objet and (o as Objet).peut_etre_saisi():
+				return o
+		return b
+	if collider is Objet:
 		return collider
 	return null
 

@@ -638,6 +638,13 @@ func _horloge() -> void:
 	horloge.forme_boite(Vector3(0.32, 0.32, 0.06))
 	horloge.sur_activer = func(_t): basculer_horloge()
 	horloge.fn_invite = func(_t): return "Raccrocher l'horloge" if horloge_decrochee else "Décrocher l'horloge"
+	# La pile est toute petite (1,6 cm) : horloge décrochée, viser n'importe où sur son dos
+	# la prend, au lieu de raccrocher l'horloge par erreur.
+	horloge.renvoi = func():
+		var p: Objet = Jeu.objets.get("B01")
+		if horloge_decrochee and p != null and p.get_parent() == horloge:
+			return p
+		return null
 	var pile := _objet("B01", "Pile AA", Vector3(0.016, 0.06, 0.016), Fab.simple("pile", Color("#2d6b3f"), 0.4, 0.4), Vector3.ZERO, Vector3.ZERO, horloge, true, "cyl")
 	pile.position = Vector3(0, 0.006, -0.045)
 	pile.rotation_degrees = Vector3(0, 0, 90)

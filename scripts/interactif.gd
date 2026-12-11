@@ -14,6 +14,9 @@ var desactive := false
 var geste: Geste = null
 ## En VR, un objet tenu approché du logement s'y met tout seul (false : il faut un geste).
 var aimant := true
+## Viser cet élément peut revenir à viser un petit objet posé dessus ou dedans
+## (la pile au dos de l'horloge) : la fonction rend cet objet, ou null.
+var renvoi: Callable
 
 
 func _init() -> void:
