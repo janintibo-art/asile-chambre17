@@ -39,7 +39,8 @@ L'artefact `asile-2-pc-vr-et-outils` contient aussi les fichiers `.bat` de test 
 - Signature de l'APK : une clé jetable est créée par `keytool` à chaque compilation, puis effacée. Rien n'est stocké (ni dans le dépôt, ni dans les secrets GitHub). Chaque `.apk` a donc sa propre signature : il faut désinstaller l'ancienne version avant d'installer la nouvelle (`5_installer_sur_le_quest.bat` le propose). Une clé permanente sera nécessaire plus tard pour le Play Store ou des mises à jour sans désinstaller.
 - Sons (v9) : pluie dehors et sur la vitre, orage (éclairs doux à la fenêtre, aucun flash en mode sans clignotement, puis tonnerre), quatre bruits de pas sur le carrelage, radiateur qui cogne, porte métallique qui grince, pas et porte au loin dans le couloir. Le couloir s'entend étouffé tant que la porte de la chambre est fermée (bus audio « Couloir » avec filtre passe-bas). Tous ces sons sont synthétisés par `outils/sons/sons.py` (numpy, scipy, ffmpeg), sans enregistrement ni droits tiers.
 - Gestes à la main en VR (v10) : on serre la poignée près d'une pièce et elle suit la main. Tiroirs sur leur glissière, portes de l'armoire, cache du panneau et porte de la chambre autour de leur charnière, matelas soulevé par le bord, tableau et horloge soulevés de leur clou. En lâchant, la pièce finit sa course vers l'état le plus proche. Les vis se dévissent au poignet : la pointe du tournevis dans la vis, on tourne dans le sens inverse des aiguilles d'une montre, par petits coups comme un cliquet (un tour complet par vis). Le gant a des doigts en deux phalanges qui se plient avec la poignée et la gâchette. La gâchette à distance garde son action habituelle (aide pour jouer assis), et la version PC Écran ne change pas.
-- La voix de l'interphone est une voix de synthèse provisoire (espeak-ng + MBROLA fr1, licence non commerciale) : à remplacer par une vraie voix avant toute diffusion publique.
+- Voix de l'interphone (v11) : synthèse SVOX Pico (licence Apache 2.0) passée dans un filtre de vieux haut-parleur de couloir (bande étroite, légère saturation, écho du couloir, grésillement au début et à la fin). Le script `outils/sons/voix.py` la fabrique dans `audio/voix_patient17.ogg`. L'ancienne voix (MBROLA fr1, licence non commerciale) n'est plus utilisée.
+- Crédits et licences (v11) : `licences/CREDITS.txt`, `licences/GODOT_COPYRIGHT.txt` (licence MIT de Godot et composants tiers du moteur, tirée du moteur par `outils/licences/extraire.gd`) et `licences/AUTRES_LICENCES.txt` (greffon OpenXR, chargeurs OpenXR, voix, polices). Ils sont copiés à côté des jeux PC, dans les installateurs et à côté de l'APK. Dans le jeu : menu, onglet « Partie », boutons « Crédits » et « Licences ».
 
 ## Organisation
 
@@ -72,6 +73,9 @@ audio/                   sons et ambiances (.ogg)
 outils/                  miroir Maven pour Gradle, fichiers .bat pour Windows
 outils/installateur/     script Inno Setup (asile.iss) et images des installateurs
 outils/sons/             sons.py : fabrique les sons dans audio/ (python3 -I outils/sons/sons.py [noms])
+                         voix.py : fabrique la voix de l'interphone (python3 -I outils/sons/voix.py pico)
+outils/licences/         extraire.gd : écrit licences/GODOT_COPYRIGHT.txt (à relancer si on change de version de Godot)
+licences/                crédits et textes des licences fournis avec le jeu
 outils/modeles/          meubles.py : fabrique les meubles et le décor en 3D avec Blender (python3 -I outils/modeles/meubles.py, module bpy 5.3)
 modeles/                 meubles.glb : les meubles et le décor en 3D
 .github/workflows/       compilation automatique

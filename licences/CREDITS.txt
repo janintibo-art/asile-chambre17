@@ -1,0 +1,41 @@
+﻿ASILE — Le Protocole 17 · Chapitre 1 : la chambre 17
+=====================================================
+
+Un jeu gratuit de janintibo-art.
+Code source : https://github.com/janintibo-art/asile-chambre17
+
+Fabriqué pour ce jeu
+--------------------
+  Programmation, énigmes et textes
+  Modèles 3D (scripts Blender dans outils/modeles)
+  Textures (dessinées par le code du jeu)
+  Sons et ambiances (scripts dans outils/sons)
+  Logo et images de l'installateur
+
+Voix de l'interphone
+--------------------
+  Synthèse vocale SVOX Pico (voix française fr-FR), passée dans un filtre de vieux haut-parleur (outils/sons/voix.py).
+
+Moteur et réalité virtuelle
+---------------------------
+  Godot Engine 4.7.2, licence MIT. https://godotengine.org
+    Copyright (c) 2014-present Godot Engine contributors.
+    Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.
+    Texte de la licence et composants tiers du moteur : GODOT_COPYRIGHT.txt
+  Godot OpenXR Vendors 5.2.1 (greffon OpenXR), licence MIT.
+    Copyright (c) 2022-present Godot XR contributors.
+  Version Quest : chargeur OpenXR de Meta, licence Apache 2.0, et SDK Meta
+    soumis à l'Oculus SDK License Agreement.
+  Textes de ces licences : AUTRES_LICENCES.txt
+
+Polices du logo et des images
+-----------------------------
+Ces polices ont servi à dessiner les images. Elles ne sont pas fournies avec le jeu.
+  Bebas Neue, Ryoichi Tsunekawa (Dharma Type), SIL Open Font License 1.1
+  Oswald, Vernon Adams et The Oswald Project Authors, SIL Open Font License 1.1
+  Special Elite, Astigmatic (Brian J. Bonislawsky), licence Apache 2.0
+
+Installateurs Windows
+---------------------
+  Fabriqués avec Inno Setup, Copyright (C) 1997-2026 Jordan Russell et Martijn Laan.
+  https://jrsoftware.org

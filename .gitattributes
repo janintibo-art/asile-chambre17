@@ -1,6 +1,7 @@
 * text=auto
 *.bat text eol=crlf
 outils/windows/*.txt text eol=crlf
+licences/*.txt text eol=crlf
 *.ogg binary
 *.png binary
 *.keystore binary

@@ -362,6 +362,46 @@ func _audit() -> void:
 	await _meubles_3d()
 	await _lumiere_et_sons()
 	await _gestes_vr()
+	_credits_et_voix()
+
+
+# Crédits, licences et voix de l'interphone (v11)
+func _credits_et_voix() -> void:
+	print("-- Crédits, licences et voix --")
+	var m := Menu.new(null)
+	m.changer_page("partie")
+	var boutons := {}
+	for e in m.entrees():
+		if e["type"] == "bouton":
+			boutons[e["texte"]] = e["action"]
+	ok(boutons.has("Crédits") and boutons.has("Licences (Godot Engine, OpenXR)"), "C01 menu Partie : boutons Crédits et Licences")
+	var lu := []
+	var noter := func(titre: String, texte: String): lu.append([titre, texte])
+	Jeu.lecture.connect(noter)
+	boutons.get("Crédits", func(): pass).call()
+	boutons.get("Licences (Godot Engine, OpenXR)", func(): pass).call()
+	Jeu.lecture.disconnect(noter)
+	ok(lu.size() == 2, "C02 les deux boutons ouvrent une lecture")
+	var credits: String = lu[0][1] if lu.size() > 0 else ""
+	var licences: String = lu[1][1] if lu.size() > 1 else ""
+	ok(credits.contains("Godot Engine 4.") and credits.contains("MIT") and credits.contains(Menu.CREDIT_VOIX), "C03 crédits : moteur, licence et voix nommés")
+	ok(licences.contains("Copyright (c) 2014-present Godot Engine contributors") and licences.contains("Godot XR contributors") and licences.contains("Permission is hereby granted") and licences.contains("THE SOFTWARE IS PROVIDED \"AS IS\""), "C04 licence MIT complète de Godot et du greffon OpenXR")
+	ok(not licences.contains("a copy\nof"), "C05 texte de licence recollé (pas de lignes coupées au milieu)")
+	# En VR, un long texte est coupé en pages qui tiennent dans le champ de vision.
+	var ivr := InterfaceVR.new(null, null, null)
+	var sans_blancs := func(x: String) -> String: return x.replace("\n", "").replace(" ", "")
+	for taille in [26, 41]:
+		var pages: Array = ivr.decouper_pages(licences, taille)
+		var plus_haute := 0.0
+		for pg in pages:
+			plus_haute = maxf(plus_haute, ivr._hauteur_texte(pg, taille))
+		ok(pages.size() >= 2 and plus_haute <= InterfaceVR.HAUTEUR_PAGE and sans_blancs.call("".join(pages)) == sans_blancs.call(licences), "C06 VR : licences en %d pages (texte %d), aucune trop haute, aucun mot perdu" % [pages.size(), taille])
+	var court := "Si tu lis ceci, c'est que tu as encore oublié."
+	ok(ivr.decouper_pages(court, 26) == [court], "C07 VR : un texte court reste sur une seule page")
+	ivr.free()
+	var voix := Sons.flux("voix_patient17")
+	var duree: float = voix.get_length() if voix != null else 0.0
+	ok(duree > 10.0 and duree < 14.4, "C08 voix de l'interphone : %.1f s, finie avant l'événement suivant de l'intro" % duree)
 
 
 # Lumière et sons (v9) : orage, couloir étouffé, pas variés, lampe de chevet

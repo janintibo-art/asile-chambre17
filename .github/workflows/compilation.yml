@@ -112,7 +112,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/sortie/windows"
           "$GODOT" --headless --path . --export-release "PC VR" "$RUNNER_TEMP/sortie/windows/ASILE_PC_VR.exe"
           test -s "$RUNNER_TEMP/sortie/windows/ASILE_PC_VR.exe"
-          cp outils/windows/*.bat outils/windows/LISEZMOI.txt "$RUNNER_TEMP/sortie/windows/"
+          cp outils/windows/*.bat outils/windows/LISEZMOI.txt licences/*.txt "$RUNNER_TEMP/sortie/windows/"
           cp tests.log "$RUNNER_TEMP/sortie/windows/resultats_tests_github.txt"
           ls -la "$RUNNER_TEMP/sortie/windows"
 
@@ -121,7 +121,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/sortie/ecran"
           "$GODOT" --headless --path . --export-release "PC Ecran" "$RUNNER_TEMP/sortie/ecran/ASILE_PC_Ecran.exe"
           test -s "$RUNNER_TEMP/sortie/ecran/ASILE_PC_Ecran.exe"
-          cp outils/windows/LISEZMOI.txt "$RUNNER_TEMP/sortie/ecran/"
+          cp outils/windows/LISEZMOI.txt licences/*.txt "$RUNNER_TEMP/sortie/ecran/"
           ls -la "$RUNNER_TEMP/sortie/ecran"
 
       - name: Envoyer le jeu PC VR (artefact)
@@ -338,6 +338,7 @@ jobs:
             if [ "$essai" -lt 3 ]; then sleep $((essai * 90)); fi
           done
           [ "$reussi" = 1 ]
+          cp licences/*.txt "$RUNNER_TEMP/sortie/quest/"
           ls -la "$RUNNER_TEMP/sortie/quest"
 
       - name: Effacer la clé jetable

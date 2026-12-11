@@ -16,6 +16,8 @@ var message: Label
 var lecture: PanelContainer
 var lecture_titre: Label
 var lecture_texte: Label
+var lecture_defil: ScrollContainer
+var lecture_aide: Label
 var panneau_menu: PanelContainer
 var onglets: HBoxContainer
 var contenu: VBoxContainer
@@ -117,15 +119,21 @@ func _ready() -> void:
 	lecture_titre = _label(26, HORIZONTAL_ALIGNMENT_LEFT)
 	lecture_titre.modulate = Color("#2a2318")
 	vl.add_child(lecture_titre)
+	# Un long texte (licences, grand texte) défile à la molette au lieu de déborder.
+	lecture_defil = ScrollContainer.new()
+	lecture_defil.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	lecture_defil.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vl.add_child(lecture_defil)
 	lecture_texte = _label(22, HORIZONTAL_ALIGNMENT_LEFT)
 	lecture_texte.modulate = Color("#1b1712")
 	lecture_texte.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lecture_texte.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vl.add_child(lecture_texte)
-	var fermer := _label(16, HORIZONTAL_ALIGNMENT_RIGHT)
-	fermer.text = "R, E ou Échap : fermer"
-	fermer.modulate = Color("#5a5040")
-	vl.add_child(fermer)
+	lecture_texte.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lecture_texte.custom_minimum_size = Vector2(680, 0)
+	lecture_defil.add_child(lecture_texte)
+	lecture_aide = _label(16, HORIZONTAL_ALIGNMENT_RIGHT)
+	lecture_aide.text = "R, E ou Échap : fermer"
+	lecture_aide.modulate = Color("#5a5040")
+	vl.add_child(lecture_aide)
 	lecture.visible = false
 
 	panneau_menu = PanelContainer.new()
@@ -151,6 +159,8 @@ func _ready() -> void:
 	contenu.add_theme_constant_override("separation", 8)
 	defil.add_child(contenu)
 	panneau_menu.visible = false
+	# La lecture ouverte depuis le menu (carnet, crédits) passe devant le panneau.
+	racine.move_child(lecture, panneau_menu.get_index())
 
 	ecran = PanelContainer.new()
 	ecran.set_anchors_preset(Control.PRESET_CENTER)
@@ -318,6 +328,8 @@ func _sur_message(texte: String, duree: float) -> void:
 func ouvrir_lecture(titre: String, texte: String) -> void:
 	lecture_titre.text = titre
 	lecture_texte.text = texte
+	lecture_defil.scroll_vertical = 0
+	lecture_aide.text = ("Molette : faire défiler    " if texte.length() > 500 else "") + "R, E ou Échap : fermer"
 	lecture.visible = true
 	Sons.jouer_ui("sfx_papier", -10.0)
 

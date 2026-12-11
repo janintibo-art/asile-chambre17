@@ -200,4 +200,55 @@ func _partie() -> Array:
 		r.append(_bouton("Recommencer la chambre 17", func(): _confirmer = true))
 	r.append(_bouton("Quitter le jeu", func(): principal.quitter()))
 	r.append(_texte("La partie est sauvegardée automatiquement après chaque étape."))
+	r.append(_titre("À propos"))
+	r.append(_bouton("Crédits", func(): Jeu.lire("Crédits", texte_credits())))
+	r.append(_bouton("Licences (Godot Engine, OpenXR)", func(): Jeu.lire("Licences", texte_licences())))
 	return r
+
+
+# --- Crédits et licences -----------------------------------------------------------
+# Textes complets fournis avec le jeu : CREDITS.txt, GODOT_COPYRIGHT.txt, AUTRES_LICENCES.txt
+# (dossier licences du dépôt). Le texte de la voix change avec la voix choisie.
+
+const CREDIT_VOIX := "Voix de l'interphone : synthèse SVOX Pico (licence Apache 2.0), passée dans un vieux haut-parleur."
+const COPYRIGHT_VENDORS := "Copyright (c) 2022-present Godot XR contributors (see CONTRIBUTORS.md)."
+
+
+static func texte_credits() -> String:
+	var v: Dictionary = Engine.get_version_info()
+	return "\n".join([
+		"ASILE — Le Protocole 17. Chapitre 1 : la chambre 17.",
+		"Un jeu gratuit de janintibo-art.",
+		"",
+		"Moteur : Godot Engine %d.%d.%d, licence MIT (godotengine.org)." % [v["major"], v["minor"], v["patch"]],
+		"Réalité virtuelle : OpenXR et le greffon Godot OpenXR Vendors (licence MIT). Sur le Quest, chargeur OpenXR de Meta (licence Apache 2.0).",
+		CREDIT_VOIX,
+		"Modèles 3D, textures, sons et logo : fabriqués pour ce jeu.",
+		"Polices du logo : Bebas Neue et Oswald (SIL Open Font License 1.1), Special Elite (licence Apache 2.0).",
+		"",
+		"Les textes complets des licences sont dans les fichiers CREDITS.txt, GODOT_COPYRIGHT.txt et AUTRES_LICENCES.txt fournis avec le jeu.",
+	])
+
+
+## Licence MIT de Godot Engine et du greffon OpenXR, à garder avec le jeu.
+## Les lignes coupées du texte d'origine sont recollées pour bien remplir le panneau.
+static func texte_licences() -> String:
+	var t := "Godot Engine et le greffon Godot OpenXR Vendors sont distribués sous la licence MIT ci-dessous.\n\n"
+	t += "Godot Engine :\n" + _deplier(Engine.get_license_text())
+	t += "\n\nGodot OpenXR Vendors :\n" + COPYRIGHT_VENDORS + "\nMême licence MIT que ci-dessus."
+	t += "\nLes autres composants du moteur et leurs licences sont listés dans GODOT_COPYRIGHT.txt."
+	return t
+
+
+static func _deplier(t: String) -> String:
+	var paragraphes := []
+	for p in t.strip_edges().split("\n\n"):
+		var lignes := []
+		for l in p.split("\n"):
+			var x := l.strip_edges()
+			if lignes.is_empty() or x.begins_with("Copyright"):
+				lignes.append(x)
+			else:
+				lignes[-1] += " " + x
+		paragraphes.append("\n".join(lignes))
+	return "\n\n".join(paragraphes)

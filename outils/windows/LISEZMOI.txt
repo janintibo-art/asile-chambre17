@@ -100,3 +100,9 @@ Si un objet tombe hors de portée : menu, onglet « Partie », bouton « Rappele
 - Quitte le jeu, puis lance 6_mesures_de_performance.bat (Quest branché en USB pour ses mesures).
 - Les fichiers arrivent dans mesures_pc et mesures_quest. Ils s'ouvrent avec Excel ou LibreOffice.
 - Pense à remettre le réglage sur non après les essais.
+
+8) Crédits et licences
+----------------------
+- CREDITS.txt : qui a fait quoi, moteur, voix, polices.
+- GODOT_COPYRIGHT.txt et AUTRES_LICENCES.txt : textes des licences à garder avec le jeu.
+- Dans le jeu : menu, onglet « Partie », boutons « Crédits » et « Licences ».

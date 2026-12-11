@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Voix de l'interphone : synthèse puis passage dans un vieux haut-parleur de couloir.
+
+Usage :
+  python3 -I outils/sons/voix.py pico   [sortie.ogg]   voix Pico TTS (SVOX, Apache 2.0), paquet libttspico-utils
+  python3 -I outils/sons/voix.py espeak [sortie.ogg]   voix eSpeak NG (sans MBROLA)
+  python3 -I outils/sons/voix.py fichier.wav [sortie.ogg]  une voix déjà enregistrée (avec l'accord écrit de la personne)
+
+Sortie par défaut : audio/voix_patient17.ogg (mono 44,1 kHz, Ogg Vorbis).
+Il faut numpy, scipy et ffmpeg (comme sons.py). Texte : réplique V01 du dossier de la chambre 17.
+"""
+import os
+import subprocess
+import sys
+import tempfile
+import zlib
+
+import numpy as np
+from scipy.io import wavfile
+from scipy.signal import butter, sosfilt, iirpeak, lfilter, resample_poly, fftconvolve
+
+SR = 44100
+ICI = os.path.dirname(os.path.abspath(__file__))
+PROJET = os.path.dirname(os.path.dirname(ICI))
+
+PHRASES = [
+    ("Patient numéro dix-sept.", 320),
+    ("Veuillez rester dans votre chambre.", 260),
+    ("Le personnel viendra vous chercher.", 480),
+    ("Ne faites confiance à personne.", 400),
+    ("Même pas à vos souvenirs.", 0),
+]
+
+
+def synthese_pico(chemin):
+    morceaux = "".join("%s<break time='%dms'/> " % (p, b) if b else p for p, b in PHRASES)
+    texte = "<speed level='93'><pitch level='94'>%s</pitch></speed>" % morceaux
+    subprocess.run(["pico2wave", "-l", "fr-FR", "-w", chemin, texte], check=True)
+
+
+def synthese_espeak(chemin):
+    texte = " ".join(p for p, _ in PHRASES)
+    subprocess.run(["espeak-ng", "-v", "fr", "-s", "140", "-p", "32", "-g", "5", "-w", chemin, texte], check=True)
+
+
+def lire(chemin):
+    sr, x = wavfile.read(chemin)
+    x = x.astype(np.float64)
+    if x.ndim > 1:
+        x = x.mean(axis=1)
+    x /= max(1e-9, np.max(np.abs(x)))
+    g = np.gcd(sr, SR)
+    return resample_poly(x, SR // g, sr // g)
+
+
+def passe_bande(x, bas, haut, ordre=4):
+    return sosfilt(butter(ordre, [bas, haut], btype="band", fs=SR, output="sos"), x)
+
+
+def haut_parleur(voix, rng):
+    """Petit haut-parleur à pavillon fatigué, dans un couloir carrelé, entendu à travers une porte."""
+    v = passe_bande(voix, 320.0, 3600.0)
+    b, a = iirpeak(1750.0, 2.2, fs=SR)
+    v = v + 0.6 * lfilter(b, a, v)
+    b, a = iirpeak(950.0, 3.0, fs=SR)
+    v = v + 0.3 * lfilter(b, a, v)
+    v /= np.max(np.abs(v))
+    v = np.tanh(2.6 * v) / np.tanh(2.6)
+    v = passe_bande(v, 280.0, 4200.0, 2)
+    # Réverbération du couloir (carrelage) : bruit qui décroît en 1,3 s
+    n = int(1.0 * SR)
+    ir = rng.standard_normal(n) * np.exp(-np.linspace(0, 6.0, n))
+    ir = passe_bande(ir, 400.0, 3000.0, 2)
+    ir[0] = 0.0
+    ir /= np.sqrt(np.sum(ir ** 2))
+    r = fftconvolve(v, ir)
+    r = np.concatenate([r, np.zeros(max(0, len(v) + n - len(r)))])[: len(v) + n]
+    sec = np.concatenate([v, np.zeros(n)])
+    return sec * 0.82 + r * 0.32
+
+
+def gresillement(duree, rng, fort=0.12):
+    n = int(duree * SR)
+    s = passe_bande(rng.standard_normal(n), 900.0, 6000.0, 2) * fort
+    for _ in range(int(duree * 22)):
+        i = rng.integers(0, n - 40)
+        s[i:i + 40] += rng.uniform(-0.5, 0.5) * np.exp(-np.arange(40) / 8.0)
+    env = np.minimum(1.0, np.minimum(np.arange(n), n - np.arange(n)) / (0.04 * SR))
+    return s * env
+
+
+def assembler(voix, rng):
+    hp = haut_parleur(voix, rng)
+    avant = gresillement(0.45, rng)
+    apres = gresillement(0.35, rng)
+    clac = np.zeros(int(0.03 * SR))
+    clac[:60] = np.hanning(60) * 0.7
+    fond = np.concatenate([avant, clac, np.zeros(len(hp)), clac, apres])
+    sortie = fond.copy()
+    debut = len(avant) + len(clac)
+    sortie[debut:debut + len(hp)] += hp
+    # léger souffle et ronflement 50 Hz pendant que le micro est ouvert
+    t = np.arange(len(hp)) / SR
+    sortie[debut:debut + len(hp)] += 0.012 * np.sin(2 * np.pi * 50 * t) + 0.006 * passe_bande(rng.standard_normal(len(hp)), 1500, 5000, 2)
+    return sortie / np.max(np.abs(sortie)) * 0.89
+
+
+def ecrire(x, chemin):
+    with tempfile.TemporaryDirectory() as d:
+        w = os.path.join(d, "v.wav")
+        wavfile.write(w, SR, (x * 32767).astype(np.int16))
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", w, "-c:a", "libvorbis", "-q:a", "5", "-ac", "1",
+                        "-fflags", "+bitexact", "-map_metadata", "-1", chemin], check=True)
+
+
+def main():
+    source = sys.argv[1] if len(sys.argv) > 1 else "pico"
+    sortie = sys.argv[2] if len(sys.argv) > 2 else os.path.join(PROJET, "audio", "voix_patient17.ogg")
+    rng = np.random.default_rng(zlib.crc32(b"voix_patient17"))
+    with tempfile.TemporaryDirectory() as d:
+        brut = os.path.join(d, "brut.wav")
+        if source == "pico":
+            synthese_pico(brut)
+        elif source == "espeak":
+            synthese_espeak(brut)
+        else:
+            brut = source
+        voix = lire(brut)
+    # silences du début et de la fin retirés
+    seuil = 0.02
+    idx = np.where(np.abs(voix) > seuil)[0]
+    voix = voix[max(0, idx[0] - 400): idx[-1] + 2000]
+    x = assembler(voix, rng)
+    ecrire(x, sortie)
+    print("%s : %.1f s" % (sortie, len(x) / SR))
+
+
+if __name__ == "__main__":
+    main()

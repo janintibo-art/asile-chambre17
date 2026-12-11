@@ -222,6 +222,8 @@ func _remplir_menu() -> void:
 	y = _poser_entrees(panneau, menu.entrees(), y, func(): _remplir_menu())
 	_fond(panneau, y)
 	panneau.global_position = _origine_menu + _avant_menu * distance_menu(-y + 0.06)
+	if lecture != null:
+		_menu_derriere(false)
 
 
 ## Une page haute (beaucoup de réglages ou d'objets à rappeler, grand texte) recule
@@ -331,25 +333,131 @@ func _placer_devant(n: Node3D, distance: float) -> void:
 
 # --- Lecture agrandie ---------------------------------------------------------------
 
+## Un long texte (licences, grand texte) est coupé en pages de cette hauteur au plus,
+## pour que le panneau reste dans le champ de vision.
+const HAUTEUR_PAGE := 0.27
+
+var _pages: Array = []
+var _page := 0
+var _titre_lecture := ""
+var _page_tournee_ms := 0
+
+
 func ouvrir_lecture(titre: String, texte: String) -> void:
+	_titre_lecture = titre
+	_pages = decouper_pages(texte, int(26 * float(Jeu.reglages["taille_texte"])))
+	_page = 0
+	_afficher_page(false)
+	Sons.jouer_ui("sfx_papier", -10.0)
+
+
+func _afficher_page(garder_place: bool) -> void:
+	var place := Transform3D()
+	if garder_place and lecture != null:
+		place = lecture.global_transform
 	fermer_lecture()
 	lecture = Node3D.new()
 	lecture.name = "Lecture"
 	get_tree().current_scene.add_child(lecture)
-	_placer_devant(lecture, 0.6)
-	var y := _poser_entrees(lecture, [
-		{"type": "titre", "texte": titre},
-		{"type": "texte", "texte": texte},
-		{"type": "bouton", "texte": "Fermer", "action": func(): fermer_lecture()},
-	], 0.0, Callable())
+	if garder_place:
+		lecture.global_transform = place
+	else:
+		_placer_devant(lecture, 0.6)
+	var n := _pages.size()
+	var entrees := [
+		{"type": "titre", "texte": _titre_lecture + ("  (page %d sur %d)" % [_page + 1, n] if n > 1 else "")},
+		{"type": "texte", "texte": _pages[_page]},
+	]
+	if n <= 1:
+		entrees.append({"type": "bouton", "texte": "Fermer", "action": func(): fermer_lecture()})
+	var y := _poser_entrees(lecture, entrees, 0.0, Callable())
+	if n > 1:
+		y = _boutons_pages(y)
 	_fond(lecture, y)
-	Sons.jouer_ui("sfx_papier", -10.0)
+	_menu_derriere(false)
+
+
+## Une lecture ouverte depuis le menu (carnet, crédits) le cache : on ne voit qu'elle,
+## et le rayon ne peut plus toucher les boutons du menu restés derrière.
+func _menu_derriere(actif: bool) -> void:
+	if panneau == null:
+		return
+	panneau.visible = actif
+	for c in panneau.get_children():
+		if c is BoutonUI:
+			(c as BoutonUI).collision_layer = Interaction.MASQUE_UI if actif else 0
+
+
+## Précédente, Fermer et Suivante sur une seule ligne, sous le texte.
+func _boutons_pages(y: float) -> float:
+	var t := float(Jeu.reglages["taille_texte"])
+	var h: float = 0.05 * max(1.0, t * 0.9)
+	var w := LARGEUR / 3.0
+	var cases := [
+		["Précédente", "PagePrecedente", _page > 0, func(): tourner_page(-1)],
+		["Fermer", "Fermer", true, func(): fermer_lecture()],
+		["Suivante", "PageSuivante", _page < _pages.size() - 1, func(): tourner_page(1)],
+	]
+	for i in cases.size():
+		if cases[i][2]:
+			var b := _bouton(lecture, cases[i][0], Vector3(-LARGEUR / 2 + w * (i + 0.5), y - h / 2, 0), Vector2(w - 0.008, h), cases[i][3], false, int(26 * t))
+			b.name = cases[i][1]
+	return y - h - 0.008
+
+
+func tourner_page(sens: int) -> void:
+	# Le doigt encore posé sur le bouton ne doit pas tourner plusieurs pages d'un coup.
+	var maintenant := Time.get_ticks_msec()
+	if maintenant - _page_tournee_ms < 400:
+		return
+	_page_tournee_ms = maintenant
+	var p := clampi(_page + sens, 0, _pages.size() - 1)
+	if p == _page or lecture == null:
+		return
+	_page = p
+	_afficher_page(true)
+	Sons.jouer_ui("sfx_papier", -14.0)
+
+
+func decouper_pages(texte: String, taille: int) -> Array:
+	var pages := []
+	var page := ""
+	for morceau in _morceaux(texte, taille):
+		var essai: String = morceau if page == "" else page + "\n\n" + morceau
+		if page != "" and _hauteur_texte(essai, taille) > HAUTEUR_PAGE:
+			pages.append(page)
+			page = morceau
+		else:
+			page = essai
+	if page != "" or pages.is_empty():
+		pages.append(page)
+	return pages
+
+
+## Les paragraphes du texte ; un paragraphe trop long pour une page est coupé entre deux mots.
+func _morceaux(texte: String, taille: int) -> Array:
+	var r := []
+	for p in texte.split("\n\n"):
+		if _hauteur_texte(p, taille) <= HAUTEUR_PAGE:
+			r.append(p)
+			continue
+		var bout := ""
+		for mot in p.split(" "):
+			var essai: String = mot if bout == "" else bout + " " + mot
+			if bout != "" and _hauteur_texte(essai, taille) > HAUTEUR_PAGE:
+				r.append(bout)
+				bout = mot
+			else:
+				bout = essai
+		r.append(bout)
+	return r
 
 
 func fermer_lecture() -> void:
 	if lecture != null:
 		lecture.queue_free()
 		lecture = null
+	_menu_derriere(true)
 
 
 # --- Écrans d'accueil et de fin -----------------------------------------------------

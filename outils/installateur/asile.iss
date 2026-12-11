@@ -90,6 +90,9 @@ Name: "bureau"; Description: "Créer un raccourci sur le Bureau"; GroupDescripti
 Source: "{#SourceJeu}\{#Exe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceJeu}\libgodotopenxrvendors.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#SourceJeu}\LISEZMOI.txt"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#SourceJeu}\CREDITS.txt"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#SourceJeu}\GODOT_COPYRIGHT.txt"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#SourceJeu}\AUTRES_LICENCES.txt"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "images\apercu_*.png"; Flags: dontcopy
 
 [InstallDelete]
