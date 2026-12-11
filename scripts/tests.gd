@@ -379,6 +379,7 @@ func _audit() -> void:
 	await _gestes_vr()
 	_credits_et_voix()
 	await _gags()
+	await _chocs()
 
 
 # Crédits, licences et voix de l'interphone (v11)
@@ -738,6 +739,65 @@ func _gags() -> void:
 	var cp2: Vector3 = ch.carton_lourd.position
 	ok(ch.carton_tombe and not g.tenue and cp2.distance_to(Vector3(4.5, 0.14, ch.CARTON_Z)) < 0.01 and not g.est_disponible(), "X23 VR : tirée de 11 cm, elle bascule et tombe devant l'armoire")
 	_effacer_sauvegardes()
+
+
+# Bruits des chocs (v15) : chaque objet sonne selon sa matière, plus fort quand il tombe de haut
+func _chocs() -> void:
+	print("-- Bruits des chocs --")
+	await nouvelle_chambre()
+	var o0: Objet = obj("D06")
+	if o0 == null or o0.get("chocs") == null:
+		ok(false, "H01 bruits de chocs absents de cette version")
+		return
+	var sans_son := []
+	for id in Jeu.objets:
+		var o: Objet = Jeu.objets[id]
+		var m: String = o.matiere_choc()
+		for suffixe in ["", "_2", "_3"]:
+			if not ResourceLoader.exists("res://audio/sfx_impact_%s%s.ogg" % [m, suffixe]):
+				sans_son.append(id + ":" + m + suffixe)
+	ok(sans_son.is_empty(), "H01 chaque objet a sa matière et ses trois bruits de choc %s" % [sans_son])
+	ok(obj("D07a").matiere == "verre" and obj("K01").matiere == "metal" and obj("D09b").matiere == "carton" and obj("N01").matiere_choc() == "papier" and obj("P19").matiere == "chaise", "H02 matières : flacon en verre, clé en métal, carton, lettre en papier, chaise")
+	var tomber := func(o: Objet, hauteur: float, x: float) -> void:
+		o.reparent(ch.objets_noeud, false)
+		o.teleporter(Fab.t_pos(Vector3(x, hauteur, 2.3)))
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		o.freeze = false
+		o.sleeping = false
+	var gobelet := obj("D06")
+	await tomber.call(gobelet, 0.8, 2.4)
+	await attendre(1.0)
+	ok(gobelet.chocs >= 1 and gobelet.dernier_choc_db > -24.0 and gobelet.dernier_choc_db <= 0.0, "H03 le gobelet lâché à 80 cm fait du bruit en touchant le sol (%.1f dB)" % gobelet.dernier_choc_db)
+	var doux := obj("D05a")
+	await tomber.call(doux, 0.025, 2.9)
+	await attendre(0.8)
+	ok(doux.chocs == 0, "H04 un livre posé doucement ne fait pas de bruit")
+	var bas := obj("K01")
+	bas.activer_objet(true)
+	await tomber.call(bas, 0.25, 3.3)
+	var haut := obj("T01")
+	haut.activer_objet(true)
+	await tomber.call(haut, 1.5, 3.7)
+	await attendre(1.2)
+	ok(bas.chocs >= 1 and haut.chocs >= 1 and haut.dernier_choc_db > bas.dernier_choc_db + 3.0, "H05 tombé de plus haut, le bruit est plus fort (%.1f dB contre %.1f dB)" % [haut.dernier_choc_db, bas.dernier_choc_db])
+	var lettre := obj("N02")
+	var cle2 := obj("B01")
+	cle2.activer_objet(true)
+	await tomber.call(lettre, 0.8, 4.1)
+	await tomber.call(cle2, 0.8, 4.5)
+	await attendre(1.0)
+	ok(lettre.chocs >= 1 and cle2.chocs >= 1 and lettre.dernier_choc_db < cle2.dernier_choc_db - 8.0, "H06 un papier qui tombe s'entend beaucoup moins qu'une pile (%.1f dB contre %.1f dB)" % [lettre.dernier_choc_db, cle2.dernier_choc_db])
+	var tenu_ := obj("D09a")
+	tenu_.saisir(prise)
+	var avant: int = tenu_.chocs
+	prise.global_position = Vector3(2.5, 0.05, 2.5)
+	await attendre(0.3)
+	ok(tenu_.chocs == avant, "H07 un objet tenu en main ne fait pas de bruit de choc")
+	prise.global_position = Vector3(2.5, 1.2, 2.5)
+	tenu_.lacher(false)
 
 
 func _noter_message(texte: String, _duree: float) -> void:

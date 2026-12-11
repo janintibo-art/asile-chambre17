@@ -148,6 +148,7 @@ func _ready() -> void:
 	_lumieres()
 	_ambiances()
 	_gestes()
+	_matieres()
 	lot.valider(self, "Decor")
 	Jeu.source_pieces = etat_pieces
 	Jeu.reglages_changes.connect(_sur_reglages)
@@ -1738,6 +1739,27 @@ func _papier(id: String, nom: String, taille: Vector3, pos: Vector3, rot: Vector
 	l.width = (taille.x - 0.012) / 0.00042
 	l.name = "Texte"
 	return o
+
+
+## Bruit des chocs (v15) : matière de chaque objet et hauteur du son (petit objet = plus aigu).
+## Les papiers (lettres, notes, fragments, photo) gardent la matière « papier » par défaut.
+const MATIERES := {
+	"K01": ["metal", 1.5], "B01": ["metal", 1.35], "F01": ["metal", 1.2], "T01": ["metal", 1.1],
+	"UV01": ["metal", 0.85], "D06": ["metal", 0.9], "P19": ["chaise", 1.0],
+	"D07a": ["verre", 1.0], "D07b": ["verre", 1.05],
+	"D09a": ["carton", 1.3], "D09b": ["carton", 1.0], "D09c": ["carton", 1.05],
+	"D05a": ["livre", 1.0], "D05b": ["livre", 1.05], "D05c": ["livre", 1.25],
+	"P03": ["tissu", 0.9], "P09": ["tissu", 1.0], "D08": ["tissu", 1.1],
+	"R01": ["plastique", 1.0], "D04": ["papier", 1.0],
+}
+
+
+func _matieres() -> void:
+	for id in MATIERES:
+		var o: Objet = Jeu.objets.get(id)
+		if o != null:
+			o.matiere = MATIERES[id][0]
+			o.hauteur_choc = MATIERES[id][1]
 
 
 # =========================================================================

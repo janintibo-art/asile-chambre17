@@ -7,6 +7,10 @@ const LIMITES_MIN := Vector3(-0.4, -0.3, -0.4)
 const LIMITES_MAX := Vector3(6.0, 3.2, 5.2)
 const LIMITES_COULOIR_MIN := Vector3(1.6, -0.3, 4.6)
 const LIMITES_COULOIR_MAX := Vector3(4.0, 3.2, 8.5)
+## En dessous de cette vitesse (m/s), un contact ne fait pas de bruit (objet posé, qui glisse).
+const VITESSE_CHOC := 0.45
+## Les matières douces s'entendent moins.
+const VOLUME_MATIERE := {"papier": -12.0, "tissu": -8.0, "carton": -2.0, "chaise": 2.0}
 const DRAPEAUX_PRISE := {"K01": "cle", "UV01": "uv", "B01": "pile", "F01": "fusible", "T01": "outil", "D01": "d01", "D02": "d02", "D03": "d03"}
 
 @export var id_objet := ""
@@ -35,6 +39,15 @@ var libelle_usage := ""
 var indication_vr := ""
 ## En VR, porter l'objet à la bouche fait aussi son action (le bol de ragoût).
 var a_la_bouche := false
+## Bruit des chocs (v15) : matière (metal, verre, carton, livre, papier, tissu, plastique, chaise)
+## et hauteur du son (les petits objets sonnent plus aigu).
+var matiere := ""
+var hauteur_choc := 1.0
+## Nombre de bruits de choc joués et volume du dernier (pour les tests).
+var chocs := 0
+var dernier_choc_db := -80.0
+var _vitesse_prec := Vector3.ZERO
+var _prochain_choc := 0.0
 var _historique: Array = []
 var _minuteur := 0.0
 var _reappliquer := 0
@@ -49,12 +62,38 @@ func _init() -> void:
 	continuous_cd = true
 	can_sleep = true
 	mass = 0.3
+	contact_monitor = true
+	max_contacts_reported = 4
 
 
 func _ready() -> void:
 	if id_objet != "":
 		Jeu.enregistrer_objet(self)
 	parent_origine = get_parent()
+	body_entered.connect(_sur_contact)
+
+
+func matiere_choc() -> String:
+	if matiere != "":
+		return matiere
+	return "papier" if est_papier else "plastique"
+
+
+## L'objet touche quelque chose : un bruit selon sa matière et la vitesse qu'il avait juste avant.
+func _sur_contact(_autre: Node) -> void:
+	if tenu or freeze or not visible:
+		return
+	var v := _vitesse_prec.length()
+	if v < VITESSE_CHOC or Jeu.temps() < _prochain_choc:
+		return
+	_prochain_choc = Jeu.temps() + 0.08
+	# Plein volume vers 5,5 m/s (chute d'environ 1,5 m).
+	var force := clampf((v - VITESSE_CHOC) / 5.0, 0.0, 1.0)
+	var m := matiere_choc()
+	var db := lerpf(-24.0, 0.0, sqrt(force)) + float(VOLUME_MATIERE.get(m, 0.0))
+	chocs += 1
+	dernier_choc_db = db
+	Sons.jouer("sfx_impact_" + m, global_position, db, hauteur_choc)
 
 
 func invite(tenu_main: Objet) -> String:
@@ -162,6 +201,8 @@ func _physics_process(delta: float) -> void:
 		# on réapplique la position voulue pendant quelques images.
 		_reappliquer -= 1
 		global_transform = _cible_tp
+	# Vitesse juste avant l'étape physique : c'est elle qui fait le bruit si l'objet cogne.
+	_vitesse_prec = Vector3.ZERO if freeze else linear_velocity
 	_minuteur += delta
 	if _minuteur > 1.0:
 		_minuteur = 0.0

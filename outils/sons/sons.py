@@ -430,6 +430,111 @@ def amb_mouches():
 	ecrire("amb_mouches", x, boucle=True)
 
 
+# --- Chocs des objets (v15) : un bruit par matière, trois variantes chacune ---------------------
+# Joués par scripts/objet.gd quand un objet tombe ou cogne (volume selon la vitesse du choc).
+
+def _carrelage(d=0.12):
+	"""Le petit « toc » du carrelage sous l'objet."""
+	n = int(d * SR)
+	return passe_bas(bruit(d), 350, 2) * decroissance(n, 0.012) + np.sin(2 * np.pi * rng.uniform(140, 220) * t(d)) * decroissance(n, 0.02) * 0.4
+
+
+def _clic(d=0.01, fc=3000):
+	return passe_haut(bruit(d), fc) * decroissance(int(d * SR), 0.0015)
+
+
+def _impact_metal():
+	d = 0.5
+	x = partiels(sorted(rng.uniform(1500, 6500, 5)), d, rng.uniform(0.03, 0.14, 5), [1.0, 0.7, 0.5, 0.35, 0.2])
+	poser(x, _clic(0.012, 2500) * 1.5, 0)
+	poser(x, _carrelage() * 0.6, 0)
+	if rng.uniform() < 0.6:
+		rebond = partiels(sorted(rng.uniform(1500, 6500, 4)), 0.3, rng.uniform(0.02, 0.08, 4)) * 0.35
+		poser(x, rebond, rng.uniform(0.08, 0.16))
+	return x
+
+
+def _impact_verre():
+	d = 0.6
+	x = partiels(sorted(rng.uniform(1800, 5200, 4)), d, rng.uniform(0.08, 0.25, 4), [1.0, 0.6, 0.45, 0.3])
+	x += partiels([rng.uniform(420, 650)], d, [0.025]) * 1.2
+	poser(x, _clic(0.008, 3500), 0)
+	poser(x, _carrelage() * 0.4, 0)
+	return x
+
+
+def _impact_carton():
+	d = 0.35
+	n = int(d * SR)
+	x = passe_bas(bruit(d), rng.uniform(260, 380), 3) * decroissance(n, 0.035) * 2.2
+	x += passe_bande(bruit(d), 300, 1300) * decroissance(n, 0.012)
+	for _ in range(rng.integers(2, 5)):
+		poser(x, _clic(0.01, 1200) * rng.uniform(0.1, 0.25), rng.uniform(0.01, 0.12))
+	return x
+
+
+def _impact_livre():
+	d = 0.3
+	n = int(d * SR)
+	x = passe_bande(bruit(d), 200, 2600) * decroissance(n, 0.02) * 1.6
+	x += np.sin(2 * np.pi * rng.uniform(100, 150) * t(d)) * decroissance(n, 0.04) * 0.8
+	x += passe_haut(bruit(d), 3000) * decroissance(n, 0.006) * 0.5
+	return x
+
+
+def _impact_papier():
+	d = 0.25
+	n = int(d * SR)
+	return passe_bande(bruit(d), 1500, 6000) * enveloppe(n, 0.004, 0.18) * decroissance(n, 0.05)
+
+
+def _impact_tissu():
+	d = 0.3
+	n = int(d * SR)
+	x = passe_bas(bruit(d), 420, 2) * enveloppe(n, 0.006, 0.2) * decroissance(n, 0.05)
+	x += passe_bande(bruit(d), 800, 3000) * decroissance(n, 0.02) * 0.15
+	return x
+
+
+def _impact_plastique():
+	d = 0.3
+	x = partiels(sorted(rng.uniform(700, 2200, 3)), d, rng.uniform(0.015, 0.05, 3), [1.0, 0.6, 0.4])
+	poser(x, _clic(0.008, 2000) * 1.2, 0)
+	poser(x, _carrelage() * 0.5, 0)
+	return x
+
+
+def _impact_chaise():
+	d = 0.9
+	x = np.zeros(int(d * SR))
+	p = 0.0
+	for k in range(rng.integers(2, 4)):
+		coup = partiels(sorted(rng.uniform(280, 1600, 5)), 0.6, rng.uniform(0.06, 0.22, 5), [1.0, 0.8, 0.6, 0.4, 0.25])
+		poser(coup, passe_bas(bruit(0.2), 200, 3) * decroissance(int(0.2 * SR), 0.03) * 2.5, 0)
+		poser(x, coup * (1.0 if k == 0 else rng.uniform(0.3, 0.6)), p)
+		p += rng.uniform(0.06, 0.16)
+	return x
+
+
+MATIERES = {"metal": _impact_metal, "verre": _impact_verre, "carton": _impact_carton, "livre": _impact_livre,
+	"papier": _impact_papier, "tissu": _impact_tissu, "plastique": _impact_plastique, "chaise": _impact_chaise}
+
+
+def _enregistrer_impacts():
+	for matiere, fabrique in MATIERES.items():
+		for k in (1, 2, 3):
+			nom = "sfx_impact_%s" % matiere + ("" if k == 1 else "_%d" % k)
+
+			def faire(nom=nom, fabrique=fabrique):
+				ecrire(nom, reverb(fabrique(), 0.25, 0.08, 5000))
+
+			faire.__name__ = nom
+			SONS[nom] = faire
+
+
+_enregistrer_impacts()
+
+
 def main():
 	noms = sys.argv[1:] or list(SONS)
 	inconnus = [n for n in noms if n not in SONS]
