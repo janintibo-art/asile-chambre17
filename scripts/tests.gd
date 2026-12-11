@@ -363,8 +363,8 @@ func _meubles_3d() -> void:
 			continue
 		for s in m.get_surface_count():
 			triangles += m.surface_get_array_index_len(s) / 3
-	ok(noms.size() == 13 and manquants.is_empty(), "M01 les 13 modèles de meubles sont chargés %s" % [manquants])
-	ok(triangles > 10000 and triangles < 60000, "M02 poids raisonnable pour le Quest (%d triangles)" % triangles)
+	ok(noms.size() == 33 and manquants.is_empty(), "M01 les 33 modèles 3D sont chargés %s" % [manquants])
+	ok(triangles > 10000 and triangles < 90000, "M02 poids raisonnable pour le Quest (%d triangles)" % triangles)
 	await nouvelle_chambre()
 	var mousse := ch.matelas.get_node_or_null("Mousse") as MeshInstance3D
 	ok(mousse != null and mousse.mesh == Fab.modele("Matelas"), "M03 le matelas utilise le modèle 3D (il se soulève avec lui)")
@@ -372,6 +372,12 @@ func _meubles_3d() -> void:
 	ok(ch.armoire_portes[0].get_node_or_null("PorteArmoireNord") != null and ch.armoire_portes[1].get_node_or_null("PorteArmoireSud") != null, "M05 les portes de l'armoire utilisent le modèle 3D")
 	var chaise: Node = Jeu.objets.get("P19")
 	ok(chaise != null and (chaise.get_node("Surface") as MeshInstance3D).mesh == Fab.modele("Chaise"), "M06 la chaise utilise le modèle 3D")
+	ok(ch.porte.get_node_or_null("Porte") != null and ch.horloge.get_node_or_null("Horloge") != null and ch.tableau.get_node_or_null("Tableau") != null, "M07 porte, horloge et tableau en 3D (le modèle bouge avec eux)")
+	var aiguille := ch.horloge.find_child("AiguilleMinutes", true, false) as MeshInstance3D
+	ok(aiguille != null and aiguille.mesh == Fab.modele("AiguilleMinutes") and _aiguilles_ok(), "M08 aiguilles en 3D, toujours figées sur 03:17")
+	ok(ch.cache.get_node_or_null("Cache") != null and ch.logement.get_node_or_null("Logement") != null and ch.vis.all(func(v): return v.get_node_or_null("Vis") != null), "M09 cache, vis et logement du fusible en 3D")
+	ok(ch.touches.size() == 12 and ch.touches.all(func(t): return t.get_node_or_null("Touche") != null), "M10 les 12 touches du digicode en 3D")
+	ok(ch.chevet_ampoule.mesh == Fab.modele("Ampoule") and ch.chevet_ampoule.get_parent().get_node_or_null("AbatJour") != null, "M11 lampe de chevet : ampoule et abat-jour en 3D")
 
 
 # A01 : pas de sortie ni de téléportation dans le couloir tant que la porte est fermée

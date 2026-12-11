@@ -1,13 +1,14 @@
-# Fabrique les meubles de la chambre 17 en 3D (modèles faits par le projet, sans droits tiers).
+# Fabrique les meubles et le décor de la chambre 17 en 3D (modèles faits par le projet, sans droits tiers).
 #
 # Lancer avec le module Blender pour Python (bpy 5.3) :
 #   python3 -I outils/modeles/meubles.py
-# Résultat : modeles/meubles.glb, un objet par meuble ou par pièce mobile.
+# Résultat : modeles/meubles.glb, un objet par meuble, élément de décor ou pièce mobile.
 #
 # Les coordonnées sont écrites comme dans Godot (X vers l'est, Y vers le haut, Z vers le sud),
 # en mètres, avec les mêmes cotes que scripts/chambre.gd :
 #   - meubles fixes : coordonnées de la chambre (ajoutés tels quels au décor) ;
-#   - pièces mobiles (matelas, tiroirs, portes, chaise...) : autour de leur point d'attache.
+#   - pièces mobiles (matelas, tiroirs, portes, chaise...) et objets posés (radiateur, poubelle,
+#     lampe, panneau...) : autour de leur point d'attache dans scripts/chambre.gd.
 # Les noms de matériaux (metal_peint, bois...) sont remplacés dans Godot par les matériaux du jeu.
 
 import math
@@ -25,6 +26,13 @@ COULEURS = {
 	"chrome": (0.72, 0.74, 0.74), "bois": (0.45, 0.30, 0.18), "tissu": (0.70, 0.69, 0.64),
 	"tissu_fonce": (0.25, 0.28, 0.33), "matelas": (0.75, 0.72, 0.62), "ceramique": (0.88, 0.87, 0.82),
 	"noir": (0.05, 0.06, 0.06), "caoutchouc": (0.08, 0.08, 0.08), "blouse": (0.73, 0.72, 0.68),
+	"judas": (0.11, 0.13, 0.15), "cadran": (0.87, 0.84, 0.76), "dos_horloge": (0.23, 0.20, 0.17),
+	"mouvement": (0.11, 0.11, 0.12), "aiguille": (0.07, 0.07, 0.07), "carton": (0.35, 0.29, 0.23),
+	"poubelle": (0.36, 0.42, 0.39), "abat": (0.34, 0.38, 0.31), "ampoule": (1.0, 0.81, 0.54),
+	"socle": (0.23, 0.20, 0.15), "repere": (0.85, 0.29, 0.11), "cable_r": (0.48, 0.16, 0.13),
+	"cable_n": (0.12, 0.16, 0.23), "fond_panneau": (0.08, 0.09, 0.08), "jaune": (0.79, 0.64, 0.15),
+	"boitier": (0.16, 0.18, 0.17), "ecran_fond": (0.04, 0.07, 0.05), "touche": (0.56, 0.55, 0.50),
+	"hp": (0.24, 0.25, 0.24), "plastique": (0.84, 0.82, 0.76),
 }
 
 
@@ -227,6 +235,77 @@ def superellipse(a, b, e, y, n=48, cx=0.0, cz=0.0):
 		z = b * math.copysign(abs(s) ** (2.0 / e), s)
 		pts.append((cx + x, y, cz + z))
 	return pts
+
+
+def tour(profil, cotes=24, ferme=False, cap_debut=False, cap_fin=False):
+	"""Pièce tournée : le profil [(rayon, y)] tourne autour de l'axe Y."""
+	pos = []
+	for (r, y) in profil:
+		for k in range(cotes):
+			a = 2 * math.pi * k / cotes
+			pos.append((r * math.cos(a), y, r * math.sin(a)))
+	nb = len(profil)
+	faces = []
+	for i in range(nb if ferme else nb - 1):
+		j = (i + 1) % nb
+		for k in range(cotes):
+			k2 = (k + 1) % cotes
+			faces.append([i * cotes + k, i * cotes + k2, j * cotes + k2, j * cotes + k])
+	if cap_debut:
+		faces.append(list(range(cotes)))
+	if cap_fin:
+		faces.append([(nb - 1) * cotes + k for k in range(cotes)])
+	return pos, faces
+
+
+def rect(cx, cy, larg, haut):
+	"""Contour d'un rectangle dans le plan XY, dans le sens horaire (pour cadre)."""
+	return [(cx - larg / 2, cy - haut / 2), (cx - larg / 2, cy + haut / 2), (cx + larg / 2, cy + haut / 2), (cx + larg / 2, cy - haut / 2)]
+
+
+def cadre(coins, profil, ferme=True):
+	"""Moulure : le profil fermé [(u, z)] (u vers l'intérieur du contour) suit le contour [(x, y)]
+	parcouru dans le sens horaire ; les angles sont coupés d'onglet."""
+	n = len(coins)
+	segs = n if ferme else n - 1
+	normales = []
+	for i in range(segs):
+		a, b = coins[i], coins[(i + 1) % n]
+		dx, dy = b[0] - a[0], b[1] - a[1]
+		lg = math.hypot(dx, dy)
+		normales.append((dy / lg, -dx / lg))
+	pos = []
+	m = len(profil)
+	for i in range(n):
+		if ferme or 0 < i < n - 1:
+			n1, n2 = normales[(i - 1) % segs], normales[i % segs]
+			d = 1.0 + n1[0] * n2[0] + n1[1] * n2[1]
+			o = ((n1[0] + n2[0]) / d, (n1[1] + n2[1]) / d)
+		else:
+			o = normales[0] if i == 0 else normales[-1]
+		for (u, w) in profil:
+			pos.append((coins[i][0] + o[0] * u, coins[i][1] + o[1] * u, w))
+	faces = []
+	for i in range(n if ferme else n - 1):
+		j = (i + 1) % n
+		for k in range(m):
+			k2 = (k + 1) % m
+			faces.append([i * m + k, i * m + k2, j * m + k2, j * m + k])
+	if not ferme:
+		faces.append(list(range(m)))
+		faces.append([(n - 1) * m + k for k in range(m)])
+	return pos, faces
+
+
+def plaque(points, ep):
+	"""Polygone [(x, y)] découpé dans une tôle d'épaisseur ep (centrée sur z = 0)."""
+	n = len(points)
+	pos = [(x, y, ep / 2) for (x, y) in points] + [(x, y, -ep / 2) for (x, y) in points]
+	faces = [list(range(n)), [n + k for k in range(n)][::-1]]
+	for k in range(n):
+		k2 = (k + 1) % n
+		faces.append([k, n + k, n + k2, k2])
+	return pos, faces
 
 
 # --- Modèle Blender ----------------------------------------------------------------------
@@ -577,13 +656,341 @@ def chaise():
 	return m.finir()
 
 
+# --- Porte de la chambre et son cadre ------------------------------------------------------
+
+def porte():
+	"""Porte métallique, repère de la charnière (X 2,25 ; Z 4,77) ; côté chambre = -Z."""
+	m = Modele("Porte")
+	m.ajouter(boite((1.10, 2.14, 0.05), 0.008), "metal_vert", (0.55, 1.07, 0))
+	for s in (-1, 1):
+		z = s * 0.025
+		# hublot armé dans un encadrement saillant
+		bord = [(0.0, 0.0), (0.0, s * 0.006), (0.006, s * 0.010), (0.024, s * 0.010), (0.030, s * 0.006), (0.030, 0.0)]
+		m.ajouter(cadre(rect(0.55, 1.62, 0.34, 0.24), bord), "metal_brut", (0, 0, z))
+		m.ajouter(boite((0.282, 0.182, 0.001)), "judas", (0.55, 1.62, s * 0.0258))
+		for k in range(-5, 6):
+			m.ajouter(boite((0.0012, 0.18, 0.0004)), "metal_brut", (0.55 + k * 0.025, 1.62, s * 0.0266))
+		for k in range(-3, 4):
+			m.ajouter(boite((0.28, 0.0012, 0.0004)), "metal_brut", (0.55, 1.62 + k * 0.025, s * 0.0266))
+		# plaque de propreté vissée
+		m.ajouter(boite((1.0, 0.25, 0.002), 0.001), "metal_brut", (0.55, 0.16, s * 0.026))
+		for dx in (-0.48, 0.48):
+			for dy in (-0.105, 0.105):
+				m.ajouter(cylindre(0.004, 0.002, 8), "metal_brut", (0.55 + dx, 0.16 + dy, s * 0.0275), (90, 0, 0))
+		# béquille, rosace et entrée de clé
+		m.ajouter(cylindre(0.026, 0.008, 20), "chrome", (0.97, 1.05, s * 0.029), (90, 0, 0))
+		m.ajouter(tube([(0.97, 1.05, s * 0.03), (0.97, 1.05, s * 0.068), (0.83, 1.05, s * 0.072)], 0.0095, 12, 0.025), "chrome")
+		m.ajouter(boite((0.032, 0.075, 0.004), 0.0015), "chrome", (0.97, 0.94, s * 0.027))
+		m.ajouter(boite((0.006, 0.016, 0.001)), "noir", (0.97, 0.935, s * 0.0293))
+	# paumelles côté chambre (la porte s'ouvre vers l'intérieur)
+	for y in (0.28, 1.07, 1.86):
+		m.ajouter(cylindre(0.011, 0.12, 14), "metal_brut", (0.0, y, -0.031))
+		m.ajouter(boite((0.05, 0.11, 0.003), 0.001), "metal_brut", (0.03, y, -0.0265))
+		for dy in (-0.064, 0.064):
+			m.ajouter(cylindre(0.006, 0.008, 10), "metal_brut", (0.0, y + dy, -0.031))
+	return m.finir()
+
+
+def cadre_porte():
+	"""Huisserie en acier : chambranle côté chambre, feuillure (butée) et chambranle côté couloir."""
+	m = Modele("CadrePorte")
+	coins = [(2.173, 0.0), (2.173, 2.227), (3.427, 2.227), (3.427, 0.0)]
+	profil = [(0.0, 4.80), (0.0, 4.748), (0.008, 4.740), (0.069, 4.740), (0.077, 4.748), (0.077, 4.797),
+		(0.095, 4.797), (0.095, 4.83), (0.077, 4.83), (0.077, 4.995), (0.004, 4.995), (0.0, 4.99)]
+	m.ajouter(cadre(coins, profil, False), "metal_peint")
+	return m.finir()
+
+
+# --- Fenêtre, radiateur ---------------------------------------------------------------------
+
+def fenetre():
+	m = Modele("Fenetre")
+	x0, x1, y0, y1 = 2.10, 3.80, 1.00, 2.55
+	cx = (x0 + x1) / 2
+	m.ajouter(boite((x1 - x0 + 0.1, 0.04, 0.26), 0.012), "ceramique", (cx, y0 - 0.02, -0.06))
+	# dormant et parclose (la vitre est à Z -0,125)
+	profil = [(0.0, -0.152), (0.0, -0.088), (0.03, -0.088), (0.036, -0.094), (0.036, -0.112), (0.05, -0.116),
+		(0.052, -0.121), (0.052, -0.129), (0.046, -0.135), (0.046, -0.152)]
+	m.ajouter(cadre(rect(cx, (y0 + y1) / 2, x1 - x0, y1 - y0), profil), "metal_peint")
+	m.ajouter(boite((0.045, y1 - y0 - 0.06, 0.055), 0.006), "metal_peint", (cx, (y0 + y1) / 2, -0.12))
+	for i in range(3):
+		m.ajouter(boite((x1 - x0 - 0.06, 0.032, 0.05), 0.005), "metal_peint", (cx, y0 + 0.39 * (i + 1), -0.12))
+	# poignée de la crémone, condamnée derrière les barreaux
+	m.ajouter(boite((0.03, 0.09, 0.008), 0.003), "chrome", (cx, 1.60, -0.0885))
+	m.ajouter(tube([(cx, 1.625, -0.085), (cx, 1.625, -0.07), (cx, 1.50, -0.068)], 0.007, 10, 0.015), "chrome")
+	# grille : barreaux ronds traversant trois fers plats rivetés
+	n = 13
+	xs = [x0 + 0.08 + i * (x1 - x0 - 0.16) / (n - 1) for i in range(n)]
+	for x in xs:
+		m.ajouter(tube([(x, y0, -0.035), (x, y1, -0.035)], 0.011, 10, 0, False), "metal_brut")
+	for y in (y0 + 0.08, (y0 + y1) / 2, y1 - 0.08):
+		m.ajouter(boite((x1 - x0 + 0.06, 0.035, 0.008), 0.002), "metal_brut", (cx, y, -0.035))
+		for x in xs:
+			m.ajouter(cylindre(0.006, 0.004, 8), "metal_brut", (x, y, -0.0405), (90, 0, 0))
+	return m.finir()
+
+
+def radiateur():
+	"""Radiateur en fonte à colonnes ; repère : milieu du pied, contre le mur nord à 22,5 cm."""
+	m = Modele("Radiateur")
+	yb, yh = 0.155, 0.704
+	for i in range(16):
+		x = -0.75 + i * 0.1
+		for z in (-0.055, 0.0, 0.055):
+			m.ajouter(tube([(x, yb, z), (x, yh, z)], 0.016, 8, 0, False), "metal_peint")
+		for y in (yb, yh):
+			m.ajouter(boite((0.07, 0.07, 0.17), 0.022, 10, 1), "metal_peint", (x, y, 0))
+	for y in (yb, yh):
+		m.ajouter(tube([(-0.8, y, 0), (0.8, y, 0)], 0.022, 12, 0), "metal_peint")
+	m.ajouter(cylindre(0.03, 0.02, 6), "metal_peint", (-0.81, yb, 0), (0, 0, 90))
+	m.ajouter(cylindre(0.03, 0.02, 6), "metal_peint", (0.81, yh, 0), (0, 0, 90))
+	m.ajouter(cylindre(0.004, 0.012, 8), "metal_brut", (0.825, yh, 0), (0, 0, 90))
+	# robinet thermostatique et tuyau d'arrivée
+	m.ajouter(tube([(-0.92, 0.0, 0.0), (-0.92, yh, 0.0), (-0.80, yh, 0.0)], 0.011, 10, 0.04), "metal_peint")
+	m.ajouter(cylindre(0.016, 0.06, 12), "metal_brut", (-0.835, yh, 0), (0, 0, 90))
+	m.ajouter(cylindre(0.024, 0.06, 16), "plastique", (-0.85, yh, 0.045), (90, 0, 0))
+	m.ajouter(cylindre(0.025, 0.006, 12), "metal_brut", (-0.92, 0.003, 0))
+	# retour : coude vers le sol
+	m.ajouter(tube([(0.80, yb, 0), (0.92, yb, 0), (0.92, 0.0, 0)], 0.011, 10, 0.04), "metal_peint")
+	m.ajouter(cylindre(0.016, 0.04, 12), "metal_brut", (0.845, yb, 0), (0, 0, 90))
+	m.ajouter(cylindre(0.025, 0.006, 12), "metal_brut", (0.92, 0.003, 0))
+	# pieds, consoles murales et tablette (la gravure est sur la tablette, dessus à Y 0,751)
+	for x in (-0.65, 0.65):
+		m.ajouter(tube([(x, 0.0, 0), (x, 0.12, 0)], 0.016, 10, 0, False), "metal_peint")
+		m.ajouter(cylindre(0.026, 0.008, 12), "metal_peint", (x, 0.004, 0))
+	for x in (-0.45, 0.45):
+		m.ajouter(tube([(x, 0.66, -0.225), (x, 0.66, -0.03)], 0.007, 8, 0), "metal_brut")
+		m.ajouter(cylindre(0.02, 0.006, 12), "metal_brut", (x, 0.66, -0.222), (90, 0, 0))
+	for x in (-0.6, 0.6):
+		m.ajouter(boite((0.004, 0.05, 0.12), 0.001), "metal_peint", (x, 0.714, -0.165))
+	m.ajouter(boite((1.66, 0.012, 0.322), 0.004), "metal_peint", (0, 0.745, -0.061))
+	return m.finir()
+
+
+# --- Poubelle, lampe de chevet --------------------------------------------------------------
+
+def poubelle():
+	"""Corbeille en tôle à bord roulé ; repère : centre du fond."""
+	m = Modele("Poubelle")
+	def r(y):
+		return 0.142 + 0.021 * (y - 0.03) / 0.395
+	profil = [(0.135, 0.0), (0.140, 0.004), (0.143, 0.012), (0.141, 0.022), (r(0.03), 0.03),
+		(r(0.118), 0.118), (r(0.13) + 0.003, 0.13), (r(0.142), 0.142),
+		(r(0.308), 0.308), (r(0.32) + 0.003, 0.32), (r(0.332), 0.332),
+		(0.163, 0.425), (0.168, 0.429), (0.170, 0.436), (0.167, 0.443), (0.162, 0.444), (0.159, 0.44),
+		(0.158, 0.43), (0.138, 0.03), (0.136, 0.016), (0.13, 0.012)]
+	m.ajouter(tour(profil, 32, cap_debut=True, cap_fin=True), "poubelle")
+	return m.finir(angle_vif=40.0)
+
+
+def lampe_chevet():
+	"""Pied, tige, douille et fil de la lampe ; repère : dessus de la table de nuit."""
+	m = Modele("LampeChevet")
+	pied = [(0.072, 0.0), (0.075, 0.003), (0.0745, 0.010), (0.068, 0.016), (0.05, 0.024), (0.028, 0.031), (0.016, 0.036), (0.011, 0.042)]
+	m.ajouter(tour(pied, 32, cap_debut=True, cap_fin=True), "metal_brut")
+	m.ajouter(tube([(0, 0.04, 0), (0, 0.255, 0)], 0.008, 12, 0, False), "metal_brut")
+	for y in (0.046, 0.25):
+		m.ajouter(cylindre(0.011, 0.008, 14), "metal_brut", (0, y, 0))
+	douille = [(0.010, 0.25), (0.017, 0.255), (0.018, 0.262), (0.018, 0.287), (0.016, 0.29)]
+	m.ajouter(tour(douille, 16, cap_debut=True, cap_fin=True), "noir")
+	for k in range(3):
+		a = 2 * math.pi * k / 3 + 0.5
+		c, s = math.cos(a), math.sin(a)
+		m.ajouter(tube([(0.016 * c, 0.284, 0.016 * s), (0.049 * c, 0.386, 0.049 * s)], 0.0015, 4, 0), "metal_brut")
+	m.ajouter(cylindre(0.006, 0.012, 10), "noir", (0.0, 0.032, 0.036))
+	m.ajouter(tube([(0, 0.006, -0.068), (0, 0.004, -0.10), (0.04, 0.004, -0.14), (0.04, 0.004, -0.165),
+		(0.04, -0.06, -0.168), (0.04, -0.45, -0.17)], 0.0035, 6, 0.02), "noir")
+	return m.finir()
+
+
+def abat_jour():
+	m = Modele("AbatJour")
+	profil = [(0.112, 0.266), (0.1145, 0.2705), (0.051, 0.3915), (0.0485, 0.3935), (0.046, 0.3905), (0.1065, 0.2705), (0.108, 0.2665)]
+	m.ajouter(tour(profil, 32, ferme=True), "abat")
+	return m.finir()
+
+
+def ampoule():
+	m = Modele("Ampoule")
+	profil = [(0.011, 0.288), (0.016, 0.296), (0.026, 0.312), (0.029, 0.325), (0.027, 0.338), (0.019, 0.348), (0.008, 0.353)]
+	m.ajouter(tour(profil, 20, cap_debut=True, cap_fin=True), "ampoule")
+	return m.finir(angle_vif=70.0)
+
+
+# --- Horloge et aiguilles -------------------------------------------------------------------
+
+def horloge():
+	"""Repère : centre de l'horloge, cadran tourné vers +Z."""
+	m = Modele("Horloge")
+	face = (90, 0, 0)  # l'axe des pièces tournées (Y) devient l'axe du cadran (Z)
+	boitier = [(0.150, -0.0255), (0.157, -0.0245), (0.1615, -0.018), (0.163, -0.005), (0.163, 0.022), (0.1615, 0.034),
+		(0.157, 0.0405), (0.151, 0.0425), (0.1465, 0.041), (0.1452, 0.036), (0.1452, 0.021), (0.13, 0.021), (0.13, -0.0255)]
+	m.ajouter(tour(boitier, 48, ferme=True), "metal_brut", rot=face)
+	m.ajouter(cylindre(0.1455, 0.0055, 48), "cadran", (0, 0, 0.02375), face)
+	m.ajouter(cylindre(0.152, 0.003, 48), "dos_horloge", (0, 0, -0.027), face)
+	m.ajouter(boite((0.07, 0.07, 0.022), 0.003), "mouvement", (0, 0, -0.039))
+	for k in range(60):
+		a = math.radians(k * 6)
+		if k % 5 == 0:
+			taille, r = (0.0045, 0.011, 0.0012), 0.137
+		else:
+			taille, r = (0.0018, 0.006, 0.0008), 0.138
+		m.ajouter(boite(taille), "noir", (math.sin(a) * r, math.cos(a) * r, 0.0265 + taille[2] / 2), (0, 0, -k * 6))
+	m.ajouter(cylindre(0.008, 0.008, 16), "noir", (0, 0, 0.0345), face)
+	m.ajouter(tube([(-0.012, 0.115, -0.028), (0, 0.128, -0.031), (0.012, 0.115, -0.028)], 0.0025, 6, 0.01), "metal_brut")
+	return m.finir(angle_vif=40.0)
+
+
+AIGUILLE_HEURES = [(-0.005, -0.016), (0.005, -0.016), (0.0045, 0.0), (0.004, 0.045), (0.0085, 0.057), (0.0, 0.075),
+	(-0.0085, 0.057), (-0.004, 0.045), (-0.0045, 0.0)]
+AIGUILLE_MINUTES = [(-0.0035, -0.022), (0.0035, -0.022), (0.003, 0.0), (0.0022, 0.10), (0.0, 0.118), (-0.0022, 0.10), (-0.003, 0.0)]
+
+
+def aiguille(nom, forme, moyeu):
+	"""Aiguille plate pointant vers +Y ; repère : axe de l'horloge."""
+	m = Modele(nom)
+	m.ajouter(plaque(forme, 0.0015), "aiguille")
+	m.ajouter(cylindre(moyeu, 0.0015, 16), "aiguille", (0, 0, 0), (90, 0, 0))
+	return m.finir(angle_vif=30.0)
+
+
+# --- Tableau --------------------------------------------------------------------------------
+
+def tableau():
+	"""Cadre mouluré autour de la toile (la toile peinte reste dans le jeu, à Z 0,016)."""
+	m = Modele("Tableau")
+	profil = [(0.0, -0.015), (0.0, 0.008), (0.003, 0.0135), (0.008, 0.0165), (0.013, 0.016), (0.017, 0.012),
+		(0.021, 0.0125), (0.025, 0.0175), (0.028, 0.0185), (0.0305, 0.017), (0.031, 0.014), (0.031, -0.006),
+		(0.024, -0.006), (0.024, -0.015)]
+	m.ajouter(cadre(rect(0, 0, 0.48, 0.38), profil), "bois")
+	m.ajouter(boite((0.44, 0.34, 0.004)), "carton", (0, 0, -0.013))
+	m.ajouter(tube([(-0.16, 0.09, -0.017), (0.0, 0.135, -0.018), (0.16, 0.09, -0.017)], 0.0012, 4, 0.02), "metal_brut")
+	for x in (-0.16, 0.16):
+		m.ajouter(cylindre(0.004, 0.006, 8), "metal_brut", (x, 0.09, -0.017), (90, 0, 0))
+	return m.finir(angle_vif=45.0)
+
+
+# --- Panneau électrique, cache, vis, logement du fusible, digicode -------------------------
+
+def panneau():
+	"""Boîtier du panneau ; repère : centre du fond, ouverture vers +Z (vers la chambre)."""
+	m = Modele("Panneau")
+	m.ajouter(boite((0.26, 0.32, 0.012), 0.003), "metal_brut", (0, 0, 0.006))
+	bord = [(0.0, 0.0), (0.0, 0.066), (0.004, 0.07), (0.016, 0.07), (0.02, 0.066), (0.02, 0.012), (0.012, 0.004)]
+	m.ajouter(cadre(rect(0, 0, 0.26, 0.32), bord), "metal_brut")
+	m.ajouter(boite((0.222, 0.282, 0.002)), "fond_panneau", (0, 0, 0.013))
+	for y in (-0.085, 0.085):
+		m.ajouter(cylindre(0.0045, 0.05, 10), "metal_brut", (-0.117, y, 0.074))
+	# gaine vers le plafond et gaine vers le digicode (X +0,45 ici)
+	m.ajouter(tube([(0.075, 0.16, 0.022), (0.075, 1.85, 0.022)], 0.011, 10, 0, False), "metal_peint")
+	m.ajouter(cylindre(0.016, 0.02, 12), "noir", (0.075, 0.168, 0.022))
+	for y in (0.6, 1.1, 1.6):
+		m.ajouter(boite((0.03, 0.012, 0.03), 0.002), "metal_brut", (0.075, y, 0.016))
+	m.ajouter(tube([(0.13, 0.09, 0.022), (0.362, 0.09, 0.022)], 0.008, 10, 0, False), "metal_peint")
+	m.ajouter(cylindre(0.012, 0.016, 12), "noir", (0.138, 0.09, 0.022), (0, 0, 90))
+	# câbles jusqu'au logement du fusible
+	m.ajouter(tube([(0.075, 0.15, 0.024), (0.075, 0.10, 0.024), (0.02, 0.075, 0.024), (0.0, 0.052, 0.024)], 0.003, 8, 0.02), "cable_r")
+	m.ajouter(tube([(0.12, 0.09, 0.019), (0.09, 0.09, 0.019), (0.06, -0.10, 0.019), (0.0, -0.075, 0.021)], 0.003, 8, 0.02), "cable_n")
+	return m.finir()
+
+
+def cache_panneau():
+	"""Cache sur charnière ; repère : axe de la charnière (le cache s'étend vers +X)."""
+	m = Modele("Cache")
+	m.ajouter(boite((0.23, 0.29, 0.012), 0.003), "metal_peint", (0.115, 0, 0.006))
+	bourrelet = [(0.0, 0.0), (0.0, 0.0012), (0.003, 0.0018), (0.006, 0.0012), (0.006, 0.0)]
+	m.ajouter(cadre(rect(0.115, 0, 0.21, 0.27), bourrelet), "metal_peint", (0, 0, 0.012))
+	for y in (-0.03, 0.03):
+		m.ajouter(cylindre(0.0045, 0.05, 10), "metal_brut", (-0.002, y, 0.004))
+	tri = lambda c: [(-c / 2, -c * 0.433), (0, c * 0.433), (c / 2, -c * 0.433)]
+	m.ajouter(plaque(tri(0.056), 0.0004), "noir", (0.115, 0.098, 0.0122))
+	m.ajouter(plaque(tri(0.046), 0.0004), "jaune", (0.115, 0.097, 0.0125))
+	eclair = [(0.002, 0.011), (-0.005, -0.001), (0.0, -0.001), (-0.003, -0.013), (0.006, 0.002), (0.001, 0.002), (0.005, 0.011)]
+	m.ajouter(plaque(eclair, 0.0004), "noir", (0.115, 0.093, 0.0128))
+	return m.finir()
+
+
+def vis():
+	"""Vis cruciforme ; repère : centre de la tête, axe Z."""
+	m = Modele("Vis")
+	tete = [(0.0105, -0.004), (0.011, -0.002), (0.0105, 0.0005), (0.0085, 0.003), (0.005, 0.0042), (0.001, 0.0046)]
+	m.ajouter(tour(tete, 20, cap_debut=True, cap_fin=True), "metal_brut", rot=(90, 0, 0))
+	m.ajouter(tube([(0, 0, -0.004), (0, 0, -0.016)], 0.0035, 10, 0), "metal_brut")
+	for a in (30, 120):
+		m.ajouter(boite((0.012, 0.0022, 0.0016)), "noir", (0, 0, 0.0043), (0, 0, a))
+	return m.finir(angle_vif=40.0)
+
+
+def logement():
+	m = Modele("Logement")
+	m.ajouter(boite((0.05, 0.11, 0.012), 0.002), "socle")
+	for y in (0.032, -0.032):
+		m.ajouter(boite((0.036, 0.012, 0.0015), 0.0005), "chrome", (0, y, 0.0067))
+		for sx in (-1, 1):
+			m.ajouter(boite((0.0025, 0.012, 0.022), 0.0008), "chrome", (sx * 0.0165, y, 0.016))
+	for y in (-0.048, 0.048):
+		m.ajouter(cylindre(0.003, 0.002, 8), "metal_brut", (0, y, 0.006), (90, 0, 0))
+	m.ajouter(boite((0.006, 0.04, 0.003)), "repere", (0.03, 0, 0.004))
+	return m.finir()
+
+
+def digicode():
+	"""Boîtier du digicode ; repère : centre du fond, face vers +Z."""
+	m = Modele("Digicode")
+	m.ajouter(boite((0.18, 0.26, 0.035), 0.006), "boitier", (0, 0, 0.0175))
+	lisere = [(0.0, 0.0), (0.0, 0.002), (0.002, 0.0035), (0.005, 0.0035), (0.006, 0.0)]
+	m.ajouter(cadre(rect(0, 0.085, 0.148, 0.053), lisere), "noir", (0, 0, 0.035))
+	m.ajouter(boite((0.14, 0.045, 0.002)), "ecran_fond", (0, 0.085, 0.036))
+	m.ajouter(cadre(rect(0, -0.03, 0.152, 0.168), lisere), "noir", (0, 0, 0.035))
+	for x in (-0.079, 0.079):
+		for y in (-0.122, 0.122):
+			m.ajouter(cylindre(0.0045, 0.002, 12), "metal_brut", (x, y, 0.0355), (90, 0, 0))
+	m.ajouter(cylindre(0.009, 0.002, 16), "noir", (0.068, 0.118, 0.0355), (90, 0, 0))
+	return m.finir()
+
+
+def touche():
+	m = Modele("Touche")
+	m.ajouter(boite((0.036, 0.03, 0.01), 0.0032, 10, 2), "touche")
+	return m.finir()
+
+
+# --- Haut-parleur et réglette du néon -------------------------------------------------------
+
+def haut_parleur():
+	m = Modele("HautParleur")
+	z = 4.8 - 0.04
+	m.ajouter(boite((0.24, 0.24, 0.08), 0.008), "hp", (2.8, 2.55, z))
+	for k in range(6):
+		m.ajouter(boite((0.17, 0.009, 0.004), 0.002), "noir", (2.8, 2.48 + k * 0.028, z - 0.0415))
+	for dx in (-0.1, 0.1):
+		for dy in (-0.1, 0.1):
+			m.ajouter(cylindre(0.005, 0.003, 10), "metal_brut", (2.8 + dx, 2.55 + dy, z - 0.041), (90, 0, 0))
+	m.ajouter(tube([(2.88, 2.66, 4.78), (2.88, 2.9, 4.78)], 0.008, 10, 0, False), "metal_peint")
+	return m.finir()
+
+
+def reglette():
+	m = Modele("Reglette")
+	m.ajouter(boite((1.25, 0.06, 0.18), 0.01), "metal_peint", (2.8, 2.82, 2.4))
+	for dz in (-0.086, 0.086):
+		m.ajouter(boite((1.24, 0.014, 0.004), 0.0015), "metal_peint", (2.8, 2.786, 2.4 + dz))
+	for x in (2.205, 3.395):
+		m.ajouter(boite((0.025, 0.05, 0.04), 0.004), "plastique", (x, 2.775, 2.4))
+	return m.finir()
+
+
 # --- Fabrication ---------------------------------------------------------------------------
 
 def main():
 	bpy.ops.wm.read_factory_settings(use_empty=True)
 	for fabrique in (lit, matelas, couverture, oreiller, table_de_nuit, tiroir, armoire,
 			lambda: porte_armoire("PorteArmoireNord", 1.0), lambda: porte_armoire("PorteArmoireSud", -1.0),
-			vetements, lavabo, bureau, chaise):
+			vetements, lavabo, bureau, chaise,
+			porte, cadre_porte, fenetre, radiateur, poubelle, lampe_chevet, abat_jour, ampoule, horloge,
+			lambda: aiguille("AiguilleHeures", AIGUILLE_HEURES, 0.008),
+			lambda: aiguille("AiguilleMinutes", AIGUILLE_MINUTES, 0.0065),
+			tableau, panneau, cache_panneau, vis, logement, digicode, touche, haut_parleur, reglette):
 		fabrique()
 	os.makedirs(os.path.dirname(SORTIE), exist_ok=True)
 	bpy.ops.export_scene.gltf(

@@ -169,11 +169,8 @@ func _structure() -> void:
 	var metal := Fab.m_metal_vert()
 	lot.cylindre(0.03, H, Fab.t_pos(Vector3(0.12, H / 2, 0.12)), metal)
 	lot.cylindre(0.02, L - 0.3, Fab.t_pos(Vector3(L / 2, H - 0.18, 0.08), Vector3(0, 0, 90)), metal)
-	# Encadrement de porte
-	var cadre := Fab.m_metal_peint()
-	lot.boite(Vector3(0.06, 2.2, 0.24), Fab.t_pos(Vector3(2.22, 1.1, P + 0.06)), cadre)
-	lot.boite(Vector3(0.06, 2.2, 0.24), Fab.t_pos(Vector3(3.38, 1.1, P + 0.06)), cadre)
-	lot.boite(Vector3(1.22, 0.06, 0.24), Fab.t_pos(Vector3(2.80, 2.18, P + 0.06)), cadre)
+	# Huisserie de la porte (modèle 3D)
+	lot.modele("CadrePorte")
 
 
 func _mur(taille: Vector3, pos: Vector3, mat: Material) -> void:
@@ -182,21 +179,13 @@ func _mur(taille: Vector3, pos: Vector3, mat: Material) -> void:
 
 
 func _fenetre() -> void:
-	var cadre := Fab.m_metal_peint()
 	var x0 := 2.10
 	var x1 := 3.80
 	var y0 := 1.00
 	var y1 := 2.55
-	# Allège intérieure
-	lot.boite(Vector3(x1 - x0 + 0.1, 0.04, 0.26), Fab.t_pos(Vector3(2.95, y0 - 0.02, -0.06)), Fab.m_ceramique())
+	# Appui, châssis, crémone et grille : modèle 3D
+	lot.modele("Fenetre")
 	Fab.collision(monde, Vector3(x1 - x0 + 0.1, 0.04, 0.26), Vector3(2.95, y0 - 0.02, -0.06))
-	# Châssis
-	lot.boite(Vector3(x1 - x0, 0.05, 0.06), Fab.t_pos(Vector3(2.95, y1 - 0.025, -0.12)), cadre)
-	lot.boite(Vector3(0.05, y1 - y0, 0.06), Fab.t_pos(Vector3(x0 + 0.025, (y0 + y1) / 2, -0.12)), cadre)
-	lot.boite(Vector3(0.05, y1 - y0, 0.06), Fab.t_pos(Vector3(x1 - 0.025, (y0 + y1) / 2, -0.12)), cadre)
-	lot.boite(Vector3(0.04, y1 - y0, 0.05), Fab.t_pos(Vector3(2.95, (y0 + y1) / 2, -0.12)), cadre)
-	for i in 3:
-		lot.boite(Vector3(x1 - x0, 0.03, 0.05), Fab.t_pos(Vector3(2.95, y0 + 0.39 * (i + 1), -0.12)), cadre)
 	# Vitre
 	var vitre := MeshInstance3D.new()
 	var q := QuadMesh.new()
@@ -207,14 +196,7 @@ func _fenetre() -> void:
 	vitre.name = "Vitre"
 	vitre.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(vitre)
-	# Barreaux intérieurs
-	var barreau := Fab.m_metal_brut()
-	var n := 13
-	for i in n:
-		var x := x0 + 0.08 + i * (x1 - x0 - 0.16) / (n - 1)
-		lot.cylindre(0.011, y1 - y0, Fab.t_pos(Vector3(x, (y0 + y1) / 2, -0.035)), barreau, 8)
-	lot.boite(Vector3(x1 - x0, 0.03, 0.02), Fab.t_pos(Vector3(2.95, y0 + 0.08, -0.035)), barreau)
-	lot.boite(Vector3(x1 - x0, 0.03, 0.02), Fab.t_pos(Vector3(2.95, y1 - 0.08, -0.035)), barreau)
+	# Barreaux intérieurs (dans le modèle) : on ne passe pas la main au travers
 	Fab.collision(monde, Vector3(x1 - x0, y1 - y0, 0.05), Vector3(2.95, (y0 + y1) / 2, -0.04))
 	# Extérieur : pluie et bâtiments
 	var dehors := MeshInstance3D.new()
@@ -235,15 +217,8 @@ func _radiateur() -> void:
 	radiateur.nom = "Examiner le radiateur"
 	radiateur.position = Vector3(2.95, 0, 0.225)
 	add_child(radiateur)
-	var m := Fab.m_metal_peint()
-	for i in 16:
-		var x := -0.75 + i * 0.1
-		Fab.boite(radiateur, Vector3(0.06, 0.58, 0.18), Vector3(x, 0.43, 0), m)
-	Fab.cylindre(radiateur, 0.025, 1.6, Vector3(0, 0.72, 0), m, Vector3(0, 0, 90))
-	Fab.cylindre(radiateur, 0.025, 1.6, Vector3(0, 0.14, 0), m, Vector3(0, 0, 90))
-	Fab.cylindre(radiateur, 0.02, 0.14, Vector3(-0.8, 0.07, 0), m)
-	Fab.cylindre(radiateur, 0.02, 0.14, Vector3(0.8, 0.07, 0), m)
-	Fab.boite(radiateur, Vector3(0.42, 0.006, 0.14), Vector3(0.3, 0.748, 0.0), m)
+	# Radiateur en fonte (modèle 3D, fixe : il rejoint le décor) ; la gravure est sur sa tablette.
+	lot.modele("Radiateur", radiateur.transform)
 	var gravure := Fab.texte(radiateur, "CE QU'ON OUBLIE\nNE DISPARAÎT PAS", Vector3(0.3, 0.7515, 0.0), 24, 0.0007, Vector3(-90, 0, 0), Color(0.18, 0.16, 0.13, 0.85))
 	gravure.name = "Gravure"
 	radiateur.forme_boite(Vector3(1.6, 0.75, 0.25), Vector3(0, 0.375, 0))
@@ -629,24 +604,16 @@ func _horloge() -> void:
 	horloge.rotation_degrees = Vector3(0, -90, 0)
 	add_child(horloge)
 	# Dans le repère de l'horloge : -Z... le cadran regarde vers +Z local (vers l'ouest dans la chambre).
-	Fab.cylindre(horloge, 0.16, 0.05, Vector3.ZERO, Fab.m_metal_brut(), Vector3(90, 0, 0), 28)
-	Fab.cylindre(horloge, 0.145, 0.004, Vector3(0, 0, 0.0245), Fab.simple("cadran", Color("#ddd6c2"), 0.6), Vector3(90, 0, 0), 28)
-	Fab.cylindre(horloge, 0.152, 0.003, Vector3(0, 0, -0.0265), Fab.simple("dos_horloge", Color("#3b342b"), 0.9), Vector3(90, 0, 0), 28)
-	Fab.boite(horloge, Vector3(0.07, 0.07, 0.022), Vector3(0, 0, -0.039), Fab.simple("mouvement", Color("#1c1d1f"), 0.55))
+	# Boîtier, cadran, graduations et dos : modèle 3D
+	Fab.instance_modele(horloge, "Horloge")
 	Fab.texte(horloge, "QUARTZ", Vector3(0, -0.026, -0.0505), 18, 0.0006, Vector3(0, 180, 0), Color("#8f8f88"))
 	for h in 12:
 		var a := deg_to_rad(h * 30.0)
 		var num := 12 if h == 0 else h
 		Fab.texte(horloge, str(num), Vector3(sin(a) * 0.115, cos(a) * 0.115, 0.028), 40, 0.0008, Vector3.ZERO, Color("#1a1814"))
-	for m in 60:
-		if m % 5 == 0:
-			continue
-		var a2 := deg_to_rad(m * 6.0)
-		Fab.boite(horloge, Vector3(0.002, 0.008, 0.001), Vector3(sin(a2) * 0.135, cos(a2) * 0.135, 0.0275), Fab.m_noir(), Vector3(0, 0, -m * 6.0))
 	# Aiguilles figées à 03:17 : minute 102°, heure 98,5° depuis midi, sens horaire.
-	_aiguille(102.0, 0.12, 0.006, 0.031).name = "AiguilleMinutes"
-	_aiguille(98.5, 0.075, 0.01, 0.033).name = "AiguilleHeures"
-	Fab.cylindre(horloge, 0.008, 0.01, Vector3(0, 0, 0.034), Fab.m_noir(), Vector3(90, 0, 0), 10)
+	_aiguille("AiguilleHeures", 98.5, 0.0305)
+	_aiguille("AiguilleMinutes", 102.0, 0.0325)
 	# Dos : trappe et pile
 	trappe_horloge = Node3D.new()
 	trappe_horloge.position = Vector3(0.035, 0.006, -0.0555)
@@ -663,10 +630,8 @@ func _horloge() -> void:
 	pile.activer_objet(false)
 
 
-func _aiguille(angle: float, longueur: float, largeur: float, z: float) -> Node3D:
-	var a := deg_to_rad(angle)
-	var centre := Vector3(sin(a), cos(a), 0) * (longueur / 2 - 0.01)
-	return Fab.boite(horloge, Vector3(largeur, longueur, 0.002), Vector3(centre.x, centre.y, z), Fab.simple("aiguille", Color("#121212"), 0.5), Vector3(0, 0, -angle))
+func _aiguille(nom: String, angle: float, z: float) -> Node3D:
+	return Fab.instance_modele(horloge, nom, Vector3(0, 0, z), Vector3(0, 0, -angle))
 
 
 ## Reprise : horloge décrochée sans son ni animation.
@@ -717,7 +682,10 @@ func _tableau() -> void:
 	tableau.position = Vector3(0.025, 1.40, 3.10)
 	tableau.rotation_degrees = Vector3(0, 90, 0)
 	add_child(tableau)
-	Fab.boite(tableau, Vector3(0.48, 0.38, 0.03), Vector3.ZERO, Fab.m_bois())
+	Fab.instance_modele(tableau, "Tableau")
+	# Clou du mur, caché tant que le tableau est accroché
+	lot.cylindre(0.0018, 0.018, Fab.t_pos(Vector3(0.009, 1.535, 3.10), Vector3(0, 0, 90)), Fab.m_metal_brut(), 6)
+	lot.cylindre(0.004, 0.002, Fab.t_pos(Vector3(0.018, 1.535, 3.10), Vector3(0, 0, 90)), Fab.m_metal_brut(), 10)
 	var toile := MeshInstance3D.new()
 	var q := QuadMesh.new()
 	q.size = Vector2(0.42, 0.32)
@@ -805,13 +773,8 @@ func _poubelle() -> void:
 	poubelle.nom = "Fouiller la poubelle"
 	poubelle.position = Vector3(4.725, 0, 3.475)
 	add_child(poubelle)
-	var m := Fab.m_poubelle()
-	var n := 14
-	for i in n:
-		var a := TAU * i / n
-		Fab.boite(poubelle, Vector3(0.075, 0.44, 0.006), Vector3(cos(a) * 0.16, 0.22, sin(a) * 0.16), m, Vector3(0, -rad_to_deg(a) + 90, 0))
-	Fab.cylindre(poubelle, 0.165, 0.012, Vector3(0, 0.44, 0), m, Vector3.ZERO, 20).scale = Vector3(1, 1, 1)
-	Fab.cylindre(poubelle, 0.158, 0.01, Vector3(0, 0.005, 0), m, Vector3.ZERO, 20)
+	# Corbeille en tôle (modèle 3D, fixe : elle rejoint le décor)
+	lot.modele("Poubelle", poubelle.transform)
 	poubelle.forme_boite(Vector3(0.32, 0.02, 0.32), Vector3(0, 0.01, 0))
 	poubelle.forme_boite(Vector3(0.34, 0.42, 0.02), Vector3(0, 0.21, 0.165))
 	poubelle.forme_boite(Vector3(0.34, 0.42, 0.02), Vector3(0, 0.21, -0.165))
@@ -979,12 +942,8 @@ func _porte_et_panneau() -> void:
 	porte.nom = "Porte"
 	porte.position = Vector3(2.25, 0, P - 0.03)
 	add_child(porte)
-	var mp := Fab.m_metal_vert()
-	Fab.boite(porte, Vector3(1.10, 2.14, 0.05), Vector3(0.55, 1.07, 0), mp)
-	Fab.boite(porte, Vector3(0.3, 0.2, 0.01), Vector3(0.55, 1.62, -0.03), Fab.simple("judas", Color("#1c2126"), 0.2, 0.6))
-	Fab.boite(porte, Vector3(0.9, 0.02, 0.015), Vector3(0.55, 0.3, -0.03), Fab.m_metal_brut())
-	Fab.cylindre(porte, 0.012, 0.14, Vector3(0.98, 1.05, -0.06), Fab.m_metal_brut(), Vector3(0, 0, 90), 10)
-	Fab.boite(porte, Vector3(0.012, 0.04, 0.04), Vector3(0.91, 1.05, -0.04), Fab.m_metal_brut())
+	# Vantail, hublot armé, béquilles, plaques et paumelles : modèle 3D
+	Fab.instance_modele(porte, "Porte")
 	Fab.texte(porte, "17", Vector3(0.55, 1.88, -0.027), 90, 0.0012, Vector3(0, 180, 0), Color("#d8d2bf"))
 	porte.forme_boite(Vector3(1.10, 2.14, 0.05), Vector3(0.55, 1.07, 0))
 	# Le joueur ne heurte pas les vantaux (ils ne doivent jamais le bloquer) :
@@ -999,25 +958,16 @@ func _porte_et_panneau() -> void:
 	pan.position = Vector3(4.05, 1.05, P)
 	pan.rotation_degrees = Vector3(0, 180, 0)
 	add_child(pan)
-	var mb := Fab.m_metal_brut()
-	Fab.boite(pan, Vector3(0.26, 0.32, 0.01), Vector3(0, 0, 0.005), mb)
-	Fab.boite(pan, Vector3(0.26, 0.02, 0.07), Vector3(0, 0.15, 0.035), mb)
-	Fab.boite(pan, Vector3(0.26, 0.02, 0.07), Vector3(0, -0.15, 0.035), mb)
-	Fab.boite(pan, Vector3(0.02, 0.28, 0.07), Vector3(-0.12, 0, 0.035), mb)
-	Fab.boite(pan, Vector3(0.02, 0.28, 0.07), Vector3(0.12, 0, 0.035), mb)
-	Fab.boite(pan, Vector3(0.22, 0.28, 0.002), Vector3(0, 0, 0.011), Fab.simple("fond_panneau", Color("#141615"), 0.8))
+	# Boîtier, gaines (plafond et digicode) et câbles : modèle 3D, fixe
+	lot.modele("Panneau", pan.transform)
 	Fab.texte(pan, "ALIM. VERROU — SECOURS", Vector3(0, 0.15, 0.0705), 18, 0.0006, Vector3.ZERO, Color("#d8d2bf"))
-	# Câbles fictifs dans le boîtier
-	Fab.boite(pan, Vector3(0.006, 0.1, 0.006), Vector3(-0.06, 0.06, 0.016), Fab.simple("cable_r", Color("#7a2a22"), 0.7))
-	Fab.boite(pan, Vector3(0.006, 0.1, 0.006), Vector3(0.06, -0.06, 0.016), Fab.simple("cable_n", Color("#1f2a3a"), 0.7))
 	# Logement du fusible (visible quand le cache est ouvert)
 	logement = Bouton.new()
 	logement.name = "Logement"
 	logement.nom = "Logement du fusible"
 	logement.position = Vector3(0, -0.01, 0.018)
 	pan.add_child(logement)
-	Fab.boite(logement, Vector3(0.05, 0.11, 0.012), Vector3.ZERO, Fab.simple("socle", Color("#3a3226"), 0.7))
-	Fab.boite(logement, Vector3(0.006, 0.04, 0.003), Vector3(0.03, 0, 0.004), Fab.simple("repere", Color("#d84a1b"), 0.6))
+	Fab.instance_modele(logement, "Logement")
 	fusible_visuel = Fab.cylindre(logement, 0.015, 0.08, Vector3(0, 0, 0.018), Fab.simple("fusible", Color("#c8b27a"), 0.4, 0.5), Vector3.ZERO, 10)
 	fusible_visuel.visible = false
 	logement.forme_boite(Vector3(0.06, 0.12, 0.03), Vector3(0, 0, 0.01))
@@ -1039,7 +989,7 @@ func _porte_et_panneau() -> void:
 	cache.nom = "Cache du panneau"
 	cache.position = Vector3(-0.115, 0, 0.07)
 	pan.add_child(cache)
-	Fab.boite(cache, Vector3(0.23, 0.29, 0.012), Vector3(0.115, 0, 0.006), Fab.m_metal_peint())
+	Fab.instance_modele(cache, "Cache")
 	Fab.texte(cache, "DANGER", Vector3(0.115, 0.05, 0.0125), 40, 0.0007, Vector3.ZERO, Color("#8c1f17"))
 	cache.forme_boite(Vector3(0.23, 0.29, 0.014), Vector3(0.115, 0, 0.007))
 	cache.sur_activer = func(_t): _activer_cache()
@@ -1051,8 +1001,7 @@ func _porte_et_panneau() -> void:
 		v.nom = "Vis"
 		v.position = Vector3(0.115 + (k * 2 - 1) * 0.085, (k * 2 - 1) * -0.115, 0.016)
 		cache.add_child(v)
-		Fab.cylindre(v, 0.011, 0.008, Vector3.ZERO, Fab.m_metal_brut(), Vector3(90, 0, 0), 12)
-		Fab.boite(v, Vector3(0.016, 0.002, 0.002), Vector3(0, 0, 0.0045), Fab.m_noir(), Vector3(0, 0, 30))
+		Fab.instance_modele(v, "Vis")
 		v.forme_boite(Vector3(0.03, 0.03, 0.02))
 		v.accepte = ["T01"]
 		v.add_to_group("reception")
@@ -1069,8 +1018,8 @@ func _porte_et_panneau() -> void:
 	dg.position = Vector3(3.60, 1.20, P)
 	dg.rotation_degrees = Vector3(0, 180, 0)
 	add_child(dg)
-	Fab.boite(dg, Vector3(0.18, 0.26, 0.035), Vector3(0, 0, 0.0175), Fab.simple("boitier", Color("#2a2d2c"), 0.5, 0.4))
-	Fab.boite(dg, Vector3(0.14, 0.045, 0.002), Vector3(0, 0.085, 0.036), Fab.simple("ecran_fond", Color("#0b120d"), 0.3))
+	# Boîtier, écran et vis : modèle 3D, fixe
+	lot.modele("Digicode", dg.transform)
 	ecran = Label3D.new()
 	ecran.font_size = 48
 	ecran.pixel_size = 0.0006
@@ -1093,7 +1042,7 @@ func _porte_et_panneau() -> void:
 			coul = Color("#9c5a3c")
 		elif k == 11:
 			coul = Color("#4f7a50")
-		Fab.boite(t, Vector3(0.036, 0.03, 0.01), Vector3.ZERO, Fab.simple("touche_%d" % k, coul, 0.5, 0.2))
+		Fab.instance_modele(t, "Touche").material_override = Fab.simple("touche_%d" % k, coul, 0.5, 0.2)
 		Fab.texte(t, etiquettes[k], Vector3(0, 0, 0.0055), 32 if k < 9 or k == 10 else 22, 0.0006, Vector3.ZERO, Color("#151515"))
 		t.forme_boite(Vector3(0.038, 0.032, 0.012))
 		t.touche_poke = true
@@ -1362,12 +1311,10 @@ func _decor_mural() -> void:
 	# Plaque « 17 »
 	lot.boite(Vector3(0.18, 0.13, 0.01), Fab.t_pos(Vector3(1.85, 1.75, P - 0.005)), Fab.m_metal_brut())
 	Fab.texte(self, "17", Vector3(1.85, 1.75, P - 0.011), 96, 0.0011, Vector3(0, 180, 0), Color("#1e1d1a"))
-	# Haut-parleur au-dessus de la porte
-	lot.boite(Vector3(0.24, 0.24, 0.08), Fab.t_pos(Vector3(2.8, 2.55, P - 0.04)), Fab.simple("hp", Color("#3d403d"), 0.6, 0.3))
-	for k in 6:
-		lot.boite(Vector3(0.18, 0.01, 0.005), Fab.t_pos(Vector3(2.8, 2.48 + k * 0.028, P - 0.083)), Fab.m_noir())
-	# Néon et conduits
-	lot.boite(Vector3(1.25, 0.06, 0.18), Fab.t_pos(Vector3(2.8, 2.82, 2.4)), Fab.m_metal_peint())
+	# Haut-parleur au-dessus de la porte (modèle 3D)
+	lot.modele("HautParleur")
+	# Néon : réglette (modèle 3D), tiges et tube
+	lot.modele("Reglette")
 	lot.cylindre(0.006, 0.2, Fab.t_pos(Vector3(2.3, 2.82 + 0.1, 2.4)), Fab.m_metal_brut(), 6)
 	lot.cylindre(0.006, 0.2, Fab.t_pos(Vector3(3.3, 2.82 + 0.1, 2.4)), Fab.m_metal_brut(), 6)
 	neon_tube = Fab.cylindre(self, 0.016, 1.15, Vector3(2.8, 2.775, 2.4), Fab.emissif("neon", Color("#dff1ff"), 3.0), Vector3(0, 0, 90), 10)
@@ -1383,16 +1330,9 @@ func _decor_mural() -> void:
 	lampe.nom = "Lampe de chevet"
 	lampe.position = Vector3(1.6, 0.78, 0.74)
 	add_child(lampe)
-	Fab.cylindre(lampe, 0.07, 0.02, Vector3(0, 0.01, 0), Fab.m_metal_brut(), Vector3.ZERO, 16)
-	Fab.cylindre(lampe, 0.008, 0.3, Vector3(0, 0.16, 0), Fab.m_metal_brut(), Vector3.ZERO, 8)
-	var abat := MeshInstance3D.new()
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.05
-	cone.bottom_radius = 0.11
-	cone.height = 0.12
-	cone.radial_segments = 16
-	abat.mesh = cone
-	abat.position = Vector3(0, 0.33, 0)
+	# Pied, tige, douille et fil : modèle 3D, fixe. L'abat-jour et l'ampoule changent d'aspect.
+	lot.modele("LampeChevet", lampe.transform)
+	var abat := Fab.instance_modele(lampe, "AbatJour")
 	var mat_abat := StandardMaterial3D.new()
 	mat_abat.albedo_color = Color("#56614f")
 	mat_abat.roughness = 0.8
@@ -1401,8 +1341,8 @@ func _decor_mural() -> void:
 	mat_abat.emission_energy_multiplier = 0.25
 	abat.material_override = mat_abat
 	_mat_abat_chevet = mat_abat
-	lampe.add_child(abat)
-	chevet_ampoule = Fab.cylindre(lampe, 0.03, 0.04, Vector3(0, 0.29, 0), Fab.emissif("ampoule", Color("#ffcf8a"), 3.0), Vector3.ZERO, 10)
+	chevet_ampoule = Fab.instance_modele(lampe, "Ampoule")
+	chevet_ampoule.material_override = Fab.emissif("ampoule", Color("#ffcf8a"), 3.0)
 	lampe.forme_boite(Vector3(0.22, 0.42, 0.22), Vector3(0, 0.21, 0))
 	lampe.sur_activer = func(_t):
 		regler_chevet(not chevet_allumee)

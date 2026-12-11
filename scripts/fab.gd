@@ -189,7 +189,24 @@ class Lot:
 
 const FICHIER_MODELES := "res://modeles/meubles.glb"
 const NOMS_MODELES := ["Lit", "Matelas", "Couverture", "Oreiller", "TableDeNuit", "Tiroir", "Armoire",
-	"PorteArmoireNord", "PorteArmoireSud", "Vetements", "Lavabo", "Bureau", "Chaise"]
+	"PorteArmoireNord", "PorteArmoireSud", "Vetements", "Lavabo", "Bureau", "Chaise",
+	"Porte", "CadrePorte", "Fenetre", "Radiateur", "Poubelle", "LampeChevet", "AbatJour", "Ampoule",
+	"Horloge", "AiguilleHeures", "AiguilleMinutes", "Tableau", "Panneau", "Cache", "Vis", "Logement",
+	"Digicode", "Touche", "HautParleur", "Reglette"]
+## Matériaux unis des petites pièces : [couleur, rugosité, métal] (mêmes clés que dans chambre.gd).
+const SIMPLES := {
+	"chrome": [Color("#b4b8b7"), 0.25, 1.0], "caoutchouc": [Color("#1b1b1a"), 0.9, 0.0],
+	"blouse": [Color("#b9b8ad"), 0.95, 0.0], "judas": [Color("#1c2126"), 0.2, 0.6],
+	"cadran": [Color("#ddd6c2"), 0.6, 0.0], "dos_horloge": [Color("#3b342b"), 0.9, 0.0],
+	"mouvement": [Color("#1c1d1f"), 0.55, 0.0], "aiguille": [Color("#121212"), 0.5, 0.0],
+	"carton": [Color("#5a4b3a"), 0.95, 0.0], "socle": [Color("#3a3226"), 0.7, 0.0],
+	"repere": [Color("#d84a1b"), 0.6, 0.0], "cable_r": [Color("#7a2a22"), 0.7, 0.0],
+	"cable_n": [Color("#1f2a3a"), 0.7, 0.0], "fond_panneau": [Color("#141615"), 0.8, 0.0],
+	"jaune": [Color("#c9a227"), 0.6, 0.0], "boitier": [Color("#2a2d2c"), 0.5, 0.4],
+	"ecran_fond": [Color("#0b120d"), 0.3, 0.0], "touche": [Color("#8f8c80"), 0.5, 0.2],
+	"hp": [Color("#3d403d"), 0.6, 0.3], "plastique": [Color("#d6d1c2"), 0.5, 0.0],
+	"abat": [Color("#56614f"), 0.8, 0.0], "ampoule": [Color("#6b6355"), 0.4, 0.0],
+}
 static var _modeles: Dictionary = {}
 
 
@@ -220,9 +237,10 @@ static func materiau_nomme(nom: String) -> Material:
 		"tissu_fonce": return m_tissu_fonce()
 		"matelas": return m_matelas()
 		"ceramique": return m_ceramique()
-		"chrome": return simple("chrome", Color("#b4b8b7"), 0.25, 1.0)
-		"caoutchouc": return simple("caoutchouc", Color("#1b1b1a"), 0.9)
-		"blouse": return simple("blouse", Color("#b9b8ad"), 0.95)
+		"poubelle": return m_poubelle()
+	if SIMPLES.has(nom):
+		var p: Array = SIMPLES[nom]
+		return simple(nom, p[0], p[1], p[2])
 	return m_noir()
 
 
