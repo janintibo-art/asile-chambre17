@@ -1,0 +1,11 @@
+# Godot (régénéré à chaque ouverture)
+.godot/
+/android/
+
+# Plugin Meta : téléchargé par la compilation GitHub
+/addons/godotopenxrvendors/
+
+# Sorties locales
+/sortie/
+/captures/
+*.tmp

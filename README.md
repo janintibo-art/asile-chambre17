@@ -1,1 +1,68 @@
-# asile-chambre17
+# ASILE — Le Protocole 17 · Chapitre 1 : la chambre 17
+
+Escape game horrifique en réalité virtuelle pour **Meta Quest 3**, en deux versions :
+
+| Version | Fichier | Pour |
+|---|---|---|
+| HD (PC VR) | `Asile_Chambre17.exe` | PC Windows + Quest 3 relié par Link / Air Link (ou SteamVR) |
+| Légère | `Asile_Chambre17_Quest.apk` | Quest 3 tout seul (installation par câble) |
+
+Sans casque, le .exe se joue aussi sur l'écran au clavier et à la souris.
+
+Seule la **chambre 17** (chapitre 1) est construite pour l'instant : on la peaufine avant d'ouvrir la suite.
+
+## Compilation
+
+Chaque envoi sur GitHub lance la compilation automatique (onglet **Actions**) :
+
+1. import du projet avec Godot 4.7.2 ;
+2. tests automatiques de la chambre (la compilation s'arrête si un test échoue) ;
+3. export Windows HD (`.exe`) et export Quest 3 (`.apk`, plugin Meta OpenXR 5.2.1) ;
+4. deux artefacts à télécharger, gardés 7 jours :
+   `asile-chambre17-windows-hd` et `asile-chambre17-quest`.
+
+L'artefact Windows contient aussi les fichiers `.bat` de test (voir `outils/windows/LISEZMOI.txt`).
+
+## Choix techniques
+
+- **Godot 4.7.2** (gratuit, compilable sans licence sur GitHub Actions) avec **OpenXR**.
+- PC : rendu Forward+ (ombres, occlusion ambiante, brouillard volumétrique sur écran), Vulkan.
+- Quest 3 : rendu Mobile, fovéation dynamique, 72 Hz, une seule ombre dynamique.
+- Physique Jolt. Décor statique regroupé en quelques maillages (peu d'appels de rendu).
+- Textures, sons et décor générés par le code (aucun fichier lourd) : le dépôt pèse environ 1 Mo.
+- La voix de l'interphone est une voix de synthèse provisoire (espeak-ng + MBROLA fr1, licence non commerciale) : à remplacer par une vraie voix avant toute diffusion publique.
+
+## Organisation
+
+```
+project.godot            réglages du projet (OpenXR activé)
+export_presets.cfg       exports « Windows HD » et « Quest 3 »
+scenes/main.tscn         scène de départ
+scripts/
+  principal.gd           démarrage, VR ou écran, introduction, fin du chapitre
+  chambre.gd             construction de la chambre 17 et logique des énigmes E01 à E08
+  jeu.gd                 état de la partie, sauvegarde, aides graduées, réglages
+  sons.gd                sons 3D et ambiances
+  joueur_vr.gd           joueur VR (déplacement, téléportation, rotation, mode assis)
+  main_vr.gd             mains VR (prendre, lancer, viser, appuyer, vibrations)
+  interface_vr.gd        menus, sous-titres et lecture en VR
+  joueur_pc.gd           joueur écran (clavier, souris)
+  interface_pc.gd        menus, sous-titres et lecture sur écran
+  menu.gd                contenu des menus (carnet, aides, confort, affichage, partie)
+  objet.gd, lampe_uv.gd, photo.gd, interactif.gd, bouton.gd...  objets et éléments interactifs
+  fab.gd                 matériaux procéduraux et regroupement des maillages
+  tests.gd               tests automatiques (lancer avec -- --test)
+  captures.gd            captures d'écran automatiques (-- --captures=dossier)
+shaders/                 peinture usée, carrelage, pluie, vitre, fondu, vignette
+audio/                   sons et ambiances (.ogg)
+outils/                  clé de signature Android, fichiers .bat pour Windows
+.github/workflows/       compilation automatique
+```
+
+## Lancer à la main (avec l'éditeur Godot 4.7.2)
+
+```
+godot --path . --xr-mode off -- --ecran          # jouer sur l'écran
+godot --headless --path . -- --test              # tests automatiques
+godot --path . --xr-mode off -- --captures=caps  # 18 captures
+```

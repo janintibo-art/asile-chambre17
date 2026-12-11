@@ -1,0 +1,56 @@
+﻿ASILE — Le Protocole 17 · Chapitre 1 : la chambre 17
+=====================================================
+
+Ce dossier sert à jouer et à tester le jeu sur le PC.
+
+1) Récupérer le jeu
+-------------------
+Sur GitHub, dépôt janintibo-art/asile-chambre17 :
+onglet « Actions », dernière compilation avec une coche verte,
+tout en bas « Artifacts » :
+  - asile-chambre17-windows-hd : le jeu PC (.exe) et ces fichiers .bat
+  - asile-chambre17-quest      : le jeu Quest 3 (.apk)
+Décompresse les deux dans CE dossier (remplacer les fichiers si demandé).
+
+2) Les fichiers .bat (double-clic)
+----------------------------------
+1_jouer_en_vr.bat            Jouer en VR sur le PC (Quest 3 relié par Link ou Air Link).
+2_jouer_sur_ecran.bat        Jouer sans casque, clavier et souris.
+3_tests_automatiques.bat     Lance les tests de la chambre 17 et écrit resultats_tests.txt.
+4_captures_ecran.bat         Prend 18 captures de la chambre dans le dossier « captures ».
+5_installer_sur_le_quest.bat Installe le .apk dans le Quest 3 par câble USB.
+
+3) Jouer en VR sur le PC (version HD)
+-------------------------------------
+- Ouvre l'application Meta Quest Link sur le PC.
+- Paramètres > Général > Runtime OpenXR : « Définir Meta Quest Link comme actif ».
+- Mets le casque, active Link (câble) ou Air Link (Wi-Fi), puis lance 1_jouer_en_vr.bat.
+Si aucun casque n'est détecté, le jeu démarre tout seul sur l'écran.
+
+4) Installer la version légère sur le Quest 3 (.apk)
+---------------------------------------------------
+- Le mode développeur doit être activé (application Meta Horizon sur le téléphone :
+  Appareils > le casque > Paramètres du casque > Mode développeur).
+- Branche le casque au PC en USB-C, lance 5_installer_sur_le_quest.bat,
+  mets le casque et accepte « Autoriser le débogage USB ».
+- Dans le casque : Bibliothèque > Sources inconnues > Asile Chambre 17.
+
+5) Commandes
+------------
+VR (manettes Quest 3)
+  Joystick gauche      : marcher (ou téléportation selon le réglage)
+  Joystick droit       : tourner par crans ; pousser vers l'avant = téléportation
+  Bouton de prise (sur le côté, sous le majeur) : prendre / tenir un objet,
+                         même à distance ; relâcher = lâcher ou lancer
+  Gâchette (index)     : utiliser, ouvrir, appuyer, valider dans les menus
+  A / X                : utiliser l'objet tenu (allumer la lampe UV...)
+  Y ou Menu (gauche)   : carnet, aides, confort, partie
+  Index tendu          : appuyer directement sur les touches du digicode
+Écran (clavier AZERTY ou QWERTY)
+  ZQSD / flèches : marcher        Souris : regarder
+  E ou clic      : prendre / utiliser
+  F : utiliser l'objet tenu   R : lire   G : lâcher
+  Clic droit maintenu : tourner l'objet tenu
+  Tab : carnet   H : aides   Échap : menu
+
+La sauvegarde est automatique.

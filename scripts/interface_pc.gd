@@ -1,0 +1,431 @@
+class_name InterfacePC
+extends CanvasLayer
+## Interface sur écran : viseur, invites, sous-titres, lecture agrandie, carnet et menus.
+
+var joueur: JoueurPC
+var menu: Menu
+var principal: Node
+
+var racine: Control
+var viseur: Control
+var invite: Label
+var en_main: Label
+var sous_titres: Label
+var boite_sous_titres: PanelContainer
+var message: Label
+var lecture: PanelContainer
+var lecture_titre: Label
+var lecture_texte: Label
+var panneau_menu: PanelContainer
+var onglets: HBoxContainer
+var contenu: VBoxContainer
+var ecran: PanelContainer
+var ecran_contenu: VBoxContainer
+var noir: ColorRect
+var aide_touches: Label
+var _fin_sous_titre := 0.0
+var _fin_message := 0.0
+var _rafraichir := 0.0
+
+
+func _init(j: JoueurPC, m: Menu, p: Node) -> void:
+	joueur = j
+	menu = m
+	principal = p
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	layer = 10
+	racine = Control.new()
+	racine.set_anchors_preset(Control.PRESET_FULL_RECT)
+	racine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	racine.theme = _theme()
+	add_child(racine)
+
+	viseur = ColorRect.new()
+	viseur.color = Color(1, 1, 1, 0.75)
+	viseur.size = Vector2(4, 4)
+	viseur.set_anchors_preset(Control.PRESET_CENTER)
+	viseur.position = -viseur.size / 2
+	viseur.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	racine.add_child(viseur)
+
+	invite = _label(22, HORIZONTAL_ALIGNMENT_CENTER)
+	invite.set_anchors_preset(Control.PRESET_CENTER)
+	invite.offset_left = -400
+	invite.offset_right = 400
+	invite.offset_top = 22
+	invite.offset_bottom = 60
+	racine.add_child(invite)
+
+	en_main = _label(18, HORIZONTAL_ALIGNMENT_LEFT)
+	en_main.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	en_main.offset_left = 24
+	en_main.offset_top = -64
+	en_main.offset_right = 900
+	en_main.offset_bottom = -20
+	racine.add_child(en_main)
+
+	aide_touches = _label(15, HORIZONTAL_ALIGNMENT_RIGHT)
+	aide_touches.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	aide_touches.offset_left = -520
+	aide_touches.offset_right = -20
+	aide_touches.offset_top = 16
+	aide_touches.offset_bottom = 120
+	aide_touches.modulate = Color(1, 1, 1, 0.55)
+	aide_touches.text = "ZQSD / WASD : marcher   •   E ou clic : prendre / utiliser\nF : utiliser l'objet tenu   •   R : lire   •   G : lâcher\nClic droit maintenu : tourner l'objet   •   Tab : carnet   •   Échap : menu"
+	racine.add_child(aide_touches)
+
+	boite_sous_titres = PanelContainer.new()
+	boite_sous_titres.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	boite_sous_titres.offset_left = -560
+	boite_sous_titres.offset_right = 560
+	boite_sous_titres.offset_top = -170
+	boite_sous_titres.offset_bottom = -90
+	boite_sous_titres.add_theme_stylebox_override("panel", _style(Color(0, 0, 0, 0.6), 8))
+	boite_sous_titres.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	racine.add_child(boite_sous_titres)
+	sous_titres = _label(24, HORIZONTAL_ALIGNMENT_CENTER)
+	sous_titres.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	boite_sous_titres.add_child(sous_titres)
+	boite_sous_titres.visible = false
+
+	message = _label(22, HORIZONTAL_ALIGNMENT_CENTER)
+	message.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	message.offset_left = -600
+	message.offset_right = 600
+	message.offset_top = -240
+	message.offset_bottom = -180
+	message.modulate = Color(1.0, 0.93, 0.78)
+	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	message.visible = false
+	racine.add_child(message)
+
+	lecture = PanelContainer.new()
+	lecture.set_anchors_preset(Control.PRESET_CENTER)
+	lecture.offset_left = -380
+	lecture.offset_right = 380
+	lecture.offset_top = -260
+	lecture.offset_bottom = 260
+	lecture.add_theme_stylebox_override("panel", _style(Color("#d8cfb5"), 4, 28))
+	racine.add_child(lecture)
+	var vl := VBoxContainer.new()
+	vl.add_theme_constant_override("separation", 16)
+	lecture.add_child(vl)
+	lecture_titre = _label(26, HORIZONTAL_ALIGNMENT_LEFT)
+	lecture_titre.modulate = Color("#2a2318")
+	vl.add_child(lecture_titre)
+	lecture_texte = _label(22, HORIZONTAL_ALIGNMENT_LEFT)
+	lecture_texte.modulate = Color("#1b1712")
+	lecture_texte.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lecture_texte.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vl.add_child(lecture_texte)
+	var fermer := _label(16, HORIZONTAL_ALIGNMENT_RIGHT)
+	fermer.text = "R, E ou Échap : fermer"
+	fermer.modulate = Color("#5a5040")
+	vl.add_child(fermer)
+	lecture.visible = false
+
+	panneau_menu = PanelContainer.new()
+	panneau_menu.set_anchors_preset(Control.PRESET_CENTER)
+	panneau_menu.offset_left = -470
+	panneau_menu.offset_right = 470
+	panneau_menu.offset_top = -330
+	panneau_menu.offset_bottom = 330
+	panneau_menu.add_theme_stylebox_override("panel", _style(Color(0.05, 0.065, 0.065, 0.94), 6, 22))
+	racine.add_child(panneau_menu)
+	var vm := VBoxContainer.new()
+	vm.add_theme_constant_override("separation", 14)
+	panneau_menu.add_child(vm)
+	onglets = HBoxContainer.new()
+	onglets.add_theme_constant_override("separation", 6)
+	vm.add_child(onglets)
+	var defil := ScrollContainer.new()
+	defil.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	defil.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vm.add_child(defil)
+	contenu = VBoxContainer.new()
+	contenu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	contenu.add_theme_constant_override("separation", 8)
+	defil.add_child(contenu)
+	panneau_menu.visible = false
+
+	ecran = PanelContainer.new()
+	ecran.set_anchors_preset(Control.PRESET_CENTER)
+	ecran.offset_left = -420
+	ecran.offset_right = 420
+	ecran.offset_top = -230
+	ecran.offset_bottom = 230
+	ecran.add_theme_stylebox_override("panel", _style(Color(0.04, 0.05, 0.05, 0.92), 6, 30))
+	racine.add_child(ecran)
+	ecran_contenu = VBoxContainer.new()
+	ecran_contenu.add_theme_constant_override("separation", 14)
+	ecran.add_child(ecran_contenu)
+	ecran.visible = false
+
+	noir = ColorRect.new()
+	noir.color = Color(0, 0, 0, 1)
+	noir.set_anchors_preset(Control.PRESET_FULL_RECT)
+	noir.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	racine.add_child(noir)
+	racine.move_child(ecran, racine.get_child_count() - 1)
+
+	Jeu.sous_titre.connect(_sur_sous_titre)
+	Jeu.message.connect(_sur_message)
+	Jeu.lecture.connect(ouvrir_lecture)
+	Jeu.reglages_changes.connect(_appliquer_reglages)
+	_appliquer_reglages()
+
+
+func _theme() -> Theme:
+	var t := Theme.new()
+	t.default_font_size = 20
+	var b := _style(Color(0.18, 0.22, 0.21, 0.95), 4, 10)
+	t.set_stylebox("normal", "Button", b)
+	t.set_stylebox("hover", "Button", _style(Color(0.78, 0.66, 0.42, 0.95), 4, 10))
+	t.set_stylebox("pressed", "Button", _style(Color(0.6, 0.5, 0.3, 0.95), 4, 10))
+	t.set_stylebox("focus", "Button", _style(Color(0, 0, 0, 0), 4, 10))
+	t.set_color("font_hover_color", "Button", Color(0.08, 0.07, 0.05))
+	t.set_color("font_color", "Button", Color(0.92, 0.92, 0.9))
+	return t
+
+
+func _style(c: Color, rayon := 6, marge := 12) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = c
+	s.set_corner_radius_all(rayon)
+	s.content_margin_left = marge
+	s.content_margin_right = marge
+	s.content_margin_top = marge * 0.6
+	s.content_margin_bottom = marge * 0.6
+	return s
+
+
+func _label(taille: int, align: HorizontalAlignment) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", taille)
+	l.horizontal_alignment = align
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	l.add_theme_constant_override("outline_size", 4 if align != HORIZONTAL_ALIGNMENT_LEFT or taille < 20 else 0)
+	return l
+
+
+func _appliquer_reglages() -> void:
+	var t := float(Jeu.reglages["taille_texte"])
+	sous_titres.add_theme_font_size_override("font_size", int(24 * t))
+	message.add_theme_font_size_override("font_size", int(22 * t))
+	lecture_texte.add_theme_font_size_override("font_size", int(22 * t))
+	invite.add_theme_font_size_override("font_size", int(22 * t))
+	if not Jeu.reglages["sous_titres"]:
+		boite_sous_titres.visible = false
+
+
+func _process(delta: float) -> void:
+	var t := Jeu.temps()
+	if boite_sous_titres.visible and t > _fin_sous_titre:
+		boite_sous_titres.visible = false
+	if message.visible and t > _fin_message:
+		message.visible = false
+	var libre := not menu_ouvert() and not lecture_ouverte() and not ecran_bloquant()
+	viseur.visible = libre
+	var inv := joueur.invite() if libre else ""
+	invite.text = ("E : " + inv) if inv != "" else ""
+	var o := joueur.tenu
+	if o != null and libre:
+		var actions := []
+		if o is LampeUV:
+			actions.append("F : " + ("éteindre" if (o as LampeUV).allumee else "allumer"))
+		if o.texte_lecture != "":
+			actions.append("R : lire")
+		actions.append("G : lâcher")
+		actions.append("clic droit : tourner")
+		en_main.text = "En main : %s   —   %s" % [o.nom, "   ".join(actions)]
+	else:
+		en_main.text = ""
+	if menu_ouvert() and menu.page == "aides":
+		_rafraichir -= delta
+		if _rafraichir <= 0.0:
+			_rafraichir = 1.0
+			_remplir_menu()
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not (e is InputEventKey and e.pressed and not e.echo):
+		return
+	var k := (e as InputEventKey).physical_keycode
+	if ecran_bloquant():
+		return
+	if lecture_ouverte() and (k == KEY_R or k == KEY_E or k == KEY_ESCAPE):
+		fermer_lecture()
+		get_viewport().set_input_as_handled()
+		return
+	match k:
+		KEY_ESCAPE:
+			if menu_ouvert():
+				fermer_menu()
+			else:
+				ouvrir_menu("partie")
+			get_viewport().set_input_as_handled()
+		KEY_TAB:
+			if menu_ouvert():
+				fermer_menu()
+			else:
+				ouvrir_menu("carnet")
+			get_viewport().set_input_as_handled()
+		KEY_H:
+			if not menu_ouvert():
+				ouvrir_menu("aides")
+				get_viewport().set_input_as_handled()
+
+
+func _sur_sous_titre(texte: String, duree: float) -> void:
+	if not Jeu.reglages["sous_titres"]:
+		return
+	sous_titres.text = texte
+	boite_sous_titres.visible = true
+	_fin_sous_titre = Jeu.temps() + duree
+
+
+func _sur_message(texte: String, duree: float) -> void:
+	message.text = texte
+	message.visible = true
+	_fin_message = Jeu.temps() + duree
+
+
+# --- Lecture --------------------------------------------------------------------
+
+func ouvrir_lecture(titre: String, texte: String) -> void:
+	lecture_titre.text = titre
+	lecture_texte.text = texte
+	lecture.visible = true
+	Sons.jouer_ui("sfx_papier", -10.0)
+
+
+func fermer_lecture() -> void:
+	lecture.visible = false
+
+
+func lecture_ouverte() -> bool:
+	return lecture.visible
+
+
+# --- Menu -------------------------------------------------------------------------
+
+func menu_ouvert() -> bool:
+	return panneau_menu.visible
+
+
+func ecran_bloquant() -> bool:
+	return ecran.visible
+
+
+func basculer_menu() -> void:
+	if menu_ouvert():
+		fermer_menu()
+	else:
+		ouvrir_menu("carnet")
+
+
+func ouvrir_menu(page: String) -> void:
+	fermer_lecture()
+	menu.changer_page(page)
+	panneau_menu.visible = true
+	Jeu.en_pause = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_remplir_menu()
+	Sons.jouer_ui("sfx_papier", -12.0)
+
+
+func fermer_menu() -> void:
+	panneau_menu.visible = false
+	Jeu.en_pause = false
+	if not ecran_bloquant():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _remplir_menu() -> void:
+	for c in onglets.get_children():
+		c.queue_free()
+	for c in contenu.get_children():
+		c.queue_free()
+	for o in menu.onglets():
+		var id: String = o[0]
+		var b := Button.new()
+		b.text = o[1]
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if id == menu.page:
+			b.add_theme_stylebox_override("normal", _style(Color(0.45, 0.52, 0.48, 0.95), 4, 10))
+		b.pressed.connect(func():
+			menu.changer_page(id)
+			_remplir_menu())
+		onglets.add_child(b)
+	_poser(contenu, menu.entrees(), func(): _remplir_menu())
+
+
+func _poser(parent: VBoxContainer, entrees: Array, apres: Callable) -> void:
+	var t := float(Jeu.reglages["taille_texte"])
+	for e in entrees:
+		match e["type"]:
+			"titre":
+				var l := _label(int(24 * t), HORIZONTAL_ALIGNMENT_LEFT)
+				l.text = e["texte"]
+				l.modulate = Color(0.95, 0.85, 0.6)
+				parent.add_child(l)
+			"texte":
+				var l2 := _label(int(19 * t), HORIZONTAL_ALIGNMENT_LEFT)
+				l2.text = e["texte"]
+				l2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				l2.custom_minimum_size = Vector2(820, 0)
+				parent.add_child(l2)
+			"bouton":
+				var b := Button.new()
+				b.text = e["texte"]
+				b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+				b.add_theme_font_size_override("font_size", int(19 * t))
+				var action: Callable = e["action"]
+				b.pressed.connect(func():
+					Sons.jouer_ui("sfx_clic", -8.0)
+					action.call()
+					if apres.is_valid():
+						apres.call())
+				parent.add_child(b)
+
+
+# --- Écrans d'accueil et de fin ----------------------------------------------------------
+
+func ouvrir_ecran(titre: String, texte: String, boutons: Array) -> void:
+	fermer_menu()
+	for c in ecran_contenu.get_children():
+		c.queue_free()
+	var entrees := [{"type": "titre", "texte": titre}]
+	if texte != "":
+		entrees.append({"type": "texte", "texte": texte})
+	for b in boutons:
+		entrees.append({"type": "bouton", "texte": b[0], "action": b[1]})
+	_poser(ecran_contenu, entrees, Callable())
+	ecran.visible = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func fermer_ecran() -> void:
+	ecran.visible = false
+	if not menu_ouvert():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+# --- Fondus -------------------------------------------------------------------------------
+
+func regler_fondu(v: float) -> void:
+	noir.color.a = v
+	noir.visible = v > 0.001
+
+
+func fondre(de: float, vers: float, duree: float) -> void:
+	var tw := create_tween()
+	tw.tween_method(regler_fondu, de, vers, duree)
+
+
+func clignement() -> void:
+	pass

@@ -1,0 +1,314 @@
+extends Node3D
+## Scène principale : choisit VR ou écran, construit la chambre, gère l'introduction,
+## la reprise de sauvegarde, la fin du chapitre et les modes de test.
+
+var chambre: Chambre
+var joueur: Node3D
+var interface: Node
+var menu: Menu
+var xr: OpenXRInterface
+var env: WorldEnvironment
+var haut_parleur: AudioStreamPlayer3D
+
+var forcer_ecran := false
+var mode_test := false
+var dossier_captures := ""
+var captures_max := 99
+var _intro_active := false
+var _intro_t0 := 0.0
+var _intro_etape := 0
+var _fin := false
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_args() + OS.get_cmdline_user_args()
+	for a in args:
+		if a == "--ecran":
+			forcer_ecran = true
+		elif a == "--test":
+			mode_test = true
+		elif a.begins_with("--captures="):
+			dossier_captures = a.substr(11)
+			forcer_ecran = true
+		elif a.begins_with("--captures-max="):
+			captures_max = int(a.substr(15))
+	if mode_test:
+		var t: Node = load("res://scripts/tests.gd").new()
+		add_child(t)
+		return
+	_initialiser_xr()
+	_environnement()
+	_construire()
+	if dossier_captures != "":
+		var c: Node = load("res://scripts/captures.gd").new()
+		c.set("principal", self)
+		c.set("dossier", dossier_captures)
+		c.set("limite", captures_max)
+		add_child(c)
+		return
+	_demarrer()
+
+
+# --- XR ------------------------------------------------------------------------------
+
+func _initialiser_xr() -> void:
+	if forcer_ecran:
+		return
+	xr = XRServer.find_interface("OpenXR") as OpenXRInterface
+	if xr == null:
+		return
+	if not xr.is_initialized():
+		return
+	Jeu.en_vr = true
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	get_viewport().use_xr = true
+	xr.session_begun.connect(_session_commencee)
+	xr.pose_recentered.connect(func(): recentrer())
+
+
+func _session_commencee() -> void:
+	var cible := 72.0 if Jeu.mobile else 90.0
+	var dispo: Array = xr.get_available_display_refresh_rates()
+	if dispo.size() > 0:
+		var meilleur := 0.0
+		for f in dispo:
+			if abs(float(f) - cible) < abs(meilleur - cible):
+				meilleur = float(f)
+		if meilleur > 0.0:
+			xr.display_refresh_rate = meilleur
+	var freq: float = xr.display_refresh_rate
+	if freq > 0.0:
+		Engine.physics_ticks_per_second = int(round(freq))
+		Engine.max_physics_steps_per_frame = 4
+
+
+# --- Environnement et qualité ------------------------------------------------------------
+
+func _environnement() -> void:
+	env = WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.01, 0.012, 0.016)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color("#353c3a")
+	e.ambient_light_energy = 0.42
+	e.reflected_light_source = Environment.REFLECTION_SOURCE_BG
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.tonemap_white = 6.0
+	var pc := not Jeu.mobile
+	if pc:
+		e.ssao_enabled = true
+		e.ssao_radius = 0.8
+		e.ssao_intensity = 2.0
+		e.glow_enabled = true
+		e.glow_intensity = 0.35
+		e.glow_bloom = 0.04
+		e.glow_hdr_threshold = 1.1
+		if not Jeu.en_vr:
+			e.volumetric_fog_enabled = true
+			e.volumetric_fog_density = 0.012
+			e.volumetric_fog_albedo = Color(0.75, 0.82, 0.85)
+			e.volumetric_fog_length = 10.0
+			e.volumetric_fog_ambient_inject = 0.1
+	env.environment = e
+	add_child(env)
+	Jeu.reglages_changes.connect(_appliquer_luminosite)
+	_appliquer_luminosite()
+	var vp := get_viewport()
+	vp.msaa_3d = Viewport.MSAA_4X
+	if pc and not Jeu.en_vr:
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+
+
+func _appliquer_luminosite() -> void:
+	var l := float(Jeu.reglages["luminosite"])
+	env.environment.tonemap_exposure = 1.05 * l
+	env.environment.ambient_light_energy = 0.42 * l
+
+
+# --- Construction ------------------------------------------------------------------------
+
+func _construire() -> void:
+	chambre = Chambre.new()
+	chambre.name = "Chambre17"
+	add_child(chambre)
+	chambre.fin_chapitre.connect(_fin_chapitre)
+	haut_parleur = AudioStreamPlayer3D.new()
+	haut_parleur.bus = "Voix"
+	haut_parleur.unit_size = 8.0
+	haut_parleur.max_distance = 30.0
+	add_child(haut_parleur)
+	haut_parleur.position = Vector3(2.8, 2.5, 4.72)
+	menu = Menu.new(self)
+	if Jeu.en_vr:
+		var jv := JoueurVR.new()
+		jv.name = "JoueurVR"
+		jv.position_depart = Chambre.DEPART
+		jv.cap_depart = PI
+		add_child(jv)
+		var ivr := InterfaceVR.new(jv, menu, self)
+		jv.interface = ivr
+		add_child(ivr)
+		joueur = jv
+		interface = ivr
+	else:
+		var jp := JoueurPC.new()
+		jp.name = "JoueurPC"
+		add_child(jp)
+		jp.placer(Chambre.DEPART, PI)
+		var ipc := InterfacePC.new(jp, menu, self)
+		add_child(ipc)
+		joueur = jp
+		interface = ipc
+
+
+func _demarrer() -> void:
+	interface.regler_fondu(1.0)
+	_bloquer(true)
+	if Jeu.demarrage_direct:
+		Jeu.demarrage_direct = false
+		_nouvelle_partie()
+		return
+	var ex := Jeu.examiner_sauvegarde()
+	match ex["statut"]:
+		"aucune":
+			_nouvelle_partie()
+		"illisible":
+			interface.ouvrir_ecran("Sauvegarde illisible",
+				"La sauvegarde est endommagée et aucune copie précédente n'est valide. Rien n'a été effacé.",
+				[["Nouvelle partie (remplace la sauvegarde)", func(): _nouvelle_partie()], ["Quitter", func(): quitter()]])
+			interface.regler_fondu(0.85)
+		_:
+			var d: Dictionary = ex["donnees"]
+			var texte := "Une partie est en cours."
+			if ex["statut"] == "precedente":
+				texte = "La dernière sauvegarde était incomplète : la copie précédente sera utilisée."
+			interface.ouvrir_ecran("ASILE — Le Protocole 17", texte,
+				[["Continuer", func(): _continuer(d)], ["Nouvelle partie", func(): _confirmer_nouvelle(d)], ["Quitter", func(): quitter()]])
+			interface.regler_fondu(0.85)
+
+
+func _confirmer_nouvelle(d: Dictionary) -> void:
+	interface.ouvrir_ecran("Nouvelle partie ?", "La partie en cours sera remplacée.",
+		[["Oui, recommencer", func(): _nouvelle_partie()], ["Non, continuer la partie", func(): _continuer(d)]])
+
+
+func _bloquer(oui: bool) -> void:
+	if joueur is JoueurPC:
+		(joueur as JoueurPC).actif = not oui
+
+
+func _nouvelle_partie() -> void:
+	interface.fermer_ecran()
+	Jeu.nouvelle_partie()
+	Jeu.sauvegarder()
+	_bloquer(false)
+	_lancer_intro()
+
+
+func _continuer(d: Dictionary) -> void:
+	interface.fermer_ecran()
+	Jeu.appliquer_donnees(d)
+	chambre.restaurer_etat()
+	_bloquer(false)
+	if Jeu.a("chapitre_2"):
+		_fin = true
+		chambre.chapitre_fini = true
+		interface.regler_fondu(1.0)
+		_ecran_fin()
+		return
+	interface.fondre(1.0, 0.0, 2.0)
+	if not Jeu.intro_terminee:
+		_lancer_intro()
+	else:
+		Jeu.dire(Jeu.objectif(), 3.0)
+
+
+# --- Introduction (0–30 s) --------------------------------------------------------------------
+
+func _lancer_intro() -> void:
+	_intro_active = true
+	_intro_t0 = Jeu.temps()
+	_intro_etape = 0
+	interface.fondre(1.0, 0.0, 7.0)
+
+
+func _process(_delta: float) -> void:
+	if not _intro_active:
+		return
+	var t := Jeu.temps() - _intro_t0
+	match _intro_etape:
+		0:
+			if t > 9.0:
+				Sons.jouer("sfx_carillon", haut_parleur.global_position, -6.0)
+				_intro_etape = 1
+		1:
+			if t > 10.6:
+				Sons.jouer("sfx_gresillement", haut_parleur.global_position, -10.0)
+				haut_parleur.stream = Sons.flux("voix_patient17")
+				haut_parleur.play()
+				Jeu.afficher_sous_titre("Haut-parleur : « Patient numéro 17, veuillez rester dans votre chambre. Le personnel viendra vous chercher. Ne faites confiance à personne. Même pas à vos souvenirs. »", 13.5)
+				_intro_etape = 2
+		2:
+			if t > 25.0:
+				Sons.jouer("sfx_choc", Vector3(2.8, 1.2, 6.8), -3.0)
+				Jeu.afficher_sous_titre("[Un choc métallique dans le couloir]", 3.0)
+				chambre.coupure_neon()
+				_intro_etape = 3
+		3:
+			if t > 30.0:
+				_intro_active = false
+				Jeu.intro_terminee = true
+				Jeu.demander_sauvegarde()
+
+
+# --- Fin du chapitre ----------------------------------------------------------------------------
+
+func _fin_chapitre() -> void:
+	if _fin:
+		return
+	_fin = true
+	_bloquer(true)
+	interface.fondre(0.0, 1.0, 2.5)
+	get_tree().create_timer(2.8).timeout.connect(_ecran_fin)
+
+
+func _ecran_fin() -> void:
+	_bloquer(true)
+	interface.ouvrir_ecran("Chapitre 1 terminé",
+		"La porte s'est ouverte sur un couloir obscur. La chambre 17 semble être la seule encore occupée.\n\nObjectif : " + Jeu.objectif() + "\n\nLa suite (chapitre 2, l'aile abandonnée) arrivera dans une prochaine version.",
+		[["Rejouer la chambre 17", func(): recommencer()], ["Quitter", func(): quitter()]])
+
+
+# --- Actions des menus ---------------------------------------------------------------------------
+
+func fermer_menu() -> void:
+	interface.fermer_menu()
+
+
+func assembler_fragments() -> void:
+	if chambre.assembler_depuis_carnet():
+		Jeu.dire("Les fragments sont assemblés sur le bureau.", 3.0)
+
+
+func recentrer() -> void:
+	if joueur is JoueurVR:
+		(joueur as JoueurVR).recentrer()
+
+
+func recalibrer_hauteur() -> void:
+	if joueur is JoueurVR:
+		(joueur as JoueurVR).recalibrer_hauteur()
+
+
+func recommencer() -> void:
+	Jeu.nouvelle_partie()
+	Jeu.sauvegarder()
+	Jeu.en_pause = false
+	Jeu.demarrage_direct = true
+	get_tree().reload_current_scene()
+
+
+func quitter() -> void:
+	Jeu.sauvegarder()
+	get_tree().quit()

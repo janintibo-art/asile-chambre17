@@ -1,0 +1,253 @@
+class_name Objet
+extends RigidBody3D
+## Objet que l'on peut saisir, déplacer, lâcher, et parfois utiliser ou lire.
+
+const COUCHE := 2
+const LIMITES_MIN := Vector3(-0.4, -0.3, -0.4)
+const LIMITES_MAX := Vector3(6.0, 3.2, 5.2)
+const LIMITES_COULOIR_MIN := Vector3(1.6, -0.3, 4.6)
+const LIMITES_COULOIR_MAX := Vector3(4.0, 3.2, 8.5)
+const DRAPEAUX_PRISE := {"K01": "cle", "UV01": "uv", "B01": "pile", "F01": "fusible", "T01": "outil", "D01": "d01", "D02": "d02", "D03": "d03"}
+
+@export var id_objet := ""
+@export var nom := ""
+var essentiel := false
+var actif := true
+var consomme := false
+var tenu := false
+var deplace := false
+var porteur: Node3D = null
+var decalage := Transform3D.IDENTITY
+var ancre_secours := Transform3D.IDENTITY
+var titre_lecture := ""
+var texte_lecture := ""
+var note_id := ""
+var est_papier := false
+var accepte: Array = []
+var point_reception := Vector3.ZERO
+var rayon_reception := 0.10
+var parent_origine: Node = null
+var _historique: Array = []
+var _minuteur := 0.0
+var _reappliquer := 0
+var _cible_tp := Transform3D.IDENTITY
+
+
+func _init() -> void:
+	collision_layer = COUCHE
+	collision_mask = 1 | 2 | 4
+	freeze = true
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	continuous_cd = true
+	can_sleep = true
+	mass = 0.3
+
+
+func _ready() -> void:
+	if id_objet != "":
+		Jeu.enregistrer_objet(self)
+	parent_origine = get_parent()
+
+
+func invite(tenu_main: Objet) -> String:
+	if tenu_main != null and tenu_main != self and peut_recevoir(tenu_main):
+		return "Mettre %s dans %s" % [tenu_main.nom, nom]
+	return "Prendre : %s" % nom
+
+
+func peut_recevoir(o: Objet) -> bool:
+	return o != null and accepte.has(o.id_objet)
+
+
+func recevoir(_o: Objet) -> void:
+	pass
+
+
+func position_reception() -> Vector3:
+	return global_transform * point_reception
+
+
+func peut_etre_saisi() -> bool:
+	return actif and not consomme and not tenu
+
+
+## L'objet a-t-il une action propre (allumer, lire) ?
+func a_usage() -> bool:
+	return texte_lecture != ""
+
+
+## Le porteur (main VR ou point devant la caméra) tient l'objet.
+func saisir(nouveau_porteur: Node3D, garder_pose := false) -> void:
+	if tenu:
+		if porteur == nouveau_porteur:
+			return
+		# Passage d'une main à l'autre
+		if porteur != null and is_instance_valid(porteur) and porteur.has_method("relacher_objet"):
+			porteur.relacher_objet(self)
+		tenu = false
+	tenu = true
+	deplace = true
+	porteur = nouveau_porteur
+	_vers_monde()
+	freeze = true
+	collision_layer = 0
+	collision_mask = 0
+	if garder_pose:
+		decalage = porteur.global_transform.affine_inverse() * global_transform
+	else:
+		decalage = Transform3D(Basis(), Vector3.ZERO)
+	_historique.clear()
+	if note_id != "" and texte_lecture != "":
+		Jeu.ajouter_note(note_id, titre_lecture, texte_lecture)
+	if DRAPEAUX_PRISE.has(id_objet):
+		Jeu.poser(DRAPEAUX_PRISE[id_objet])
+	quand_saisi()
+	Sons.jouer("sfx_papier" if texte_lecture != "" else "sfx_clic", global_position, -10.0)
+
+
+func quand_saisi() -> void:
+	pass
+
+
+func lacher(avec_elan := true) -> void:
+	if not tenu:
+		return
+	tenu = false
+	porteur = null
+	collision_layer = COUCHE
+	collision_mask = 1 | 2 | 4
+	freeze = false
+	var v := Vector3.ZERO
+	if avec_elan and _historique.size() >= 2:
+		var a0: Array = _historique[0]
+		var a1: Array = _historique[_historique.size() - 1]
+		var dt: float = a1[1] - a0[1]
+		if dt > 0.001:
+			v = (a1[0] - a0[0]) / dt
+	linear_velocity = v.limit_length(2.5)
+	angular_velocity = Vector3.ZERO
+	sleeping = false
+	quand_lache()
+	Jeu.demander_sauvegarde()
+
+
+func quand_lache() -> void:
+	pass
+
+
+func _vers_monde() -> void:
+	var monde := get_tree().get_first_node_in_group("objets_monde")
+	if monde != null and get_parent() != monde:
+		reparent(monde, true)
+
+
+func _physics_process(delta: float) -> void:
+	if tenu and porteur != null and is_instance_valid(porteur):
+		_reappliquer = 0
+		global_transform = porteur.global_transform * decalage
+		_historique.append([global_position, Jeu.temps()])
+		if _historique.size() > 6:
+			_historique.pop_front()
+		return
+	if _reappliquer > 0:
+		# Le moteur physique peut resynchroniser un corps tout juste créé :
+		# on réapplique la position voulue pendant quelques images.
+		_reappliquer -= 1
+		global_transform = _cible_tp
+	_minuteur += delta
+	if _minuteur > 1.0:
+		_minuteur = 0.0
+		if actif and not consomme and est_perdu(false):
+			recuperer()
+			if essentiel:
+				Jeu.dire("Objet replacé à son point de récupération.")
+
+
+func dans_limites(p: Vector3) -> bool:
+	var dans_chambre := p.x > LIMITES_MIN.x and p.x < LIMITES_MAX.x and p.y > LIMITES_MIN.y and p.y < LIMITES_MAX.y and p.z > LIMITES_MIN.z and p.z < LIMITES_MAX.z
+	var dans_couloir := p.x > LIMITES_COULOIR_MIN.x and p.x < LIMITES_COULOIR_MAX.x and p.y > LIMITES_COULOIR_MIN.y and p.z > LIMITES_COULOIR_MIN.z and p.z < LIMITES_COULOIR_MAX.z
+	return dans_chambre or dans_couloir
+
+
+## strict : rappel manuel, on rapporte aussi les objets tombés au sol ou glissés sous un meuble.
+func est_perdu(strict: bool) -> bool:
+	if tenu or consomme or not actif:
+		return false
+	var p := global_position
+	if not dans_limites(p):
+		return true
+	if strict and deplace and p.y < 0.35:
+		return true
+	return false
+
+
+## Déplace l'objet immobile à un endroit précis.
+func teleporter(t: Transform3D) -> void:
+	freeze = true
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	global_transform = t
+	_cible_tp = t
+	_reappliquer = 3
+
+
+func recuperer() -> void:
+	if tenu:
+		return
+	_vers_monde()
+	teleporter(ancre_secours)
+	deplace = false
+	Jeu.demander_sauvegarde()
+
+
+## L'objet disparaît dans un logement (pile dans la lampe, fusible dans le panneau...).
+func consommer() -> void:
+	if tenu and porteur != null and porteur.has_method("relacher_objet"):
+		porteur.relacher_objet(self)
+	tenu = false
+	porteur = null
+	consomme = true
+	freeze = true
+	visible = false
+	collision_layer = 0
+	collision_mask = 0
+	Jeu.demander_sauvegarde()
+
+
+func activer_objet(oui: bool) -> void:
+	actif = oui
+	visible = oui and not consomme
+	collision_layer = COUCHE if oui and not consomme else 0
+
+
+## Action de la gâchette ou de la touche F avec l'objet en main.
+func utiliser() -> void:
+	if texte_lecture != "":
+		Jeu.lire(titre_lecture, texte_lecture)
+
+
+func etat_sauvegarde() -> Dictionary:
+	var t := global_transform if not tenu else ancre_secours
+	var q := t.basis.get_rotation_quaternion()
+	return {
+		"pos": [t.origin.x, t.origin.y, t.origin.z],
+		"rot": [q.x, q.y, q.z, q.w],
+		"actif": actif,
+		"consomme": consomme,
+		"deplace": deplace or tenu,
+	}
+
+
+func restaurer(d: Dictionary) -> void:
+	if d.get("consomme", false):
+		consommer()
+		return
+	if d.get("deplace", false):
+		var p: Array = d.get("pos", [])
+		var r: Array = d.get("rot", [])
+		if p.size() == 3 and r.size() == 4:
+			_vers_monde()
+			teleporter(Transform3D(Basis(Quaternion(r[0], r[1], r[2], r[3]).normalized()), Vector3(p[0], p[1], p[2])))
+			deplace = true
+			if not dans_limites(global_position):
+				recuperer()

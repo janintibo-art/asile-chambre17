@@ -1,0 +1,244 @@
+class_name Fab
+extends RefCounted
+## Fabrique : matériaux procéduraux, maillages et regroupement des maillages statiques
+## (un seul appel de rendu par matériau pour tout le décor fixe).
+
+static var bruit: NoiseTexture2D
+static var _shader_usure: Shader
+static var _cache_mat: Dictionary = {}
+
+const VERT := Color("#66776C")
+const IVOIRE := Color("#C3BBA5")
+const METAL := Color("#606665")
+const ROUILLE := Color("#754935")
+const AMBRE := Color("#C79B57")
+const NUIT := Color("#263C4D")
+
+
+static func init() -> void:
+	if bruit != null:
+		return
+	var fn := FastNoiseLite.new()
+	fn.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	fn.frequency = 0.012
+	fn.fractal_octaves = 5
+	fn.seed = 17
+	bruit = NoiseTexture2D.new()
+	bruit.width = 512
+	bruit.height = 512
+	bruit.seamless = true
+	bruit.generate_mipmaps = true
+	bruit.noise = fn
+	_shader_usure = load("res://shaders/usure.gdshader")
+
+
+## Matériau usé paramétrable (mur, métal peint, bois, tissu...).
+static func usure(cle: String, p: Dictionary) -> ShaderMaterial:
+	if _cache_mat.has(cle):
+		return _cache_mat[cle]
+	init()
+	var m := ShaderMaterial.new()
+	m.shader = _shader_usure
+	m.set_shader_parameter("bruit", bruit)
+	for k in p:
+		m.set_shader_parameter(k, p[k])
+	_cache_mat[cle] = m
+	return m
+
+
+static func simple(cle: String, couleur: Color, rugosite := 0.8, metal := 0.0) -> StandardMaterial3D:
+	if _cache_mat.has(cle):
+		return _cache_mat[cle]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = couleur
+	m.roughness = rugosite
+	m.metallic = metal
+	_cache_mat[cle] = m
+	return m
+
+
+static func emissif(cle: String, couleur: Color, energie := 1.0) -> StandardMaterial3D:
+	if _cache_mat.has(cle):
+		return _cache_mat[cle]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = couleur
+	m.emission_enabled = true
+	m.emission = couleur
+	m.emission_energy_multiplier = energie
+	_cache_mat[cle] = m
+	return m
+
+
+static func shader_mat(chemin: String) -> ShaderMaterial:
+	init()
+	var m := ShaderMaterial.new()
+	m.shader = load(chemin)
+	if m.shader.get_shader_uniform_list().any(func(u): return u["name"] == "bruit"):
+		m.set_shader_parameter("bruit", bruit)
+	return m
+
+
+# Matériaux nommés de la chambre --------------------------------------------
+
+static func m_mur() -> ShaderMaterial:
+	return usure("mur", {"couleur": Color("#8a978c"), "couleur_bande": Color("#55655b"), "hauteur_bande": 1.15,
+		"couleur_ecaille": Color("#b7b09c"), "ecaillage": 1.0, "seuil_ecaille": 0.67, "coulures": 0.7,
+		"salete": 0.5, "echelle": 0.42, "rugosite": 0.88, "contraste": 0.16})
+
+static func m_plafond() -> ShaderMaterial:
+	return usure("plafond", {"couleur": Color("#a9ab9f"), "couleur_ecaille": Color("#cfccbf"), "ecaillage": 1.0,
+		"seuil_ecaille": 0.69, "salete": 0.55, "echelle": 0.5, "rugosite": 0.92, "contraste": 0.12})
+
+static func m_metal_peint() -> ShaderMaterial:
+	return usure("metal_peint", {"couleur": Color("#bdb9aa"), "couleur_ecaille": Color("#6a6f6b"), "ecaillage": 1.0,
+		"seuil_ecaille": 0.725, "rouille": 0.35, "salete": 0.3, "echelle": 2.0, "rugosite": 0.55, "metal": 0.15,
+		"contraste": 0.1, "espace_local": true})
+
+static func m_metal_vert() -> ShaderMaterial:
+	return usure("metal_vert", {"couleur": Color("#7f8f83"), "couleur_ecaille": Color("#5b605d"), "ecaillage": 1.0,
+		"seuil_ecaille": 0.71, "rouille": 0.4, "salete": 0.3, "echelle": 2.0, "rugosite": 0.5, "metal": 0.2,
+		"contraste": 0.1, "espace_local": true})
+
+static func m_metal_brut() -> ShaderMaterial:
+	return usure("metal_brut", {"couleur": Color("#8a908e"), "rouille": 0.3, "salete": 0.25, "echelle": 3.0,
+		"rugosite": 0.42, "metal": 0.6, "contraste": 0.12, "espace_local": true})
+
+static func m_poubelle() -> ShaderMaterial:
+	return usure("poubelle", {"couleur": Color("#5d6a64"), "couleur_ecaille": Color("#8d918b"), "ecaillage": 1.0,
+		"seuil_ecaille": 0.68, "rouille": 0.45, "salete": 0.45, "echelle": 3.0, "rugosite": 0.6, "metal": 0.3,
+		"contraste": 0.1, "espace_local": true})
+
+static func m_bois() -> ShaderMaterial:
+	return usure("bois", {"couleur": Color("#5c4030"), "couleur_ecaille": Color("#7d5d43"), "ecaillage": 0.7,
+		"seuil_ecaille": 0.70, "salete": 0.2, "echelle": 1.6, "etirement": Vector3(0.22, 1.0, 7.0),
+		"rugosite": 0.6, "contraste": 0.35, "espace_local": true})
+
+static func m_tissu() -> ShaderMaterial:
+	return usure("tissu", {"couleur": Color("#8b8d89"), "salete": 0.45, "echelle": 3.0, "rugosite": 0.95,
+		"specularite": 0.2, "contraste": 0.15, "espace_local": true})
+
+static func m_tissu_fonce() -> ShaderMaterial:
+	return usure("tissu_fonce", {"couleur": Color("#55595a"), "salete": 0.35, "echelle": 3.0, "rugosite": 0.97,
+		"specularite": 0.15, "contraste": 0.15, "espace_local": true})
+
+static func m_matelas() -> ShaderMaterial:
+	return usure("matelas", {"couleur": Color("#a9a590"), "salete": 0.6, "echelle": 2.5, "rugosite": 0.95,
+		"couleur_sale": Color("#6e5f45"), "specularite": 0.2, "contraste": 0.12, "espace_local": true})
+
+static func m_ceramique() -> ShaderMaterial:
+	return usure("ceramique", {"couleur": Color("#dad6c8"), "salete": 0.4, "rouille": 0.15, "echelle": 3.0,
+		"rugosite": 0.15, "specularite": 0.6, "contraste": 0.06})
+
+static func m_papier() -> StandardMaterial3D:
+	return simple("papier", Color("#d6ceb4"), 0.95)
+
+static func m_noir() -> StandardMaterial3D:
+	return simple("noir", Color("#0d0f10"), 0.9)
+
+
+# Regroupement des maillages statiques ---------------------------------------
+
+class Lot:
+	var outils: Dictionary = {}
+
+	func ajouter(maillage: Mesh, t: Transform3D, mat: Material) -> void:
+		if not outils.has(mat):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			outils[mat] = st
+		(outils[mat] as SurfaceTool).append_from(maillage, 0, t)
+
+	func boite(taille: Vector3, t: Transform3D, mat: Material) -> void:
+		var b := BoxMesh.new()
+		b.size = taille
+		ajouter(b, t, mat)
+
+	func cylindre(rayon: float, hauteur: float, t: Transform3D, mat: Material, cotes := 12) -> void:
+		var c := CylinderMesh.new()
+		c.top_radius = rayon
+		c.bottom_radius = rayon
+		c.height = hauteur
+		c.radial_segments = cotes
+		c.rings = 1
+		ajouter(c, t, mat)
+
+	func valider(parent: Node3D, nom := "Lot", couches := 1) -> void:
+		var i := 0
+		for mat in outils:
+			var st: SurfaceTool = outils[mat]
+			var mi := MeshInstance3D.new()
+			mi.name = "%s_%d" % [nom, i]
+			mi.mesh = st.commit()
+			mi.material_override = mat
+			mi.layers = couches
+			parent.add_child(mi)
+			i += 1
+		outils.clear()
+
+
+# Aides géométriques ---------------------------------------------------------
+
+static func t_pos(p: Vector3, rot_deg := Vector3.ZERO) -> Transform3D:
+	var b := Basis.from_euler(Vector3(deg_to_rad(rot_deg.x), deg_to_rad(rot_deg.y), deg_to_rad(rot_deg.z)))
+	return Transform3D(b, p)
+
+
+static func boite(parent: Node3D, taille: Vector3, pos: Vector3, mat: Material, rot_deg := Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = taille
+	mi.mesh = b
+	mi.material_override = mat
+	mi.transform = t_pos(pos, rot_deg)
+	parent.add_child(mi)
+	return mi
+
+
+static func cylindre(parent: Node3D, rayon: float, hauteur: float, pos: Vector3, mat: Material, rot_deg := Vector3.ZERO, cotes := 16) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = rayon
+	c.bottom_radius = rayon
+	c.height = hauteur
+	c.radial_segments = cotes
+	c.rings = 1
+	mi.mesh = c
+	mi.material_override = mat
+	mi.transform = t_pos(pos, rot_deg)
+	parent.add_child(mi)
+	return mi
+
+
+static func texte(parent: Node3D, contenu: String, pos: Vector3, taille_police := 32, taille_pixel := 0.001, rot_deg := Vector3.ZERO, couleur := Color("#1b1712")) -> Label3D:
+	var l := Label3D.new()
+	l.text = contenu
+	l.font_size = taille_police
+	l.pixel_size = taille_pixel
+	l.modulate = couleur
+	l.outline_size = 0
+	l.shaded = true
+	l.double_sided = false
+	l.transform = t_pos(pos, rot_deg)
+	parent.add_child(l)
+	return l
+
+
+## Couche visuelle 2 : interface et mains VR (exclues de la sonde de réflexion).
+const COUCHE_INTERFACE := 2
+
+static func couche(n: Node, valeur: int) -> void:
+	if n is VisualInstance3D:
+		(n as VisualInstance3D).layers = valeur
+	for c in n.get_children():
+		couche(c, valeur)
+
+
+## Collision boîte statique.
+static func collision(corps: CollisionObject3D, taille: Vector3, pos: Vector3, rot_deg := Vector3.ZERO) -> CollisionShape3D:
+	var cs := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = taille
+	cs.shape = b
+	cs.transform = t_pos(pos, rot_deg)
+	corps.add_child(cs)
+	return cs
