@@ -19,7 +19,7 @@ env:
 
 jobs:
   windows:
-    name: Jeux Windows (VR et écran)
+    name: Jeux PC (PC VR et PC Écran)
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -100,7 +100,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: asile-chambre17-journal-tests
+          name: asile-5-journal-tests
           path: |
             tests.log
             import.log
@@ -110,8 +110,8 @@ jobs:
       - name: Export Windows VR (HD)
         run: |
           mkdir -p "$RUNNER_TEMP/sortie/windows"
-          "$GODOT" --headless --path . --export-release "Windows HD" "$RUNNER_TEMP/sortie/windows/Asile_Chambre17.exe"
-          test -s "$RUNNER_TEMP/sortie/windows/Asile_Chambre17.exe"
+          "$GODOT" --headless --path . --export-release "PC VR" "$RUNNER_TEMP/sortie/windows/ASILE_PC_VR.exe"
+          test -s "$RUNNER_TEMP/sortie/windows/ASILE_PC_VR.exe"
           cp outils/windows/*.bat outils/windows/LISEZMOI.txt "$RUNNER_TEMP/sortie/windows/"
           cp tests.log "$RUNNER_TEMP/sortie/windows/resultats_tests_github.txt"
           ls -la "$RUNNER_TEMP/sortie/windows"
@@ -119,27 +119,27 @@ jobs:
       - name: Export Windows écran (sans VR)
         run: |
           mkdir -p "$RUNNER_TEMP/sortie/ecran"
-          "$GODOT" --headless --path . --export-release "Windows Ecran" "$RUNNER_TEMP/sortie/ecran/Asile_Chambre17_Ecran.exe"
-          test -s "$RUNNER_TEMP/sortie/ecran/Asile_Chambre17_Ecran.exe"
+          "$GODOT" --headless --path . --export-release "PC Ecran" "$RUNNER_TEMP/sortie/ecran/ASILE_PC_Ecran.exe"
+          test -s "$RUNNER_TEMP/sortie/ecran/ASILE_PC_Ecran.exe"
           cp outils/windows/LISEZMOI.txt "$RUNNER_TEMP/sortie/ecran/"
           ls -la "$RUNNER_TEMP/sortie/ecran"
 
       - name: Envoyer le jeu PC VR (artefact)
         uses: actions/upload-artifact@v4
         with:
-          name: asile-chambre17-windows-hd
+          name: asile-2-pc-vr-et-outils
           path: ${{ runner.temp }}/sortie/windows
           retention-days: 7
 
       - name: Envoyer le jeu PC écran (artefact)
         uses: actions/upload-artifact@v4
         with:
-          name: asile-chambre17-windows-ecran
+          name: asile-3-pc-ecran
           path: ${{ runner.temp }}/sortie/ecran
           retention-days: 7
 
   installateurs:
-    name: Installateurs Windows
+    name: Installateurs PC
     needs: windows
     runs-on: windows-latest
     timeout-minutes: 30
@@ -150,13 +150,13 @@ jobs:
       - name: Récupérer le jeu VR
         uses: actions/download-artifact@v4
         with:
-          name: asile-chambre17-windows-hd
+          name: asile-2-pc-vr-et-outils
           path: jeu/vr
 
       - name: Récupérer le jeu écran
         uses: actions/download-artifact@v4
         with:
-          name: asile-chambre17-windows-ecran
+          name: asile-3-pc-ecran
           path: jeu/ecran
 
       - name: Installer Inno Setup
@@ -193,12 +193,12 @@ jobs:
       - name: Envoyer les installateurs (artefact)
         uses: actions/upload-artifact@v4
         with:
-          name: asile-chambre17-installateurs-windows
+          name: asile-1-installateurs-pc
           path: installateurs
           retention-days: 7
 
   quest:
-    name: Jeu Quest 3 (apk)
+    name: Jeu Quest (apk)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -324,14 +324,14 @@ jobs:
 
       - name: Export Quest 3 (.apk)
         run: |
-          APK="$RUNNER_TEMP/sortie/quest/Asile_Chambre17_Quest.apk"
+          APK="$RUNNER_TEMP/sortie/quest/ASILE_Quest.apk"
           mkdir -p "$RUNNER_TEMP/sortie/quest"
           reussi=0
           for essai in 1 2 3; do
             echo "=== Export Quest : tentative $essai sur 3 ==="
             GABARIT=""
             if [ ! -d android/build ]; then GABARIT="--install-android-build-template"; fi
-            if "$GODOT" --headless --path . $GABARIT --export-release "Quest 3" "$APK" && [ -s "$APK" ]; then
+            if "$GODOT" --headless --path . $GABARIT --export-release "Quest" "$APK" && [ -s "$APK" ]; then
               reussi=1
               break
             fi
@@ -347,6 +347,6 @@ jobs:
       - name: Envoyer le jeu Quest (artefact)
         uses: actions/upload-artifact@v4
         with:
-          name: asile-chambre17-quest
+          name: asile-4-quest
           path: ${{ runner.temp }}/sortie/quest
           retention-days: 7

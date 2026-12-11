@@ -1,10 +1,10 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-if not exist "Asile_Chambre17.console.exe" goto absent
+if not exist "ASILE_PC_VR.console.exe" goto absent
 echo Tests automatiques de la chambre 17 en cours (une a deux minutes)...
 echo.
-"Asile_Chambre17.console.exe" --headless --xr-mode off -- --test > "resultats_tests.txt" 2>&1
+"ASILE_PC_VR.console.exe" --headless --xr-mode off -- --test > "resultats_tests.txt" 2>&1
 set "CODE=%ERRORLEVEL%"
 type "resultats_tests.txt"
 echo.
@@ -18,6 +18,6 @@ pause
 exit /b %CODE%
 :absent
 echo Le jeu n'est pas encore dans ce dossier.
-echo Telecharge l'artefact "asile-chambre17-windows-hd" sur GitHub et decompresse-le ici.
+echo Telecharge l'artefact "asile-2-pc-vr-et-outils" sur GitHub et decompresse-le ici.
 pause
 exit /b 1

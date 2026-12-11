@@ -19,17 +19,21 @@
 
 #if Edition == "VR"
   #define IdApp "{{011E57F5-421D-437A-AD1D-4DA1AA19A4E2}"
-  #define NomEdition "VR"
-  #define Exe "Asile_Chambre17.exe"
-  #define Dossier "Asile Chambre 17 VR"
-  #define Raccourci "Asile - Chambre 17 (VR)"
+  #define NomEdition "PC VR"
+  #define Exe "ASILE_PC_VR.exe"
+  #define Dossier "ASILE PC VR"
+  #define Raccourci "ASILE (PC VR)"
+  #define AncienExe "Asile_Chambre17.exe"
+  #define AncienRaccourci "Asile - Chambre 17 (VR)"
   #define Lancer "Lancer le jeu maintenant (le Quest 3 doit être relié au PC)"
 #else
   #define IdApp "{{46531E87-0B54-4F37-8DF1-844AFCE82802}"
-  #define NomEdition "écran"
-  #define Exe "Asile_Chambre17_Ecran.exe"
-  #define Dossier "Asile Chambre 17 Ecran"
-  #define Raccourci "Asile - Chambre 17 (écran)"
+  #define NomEdition "PC Écran"
+  #define Exe "ASILE_PC_Ecran.exe"
+  #define Dossier "ASILE PC Ecran"
+  #define Raccourci "ASILE (PC Écran)"
+  #define AncienExe "Asile_Chambre17_Ecran.exe"
+  #define AncienRaccourci "Asile - Chambre 17 (écran)"
   #define Lancer "Lancer le jeu maintenant"
 #endif
 
@@ -41,7 +45,7 @@ AppVerName=ASILE - Le Protocole 17 ({#NomEdition}) {#VersionJeu}
 VersionInfoVersion={#VersionJeu}
 VersionInfoDescription=Installation de ASILE - Le Protocole 17 ({#NomEdition})
 DefaultDirName={autopf}\{#Dossier}
-DefaultGroupName=Asile - Chambre 17
+DefaultGroupName=ASILE
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
 DisableDirPage=no
@@ -51,9 +55,9 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir={#Sortie}
 #if Edition == "VR"
-OutputBaseFilename=Installer_Asile_Chambre17_VR
+OutputBaseFilename=Installer_ASILE_PC_VR
 #else
-OutputBaseFilename=Installer_Asile_Chambre17_Ecran
+OutputBaseFilename=Installer_ASILE_PC_Ecran
 #endif
 SetupIconFile=..\..\images\icone.ico
 UninstallDisplayIcon={app}\{#Exe}
@@ -72,9 +76,9 @@ Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 [Messages]
 WelcomeLabel1=Bienvenue dans ASILE%nLe Protocole 17
 #if Edition == "VR"
-WelcomeLabel2=Ce programme va installer la version VR du chapitre 1, « La chambre 17 ».%n%nTu te réveilles enfermé dans une chambre d'hôpital psychiatrique, sans aucun souvenir. Fouille, observe, assemble les indices... et trouve comment sortir.%n%nPour jouer : un Meta Quest 3 relié au PC (Link ou Air Link), avec Meta Horizon Link ou SteamVR.
+WelcomeLabel2=Ce programme va installer ASILE (PC VR) : la version VR du chapitre 1, « La chambre 17 ».%n%nTu te réveilles enfermé dans une chambre d'hôpital psychiatrique, sans aucun souvenir. Fouille, observe, assemble les indices... et trouve comment sortir.%n%nPour jouer : un Meta Quest 3 relié au PC (Link ou Air Link), avec Meta Horizon Link ou SteamVR.
 #else
-WelcomeLabel2=Ce programme va installer la version écran du chapitre 1, « La chambre 17 », à jouer au clavier et à la souris, sans casque.%n%nTu te réveilles enfermé dans une chambre d'hôpital psychiatrique, sans aucun souvenir. Fouille, observe, assemble les indices... et trouve comment sortir.
+WelcomeLabel2=Ce programme va installer ASILE (PC Écran) : la version écran du chapitre 1, « La chambre 17 », à jouer au clavier et à la souris, sans casque.%n%nTu te réveilles enfermé dans une chambre d'hôpital psychiatrique, sans aucun souvenir. Fouille, observe, assemble les indices... et trouve comment sortir.
 #endif
 FinishedHeadingLabel=ASILE est installé
 FinishedLabel=Le jeu a été installé sur ton ordinateur. Tu peux le lancer avec le raccourci « {#Raccourci} ».%n%nLa partie est sauvegardée automatiquement après chaque étape.
@@ -87,6 +91,12 @@ Source: "{#SourceJeu}\{#Exe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceJeu}\libgodotopenxrvendors.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#SourceJeu}\LISEZMOI.txt"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "images\apercu_*.png"; Flags: dontcopy
+
+[InstallDelete]
+; Noms utilisés jusqu'à la version 5 : on les retire pour ne pas garder deux raccourcis.
+Type: files; Name: "{app}\{#AncienExe}"
+Type: files; Name: "{autoprograms}\{#AncienRaccourci}.lnk"
+Type: files; Name: "{autodesktop}\{#AncienRaccourci}.lnk"
 
 [Icons]
 Name: "{autoprograms}\{#Raccourci}"; Filename: "{app}\{#Exe}"; WorkingDir: "{app}"

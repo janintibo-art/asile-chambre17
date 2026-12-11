@@ -34,7 +34,7 @@ if /i not "%REPONSE%"=="O" goto annule
 if errorlevel 1 goto echec
 :reussi
 echo.
-echo C'est installe. Dans le casque : Bibliotheque, puis Sources inconnues, puis Asile Chambre 17.
+echo C'est installe. Dans le casque : Bibliotheque, puis Sources inconnues, puis ASILE.
 pause
 exit /b 0
 :annule
@@ -49,7 +49,7 @@ pause
 exit /b 1
 :sans_apk
 echo Aucun fichier .apk dans ce dossier.
-echo Telecharge l'artefact "asile-chambre17-quest" sur GitHub et mets le fichier .apk ici.
+echo Telecharge l'artefact "asile-4-quest" sur GitHub et mets le fichier .apk ici.
 pause
 exit /b 1
 :sans_adb

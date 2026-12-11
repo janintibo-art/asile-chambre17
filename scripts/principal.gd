@@ -40,6 +40,8 @@ func _ready() -> void:
 		add_child(t)
 		return
 	_initialiser_xr()
+	if not OS.has_feature("android"):
+		get_window().title = "ASILE - Le Protocole 17 (PC Écran)" if OS.has_feature("ecran") else "ASILE - Le Protocole 17 (PC VR)"
 	if not Jeu.en_vr:
 		_preparer_fenetre()
 	_environnement()

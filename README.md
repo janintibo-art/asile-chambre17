@@ -1,16 +1,15 @@
 # ASILE — Le Protocole 17 · Chapitre 1 : la chambre 17
 
-Escape game horrifique en réalité virtuelle pour **Meta Quest 3**, en deux versions :
+Escape game horrifique en réalité virtuelle pour **Meta Quest 3**, en trois versions :
 
-| Version | Fichier | Pour |
-|---|---|---|
-| HD (PC VR) | `Asile_Chambre17.exe` | PC Windows + Quest 3 relié par Link / Air Link (ou SteamVR) |
-| Écran (PC sans VR) | `Asile_Chambre17_Ecran.exe` | PC Windows, clavier et souris, sans casque |
-| Légère | `Asile_Chambre17_Quest.apk` | Quest 3 tout seul (installation par câble) |
+| Version | Installateur | Jeu | Pour |
+|---|---|---|---|
+| **PC VR** | `Installer_ASILE_PC_VR.exe` | `ASILE_PC_VR.exe` | PC Windows + Quest 3 relié par Link / Air Link (ou SteamVR) |
+| **PC Écran** | `Installer_ASILE_PC_Ecran.exe` | `ASILE_PC_Ecran.exe` | PC Windows, clavier et souris, sans casque |
+| **Quest** | (par câble, `5_installer_sur_le_quest.bat`) | `ASILE_Quest.apk` | Quest 3 tout seul, version plus légère |
 
-Les deux versions PC ont chacune un installateur Windows (logo, images du jeu, raccourcis) :
-`Installer_Asile_Chambre17_VR.exe` et `Installer_Asile_Chambre17_Ecran.exe`.
-La version écran n'active jamais la VR (fonction d'export `ecran`, `xr/openxr/enabled.ecran=false`).
+Raccourcis Windows : « ASILE (PC VR) » et « ASILE (PC Écran) ». Dans le casque : « ASILE ».
+La version PC Écran n'active jamais la VR (fonction d'export `ecran`, `xr/openxr/enabled.ecran=false`).
 
 Seule la **chambre 17** (chapitre 1) est construite pour l'instant : on la peaufine avant d'ouvrir la suite.
 
@@ -23,11 +22,11 @@ Chaque envoi sur GitHub lance la compilation automatique (onglet **Actions**) :
 3. export Windows VR et Windows écran (`.exe`), puis les deux installateurs (Inno Setup 6.7.4, sur un serveur Windows) ;
 4. en parallèle, export Quest 3 (`.apk`, plugin Meta OpenXR 5.2.1) ;
 5. des artefacts à télécharger, gardés 7 jours :
-   `asile-chambre17-installateurs-windows`, `asile-chambre17-windows-hd`,
-   `asile-chambre17-windows-ecran`, `asile-chambre17-quest`
-   et `asile-chambre17-journal-tests` (toujours envoyé, même si un test échoue).
+   `asile-1-installateurs-pc`, `asile-2-pc-vr-et-outils` (avec les `.bat`),
+   `asile-3-pc-ecran`, `asile-4-quest`
+   et `asile-5-journal-tests` (toujours envoyé, même si un test échoue).
 
-L'artefact Windows contient aussi les fichiers `.bat` de test (voir `outils/windows/LISEZMOI.txt`).
+L'artefact `asile-2-pc-vr-et-outils` contient aussi les fichiers `.bat` de test (voir `outils/windows/LISEZMOI.txt`).
 
 ## Choix techniques
 
@@ -43,7 +42,7 @@ L'artefact Windows contient aussi les fichiers `.bat` de test (voir `outils/wind
 
 ```
 project.godot            réglages du projet (OpenXR activé)
-export_presets.cfg       exports « Windows HD », « Windows Ecran » et « Quest 3 »
+export_presets.cfg       exports « PC VR », « PC Ecran » et « Quest »
 images/                  logo, icône (.png et .ico), écran de démarrage, icônes du Quest
 scenes/main.tscn         scène de départ
 scripts/
