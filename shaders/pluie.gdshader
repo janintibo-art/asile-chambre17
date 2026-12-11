@@ -5,6 +5,8 @@ uniform vec3 ciel_haut : source_color = vec3(0.03, 0.06, 0.10);
 uniform vec3 ciel_bas : source_color = vec3(0.10, 0.15, 0.22);
 uniform vec3 batiment : source_color = vec3(0.025, 0.03, 0.04);
 uniform vec3 fenetre_allumee : source_color = vec3(0.85, 0.62, 0.32);
+// Éclair (0 = rien, 1 = flash) : le ciel s'illumine derrière les bâtiments.
+uniform float eclair = 0.0;
 
 float h(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -14,11 +16,12 @@ void fragment() {
 	vec2 uv = UV;
 	uv.y = 1.0 - uv.y;
 	vec3 col = mix(ciel_bas, ciel_haut, uv.y);
+	col += vec3(0.30, 0.35, 0.46) * eclair * (0.35 + 0.65 * uv.y);
 	// silhouettes de bâtiments
 	float bx = floor(uv.x * 7.0);
 	float bh = 0.25 + h(vec2(bx, 3.0)) * 0.35;
 	if (uv.y < bh) {
-		col = batiment;
+		col = batiment + vec3(0.02, 0.025, 0.035) * eclair;
 		vec2 w = vec2(uv.x * 42.0, uv.y * 30.0);
 		vec2 wi = floor(w);
 		vec2 wf = fract(w);

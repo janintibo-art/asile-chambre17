@@ -348,6 +348,38 @@ func _audit() -> void:
 	await _audit_uv()
 	await _audit_neon()
 	await _meubles_3d()
+	await _lumiere_et_sons()
+
+
+# Lumière et sons (v9) : orage, couloir étouffé, pas variés, lampe de chevet
+func _lumiere_et_sons() -> void:
+	print("-- Lumière et sons --")
+	var manquants := []
+	for nom in ["amb_pluie", "amb_pluie_vitre", "sfx_tonnerre_1", "sfx_tonnerre_2", "sfx_pas_2", "sfx_pas_3", "sfx_pas_4", "sfx_radiateur", "sfx_porte", "sfx_couloir_pas", "sfx_couloir_porte"]:
+		if Sons.flux(nom) == null:
+			manquants.append(nom)
+	ok(manquants.is_empty(), "S01 les nouveaux sons sont chargés %s" % [manquants])
+	ok(Sons.variantes("sfx_pas").size() == 4 and Sons.variantes("sfx_porte").size() == 1, "S02 quatre bruits de pas différents, tirés au hasard")
+	await nouvelle_chambre()
+	ok(not ch.evenements_auto, "S03 pas d'orage ni de bruit au hasard pendant les tests et les captures")
+	ok(Sons.couloir_etouffe(), "S04 porte fermée : le couloir s'entend étouffé")
+	ch.ouvrir_porte(false)
+	ok(not Sons.couloir_etouffe(), "S05 porte ouverte : le couloir s'entend clairement")
+	await nouvelle_chambre()
+	ok(Sons.couloir_etouffe(), "S06 nouvelle partie : le couloir est de nouveau étouffé")
+	Jeu.reglages["sans_clignotement"] = false
+	ch.eclair(true)
+	await attendre(0.05)
+	var pendant: float = ch.fenetre_lumiere.light_energy
+	await attendre(1.6)
+	ok(pendant > Chambre.ENERGIE_FENETRE + 2.0 and is_equal_approx(ch.fenetre_lumiere.light_energy, Chambre.ENERGIE_FENETRE), "S07 éclair : la fenêtre s'illumine puis revient (%.1f)" % pendant)
+	Jeu.reglages["sans_clignotement"] = true
+	ch.eclair(true)
+	await attendre(0.05)
+	ok(is_equal_approx(ch.fenetre_lumiere.light_energy, Chambre.ENERGIE_FENETRE), "S08 mode sans clignotement : pas de flash, seulement le tonnerre")
+	Jeu.reglages["sans_clignotement"] = false
+	ok(ch.chevet_lumiere.shadow_enabled == (not Jeu.mobile) and ch.chevet_ampoule.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "S09 lampe de chevet : l'abat-jour fait de l'ombre, pas l'ampoule")
+	ok(ch.get_node_or_null("Poussiere") != null or Jeu.mobile, "S10 poussière dans la lumière (PC)")
 
 
 # Meubles en 3D (modeles/meubles.glb) : tous présents, branchés sur les bonnes pièces mobiles

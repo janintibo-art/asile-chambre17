@@ -1,8 +1,14 @@
 extends Node
 ## Bus audio, ambiances en boucle et sons ponctuels spatialisés.
 
-const BUS := ["Voix", "Ambiance", "Effets"]
+const BUS := ["Voix", "Ambiance", "Effets", "Couloir"]
+## Le couloir s'entend étouffé tant que la porte de la chambre est fermée (filtre passe-bas).
+const COUPURE_FERMEE := 650.0
+const COUPURE_OUVERTE := 18000.0
 var _cache: Dictionary = {}
+var _variantes: Dictionary = {}
+var _filtre_couloir: AudioEffectLowPassFilter
+var _tween_couloir: Tween
 var _pool: Array[AudioStreamPlayer3D] = []
 var _pool2d: Array[AudioStreamPlayer] = []
 
@@ -25,6 +31,11 @@ func _ready() -> void:
 	rev.damping = 0.6
 	rev.wet = 0.12
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Effets"), rev)
+	var couloir := AudioServer.get_bus_index("Couloir")
+	AudioServer.set_bus_send(couloir, "Ambiance")
+	_filtre_couloir = AudioEffectLowPassFilter.new()
+	_filtre_couloir.cutoff_hz = COUPURE_FERMEE
+	AudioServer.add_bus_effect(couloir, _filtre_couloir)
 	for i in 12:
 		var p := AudioStreamPlayer3D.new()
 		p.bus = "Effets"
@@ -66,9 +77,22 @@ func flux(nom: String, boucle := false) -> AudioStream:
 	return s
 
 
+## Les variantes d'un son (sfx_pas, sfx_pas_2, sfx_pas_3...) : jouer() en tire une au hasard.
+func variantes(nom: String) -> Array:
+	if not _variantes.has(nom):
+		var liste := [nom]
+		var k := 2
+		while ResourceLoader.exists("res://audio/%s_%d.ogg" % [nom, k]):
+			liste.append("%s_%d" % [nom, k])
+			k += 1
+		_variantes[nom] = liste
+	return _variantes[nom]
+
+
 ## Son ponctuel à une position du monde.
-func jouer(nom: String, position: Vector3, volume_db := 0.0, hauteur := 1.0) -> void:
-	var s := flux(nom)
+func jouer(nom: String, position: Vector3, volume_db := 0.0, hauteur := 1.0, bus := "Effets") -> void:
+	var liste := variantes(nom)
+	var s := flux(liste[randi() % liste.size()])
 	if s == null:
 		return
 	var p: AudioStreamPlayer3D = null
@@ -79,6 +103,7 @@ func jouer(nom: String, position: Vector3, volume_db := 0.0, hauteur := 1.0) -> 
 	if p == null:
 		p = _pool[0]
 	p.stream = s
+	p.bus = bus
 	p.global_position = position
 	p.volume_db = volume_db
 	p.pitch_scale = hauteur * randf_range(0.96, 1.04)
@@ -110,3 +135,20 @@ func ambiance(parent: Node3D, nom: String, position: Vector3, volume_db := 0.0, 
 	parent.add_child(p)
 	p.position = position
 	return p
+
+
+## Porte fermée : le couloir est étouffé ; porte ouverte : il s'entend clairement.
+func etouffer_couloir(etouffe: bool, duree := 0.0) -> void:
+	if _tween_couloir != null and _tween_couloir.is_valid():
+		_tween_couloir.kill()
+	var cible := COUPURE_FERMEE if etouffe else COUPURE_OUVERTE
+	if duree <= 0.0:
+		_filtre_couloir.cutoff_hz = cible
+		return
+	_tween_couloir = create_tween()
+	_tween_couloir.tween_method(func(v: float): _filtre_couloir.cutoff_hz = pow(10.0, v),
+		log(_filtre_couloir.cutoff_hz) / log(10.0), log(cible) / log(10.0), duree)
+
+
+func couloir_etouffe() -> bool:
+	return _filtre_couloir.cutoff_hz < 2000.0

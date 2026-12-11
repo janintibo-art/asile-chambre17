@@ -1,0 +1,329 @@
+# Fabrique les sons du jeu (aucun enregistrement, aucun droit tiers) : tout est synthétisé ici.
+#
+#   python3 -I outils/sons/sons.py                 -> refait tous les sons dans audio/
+#   python3 -I outils/sons/sons.py amb_pluie ...   -> seulement les sons nommés
+#
+# Il faut numpy, scipy et ffmpeg (sortie en Ogg Vorbis, mono, 44,1 kHz).
+# Chaque son a son propre tirage aléatoire (graine tirée de son nom) : le refaire donne le même son.
+# La voix de l'interphone (voix_patient17.ogg) n'est pas faite ici.
+
+import os
+import subprocess
+import sys
+import zlib
+
+import numpy as np
+from scipy import signal
+
+SR = 44100
+ICI = os.path.dirname(os.path.abspath(__file__))
+AUDIO = os.path.normpath(os.path.join(ICI, "..", "..", "audio"))
+SONS = {}
+rng = np.random.default_rng(17)
+
+
+def son(fn):
+	SONS[fn.__name__] = fn
+	return fn
+
+
+# --- Outils ------------------------------------------------------------------------------
+
+def t(d):
+	return np.arange(int(d * SR)) / SR
+
+
+def bruit(d):
+	return rng.standard_normal(int(d * SR))
+
+
+def rose(d):
+	"""Bruit rose (plus doux que le bruit blanc)."""
+	b = bruit(d)
+	f = np.fft.rfft(b)
+	k = np.arange(len(f))
+	k[0] = 1
+	return np.fft.irfft(f / np.sqrt(k), len(b))
+
+
+def passe_bas(x, fc, ordre=2):
+	b, a = signal.butter(ordre, fc / (SR / 2), "low")
+	return signal.lfilter(b, a, x)
+
+
+def passe_haut(x, fc, ordre=2):
+	b, a = signal.butter(ordre, fc / (SR / 2), "high")
+	return signal.lfilter(b, a, x)
+
+
+def passe_bande(x, f1, f2, ordre=2):
+	b, a = signal.butter(ordre, [f1 / (SR / 2), f2 / (SR / 2)], "band")
+	return signal.lfilter(b, a, x)
+
+
+def resonance(x, f, q):
+	b, a = signal.iirpeak(f / (SR / 2), q)
+	return signal.lfilter(b, a, x)
+
+
+def enveloppe(n, att, rel):
+	e = np.ones(n)
+	a = int(att * SR)
+	r = int(rel * SR)
+	if a > 0:
+		e[:a] = np.linspace(0, 1, a)
+	if r > 0:
+		e[-r:] *= np.exp(-np.linspace(0, 6, r))
+	return e
+
+
+def decroissance(n, tau):
+	return np.exp(-np.arange(n) / (tau * SR))
+
+
+def poser(dest, x, pos):
+	i = int(pos * SR)
+	if i >= len(dest):
+		return
+	n = min(len(x), len(dest) - i)
+	dest[i:i + n] += x[:n]
+
+
+def reverb(x, duree, humide, clarte=4000):
+	"""Réverbération simple : convolution par un bruit qui décroît."""
+	ir = passe_bas(bruit(duree), clarte)
+	n = len(ir)
+	ir *= np.exp(-np.linspace(0, 7, n))
+	ir[0] = 0
+	q = signal.fftconvolve(x, ir)[:len(x) + n]
+	q = np.pad(q, (0, len(x) + n - len(q)))
+	q /= np.max(np.abs(q)) + 1e-9
+	sec = np.concatenate([x, np.zeros(n)]) / (np.max(np.abs(x)) + 1e-9)
+	return sec * (1 - humide) + q * humide
+
+
+def partiels(freqs, d, taus, amps=None):
+	x = np.zeros(int(d * SR))
+	tt = t(d)
+	for i, f in enumerate(freqs):
+		a = 1.0 if amps is None else amps[i]
+		x += a * np.sin(2 * np.pi * f * tt + rng.uniform(0, 6.28)) * np.exp(-tt / taus[i])
+	return x
+
+
+def ecrire(nom, x, boucle=False):
+	x = np.asarray(x, dtype=np.float64)
+	if boucle:
+		f = int(0.5 * SR)
+		x[:f] = x[:f] * np.linspace(0, 1, f) + x[-f:] * np.linspace(1, 0, f)
+		x = x[:-f]
+	x = x / (np.max(np.abs(x)) + 1e-9) * 0.9
+	brut = os.path.join(AUDIO, nom + ".raw")
+	(x * 32767).astype(np.int16).tofile(brut)
+	subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", brut,
+		"-c:a", "libvorbis", "-q:a", "4", "-fflags", "+bitexact", "-map_metadata", "-1", os.path.join(AUDIO, nom + ".ogg")], check=True)
+	os.remove(brut)
+
+
+# --- Pluie et orage (v9) -------------------------------------------------------------------
+
+@son
+def amb_pluie():
+	"""Pluie dehors : souffle, crépitement des gouttes, gouttière qui goutte."""
+	d = 12.0
+	n = int(d * SR)
+	souffle = passe_bande(rose(d), 300, 7000) * (0.85 + 0.15 * np.sin(2 * np.pi * t(d) / 6.0))
+	crepit = np.zeros(n)
+	for _ in range(int(d * 260)):
+		g = passe_haut(bruit(0.004), 1800) * np.exp(-np.arange(int(0.004 * SR)) / 40) * rng.lognormal(-1.2, 0.6)
+		poser(crepit, g, rng.uniform(0, d))
+	grave = passe_bas(bruit(d), 140) * 0.8
+	gouttiere = np.zeros(n)
+	p = 0.3
+	while p < d - 0.3:
+		dd = 0.07
+		f0 = rng.uniform(900, 1300)
+		goutte = np.sin(2 * np.pi * np.cumsum(f0 * (1 - 0.35 * t(dd) / dd)) / SR) * decroissance(int(dd * SR), 0.02)
+		poser(gouttiere, goutte * rng.uniform(0.5, 1.0), p)
+		p += rng.uniform(0.45, 1.1)
+	x = souffle / np.std(souffle) * 0.30 + crepit / (np.std(crepit) + 1e-9) * 0.16 + grave / np.std(grave) * 0.12
+	x += gouttiere * 0.25
+	ecrire("amb_pluie", x, boucle=True)
+
+
+@son
+def amb_pluie_vitre():
+	"""Pluie qui frappe la vitre, tout près : petits tics clairs et quelques grosses gouttes."""
+	d = 9.0
+	n = int(d * SR)
+	x = passe_bande(rose(d), 2000, 9000) * 0.05
+	for _ in range(int(d * 120)):
+		tic = passe_haut(bruit(0.003), 3000) * np.exp(-np.arange(int(0.003 * SR)) / 25) * rng.lognormal(-1.0, 0.5)
+		poser(x, tic * 0.4, rng.uniform(0, d))
+	for _ in range(int(d * 4)):
+		tap = partiels([rng.uniform(500, 900), rng.uniform(1800, 2600)], 0.05, [0.008, 0.004])
+		poser(tap, passe_haut(bruit(0.05), 1500) * decroissance(int(0.05 * SR), 0.003), 0)
+		poser(x, tap * rng.uniform(0.3, 0.7), rng.uniform(0, d))
+	ecrire("amb_pluie_vitre", x, boucle=True)
+
+
+def tonnerre(d, eclat):
+	n = int(d * SR)
+	tt = t(d)
+	grond = passe_bas(bruit(d), 220, 3) + 0.35 * passe_bande(bruit(d), 200, 700)
+	roule = np.zeros(n)
+	p = 0.05 if eclat else 0.3
+	while p < d * 0.7:
+		largeur = rng.uniform(0.25, 0.8)
+		roule += rng.uniform(0.4, 1.0) * np.exp(-((tt - p) / largeur) ** 2)
+		p += rng.uniform(0.3, 0.9)
+	queue = np.exp(-tt / (d * 0.35))
+	x = grond * (roule + 0.25) * queue
+	x /= np.max(np.abs(x))
+	if eclat:
+		e = np.zeros(n)
+		for _ in range(6):
+			k = passe_haut(bruit(0.12), 400) * decroissance(int(0.12 * SR), 0.02)
+			poser(e, k * rng.uniform(0.4, 1.0), rng.uniform(0.0, 0.25))
+		x = x * 0.8 + e / np.max(np.abs(e)) * 0.7
+	else:
+		x = passe_bas(x, 900)
+	x *= enveloppe(n, 0.01 if eclat else 0.35, 1.5)
+	return x
+
+
+@son
+def sfx_tonnerre_1():
+	"""Tonnerre proche : un claquement puis un grondement qui roule."""
+	ecrire("sfx_tonnerre_1", tonnerre(7.0, True))
+
+
+@son
+def sfx_tonnerre_2():
+	"""Tonnerre lointain : seulement le grondement, plus sourd."""
+	ecrire("sfx_tonnerre_2", tonnerre(8.0, False))
+
+
+# --- Pas sur le carrelage (v9) -------------------------------------------------------------
+
+def pas(talon_f, carreau_f, ecart):
+	d = 0.32
+	x = np.zeros(int(d * SR))
+	choc = passe_bas(bruit(0.05), 260) * decroissance(int(0.05 * SR), 0.012)
+	clic = passe_haut(bruit(0.008), 2500) * decroissance(int(0.008 * SR), 0.0015)
+	carreau = partiels([carreau_f, carreau_f * 2.31], 0.06, [0.012, 0.006], [1.0, 0.4])
+	talon = np.zeros(int(0.06 * SR))
+	poser(talon, choc / np.max(np.abs(choc)), 0)
+	poser(talon, clic / np.max(np.abs(clic)) * 0.55, 0)
+	poser(talon, carreau / np.max(np.abs(carreau)) * 0.12, 0)
+	talon = resonance(talon, talon_f, 4) * 0.5 + talon
+	poser(x, talon, 0.005)
+	pointe = passe_bande(bruit(0.06), 700, 3500) * decroissance(int(0.06 * SR), 0.01)
+	poser(x, pointe / np.max(np.abs(pointe)) * 0.35, 0.005 + ecart)
+	frotte = passe_bande(bruit(0.07), 1200, 5000) * enveloppe(int(0.07 * SR), 0.02, 0.04)
+	poser(x, frotte / np.max(np.abs(frotte)) * 0.08, 0.02 + ecart)
+	return x
+
+
+@son
+def sfx_pas():
+	ecrire("sfx_pas", pas(180, 1150, 0.085))
+
+
+@son
+def sfx_pas_2():
+	ecrire("sfx_pas_2", pas(150, 980, 0.095))
+
+
+@son
+def sfx_pas_3():
+	ecrire("sfx_pas_3", pas(210, 1320, 0.075))
+
+
+@son
+def sfx_pas_4():
+	ecrire("sfx_pas_4", pas(165, 1060, 0.105))
+
+
+# --- Radiateur, porte, couloir (v9) --------------------------------------------------------
+
+@son
+def sfx_radiateur():
+	"""La tuyauterie qui cogne quand l'eau chaude arrive."""
+	d = 2.6
+	x = np.zeros(int(d * SR))
+	p = 0.02
+	for k in range(rng.integers(3, 6)):
+		coup = partiels([410, 1137, 2210, 3640, 5020], 0.7, [0.25, 0.12, 0.07, 0.04, 0.02], [1.0, 0.6, 0.35, 0.2, 0.1])
+		poser(coup, passe_haut(bruit(0.01), 800) * decroissance(int(0.01 * SR), 0.002) * 2, 0)
+		coup = coup * rng.uniform(0.92, 1.08)
+		poser(x, coup * rng.uniform(0.5, 1.0), p)
+		p += rng.uniform(0.22, 0.55)
+	ecrire("sfx_radiateur", x)
+
+
+@son
+def sfx_porte():
+	"""Lourde porte métallique : pêne qui claque, gonds qui grincent (2,6 s comme l'animation)."""
+	d = 2.6
+	n = int(d * SR)
+	tt = t(d)
+	# grincement : impulsions d'adhérence-glissement, fréquence qui hésite
+	f = 150 + 60 * np.sin(2 * np.pi * 0.7 * tt) + 35 * passe_bas(bruit(d), 3) / 0.05
+	f = np.clip(f, 90, 320)
+	phase = np.cumsum(f / SR)
+	impulsions = (np.diff(np.floor(phase), prepend=0) > 0).astype(float)
+	grince = sum(resonance(impulsions, fr, q) * g for fr, q, g in ((760, 12, 1.0), (1830, 14, 0.7), (3150, 16, 0.4)))
+	grince *= np.clip(np.sin(np.pi * tt / d) * 1.4, 0, 1) * (0.6 + 0.4 * np.abs(np.sin(2 * np.pi * 1.3 * tt)))
+	pene = partiels([620, 1480, 2900], 0.25, [0.05, 0.03, 0.02])
+	poser(pene, passe_haut(bruit(0.03), 1000) * decroissance(int(0.03 * SR), 0.005) * 3, 0)
+	x = grince / np.max(np.abs(grince)) * 0.7
+	poser(x, pene / np.max(np.abs(pene)) * 0.8, 0.0)
+	x += passe_bas(bruit(d), 120) * 0.15 * enveloppe(n, 0.3, 1.0)
+	ecrire("sfx_porte", x)
+
+
+@son
+def sfx_couloir_pas():
+	"""Quelqu'un marche dans le couloir, s'approche puis s'éloigne (on l'entend à travers la porte)."""
+	d = 7.0
+	x = np.zeros(int(d * SR))
+	p = 0.3
+	k = 0
+	while p < d - 1.4:
+		pk = pas([180, 150, 210, 165][k % 4], [1150, 980, 1320, 1060][k % 4], 0.09)
+		v = np.sin(np.pi * (p - 0.3) / (d - 1.7)) ** 1.5
+		poser(x, pk * (0.15 + 0.85 * v), p)
+		p += rng.uniform(0.52, 0.6)
+		k += 1
+	ecrire("sfx_couloir_pas", reverb(x, 1.2, 0.45, 3000))
+
+
+@son
+def sfx_couloir_porte():
+	"""Une porte qui claque au loin, dans un autre couloir."""
+	d = 0.6
+	coup = passe_bas(bruit(d), 300, 3) * decroissance(int(d * SR), 0.06)
+	coup += 0.4 * partiels([95, 240, 610], d, [0.15, 0.08, 0.05])
+	verrou = partiels([1300, 2700], 0.15, [0.03, 0.02])
+	x = np.zeros(int(1.2 * SR))
+	poser(x, coup / np.max(np.abs(coup)), 0.0)
+	poser(x, verrou / np.max(np.abs(verrou)) * 0.3, 0.09)
+	ecrire("sfx_couloir_porte", passe_bas(reverb(x, 2.2, 0.6, 2000), 2500))
+
+
+def main():
+	noms = sys.argv[1:] or list(SONS)
+	inconnus = [n for n in noms if n not in SONS]
+	if inconnus:
+		sys.exit("Sons inconnus : %s (connus : %s)" % (", ".join(inconnus), ", ".join(SONS)))
+	os.makedirs(AUDIO, exist_ok=True)
+	for nom in noms:
+		global rng
+		rng = np.random.default_rng(zlib.crc32(nom.encode()))
+		SONS[nom]()
+		print("fait :", nom)
+
+
+if __name__ == "__main__":
+	main()

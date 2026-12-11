@@ -31,12 +31,13 @@ L'artefact `asile-2-pc-vr-et-outils` contient aussi les fichiers `.bat` de test 
 ## Choix techniques
 
 - **Godot 4.7.2** (gratuit, compilable sans licence sur GitHub Actions) avec **OpenXR**.
-- PC : rendu Forward+ (ombres, occlusion ambiante, brouillard volumétrique sur écran), Vulkan.
+- PC : rendu Forward+ (ombres douces, occlusion ambiante, poussière dans la lumière ; sur écran en plus : brouillard volumétrique, lumière qui rebondit (SSIL) et reflets des flaques (SSR)), Vulkan.
 - Quest 3 : rendu Mobile, fovéation dynamique, 72 Hz, une seule ombre dynamique.
 - Physique Jolt. Décor statique regroupé en quelques maillages (peu d'appels de rendu).
 - Textures, sons et décor générés par le code : le dépôt pèse environ 6 Mo, surtout à cause des images du logo et des installateurs.
 - Meubles et décor en 3D : lit, matelas, couverture, oreiller, table de nuit, tiroirs, armoire, vêtements, lavabo, bureau, chaise (v7), puis porte et huisserie, fenêtre et grille, radiateur, poubelle, lampe de chevet, horloge et aiguilles, tableau, panneau électrique (cache, vis, logement du fusible), digicode et touches, haut-parleur, réglette du néon (v8). Modèles faits par le projet avec Blender, sans droits tiers. Le script `outils/modeles/meubles.py` les fabrique dans `modeles/meubles.glb` (33 modèles, environ 58 000 triangles, mêmes cotes que le plan). Dans le jeu, leurs matériaux sont remplacés par les matériaux usés de `fab.gd`. Les collisions et les énigmes ne dépendent pas des modèles.
 - Signature de l'APK : une clé jetable est créée par `keytool` à chaque compilation, puis effacée. Rien n'est stocké (ni dans le dépôt, ni dans les secrets GitHub). Chaque `.apk` a donc sa propre signature : il faut désinstaller l'ancienne version avant d'installer la nouvelle (`5_installer_sur_le_quest.bat` le propose). Une clé permanente sera nécessaire plus tard pour le Play Store ou des mises à jour sans désinstaller.
+- Sons (v9) : pluie dehors et sur la vitre, orage (éclairs doux à la fenêtre, aucun flash en mode sans clignotement, puis tonnerre), quatre bruits de pas sur le carrelage, radiateur qui cogne, porte métallique qui grince, pas et porte au loin dans le couloir. Le couloir s'entend étouffé tant que la porte de la chambre est fermée (bus audio « Couloir » avec filtre passe-bas). Tous ces sons sont synthétisés par `outils/sons/sons.py` (numpy, scipy, ffmpeg), sans enregistrement ni droits tiers.
 - La voix de l'interphone est une voix de synthèse provisoire (espeak-ng + MBROLA fr1, licence non commerciale) : à remplacer par une vraie voix avant toute diffusion publique.
 
 ## Organisation
@@ -67,6 +68,7 @@ shaders/                 peinture usée, carrelage, pluie, vitre, fondu, vignett
 audio/                   sons et ambiances (.ogg)
 outils/                  miroir Maven pour Gradle, fichiers .bat pour Windows
 outils/installateur/     script Inno Setup (asile.iss) et images des installateurs
+outils/sons/             sons.py : fabrique les sons dans audio/ (python3 -I outils/sons/sons.py [noms])
 outils/modeles/          meubles.py : fabrique les meubles et le décor en 3D avec Blender (python3 -I outils/modeles/meubles.py, module bpy 5.3)
 modeles/                 meubles.glb : les meubles et le décor en 3D
 .github/workflows/       compilation automatique

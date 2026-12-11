@@ -31,6 +31,15 @@ var lot_couloir: Fab.Lot
 var _prochain_gresillement := 25.0
 var _tween_neon: Tween = null
 var _mat_abat_chevet: StandardMaterial3D
+## Événements d'ambiance au hasard (orage, radiateur, couloir) ; coupés pendant les tests et les captures.
+var evenements_auto := true
+const ENERGIE_FENETRE := 2.2
+var _prochain_orage := 20.0
+var _prochain_cognement := 35.0
+var _prochain_couloir := 55.0
+var _tween_eclair: Tween = null
+var _force_eclair := 0.0
+var _mat_dehors: ShaderMaterial
 var _z_tiroir_bas := 0.0
 
 # Énigmes
@@ -97,6 +106,7 @@ func _ready() -> void:
 	lumieres.name = "Lumieres"
 	add_child(lumieres)
 	lot = Fab.Lot.new()
+	evenements_auto = not Jeu.mode_essai(OS.get_cmdline_user_args())
 
 	_structure()
 	_fenetre()
@@ -125,6 +135,7 @@ func _process(delta: float) -> void:
 		_message_ecran_jusqua = 0.0
 		_rafraichir_ecran()
 	_gresillement_neon(delta)
+	_evenements(delta)
 
 
 # =========================================================================
@@ -204,11 +215,13 @@ func _fenetre() -> void:
 	q2.size = Vector2(9.0, 5.0)
 	dehors.mesh = q2
 	dehors.position = Vector3(2.95, 1.9, -2.6)
-	dehors.material_override = Fab.shader_mat("res://shaders/pluie.gdshader")
+	_mat_dehors = Fab.shader_mat("res://shaders/pluie.gdshader")
+	dehors.material_override = _mat_dehors
 	dehors.name = "Dehors"
 	dehors.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(dehors)
 	Sons.ambiance(self, "amb_pluie", Vector3(2.95, 1.8, -0.4), -4.0, 3.0)
+	Sons.ambiance(self, "amb_pluie_vitre", Vector3(2.95, 1.7, -0.12), -14.0, 1.2)
 
 
 func _radiateur() -> void:
@@ -1220,10 +1233,12 @@ func ouvrir_porte(avec_animation: bool) -> void:
 	porte_ouverte = true
 	bloqueur_porte.set_deferred("disabled", true)
 	if avec_animation:
-		Sons.jouer("sfx_porte", porte.global_position + Vector3(0.5, 1.0, 0))
+		Sons.jouer("sfx_porte", porte.global_position + Vector3(0.5, 1.0, 0), 6.0)
 		create_tween().tween_property(porte, "rotation_degrees:y", 95.0, 2.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		Sons.etouffer_couloir(false, 2.0)
 	else:
 		porte.rotation_degrees.y = 95.0
+		Sons.etouffer_couloir(false)
 	Jeu.poser("porte_ouverte")
 
 
@@ -1276,7 +1291,8 @@ func _couloir() -> void:
 	add_child(l)
 	lot_couloir.boite(Vector3(0.2, 0.08, 0.06), Fab.t_pos(Vector3(2.8, 2.45, z1 - 0.04)), Fab.emissif("secours", Color("#c4463c"), 1.5))
 	lot_couloir.valider(self, "Couloir", COUCHE_COULOIR)
-	Sons.ambiance(self, "amb_couloir", Vector3(2.8, 1.5, 7.0), -6.0, 3.0)
+	Sons.ambiance(self, "amb_couloir", Vector3(2.8, 1.5, 7.0), -6.0, 3.0, "Couloir")
+	Sons.etouffer_couloir(true)
 	# Déclencheur de fin de chapitre
 	sortie = Area3D.new()
 	sortie.name = "Sortie"
@@ -1343,6 +1359,8 @@ func _decor_mural() -> void:
 	_mat_abat_chevet = mat_abat
 	chevet_ampoule = Fab.instance_modele(lampe, "Ampoule")
 	chevet_ampoule.material_override = Fab.emissif("ampoule", Color("#ffcf8a"), 3.0)
+	# La lumière est dans l'ampoule : l'ampoule ne fait pas d'ombre, l'abat-jour oui.
+	chevet_ampoule.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lampe.forme_boite(Vector3(0.22, 0.42, 0.22), Vector3(0, 0.21, 0))
 	lampe.sur_activer = func(_t):
 		regler_chevet(not chevet_allumee)
@@ -1377,12 +1395,16 @@ func _lumieres() -> void:
 	chevet_lumiere.light_energy = 0.75
 	chevet_lumiere.omni_range = 2.3
 	chevet_lumiere.omni_attenuation = 1.6
-	chevet_lumiere.shadow_enabled = false
+	# Sur PC, l'abat-jour fait de l'ombre : cône de lumière sur la table et rond au plafond.
+	chevet_lumiere.shadow_enabled = pc
+	chevet_lumiere.shadow_opacity = 0.7  # le tissu de l'abat-jour laisse passer un peu de lumière
+	chevet_lumiere.shadow_bias = 0.02
+	chevet_lumiere.shadow_normal_bias = 0.6
 	chevet_lumiere.position = Vector3(1.6, 1.08, 0.74)
 	lumieres.add_child(chevet_lumiere)
 	fenetre_lumiere = SpotLight3D.new()
 	fenetre_lumiere.light_color = Color("#5b7fa8")
-	fenetre_lumiere.light_energy = 2.2
+	fenetre_lumiere.light_energy = ENERGIE_FENETRE
 	fenetre_lumiere.spot_range = 5.5
 	fenetre_lumiere.spot_angle = 34.0
 	fenetre_lumiere.shadow_enabled = pc
@@ -1411,6 +1433,110 @@ func _lumieres() -> void:
 func _ambiances() -> void:
 	Sons.ambiance(self, "amb_ventilation", Vector3(2.8, 2.8, 4.5), -12.0, 3.0)
 	Sons.ambiance(self, "amb_neon", Vector3(2.8, 2.78, 2.4), -20.0, 2.0)
+	_poussiere()
+
+
+## Poussière qui flotte dans la pièce (PC) : elle ne se voit que là où la lumière la touche.
+func _poussiere() -> void:
+	if Jeu.mobile:
+		return
+	var p := GPUParticles3D.new()
+	p.name = "Poussiere"
+	p.amount = 180
+	p.lifetime = 16.0
+	p.preprocess = 16.0
+	p.position = Vector3(2.9, 1.35, 1.3)
+	p.visibility_aabb = AABB(Vector3(-1.6, -1.4, -1.4), Vector3(3.2, 2.8, 2.8))
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(1.3, 1.15, 1.2)
+	pm.direction = Vector3(0.3, 0.2, 0.4)
+	pm.spread = 180.0
+	pm.initial_velocity_min = 0.004
+	pm.initial_velocity_max = 0.018
+	pm.gravity = Vector3(0, -0.002, 0)
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 0.4
+	pm.turbulence_noise_speed_random = 0.2
+	pm.turbulence_influence_min = 0.02
+	pm.turbulence_influence_max = 0.05
+	pm.scale_min = 0.5
+	pm.scale_max = 1.3
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 0))
+	g.set_color(1, Color(1, 1, 1, 0))
+	g.add_point(0.2, Color(1, 1, 1, 1))
+	g.add_point(0.8, Color(1, 1, 1, 1))
+	var gt := GradientTexture1D.new()
+	gt.gradient = g
+	pm.color_ramp = gt
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.0035, 0.0035)
+	var rond := Gradient.new()
+	rond.set_color(0, Color(1, 1, 1, 1))
+	rond.set_color(1, Color(1, 1, 1, 0))
+	var tache := GradientTexture2D.new()
+	tache.gradient = rond
+	tache.width = 16
+	tache.height = 16
+	tache.fill = GradientTexture2D.FILL_RADIAL
+	tache.fill_from = Vector2(0.5, 0.5)
+	tache.fill_to = Vector2(1.0, 0.5)
+	var m := StandardMaterial3D.new()
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = tache
+	m.albedo_color = Color(0.85, 0.85, 0.8, 0.35)
+	m.roughness = 1.0
+	q.material = m
+	p.draw_pass_1 = q
+	add_child(p)
+
+
+## Orage, radiateur qui cogne, bruits dans le couloir : de temps en temps, au hasard.
+func _evenements(delta: float) -> void:
+	if not evenements_auto or chapitre_fini:
+		return
+	_prochain_orage -= delta
+	_prochain_cognement -= delta
+	_prochain_couloir -= delta
+	if _prochain_orage <= 0.0:
+		_prochain_orage = randf_range(40.0, 90.0)
+		eclair(randf() < 0.35)
+	if _prochain_cognement <= 0.0:
+		_prochain_cognement = randf_range(50.0, 110.0)
+		Sons.jouer("sfx_radiateur", Vector3(2.95, 0.45, 0.2), -9.0, randf_range(0.95, 1.05))
+	if _prochain_couloir <= 0.0:
+		_prochain_couloir = randf_range(60.0, 130.0)
+		var nom := "sfx_couloir_pas" if randf() < 0.6 else "sfx_couloir_porte"
+		Sons.jouer(nom, Vector3(2.8, 1.2, 7.6), -4.0, 1.0, "Couloir")
+
+
+## Éclair au loin : un flash doux à la fenêtre, parfois un second plus faible (jamais plus
+## de deux en une seconde), puis le tonnerre. En mode sans clignotement : le tonnerre seul.
+func eclair(proche: bool) -> void:
+	var delai := randf_range(0.5, 1.2) if proche else randf_range(1.6, 3.2)
+	if not Jeu.reglages["sans_clignotement"]:
+		_force_eclair = 6.0 if proche else 3.5
+		if _tween_eclair != null and _tween_eclair.is_valid():
+			_tween_eclair.kill()
+		_tween_eclair = create_tween()
+		_tween_eclair.tween_method(_regler_eclair, 0.0, 1.0, 0.05)
+		_tween_eclair.tween_method(_regler_eclair, 1.0, 0.2, 0.25)
+		if proche:
+			_tween_eclair.tween_method(_regler_eclair, 0.2, 0.6, 0.06)
+		_tween_eclair.tween_method(_regler_eclair, 0.6 if proche else 0.2, 0.0, 0.8)
+	var nom := "sfx_tonnerre_1" if proche else "sfx_tonnerre_2"
+	get_tree().create_timer(delai).timeout.connect(Sons.jouer.bind(nom, Vector3(2.95, 3.0, -5.0), 2.0 if proche else -2.0, 1.0, "Ambiance"))
+
+
+func _regler_eclair(v: float) -> void:
+	fenetre_lumiere.light_energy = ENERGIE_FENETRE + v * _force_eclair
+	if _mat_dehors != null:
+		_mat_dehors.set_shader_parameter("eclair", v)
 
 
 ## Variation lumineuse de l'introduction (désactivable).
@@ -1453,6 +1579,9 @@ func _sur_reglages() -> void:
 		_arreter_effet_neon()
 		neon_spot.light_energy = _energie_neon
 		neon_fill.light_energy = _energie_appoint
+	if Jeu.reglages["sans_clignotement"] and _tween_eclair != null and _tween_eclair.is_valid():
+		_tween_eclair.kill()
+		_regler_eclair(0.0)
 
 
 # =========================================================================

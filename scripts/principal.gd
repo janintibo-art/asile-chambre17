@@ -138,6 +138,15 @@ func _environnement() -> void:
 		e.glow_bloom = 0.04
 		e.glow_hdr_threshold = 1.1
 		if not Jeu.en_vr:
+			# PC Écran : la lumière rebondit (SSIL) et les flaques du sol reflètent (SSR).
+			e.ssil_enabled = true
+			e.ssil_radius = 3.0
+			e.ssil_intensity = 0.9
+			e.ssr_enabled = true
+			e.ssr_max_steps = 48
+			e.ssr_fade_in = 0.15
+			e.ssr_fade_out = 2.0
+			e.ssr_depth_tolerance = 0.3
 			e.volumetric_fog_enabled = true
 			e.volumetric_fog_density = 0.012
 			e.volumetric_fog_albedo = Color(0.75, 0.82, 0.85)
