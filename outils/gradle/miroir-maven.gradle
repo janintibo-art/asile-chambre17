@@ -1,0 +1,19 @@
+// Remplace Maven Central (repo.maven.apache.org, souvent saturé depuis GitHub Actions)
+// par le miroir officiel de Google, sans changer l'ordre des dépôts.
+def miroir = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def remplacer = { depots ->
+    depots.withType(MavenArtifactRepository).configureEach { depot ->
+        def adresse = depot.url.toString()
+        if (adresse.contains('repo.maven.apache.org') || adresse.contains('repo1.maven.org')) {
+            depot.url = miroir
+        }
+    }
+}
+beforeSettings { settings ->
+    remplacer(settings.pluginManagement.repositories)
+    remplacer(settings.buildscript.repositories)
+}
+allprojects { projet ->
+    remplacer(projet.buildscript.repositories)
+    remplacer(projet.repositories)
+}

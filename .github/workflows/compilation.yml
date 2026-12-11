@@ -98,6 +98,27 @@ jobs:
             > /home/runner/.config/godot/editor_settings-4.7.tres
           cat /home/runner/.config/godot/editor_settings-4.7.tres
 
+      - name: Gradle, miroir de Maven Central et nouvelles tentatives
+        run: |
+          mkdir -p /home/runner/.gradle/init.d
+          cp outils/gradle/miroir-maven.gradle /home/runner/.gradle/init.d/
+          printf '%s\n' \
+            'systemProp.org.gradle.internal.repository.max.retries=8' \
+            'systemProp.org.gradle.internal.repository.initial.backoff=2000' \
+            'systemProp.org.gradle.internal.http.connectionTimeout=120000' \
+            'systemProp.org.gradle.internal.http.socketTimeout=120000' \
+            >> /home/runner/.gradle/gradle.properties
+
+      - name: Cache de Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            /home/runner/.gradle/caches
+            /home/runner/.gradle/wrapper
+          key: gradle-godot-${{ env.GODOT_VERSION }}-v1
+          restore-keys: |
+            gradle-godot-${{ env.GODOT_VERSION }}-
+
       - name: Importer le projet
         run: |
           "$GODOT" --headless --path . --import 2>&1 | tee import.log
@@ -117,23 +138,34 @@ jobs:
           cp tests.log "$RUNNER_TEMP/sortie/windows/resultats_tests_github.txt"
           ls -la "$RUNNER_TEMP/sortie/windows"
 
-      - name: Export Quest 3 (.apk)
-        env:
-          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/outils/asile_chambre17.keystore
-          GODOT_ANDROID_KEYSTORE_RELEASE_USER: asile17
-          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: asile-chambre-17
-        run: |
-          mkdir -p "$RUNNER_TEMP/sortie/quest"
-          "$GODOT" --headless --path . --install-android-build-template --export-release "Quest 3" "$RUNNER_TEMP/sortie/quest/Asile_Chambre17_Quest.apk"
-          test -s "$RUNNER_TEMP/sortie/quest/Asile_Chambre17_Quest.apk"
-          ls -la "$RUNNER_TEMP/sortie/quest"
-
       - name: Envoyer le jeu PC (artefact)
         uses: actions/upload-artifact@v4
         with:
           name: asile-chambre17-windows-hd
           path: ${{ runner.temp }}/sortie/windows
           retention-days: 7
+
+      - name: Export Quest 3 (.apk)
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/outils/asile_chambre17.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: asile17
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: asile-chambre-17
+        run: |
+          APK="$RUNNER_TEMP/sortie/quest/Asile_Chambre17_Quest.apk"
+          mkdir -p "$RUNNER_TEMP/sortie/quest"
+          reussi=0
+          for essai in 1 2 3; do
+            echo "=== Export Quest : tentative $essai sur 3 ==="
+            GABARIT=""
+            if [ ! -d android/build ]; then GABARIT="--install-android-build-template"; fi
+            if "$GODOT" --headless --path . $GABARIT --export-release "Quest 3" "$APK" && [ -s "$APK" ]; then
+              reussi=1
+              break
+            fi
+            if [ "$essai" -lt 3 ]; then sleep $((essai * 90)); fi
+          done
+          [ "$reussi" = 1 ]
+          ls -la "$RUNNER_TEMP/sortie/quest"
 
       - name: Envoyer le jeu Quest (artefact)
         uses: actions/upload-artifact@v4
