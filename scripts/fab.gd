@@ -192,7 +192,10 @@ const NOMS_MODELES := ["Lit", "Matelas", "Couverture", "Oreiller", "TableDeNuit"
 	"PorteArmoireNord", "PorteArmoireSud", "Vetements", "Lavabo", "Bureau", "Chaise",
 	"Porte", "CadrePorte", "Fenetre", "Radiateur", "Poubelle", "LampeChevet", "AbatJour", "Ampoule",
 	"Horloge", "AiguilleHeures", "AiguilleMinutes", "Tableau", "Panneau", "Cache", "Vis", "Logement",
-	"Digicode", "Touche", "HautParleur", "Reglette"]
+	"Digicode", "Touche", "HautParleur", "Reglette",
+	# Petits objets à prendre (v13)
+	"Pile", "Cle", "Tournevis", "Fusible", "LampeUV", "Carton1", "Carton2", "BoitePetite", "Flacon",
+	"Livre1", "Livre2", "Carnet", "Gobelet", "Serviette", "LingePlie", "PapierFroisse"]
 ## Matériaux unis des petites pièces : [couleur, rugosité, métal] (mêmes clés que dans chambre.gd).
 const SIMPLES := {
 	"chrome": [Color("#b4b8b7"), 0.25, 1.0], "caoutchouc": [Color("#1b1b1a"), 0.9, 0.0],
@@ -206,6 +209,20 @@ const SIMPLES := {
 	"ecran_fond": [Color("#0b120d"), 0.3, 0.0], "touche": [Color("#8f8c80"), 0.5, 0.2],
 	"hp": [Color("#3d403d"), 0.6, 0.3], "plastique": [Color("#d6d1c2"), 0.5, 0.0],
 	"abat": [Color("#56614f"), 0.8, 0.0], "ampoule": [Color("#6b6355"), 0.4, 0.0],
+	# Petits objets (v13)
+	"pile_verte": [Color("#2d6b3f"), 0.45, 0.2], "pile_noire": [Color("#151515"), 0.4, 0.1],
+	"pile_or": [Color("#c9a040"), 0.35, 0.8], "laiton": [Color("#c9a45a"), 0.35, 0.55],
+	"laiton_sombre": [Color("#6e5528"), 0.5, 0.5], "manche": [Color("#8c2a1e"), 0.35, 0.0],
+	"fusible_corps": [Color("#ddd5bf"), 0.6, 0.0], "lampe_corps": [Color("#2a2d2f"), 0.5, 0.3],
+	"lampe_tete": [Color("#3b3f42"), 0.35, 0.7], "carton_clair": [Color("#8a6f4d"), 0.95, 0.0],
+	"carton_fonce": [Color("#7a6043"), 0.95, 0.0], "carton_ombre": [Color("#3d3022"), 0.95, 0.0],
+	"scotch": [Color("#b8a678"), 0.35, 0.0], "flacon": [Color("#4a2a12"), 0.12, 0.0],
+	"etiquette": [Color("#e3dcc5"), 0.9, 0.0], "bouchon": [Color("#e9e5d8"), 0.5, 0.0],
+	"pages": [Color("#e6dfc9"), 0.95, 0.0], "livre1": [Color("#5a2a22"), 0.8, 0.0],
+	"livre2": [Color("#2b3d4f"), 0.8, 0.0], "carnet": [Color("#6b6650"), 0.85, 0.0],
+	"email": [Color("#e8e4d6"), 0.3, 0.0], "email_bord": [Color("#1f2f4a"), 0.3, 0.0],
+	"email_eclat": [Color("#1a1714"), 0.8, 0.0], "serviette": [Color("#cfc8b6"), 0.98, 0.0],
+	"lisere": [Color("#8c2f2a"), 0.9, 0.0], "serviette_pli": [Color("#b3ac9b"), 0.98, 0.0],
 }
 static var _modeles: Dictionary = {}
 
@@ -238,6 +255,7 @@ static func materiau_nomme(nom: String) -> Material:
 		"matelas": return m_matelas()
 		"ceramique": return m_ceramique()
 		"poubelle": return m_poubelle()
+		"papier": return m_papier()
 	if SIMPLES.has(nom):
 		var p: Array = SIMPLES[nom]
 		return simple(nom, p[0], p[1], p[2])

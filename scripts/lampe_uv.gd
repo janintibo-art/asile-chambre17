@@ -21,10 +21,9 @@ func construire() -> void:
 	accepte = ["B01"]
 	point_reception = Vector3(0, 0, 0.04)
 	mass = 0.4
-	var corps := Fab.cylindre(self, 0.022, 0.16, Vector3(0, 0, 0.01), Fab.simple("lampe_corps", Color("#2a2d2f"), 0.5, 0.3), Vector3(90, 0, 0))
+	# Corps, tête, bague moletée et bouton : modèle 3D (outils/modeles/meubles.py)
+	var corps := Fab.instance_modele(self, "LampeUV")
 	corps.name = "Corps"
-	var tete := Fab.cylindre(self, 0.032, 0.04, Vector3(0, 0, -0.085), Fab.simple("lampe_tete", Color("#3b3f42"), 0.35, 0.7), Vector3(90, 0, 0))
-	tete.name = "Tete"
 	_mat_lentille_off = Fab.simple("lentille_off", Color("#2b2140"), 0.2, 0.0)
 	_mat_lentille_on = Fab.emissif("lentille_on", Color("#7b3cff"), 4.0)
 	lentille = Fab.cylindre(self, 0.026, 0.004, Vector3(0, 0, -0.106), _mat_lentille_off, Vector3(90, 0, 0))

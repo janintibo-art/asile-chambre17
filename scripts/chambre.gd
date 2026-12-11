@@ -278,10 +278,9 @@ func _lit() -> void:
 	# Clé K01 dans la poche, cachée tant que le matelas n'est pas soulevé.
 	var laiton := Fab.simple("laiton", Color("#c9a45a"), 0.35, 0.55)
 	var cle := _objet("K01", "Clé du tiroir", Vector3(0.07, 0.008, 0.018), laiton, Vector3(1.05, 0.47, 1.03), Vector3(0, 25, 0), null, true)
-	Fab.cylindre(cle, 0.016, 0.006, Vector3(-0.045, 0, 0), laiton, Vector3.ZERO, 14)
-	Fab.boite(cle, Vector3(0.012, 0.008, 0.012), Vector3(0.03, 0, 0.012), laiton)
-	Fab.boite(cle, Vector3(0.05, 0.002, 0.03), Vector3(-0.09, 0, 0.01), Fab.simple("etiquette", Color("#e3dcc5"), 0.9), Vector3(0, 15, 0))
-	Fab.texte(cle, "17", Vector3(-0.09, 0.0015, 0.01), 40, 0.0005, Vector3(-90, 15, 0), Color("#7a2b22"))
+	Fab.habiller(cle.get_node("Surface"), "Cle")
+	Fab.boite(cle, Vector3(0.05, 0.002, 0.03), Vector3(-0.087, 0, 0.008), Fab.simple("etiquette", Color("#e3dcc5"), 0.9), Vector3(0, 15, 0))
+	Fab.texte(cle, "17", Vector3(-0.087, 0.0015, 0.008), 40, 0.0005, Vector3(-90, 15, 0), Color("#7a2b22"))
 	cle.ancre_secours = Fab.t_pos(Vector3(1.0, 0.68, 2.3))
 	cle.activer_objet(false)
 
@@ -371,8 +370,10 @@ func _table_de_nuit() -> void:
 	# Tiroir du bas : objets sans utilité
 	var boite := _objet("D09a", "Petite boîte en carton", Vector3(0.12, 0.06, 0.09), Fab.simple("carton", Color("#8a6f4d"), 0.95), Vector3.ZERO, Vector3.ZERO, tiroir_bas)
 	boite.position = Vector3(-0.1, -0.025, -0.2)
+	Fab.habiller(boite.get_node("Surface"), "BoitePetite")
 	var flacon := _objet("D07a", "Flacon fermé", Vector3(0.05, 0.11, 0.05), Fab.simple("flacon", Color("#4a2a12"), 0.15, 0.0), Vector3.ZERO, Vector3.ZERO, tiroir_bas, false, "cyl")
 	flacon.position = Vector3(0.12, -0.0, -0.25)
+	_habiller_flacon(flacon)
 
 
 func _tiroir(pos_face: Vector3, nom: String) -> Bouton:
@@ -466,9 +467,16 @@ func _armoire() -> void:
 	# Vêtements pliés et dossier médical sur l'étagère
 	var plie := _objet("P09", "Vêtements pliés", Vector3(0.3, 0.08, 0.3), Fab.m_tissu(), Vector3(5.12, 1.0, 0.8))
 	plie.mass = 0.5
-	_objet("D09b", "Boîte en carton", Vector3(0.3, 0.22, 0.28), Fab.simple("carton", Color("#8a6f4d"), 0.95), Vector3(5.15, 0.19, 0.85)).mass = 1.0
-	_objet("D09c", "Boîte en carton", Vector3(0.25, 0.18, 0.3), Fab.simple("carton2", Color("#7a6043"), 0.95), Vector3(5.15, 0.17, 1.3)).mass = 1.0
-	_objet("D07b", "Flacon fermé", Vector3(0.05, 0.11, 0.05), Fab.simple("flacon", Color("#4a2a12"), 0.15), Vector3(5.1, 1.016, 1.48), Vector3.ZERO, null, false, "cyl")
+	Fab.habiller(plie.get_node("Surface"), "LingePlie")
+	var carton1 := _objet("D09b", "Boîte en carton", Vector3(0.3, 0.22, 0.28), Fab.simple("carton", Color("#8a6f4d"), 0.95), Vector3(5.15, 0.19, 0.85))
+	carton1.mass = 1.0
+	Fab.habiller(carton1.get_node("Surface"), "Carton1")
+	Fab.texte(carton1, "ARCHIVES\nSERVICE 3", Vector3(-0.1506, 0.03, 0.0), 48, 0.0006, Vector3(0, -90, 0), Color(0.16, 0.13, 0.10, 0.85))
+	var carton2 := _objet("D09c", "Boîte en carton", Vector3(0.25, 0.18, 0.3), Fab.simple("carton2", Color("#7a6043"), 0.95), Vector3(5.15, 0.17, 1.3))
+	carton2.mass = 1.0
+	Fab.habiller(carton2.get_node("Surface"), "Carton2")
+	Fab.texte(carton2, "EFFETS\nPERSONNELS", Vector3(-0.1256, 0.02, 0.0), 48, 0.0006, Vector3(0, -90, 0), Color(0.16, 0.13, 0.10, 0.85))
+	_habiller_flacon(_objet("D07b", "Flacon fermé", Vector3(0.05, 0.11, 0.05), Fab.simple("flacon", Color("#4a2a12"), 0.15), Vector3(5.1, 1.016, 1.48), Vector3.ZERO, null, false, "cyl"))
 	var dossier := _papier("N02", "Dossier médical", Vector3(0.22, 0.012, 0.31), Vector3(5.13, 0.967, 1.2), Vector3(0, 80, 0),
 		"ÉTABLISSEMENT — FICHE DE SUIVI INTERNE\nIdentifiant : P-17\nNom : [champ masqué]\nAdmission : [date illisible]\nObservation : « Le sujet reconnaît certains locaux sans pouvoir expliquer pourquoi. »\nMention : « Dossier transféré. Identité à vérifier. Ne pas corriger les divergences sans autorisation. »",
 		"Dossier médical", 22)
@@ -530,7 +538,7 @@ func _lavabo_miroir() -> void:
 	# Serviette (décor)
 	var serviette := _objet("D08", "Serviette", Vector3(0.04, 0.32, 0.22), Fab.simple("serviette", Color("#cfc8b6"), 0.98), Vector3(5.53, 0.62, 3.2))
 	serviette.mass = 0.2
-	Fab.boite(serviette, Vector3(0.041, 0.02, 0.22), Vector3(0, -0.1, 0), Fab.simple("liseré", Color("#8c2f2a"), 0.9))
+	Fab.habiller(serviette.get_node("Surface"), "Serviette")
 	# Pochette sous le lavabo
 	pochette = Bouton.new()
 	pochette.name = "Pochette"
@@ -547,7 +555,7 @@ func _lavabo_miroir() -> void:
 	pochette.forme_boite(Vector3(0.06, 0.18, 0.24))
 	pochette.sur_activer = func(_t): ouvrir_pochette(true)
 	var tournevis := _objet("T01", "Tournevis", Vector3(0.025, 0.025, 0.17), Fab.simple("manche", Color("#8c2a1e"), 0.5), Vector3(5.555, 0.50, cz - 0.17), Vector3(-90, 0, 0), null, true)
-	Fab.cylindre(tournevis, 0.004, 0.08, Vector3(0, 0, -0.12), Fab.m_metal_brut(), Vector3(90, 0, 0), 6)
+	Fab.habiller(tournevis.get_node("Surface"), "Tournevis")
 	tournevis.ancre_secours = Fab.t_pos(Vector3(5.25, 0.88, 3.02), Vector3(0, 90, 0))
 	tournevis.activer_objet(false)
 
@@ -648,7 +656,12 @@ func _horloge() -> void:
 	var pile := _objet("B01", "Pile AA", Vector3(0.016, 0.06, 0.016), Fab.simple("pile", Color("#2d6b3f"), 0.4, 0.4), Vector3.ZERO, Vector3.ZERO, horloge, true, "cyl")
 	pile.position = Vector3(0, 0.006, -0.045)
 	pile.rotation_degrees = Vector3(0, 0, 90)
-	Fab.cylindre(pile, 0.0081, 0.012, Vector3(0, 0.026, 0), Fab.simple("pile_bout", Color("#bdbdbd"), 0.3, 0.9), Vector3.ZERO, 10)
+	Fab.habiller(pile.get_node("Surface"), "Pile")
+	# Inscriptions le long de la pile (le texte court suivant son axe)
+	# (tournées vers le dos de l'horloge, d'où on la voit)
+	var sens_pile := Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1))
+	Fab.texte(pile, "AA  1,5 V", Vector3.ZERO, 20, 0.0004, Vector3.ZERO, Color("#e8e4d6")).transform = Transform3D(sens_pile, Vector3(0, -0.011, -0.0083))
+	Fab.texte(pile, "+", Vector3.ZERO, 28, 0.0004, Vector3.ZERO, Color("#c9a040")).transform = Transform3D(sens_pile, Vector3(0, 0.018, -0.0083))
 	pile.ancre_secours = Fab.t_pos(Vector3(5.2, 0.88, 2.45), Vector3(0, 0, 90))
 	pile.activer_objet(false)
 
@@ -722,9 +735,8 @@ func _tableau() -> void:
 	tableau.forme_boite(Vector3(0.48, 0.38, 0.03))
 	tableau.sur_activer = func(_t): decrocher_tableau(true)
 	var fus := _objet("F01", "Cartouche fusible", Vector3(0.03, 0.08, 0.03), Fab.simple("fusible", Color("#c8b27a"), 0.4, 0.5), Vector3(-0.06, 1.331, 3.10), Vector3.ZERO, null, true, "cyl")
-	Fab.cylindre(fus, 0.017, 0.012, Vector3(0, 0.03, 0), Fab.m_metal_brut(), Vector3.ZERO, 10)
-	Fab.cylindre(fus, 0.017, 0.012, Vector3(0, -0.03, 0), Fab.m_metal_brut(), Vector3.ZERO, 10)
-	Fab.boite(fus, Vector3(0.004, 0.03, 0.032), Vector3(0.015, 0, 0), Fab.simple("repere", Color("#d84a1b"), 0.6))
+	Fab.habiller(fus.get_node("Surface"), "Fusible")
+	Fab.texte(fus, "10 A", Vector3(0, 0, 0.0131), 24, 0.0004, Vector3(0, 0, 90), Color("#2a2318"))
 	fus.ancre_secours = Fab.t_pos(Vector3(0.7, 0.81, 3.85))
 	fus.activer_objet(false)
 
@@ -807,6 +819,7 @@ func _poubelle() -> void:
 	poubelle.fn_invite = func(_t): return "" if poubelle_fouillee else "Fouiller la poubelle"
 	var froisse := _objet("D04", "Papier froissé", Vector3(0.09, 0.08, 0.09), Fab.m_papier(), Vector3(4.73, 0.09, 3.47), Vector3(20, 30, 10), null, false, "boule")
 	froisse.mass = 0.05
+	Fab.habiller(froisse.get_node("Surface"), "PapierFroisse")
 	var textes := {
 		"D01": "SERVICE TECHNIQUE — ACCÈS CHAMBRE 17\nSuite à l'incident, le verrou de secours a été reconfiguré.",
 		"D02": "Le code temporaire correspond à l'heure exacte de l'incident, telle qu'indiquée par l'horloge de la chambre.",
@@ -886,10 +899,20 @@ func _bureau() -> void:
 	objets_noeud.add_child(photo)
 	photo.global_transform = Fab.t_pos(Vector3(0.98, 0.7612, 4.28), Vector3(0, 15, 0))
 	photo.ancre_secours = photo.global_transform
-	_objet("D05a", "Livre", Vector3(0.15, 0.035, 0.22), Fab.simple("livre1", Color("#5a2a22"), 0.8), Vector3(0.32, 0.778, 4.3), Vector3(0, 8, 0)).mass = 0.4
-	_objet("D05b", "Livre", Vector3(0.14, 0.03, 0.2), Fab.simple("livre2", Color("#2b3d4f"), 0.8), Vector3(0.33, 0.811, 4.3), Vector3(0, -6, 0)).mass = 0.4
-	_objet("D05c", "Carnet vierge", Vector3(0.1, 0.012, 0.15), Fab.simple("carnet", Color("#6b6650"), 0.85), Vector3(1.75, 0.786, 0.72), Vector3(0, 20, 0)).mass = 0.1
-	_objet("D06", "Gobelet émaillé", Vector3(0.08, 0.09, 0.08), Fab.simple("email", Color("#e8e4d6"), 0.3), Vector3(1.95, 0.826, 0.78), Vector3.ZERO, null, false, "cyl").mass = 0.15
+	var livre1 := _objet("D05a", "Livre", Vector3(0.15, 0.035, 0.22), Fab.simple("livre1", Color("#5a2a22"), 0.8), Vector3(0.32, 0.778, 4.3), Vector3(0, 8, 0))
+	livre1.mass = 0.4
+	Fab.habiller(livre1.get_node("Surface"), "Livre1")
+	Fab.texte(livre1, "TRAITÉ DE\nPSYCHIATRIE", Vector3(0.006, 0.0181, -0.03), 30, 0.0005, Vector3(-90, 0, 0), Color("#c9a040"))
+	var livre2 := _objet("D05b", "Livre", Vector3(0.14, 0.03, 0.2), Fab.simple("livre2", Color("#2b3d4f"), 0.8), Vector3(0.33, 0.811, 4.3), Vector3(0, -6, 0))
+	livre2.mass = 0.4
+	Fab.habiller(livre2.get_node("Surface"), "Livre2")
+	Fab.texte(livre2, "MÉMOIRE\nET OUBLI", Vector3(0.006, 0.0156, -0.03), 30, 0.0005, Vector3(-90, 0, 0), Color("#c9a040"))
+	var carnet := _objet("D05c", "Carnet vierge", Vector3(0.1, 0.012, 0.15), Fab.simple("carnet", Color("#6b6650"), 0.85), Vector3(1.75, 0.786, 0.72), Vector3(0, 20, 0))
+	carnet.mass = 0.1
+	Fab.habiller(carnet.get_node("Surface"), "Carnet")
+	var gobelet := _objet("D06", "Gobelet émaillé", Vector3(0.08, 0.09, 0.08), Fab.simple("email", Color("#e8e4d6"), 0.3), Vector3(1.95, 0.826, 0.78), Vector3.ZERO, null, false, "cyl")
+	gobelet.mass = 0.15
+	Fab.habiller(gobelet.get_node("Surface"), "Gobelet")
 	var chaise := _objet("P19", "Chaise", Vector3(0.42, 0.04, 0.42), Fab.m_metal_peint(), Vector3(1.575, 0.45, 3.925), Vector3(0, 90, 0))
 	chaise.mass = 4.0
 	Fab.habiller(chaise.get_node("Surface"), "Chaise")
@@ -1673,6 +1696,12 @@ func _objet(id: String, nom: String, taille: Vector3, mat: Material, pos: Vector
 	else:
 		parent.add_child(o)
 	return o
+
+
+## Flacon de pharmacie en verre brun, étiquette tournée vers l'ouest (vers la chambre).
+func _habiller_flacon(f: Objet) -> void:
+	Fab.habiller(f.get_node("Surface"), "Flacon")
+	Fab.texte(f, "P-17\n25 mg", Vector3(-0.0251, -0.009, 0), 20, 0.0004, Vector3(0, -90, 0), Color("#2a2318"))
 
 
 func _papier(id: String, nom: String, taille: Vector3, pos: Vector3, rot: Vector3, texte: String, titre: String, police := 20, parent: Node3D = null) -> Objet:

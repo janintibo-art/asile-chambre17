@@ -2,7 +2,7 @@
 #
 # Lancer avec le module Blender pour Python (bpy 5.3) :
 #   python3 -I outils/modeles/meubles.py
-# Résultat : modeles/meubles.glb, un objet par meuble, élément de décor ou pièce mobile.
+# Résultat : modeles/meubles.glb, un objet par meuble, élément de décor, pièce mobile ou petit objet à prendre (v13).
 #
 # Les coordonnées sont écrites comme dans Godot (X vers l'est, Y vers le haut, Z vers le sud),
 # en mètres, avec les mêmes cotes que scripts/chambre.gd :
@@ -33,6 +33,15 @@ COULEURS = {
 	"cable_n": (0.12, 0.16, 0.23), "fond_panneau": (0.08, 0.09, 0.08), "jaune": (0.79, 0.64, 0.15),
 	"boitier": (0.16, 0.18, 0.17), "ecran_fond": (0.04, 0.07, 0.05), "touche": (0.56, 0.55, 0.50),
 	"hp": (0.24, 0.25, 0.24), "plastique": (0.84, 0.82, 0.76),
+	"pile_verte": (0.18, 0.42, 0.25), "pile_noire": (0.06, 0.06, 0.06), "pile_or": (0.78, 0.62, 0.25),
+	"laiton": (0.79, 0.64, 0.35), "laiton_sombre": (0.45, 0.35, 0.18), "manche": (0.55, 0.16, 0.12),
+	"fusible_corps": (0.87, 0.84, 0.75), "lampe_corps": (0.16, 0.18, 0.18), "lampe_tete": (0.23, 0.25, 0.26),
+	"carton_clair": (0.54, 0.44, 0.30), "carton_fonce": (0.48, 0.38, 0.26), "carton_ombre": (0.25, 0.20, 0.14),
+	"scotch": (0.72, 0.65, 0.47), "flacon": (0.29, 0.16, 0.07), "etiquette": (0.89, 0.86, 0.77),
+	"bouchon": (0.91, 0.90, 0.85), "pages": (0.90, 0.87, 0.78), "livre1": (0.35, 0.16, 0.13),
+	"livre2": (0.17, 0.24, 0.31), "carnet": (0.42, 0.40, 0.31), "email": (0.91, 0.89, 0.84),
+	"email_bord": (0.12, 0.18, 0.29), "email_eclat": (0.10, 0.09, 0.08), "serviette": (0.81, 0.78, 0.71),
+	"lisere": (0.55, 0.18, 0.16), "serviette_pli": (0.70, 0.67, 0.60), "papier": (0.88, 0.86, 0.80),
 }
 
 
@@ -980,6 +989,256 @@ def reglette():
 	return m.finir()
 
 
+# --- Petits objets à prendre (v13) -----------------------------------------------------------
+# Repère : centre de l'objet dans scripts/chambre.gd (même centre que sa forme de collision).
+
+def tour_cannele(profil, cotes, cannelures, profondeur, cap_debut=True, cap_fin=True):
+	"""Pièce tournée autour de Y, au rayon creusé de cannelures (manche, molette)."""
+	boucles = []
+	for (r, y) in profil:
+		b = []
+		for k in range(cotes):
+			a = 2 * math.pi * k / cotes
+			rr = r * (1.0 - profondeur * max(0.0, math.cos(a * cannelures)) ** 6)
+			b.append((rr * math.cos(a), y, rr * math.sin(a)))
+		boucles.append(b)
+	pos = []
+	faces = []
+	for b in boucles:
+		pos.extend(b)
+	for i in range(len(boucles) - 1):
+		for k in range(cotes):
+			k2 = (k + 1) % cotes
+			faces.append([i * cotes + k, i * cotes + k2, (i + 1) * cotes + k2, (i + 1) * cotes + k])
+	if cap_debut:
+		faces.append(list(range(cotes)))
+	if cap_fin:
+		faces.append([(len(boucles) - 1) * cotes + k for k in range(cotes)])
+	return pos, faces
+
+
+def tore(R, r, cotes=24, section=8):
+	"""Anneau couché dans le plan XZ (axe Y)."""
+	prof = [(R + r * math.cos(2 * math.pi * k / section), r * math.sin(2 * math.pi * k / section)) for k in range(section)]
+	return tour(prof, cotes, ferme=True)
+
+
+def pile():
+	"""Pile AA ; repère : centre, axe Y, borne + en haut."""
+	m = Modele("Pile")
+	r = 0.0079
+	m.ajouter(tour([(r - 0.0013, -0.0285), (r - 0.0003, -0.0282), (r, -0.0272), (r, 0.0078)], 28, cap_debut=True), "pile_verte")
+	m.ajouter(tour([(r, 0.0078), (r, 0.0268), (r - 0.0003, 0.0278), (r - 0.0013, 0.0281)], 28, cap_fin=True), "pile_noire")
+	m.ajouter(tour([(r + 0.00012, 0.0074), (r + 0.00012, 0.0082)], 28), "pile_or")
+	m.ajouter(cylindre(0.0058, 0.0008, 24), "chrome", (0, 0.0284, 0))
+	m.ajouter(tour([(0.0027, 0.0287), (0.0027, 0.0297), (0.0022, 0.0302), (0.0008, 0.0303)], 16, cap_fin=True), "chrome")
+	m.ajouter(cylindre(0.0062, 0.0006, 24), "chrome", (0, -0.0287, 0))
+	return m.finir(angle_vif=35.0)
+
+
+def cle():
+	"""Clé de tiroir à plat ; repère : centre de la lame, la tête vers -X."""
+	m = Modele("Cle")
+	tete = [(0.0052, -0.0011), (0.0145, -0.0011), (0.0155, -0.0004), (0.0155, 0.0004), (0.0145, 0.0011), (0.0052, 0.0011)]
+	m.ajouter(tour(tete, 32, ferme=True), "laiton", (-0.045, 0, 0))
+	m.ajouter(boite((0.007, 0.0028, 0.013), 0.0009), "laiton", (-0.0285, 0, 0))
+	lame = [(-0.026, -0.0036), (0.030, -0.0036), (0.0355, -0.0012), (0.0355, 0.0014), (0.0335, 0.0042),
+		(0.0295, 0.0024), (0.0262, 0.0045), (0.0222, 0.0026), (0.019, 0.0046), (0.015, 0.003),
+		(0.0115, 0.0046), (0.0075, 0.0029), (0.0042, 0.0046), (0.001, 0.0036), (-0.026, 0.0036)]
+	m.ajouter(plaque(lame, 0.0022), "laiton", (0, 0, 0), (90, 0, 0), False)
+	m.ajouter(boite((0.05, 0.0004, 0.0012)), "laiton_sombre", (0.004, 0.00112, -0.0008))
+	m.ajouter(tore(0.009, 0.0008, 28, 8), "chrome", (-0.0545, 0, 0), (90, 0, 0))
+	return m.finir(angle_vif=35.0)
+
+
+def tournevis():
+	"""Tournevis cruciforme ; repère : milieu du manche, la pointe vers -Z (à 16 cm)."""
+	m = Modele("Tournevis")
+	axe = (90, 0, 0)  # Y des pièces tournées -> Z
+	manche = [(0.0062, -0.050), (0.0088, -0.048), (0.0102, -0.041), (0.0128, -0.030), (0.0138, -0.012),
+		(0.0138, 0.042), (0.0131, 0.056), (0.0112, 0.0635), (0.007, 0.0665), (0.0025, 0.0672)]
+	m.ajouter(tour_cannele(manche, 48, 6, 0.12), "manche", rot=axe)
+	m.ajouter(tour([(0.0064, -0.0565), (0.0066, -0.0545), (0.0066, -0.0505), (0.0062, -0.0495)], 20, cap_debut=True, cap_fin=True), "chrome", rot=axe)
+	m.ajouter(tube([(0, 0, -0.055), (0, 0, -0.1485)], 0.0032, 12, 0), "chrome")
+
+	def effiler(x, y, z):
+		t = min(1.0, max(0.0, (-0.1485 - z) / 0.0115))
+		k = 1.0 - 0.78 * t
+		return x * k, y * k, z
+
+	for a in (45, 135):
+		m.ajouter(boite((0.0064, 0.0016, 0.0115), 0.0003, 0.004, 1, effiler), "chrome", (0, 0, -0.15425), (0, 0, a))
+	m.ajouter(tour([(0.0032, -0.1485), (0.0014, -0.159), (0.0004, -0.160)], 12, cap_fin=True), "chrome", rot=axe)
+	m.ajouter(cylindre(0.0045, 0.0012, 16), "noir", (0, 0, 0.0676), axe)
+	return m.finir(angle_vif=35.0)
+
+
+def fusible():
+	"""Cartouche fusible ; repère : centre, axe Y."""
+	m = Modele("Fusible")
+	m.ajouter(tour([(0.0128, -0.0235), (0.0128, 0.0235)], 28), "fusible_corps")
+	capot = [(0.0128, 0.0225), (0.0141, 0.0232), (0.0144, 0.025), (0.0144, 0.0355), (0.0136, 0.0372), (0.0052, 0.0372)]
+	for rot in ((0, 0, 0), (0, 0, 180)):
+		m.ajouter(tour(capot, 28, cap_fin=True), "laiton", (0, 0, 0), rot)
+		m.ajouter(tour([(0.0042, 0.0370), (0.0042, 0.0392), (0.0034, 0.0399)], 16, cap_fin=True), "laiton", (0, 0, 0), rot)
+	m.ajouter(boite((0.0022, 0.03, 0.0075), 0.0007), "repere", (0.0128, 0, 0))
+	return m.finir(angle_vif=35.0)
+
+
+def lampe_uv():
+	"""Lampe d'inspection UV ; repère : celui de LampeUV (axe Z, la lentille vers -Z)."""
+	m = Modele("LampeUV")
+	axe = (90, 0, 0)
+	corps = [(0.006, 0.0945), (0.0185, 0.0945), (0.0222, 0.091), (0.0225, 0.086), (0.0222, 0.03), (0.0221, -0.052)]
+	m.ajouter(tour(corps, 36, cap_debut=True), "lampe_corps", rot=axe)
+	tete = [(0.0221, -0.052), (0.0245, -0.060), (0.0292, -0.069), (0.0318, -0.0745), (0.0326, -0.078),
+		(0.0326, -0.1045), (0.0313, -0.1085), (0.0265, -0.1085), (0.0263, -0.1025)]
+	m.ajouter(tour(tete, 36, cap_fin=True), "lampe_tete", rot=axe)
+	m.ajouter(cylindre(0.0255, 0.0006, 32), "chrome", (0, 0, -0.1031), axe)
+	m.ajouter(tour_cannele([(0.0229, 0.058), (0.0229, 0.086)], 48, 24, 0.05, False, False), "caoutchouc", rot=axe)
+	m.ajouter(boite((0.011, 0.004, 0.016), 0.0017), "caoutchouc", (0, 0.0222, 0.036))
+	m.ajouter(tore(0.0062, 0.0011, 16, 6), "metal_brut", (0, 0.0, 0.1), (0, 0, 90))
+	return m.finir(angle_vif=35.0)
+
+
+def _bombe(hx, hy, hz, creux):
+	"""Dessus légèrement affaissé au milieu (carton, linge)."""
+	def f(x, y, z):
+		if y > 0:
+			y -= creux * (1 - (x / hx) ** 2) * (1 - (z / hz) ** 2)
+		return x, y, z
+	return f
+
+
+def carton(nom, taille, mat):
+	"""Carton fermé, rabats au ruban adhésif ; repère : centre."""
+	m = Modele(nom)
+	hx, hy, hz = taille[0] / 2, taille[1] / 2, taille[2] / 2
+	creux = 0.0025
+	m.ajouter(boite(taille, 0.0035, 0.07, 2, _bombe(hx, hy, hz, creux)), mat)
+	# Ruban adhésif sur la fente des rabats (le long de X), qui redescend sur les côtés
+	m.ajouter(boite((taille[0] + 0.0016, 0.0007, 0.05), 0.0, 0.05, 1, _bombe(hx + 0.0008, 0.00035, 0.025, creux)), "scotch", (0, hy + 0.0002, 0))
+	for s in (-1, 1):
+		m.ajouter(boite((0.0007, 0.07, 0.05)), "scotch", (s * (hx + 0.00035), hy - 0.035, 0))
+	# Arêtes des rabats
+	for s in (-1, 1):
+		m.ajouter(boite((taille[0] * 0.98, 0.0012, 0.0012)), "carton_ombre", (0, hy - 0.0004, s * (hz - 0.002)))
+	return m.finir(angle_vif=40.0)
+
+
+def boite_petite():
+	"""Petite boîte en carton à couvercle (tiroir du bas) ; 12 x 6 x 9 cm."""
+	m = Modele("BoitePetite")
+	m.ajouter(boite((0.116, 0.056, 0.086), 0.002), "carton_clair", (0, -0.002, 0))
+	m.ajouter(boite((0.12, 0.022, 0.09), 0.0025, 0.03, 2, _bombe(0.06, 0.011, 0.045, 0.001)), "carton_clair", (0, 0.019, 0))
+	m.ajouter(boite((0.121, 0.0012, 0.091)), "carton_ombre", (0, 0.0085, 0))
+	return m.finir(angle_vif=40.0)
+
+
+def flacon():
+	"""Flacon de pharmacie en verre brun, bouchon blanc ; repère : centre, 11 cm de haut."""
+	m = Modele("Flacon")
+	verre = [(0.0185, -0.055), (0.0232, -0.0545), (0.0245, -0.0515), (0.0245, 0.018), (0.0228, 0.027), (0.0165, 0.0335),
+		(0.0112, 0.0365), (0.0106, 0.0405)]
+	m.ajouter(tour(verre, 32, cap_debut=True, cap_fin=True), "flacon")
+	m.ajouter(tour([(0.0247, -0.030), (0.0247, 0.012)], 32), "etiquette")
+	bouchon = [(0.0126, 0.0385), (0.0131, 0.0395), (0.0131, 0.0538), (0.0122, 0.055), (0.004, 0.0552)]
+	m.ajouter(tour_cannele(bouchon, 48, 24, 0.04, True, True), "bouchon")
+	return m.finir(angle_vif=40.0)
+
+
+def livre(nom, taille, couv):
+	"""Livre relié à plat ; repère : centre, dos vers -X."""
+	m = Modele(nom)
+	w, h, d = taille
+	ep = 0.0028
+	m.ajouter(boite((w - 0.006, h - 2 * ep + 0.0004, d - 0.007), 0.0006), "pages", (0.0015, 0, 0))
+	for s in (-1, 1):
+		m.ajouter(boite((w - 0.002, ep, d), 0.0009), couv, (0.001, s * (h / 2 - ep / 2), 0))
+	m.ajouter(boite((0.0045, h, d), 0.0019), couv, (-w / 2 + 0.00225, 0, 0))
+	for z in (-d * 0.36, d * 0.36):
+		m.ajouter(boite((0.005, h - 0.001, 0.003), 0.001), "pile_or", (-w / 2 + 0.0022, 0, z))
+	return m.finir(angle_vif=40.0)
+
+
+def carnet():
+	"""Carnet à couverture souple et élastique ; 10 x 1,2 x 15 cm."""
+	m = Modele("Carnet")
+	m.ajouter(boite((0.096, 0.0094, 0.144), 0.0006), "pages", (0.001, 0, 0))
+	for s in (-1, 1):
+		m.ajouter(boite((0.1, 0.0013, 0.15), 0.0005), "carnet", (0, s * 0.00535, 0))
+	m.ajouter(boite((0.003, 0.012, 0.15), 0.0012), "carnet", (-0.0485, 0, 0))
+	x = 0.036
+	m.ajouter(boite((0.006, 0.0006, 0.151)), "noir", (x, 0.0063, 0))
+	m.ajouter(boite((0.006, 0.0006, 0.151)), "noir", (x, -0.0063, 0))
+	for s in (-1, 1):
+		m.ajouter(boite((0.006, 0.0132, 0.0006)), "noir", (x, 0, s * 0.0756))
+	return m.finir(angle_vif=40.0)
+
+
+def gobelet():
+	"""Gobelet émaillé, bord bleu, anse vers +X ; repère : centre, 9 cm de haut."""
+	m = Modele("Gobelet")
+	profil = [(0.030, -0.045), (0.0345, -0.0447), (0.0362, -0.0425), (0.0372, 0.043), (0.0352, 0.043), (0.0344, -0.0395),
+		(0.0300, -0.0405)]
+	m.ajouter(tour(profil, 32, cap_debut=True, cap_fin=True), "email")
+	m.ajouter(tore(0.0362, 0.0015, 32, 6), "email_bord", (0, 0.0438, 0))
+	m.ajouter(tour([(0.0349, -0.0452), (0.0349, -0.0438)], 32), "email_bord")
+	m.ajouter(tube([(0.036, 0.029, 0), (0.051, 0.027, 0), (0.054, 0.004, 0), (0.049, -0.018, 0), (0.036, -0.022, 0)], 0.0036, 10, 0.012), "email")
+	for (a, y, rr) in ((30, 0.01, 0.0035), (205, -0.02, 0.0025)):
+		ang = math.radians(a)
+		m.ajouter(cylindre(rr, 0.0006, 12), "email_eclat", (math.cos(ang) * 0.0371, y, math.sin(ang) * 0.0371), (0, -a, 90))
+	return m.finir(angle_vif=40.0)
+
+
+def serviette():
+	"""Serviette pliée posée sur la tranche ; 4 x 32 x 22 cm, liseré rouge en bas."""
+	m = Modele("Serviette")
+
+	def molle(x, y, z):
+		t = (y + 0.16) / 0.32
+		x *= 1.0 + 0.10 * math.sin(math.pi * t) + 0.04 * math.sin(z * 40)
+		return x, y, z
+
+	m.ajouter(boite((0.04, 0.32, 0.22), 0.012, 0.04, 2, molle), "serviette")
+	for s in (-1, 1):
+		m.ajouter(boite((0.0012, 0.02, 0.214), 0.0004, 0.05, 1, molle), "lisere", (s * 0.0218, -0.1, 0))
+	m.ajouter(boite((0.03, 0.002, 0.216), 0.001), "serviette_pli", (0, -0.159, 0))
+	return m.finir(angle_vif=50.0)
+
+
+def linge_plie():
+	"""Trois vêtements pliés empilés ; 30 x 8 x 30 cm."""
+	m = Modele("LingePlie")
+	couches = ((-0.027, "tissu_fonce", 0.0, 0.004, -2.0), (0.0, "blouse", 0.004, -0.003, 3.0), (0.026, "tissu", -0.003, 0.002, -1.0))
+	for (y, mat, dx, dz, a) in couches:
+		def gonfle(x, yy, z):
+			if yy > 0:
+				yy += 0.003 * (1 - (x / 0.145) ** 2) * (1 - (z / 0.145) ** 2)
+			return x, yy, z
+		m.ajouter(boite((0.288, 0.024, 0.288), 0.009, 0.07, 2, gonfle), mat, (dx, y, dz), (0, a, 0))
+		m.ajouter(boite((0.006, 0.026, 0.27), 0.003), mat, (dx - 0.142, y, dz), (0, a, 0))
+	return m.finir(angle_vif=50.0)
+
+
+def papier_froisse():
+	"""Boule de papier froissé ; environ 9 cm."""
+	import random
+	m = Modele("PapierFroisse")
+	bm = bmesh.new()
+	bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.0)
+	alea = random.Random(17)
+	pos = []
+	for v in bm.verts:
+		k = 1.0 + alea.uniform(-0.22, 0.16)
+		p = v.co
+		pos.append((p.x * 0.045 * k, p.z * 0.04 * k, -p.y * 0.045 * k))
+	faces = [[v.index for v in f.verts] for f in bm.faces]
+	bm.free()
+	m.ajouter((pos, faces), "papier", lisse=False)
+	return m.finir(angle_vif=20.0)
+
+
 # --- Fabrication ---------------------------------------------------------------------------
 
 def main():
@@ -990,7 +1249,12 @@ def main():
 			porte, cadre_porte, fenetre, radiateur, poubelle, lampe_chevet, abat_jour, ampoule, horloge,
 			lambda: aiguille("AiguilleHeures", AIGUILLE_HEURES, 0.008),
 			lambda: aiguille("AiguilleMinutes", AIGUILLE_MINUTES, 0.0065),
-			tableau, panneau, cache_panneau, vis, logement, digicode, touche, haut_parleur, reglette):
+			tableau, panneau, cache_panneau, vis, logement, digicode, touche, haut_parleur, reglette,
+			pile, cle, tournevis, fusible, lampe_uv,
+			lambda: carton("Carton1", (0.3, 0.22, 0.28), "carton_clair"), lambda: carton("Carton2", (0.25, 0.18, 0.3), "carton_fonce"),
+			boite_petite, flacon,
+			lambda: livre("Livre1", (0.15, 0.035, 0.22), "livre1"), lambda: livre("Livre2", (0.14, 0.03, 0.2), "livre2"),
+			carnet, gobelet, serviette, linge_plie, papier_froisse):
 		fabrique()
 	os.makedirs(os.path.dirname(SORTIE), exist_ok=True)
 	bpy.ops.export_scene.gltf(

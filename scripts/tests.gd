@@ -643,7 +643,7 @@ func _meubles_3d() -> void:
 			continue
 		for s in m.get_surface_count():
 			triangles += m.surface_get_array_index_len(s) / 3
-	ok(noms.size() == 33 and manquants.is_empty(), "M01 les 33 modèles 3D sont chargés %s" % [manquants])
+	ok(noms.size() == 49 and manquants.is_empty(), "M01 les 49 modèles 3D sont chargés (33 meubles et décor, 16 petits objets) %s" % [manquants])
 	ok(triangles > 10000 and triangles < 90000, "M02 poids raisonnable pour le Quest (%d triangles)" % triangles)
 	await nouvelle_chambre()
 	var mousse := ch.matelas.get_node_or_null("Mousse") as MeshInstance3D
@@ -658,6 +658,21 @@ func _meubles_3d() -> void:
 	ok(ch.cache.get_node_or_null("Cache") != null and ch.logement.get_node_or_null("Logement") != null and ch.vis.all(func(v): return v.get_node_or_null("Vis") != null), "M09 cache, vis et logement du fusible en 3D")
 	ok(ch.touches.size() == 12 and ch.touches.all(func(t): return t.get_node_or_null("Touche") != null), "M10 les 12 touches du digicode en 3D")
 	ok(ch.chevet_ampoule.mesh == Fab.modele("Ampoule") and ch.chevet_ampoule.get_parent().get_node_or_null("AbatJour") != null, "M11 lampe de chevet : ampoule et abat-jour en 3D")
+	# Petits objets (v13) : chacun porte son modèle, sa forme de collision ne change pas
+	var habilles := {"B01": "Pile", "K01": "Cle", "T01": "Tournevis", "F01": "Fusible", "D09a": "BoitePetite",
+		"D09b": "Carton1", "D09c": "Carton2", "D07a": "Flacon", "D07b": "Flacon", "D05a": "Livre1", "D05b": "Livre2",
+		"D05c": "Carnet", "D06": "Gobelet", "D08": "Serviette", "P09": "LingePlie", "D04": "PapierFroisse"}
+	var mal_habilles := []
+	for id in habilles:
+		var o: Node = Jeu.objets.get(id)
+		var surface := o.get_node_or_null("Surface") as MeshInstance3D if o != null else null
+		if surface == null or surface.mesh != Fab.modele(habilles[id]):
+			mal_habilles.append(id)
+	ok(mal_habilles.is_empty(), "M12 les 16 petits objets utilisent leur modèle 3D %s" % [mal_habilles])
+	var corps := (Jeu.objets.get("UV01") as Node).get_node_or_null("Corps") as MeshInstance3D
+	ok(corps != null and corps.mesh == Fab.modele("LampeUV"), "M13 la lampe UV est en 3D (lentille et voyant inchangés)")
+	var forme_pile := (Jeu.objets.get("B01") as Node).find_children("*", "CollisionShape3D", false, false)
+	ok(forme_pile.size() == 1 and (forme_pile[0] as CollisionShape3D).shape is CylinderShape3D, "M14 la pile garde sa forme de prise (cylindre)")
 
 
 # A01 : pas de sortie ni de téléportation dans le couloir tant que la porte est fermée
