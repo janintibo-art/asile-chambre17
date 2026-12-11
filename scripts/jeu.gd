@@ -25,7 +25,12 @@ var etats_objets: Dictionary = {}
 var niveau_aide: Dictionary = {}
 var dernier_progres := 0.0
 var erreur_chargement := ""
+var derniere_erreur_sauvegarde := ""
 var donnees_chargees: Dictionary = {}
+## État des éléments de la chambre (horloge, vis, armoire...) relu de la sauvegarde.
+var etats_pieces: Dictionary = {}
+## Fourni par la chambre : renvoie l'état de ses éléments au moment de sauvegarder.
+var source_pieces: Callable
 
 var en_vr := false
 var mobile := false
@@ -55,6 +60,7 @@ var reglages := {
 	"indications": true,
 	"sensibilite": 1.0,
 	"plein_ecran": true,
+	"mesures": false,
 }
 
 var _sauvegarde_demandee := false
@@ -64,8 +70,8 @@ var _temps := 0.0
 func _ready() -> void:
 	mobile = OS.has_feature("android") or OS.has_feature("mobile")
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	if "--test" in OS.get_cmdline_args() or "--test" in OS.get_cmdline_user_args():
-		# Les tests n'écrasent jamais la vraie sauvegarde.
+	if mode_essai(OS.get_cmdline_args() + OS.get_cmdline_user_args()):
+		# Les tests et les captures n'écrasent jamais la vraie sauvegarde ni les réglages.
 		CHEMIN_SAUVEGARDE = "user://test_sauvegarde.json"
 		CHEMIN_TEMP = "user://test_sauvegarde.tmp"
 		CHEMIN_PRECEDENTE = "user://test_sauvegarde.bak"
@@ -159,6 +165,31 @@ func objets_tenus_ou_consommes() -> Array:
 	return r
 
 
+const ORDRE_RAPPEL := ["K01", "UV01", "B01", "T01", "F01", "D01", "D02", "D03"]
+
+
+## Objets essentiels que l'on peut rappeler à tout moment : déjà pris en main une fois
+## (jamais un objet encore caché ou enfermé), ni tenus ni utilisés.
+func objets_rappelables() -> Array:
+	var r := []
+	for id in ORDRE_RAPPEL:
+		var o = objets.get(id)
+		if o == null or not is_instance_valid(o) or not a(Objet.DRAPEAUX_PRISE.get(id, "")):
+			continue
+		if o.essentiel and o.actif and not o.consomme and not o.tenu:
+			r.append(id)
+	return r
+
+
+func rappeler(id: String) -> bool:
+	if not objets_rappelables().has(id):
+		return false
+	var o = objets[id]
+	o.recuperer()
+	dire("%s : replacé à son point de récupération." % o.nom)
+	return true
+
+
 func recuperer_objets_perdus() -> int:
 	var n := 0
 	for id in objets:
@@ -193,12 +224,16 @@ const AIDES := {
 func etape_courante() -> String:
 	if a("porte_deverrouillee"):
 		return ""
-	if not a("tiroir_ouvert"):
-		return "E02" if a("cle") else "E01"
-	if not a("uv_alimentee"):
-		return "E03"
-	if not a("miroir_lu") and not a("tableau_retire"):
-		return "E04"
+	# Si le joueur avance déjà par la voie directe (tableau, outil, panneau),
+	# l'aide suit cette voie au lieu de le renvoyer vers la clé et la lampe.
+	var voie_directe := a("tableau_retire") or a("fusible") or a("outil") or a("panneau_ouvert") or a("vis_retirees")
+	if not voie_directe:
+		if not a("tiroir_ouvert"):
+			return "E02" if a("cle") else "E01"
+		if not a("uv_alimentee"):
+			return "E03"
+		if not a("miroir_lu"):
+			return "E04"
 	if not a("fusible"):
 		return "E05"
 	if not a("digicode_alimente"):
@@ -222,10 +257,13 @@ func demander_aide() -> String:
 	var e := etape_courante()
 	if e == "":
 		return "Plus rien à résoudre ici."
-	var n: int = min(niveau_aide.get(e, 0), 2)
+	# niveau_aide = nombre d'aides déjà vues (0 à 3) ; la 3e reste lisible ensuite.
+	var vues: int = clampi(int(niveau_aide.get(e, 0)), 0, 3)
+	var n: int = mini(vues, 2)
 	var texte: String = AIDES[e][n]
-	niveau_aide[e] = min(n + 1, 2)
+	niveau_aide[e] = maxi(vues, n + 1)
 	carnet_change.emit()
+	demander_sauvegarde()
 	return texte
 
 
@@ -234,7 +272,7 @@ func aides_vues() -> Array:
 	if e == "":
 		return []
 	var r := []
-	for i in range(niveau_aide.get(e, 0)):
+	for i in range(clampi(int(niveau_aide.get(e, 0)), 0, 3)):
 		r.append(AIDES[e][i])
 	return r
 
@@ -265,6 +303,15 @@ func charger_reglages() -> void:
 				reglages[k] = v
 
 
+## Vrai pour les tests (--test) et les captures (--captures=dossier) :
+## ils utilisent des fichiers à part pour ne pas toucher la partie du joueur.
+static func mode_essai(args: PackedStringArray) -> bool:
+	for a in args:
+		if a == "--test" or a.begins_with("--captures="):
+			return true
+	return false
+
+
 # --- Sauvegarde -----------------------------------------------------------
 
 func sauvegarder() -> bool:
@@ -283,29 +330,127 @@ func sauvegarder() -> bool:
 		"intro_finished": intro_terminee,
 		"checkpoint": point_controle,
 		"aides": niveau_aide,
+		"room_state": source_pieces.call() if source_pieces.is_valid() else etats_pieces,
 	}
 	var texte := JSON.stringify(donnees, "\t")
 	var f := FileAccess.open(CHEMIN_TEMP, FileAccess.WRITE)
 	if f == null:
-		push_warning("Sauvegarde impossible : %s" % FileAccess.get_open_error())
-		return false
+		return _echec_sauvegarde("écriture impossible (%s)" % error_string(FileAccess.get_open_error()))
 	f.store_string(texte)
 	f.flush()
+	var erreur_ecriture := f.get_error()
 	f.close()
+	# Le fichier neuf est relu et validé avant de toucher aux bonnes copies.
+	var relu := _lire_fichier(CHEMIN_TEMP)
+	if erreur_ecriture != OK or relu.is_empty() or relu.has("_erreur"):
+		DirAccess.remove_absolute(_absolu(CHEMIN_TEMP))
+		return _echec_sauvegarde("fichier écrit incomplet")
 	# Remplacement en deux temps : l'ancienne sauvegarde devient la copie précédente.
+	# Chaque étape est vérifiée : en cas d'échec, la dernière copie valide reste en place.
 	if FileAccess.file_exists(CHEMIN_SAUVEGARDE):
 		if _lire_fichier(CHEMIN_SAUVEGARDE).has("_erreur"):
 			# Un fichier abîmé ne remplace jamais une bonne copie précédente :
 			# il est mis de côté (jamais effacé).
 			var abime := CHEMIN_SAUVEGARDE.replace(".json", "_abimee.json")
 			if FileAccess.file_exists(abime):
-				DirAccess.remove_absolute(abime)
-			DirAccess.rename_absolute(CHEMIN_SAUVEGARDE, abime)
+				DirAccess.remove_absolute(_absolu(abime))
+			if DirAccess.rename_absolute(_absolu(CHEMIN_SAUVEGARDE), _absolu(abime)) != OK:
+				return _echec_sauvegarde("fichier abîmé impossible à mettre de côté")
 		else:
-			if FileAccess.file_exists(CHEMIN_PRECEDENTE):
-				DirAccess.remove_absolute(CHEMIN_PRECEDENTE)
-			DirAccess.rename_absolute(CHEMIN_SAUVEGARDE, CHEMIN_PRECEDENTE)
-	return DirAccess.rename_absolute(CHEMIN_TEMP, CHEMIN_SAUVEGARDE) == OK
+			var prec := _absolu(CHEMIN_PRECEDENTE)
+			if FileAccess.file_exists(CHEMIN_PRECEDENTE) or DirAccess.dir_exists_absolute(prec):
+				if DirAccess.remove_absolute(prec) != OK:
+					return _echec_sauvegarde("copie précédente impossible à remplacer")
+			if DirAccess.rename_absolute(_absolu(CHEMIN_SAUVEGARDE), prec) != OK:
+				return _echec_sauvegarde("copie précédente impossible à créer")
+	if DirAccess.rename_absolute(_absolu(CHEMIN_TEMP), _absolu(CHEMIN_SAUVEGARDE)) != OK:
+		# La copie précédente reste valide : elle sera proposée au prochain lancement.
+		return _echec_sauvegarde("remplacement impossible")
+	derniere_erreur_sauvegarde = ""
+	return true
+
+
+func _absolu(chemin: String) -> String:
+	return ProjectSettings.globalize_path(chemin)
+
+
+func _echec_sauvegarde(raison: String) -> bool:
+	push_warning("Sauvegarde impossible : " + raison)
+	if derniere_erreur_sauvegarde == "":
+		dire("Sauvegarde impossible pour le moment. La dernière sauvegarde valide est conservée.", 4.0)
+	derniere_erreur_sauvegarde = raison
+	return false
+
+
+static func _nombre_fini(v) -> bool:
+	return (typeof(v) == TYPE_FLOAT or typeof(v) == TYPE_INT) and is_finite(float(v))
+
+
+## Vérifie les types et les plages de toute la sauvegarde avant de l'utiliser.
+static func donnees_valides(d) -> bool:
+	if typeof(d) != TYPE_DICTIONARY:
+		return false
+	var version = d.get("schema_version", -1)
+	if not _nombre_fini(version) or int(version) != SCHEMA:
+		return false
+	var flags = d.get("flags")
+	if typeof(flags) != TYPE_DICTIONARY:
+		return false
+	for k in flags:
+		if typeof(flags[k]) != TYPE_BOOL:
+			return false
+	var objs = d.get("essential_object_locations", {})
+	if typeof(objs) != TYPE_DICTIONARY:
+		return false
+	for id in objs:
+		var e = objs[id]
+		if typeof(e) != TYPE_DICTIONARY:
+			return false
+		var p = e.get("pos", [])
+		var r = e.get("rot", [])
+		if typeof(p) != TYPE_ARRAY or p.size() != 3 or typeof(r) != TYPE_ARRAY or r.size() != 4:
+			return false
+		for x in p:
+			if not _nombre_fini(x) or abs(float(x)) > 100.0:
+				return false
+		var norme := 0.0
+		for x in r:
+			if not _nombre_fini(x):
+				return false
+			norme += float(x) * float(x)
+		if norme < 0.5 or norme > 1.5:
+			return false
+		for cle in ["actif", "consomme", "deplace"]:
+			if e.has(cle) and typeof(e[cle]) != TYPE_BOOL:
+				return false
+	var liste_notes = d.get("notes", [])
+	if typeof(liste_notes) != TYPE_ARRAY:
+		return false
+	for n in liste_notes:
+		if typeof(n) != TYPE_DICTIONARY:
+			return false
+		for cle in ["id", "titre", "texte"]:
+			if typeof(n.get(cle)) != TYPE_STRING:
+				return false
+	var liste_preuves = d.get("optional_evidence", [])
+	if typeof(liste_preuves) != TYPE_ARRAY:
+		return false
+	for x in liste_preuves:
+		if typeof(x) != TYPE_STRING:
+			return false
+	if d.has("intro_finished") and typeof(d["intro_finished"]) != TYPE_BOOL:
+		return false
+	if d.has("checkpoint") and typeof(d["checkpoint"]) != TYPE_STRING:
+		return false
+	var aides = d.get("aides", {})
+	if typeof(aides) != TYPE_DICTIONARY:
+		return false
+	for k in aides:
+		if not _nombre_fini(aides[k]) or int(aides[k]) < 0 or int(aides[k]) > 3:
+			return false
+	if typeof(d.get("room_state", {})) != TYPE_DICTIONARY:
+		return false
+	return true
 
 
 func _lire_fichier(chemin: String) -> Dictionary:
@@ -318,17 +463,18 @@ func _lire_fichier(chemin: String) -> Dictionary:
 	if json.parse(f.get_as_text()) != OK:
 		return {"_erreur": true}
 	var d = json.data
-	if typeof(d) != TYPE_DICTIONARY or int(d.get("schema_version", -1)) != SCHEMA or typeof(d.get("flags")) != TYPE_DICTIONARY:
+	if not donnees_valides(d):
 		return {"_erreur": true}
 	return d
 
 
 func sauvegarde_existe() -> bool:
 	var d := _lire_fichier(CHEMIN_SAUVEGARDE)
-	if d.is_empty() or d.has("_erreur"):
-		var b := _lire_fichier(CHEMIN_PRECEDENTE)
-		return not b.is_empty()
-	return true
+	if not d.is_empty() and not d.has("_erreur"):
+		return true
+	# Une copie précédente abîmée ne compte pas comme une sauvegarde disponible.
+	var b := _lire_fichier(CHEMIN_PRECEDENTE)
+	return not b.is_empty() and not b.has("_erreur")
 
 
 ## Examine la sauvegarde sans rien appliquer.
@@ -377,7 +523,11 @@ func appliquer_donnees(d: Dictionary) -> void:
 	intro_terminee = bool(d.get("intro_finished", false))
 	point_controle = str(d.get("checkpoint", "chambre17"))
 	etats_objets = d.get("essential_object_locations", {})
-	niveau_aide = d.get("aides", {})
+	niveau_aide = {}
+	var aides: Dictionary = d.get("aides", {})
+	for k in aides:
+		niveau_aide[str(k)] = clampi(int(aides[k]), 0, 3)
+	etats_pieces = d.get("room_state", {})
 	dernier_progres = _temps
 	donnees_chargees = d
 
@@ -389,6 +539,7 @@ func nouvelle_partie() -> void:
 	intro_terminee = false
 	point_controle = "chambre17"
 	etats_objets = {}
+	etats_pieces = {}
 	niveau_aide = {}
 	dernier_progres = _temps
 	donnees_chargees = {}

@@ -16,7 +16,7 @@ var rayon: MeshInstance3D
 var point: MeshInstance3D
 var etiquette: Label3D
 var _mat_rayon: StandardMaterial3D
-var _attente_poke := 0.0
+var _appui_doigt := AppuiDoigt.new()
 var _survol: Node = null
 
 
@@ -93,10 +93,22 @@ func bout_du_doigt() -> Vector3:
 	return global_transform * Vector3(-0.027 * s, -0.018, -0.065)
 
 
-func _physics_process(delta: float) -> void:
-	_attente_poke = max(0.0, _attente_poke - delta)
-	_viser()
+## Le monde ne réagit pas aux gestes quand un menu, une lecture ou un écran est ouvert.
+static func monde_libre(interface) -> bool:
 	if Jeu.en_pause:
+		return false
+	if interface == null:
+		return true
+	return not (interface.menu_ouvert() or interface.lecture_ouverte() or interface.ecran_bloquant())
+
+
+func peut_interagir_monde() -> bool:
+	return monde_libre(joueur.interface if joueur != null else null)
+
+
+func _physics_process(_delta: float) -> void:
+	_viser()
+	if not peut_interagir_monde():
 		return
 	if tenu != null:
 		_aimanter()
@@ -106,7 +118,8 @@ func _physics_process(delta: float) -> void:
 func _viser() -> void:
 	var depuis := global_position
 	var dir := -global_basis.z
-	var menu: bool = joueur.interface.menu_ouvert()
+	var interface = joueur.interface
+	var menu: bool = interface.menu_ouvert() or interface.lecture_ouverte() or interface.ecran_bloquant()
 	var masque := Interaction.MASQUE_MONDE | Interaction.MASQUE_OBJETS | Interaction.MASQUE_INTERACTIFS
 	if menu:
 		masque = Interaction.MASQUE_UI
@@ -158,30 +171,23 @@ func _aimanter() -> void:
 			return
 
 
-## Appui direct de l'index sur les touches du digicode.
+## Appui direct de l'index sur les touches du digicode : un seul chiffre par contact.
 func _poke() -> void:
-	if _attente_poke > 0.0:
-		return
-	var bout := bout_du_doigt()
-	for t in get_tree().get_nodes_in_group("touches"):
-		var b := t as Bouton
-		var face := b.global_transform * Vector3(0, 0, 0.006)
-		if bout.distance_to(face) < 0.022:
-			b.activer(null)
-			_attente_poke = 0.35
-			vibrer(0.4, 0.04)
-			return
+	var t := _appui_doigt.mettre_a_jour(bout_du_doigt(), get_tree().get_nodes_in_group("touches"))
+	if t != null:
+		(t as Bouton).activer(null)
+		vibrer(0.4, 0.04)
 
 
 func _appui(nom: String) -> void:
 	match nom:
 		"grip_click":
-			if not Jeu.en_pause:
+			if peut_interagir_monde():
 				_saisir()
 		"trigger_click":
 			_gachette()
 		"ax_button":
-			if tenu != null and not Jeu.en_pause:
+			if tenu != null and peut_interagir_monde():
 				tenu.utiliser()
 		"by_button", "menu_button":
 			if gauche:

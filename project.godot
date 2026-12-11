@@ -17,6 +17,7 @@ boot_splash/stretch_mode=1
 
 Jeu="*res://scripts/jeu.gd"
 Sons="*res://scripts/sons.gd"
+Mesures="*res://scripts/mesures.gd"
 
 [display]
 

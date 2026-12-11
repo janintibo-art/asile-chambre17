@@ -31,8 +31,9 @@ Pour désinstaller : Paramètres > Applications > ASILE - Le Protocole 17.
 1_jouer_en_vr.bat            Jouer en VR sur le PC (Quest 3 relié par Link ou Air Link).
 2_jouer_sur_ecran.bat        Jouer sans casque, clavier et souris.
 3_tests_automatiques.bat     Lance les tests de la chambre 17 et écrit resultats_tests.txt.
-4_captures_ecran.bat         Prend 18 captures de la chambre dans le dossier « captures ».
+4_captures_ecran.bat         Prend 20 captures de la chambre dans le dossier « captures ».
 5_installer_sur_le_quest.bat Installe le .apk dans le Quest 3 par câble USB.
+6_mesures_de_performance.bat Récupère les fichiers de mesures (PC et Quest branché) dans ce dossier.
 
 4) Jouer en VR sur le PC (version HD)
 -------------------------------------
@@ -49,6 +50,9 @@ Si aucun casque n'est détecté, le jeu démarre tout seul sur l'écran.
 - Branche le casque au PC en USB-C, lance 5_installer_sur_le_quest.bat,
   mets le casque et accepte « Autoriser le débogage USB ».
 - Dans le casque : Bibliothèque > Sources inconnues > Asile Chambre 17.
+- Chaque nouvelle version du .apk a sa propre clé de signature : elle ne peut pas
+  s'installer par-dessus l'ancienne. Le .bat le détecte et propose de désinstaller
+  l'ancienne version (tape O). La partie sauvegardée dans le casque est alors effacée.
 
 6) Commandes
 ------------
@@ -69,3 +73,13 @@ VR (manettes Quest 3)
   Tab : carnet   H : aides   Échap : menu   F11 : plein écran
 
 La sauvegarde est automatique.
+Si un objet tombe hors de portée : menu, onglet « Partie », bouton « Rappeler : nom de l'objet ».
+
+7) Mesurer les performances
+---------------------------
+- Dans le jeu : menu, onglet « Affichage et son », « Mesures de performance (fichier CSV) » : oui.
+- Joue normalement : une ligne est écrite chaque seconde (images par seconde, temps du processeur
+  et de la carte graphique, mémoire, endroit de la chambre, étape de l'énigme).
+- Quitte le jeu, puis lance 6_mesures_de_performance.bat (Quest branché en USB pour ses mesures).
+- Les fichiers arrivent dans mesures_pc et mesures_quest. Ils s'ouvrent avec Excel ou LibreOffice.
+- Pense à remettre le réglage sur non après les essais.

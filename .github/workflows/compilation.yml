@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: compilation-${{ github.ref }}
   cancel-in-progress: true
@@ -83,8 +86,26 @@ jobs:
 
       - name: Tests automatiques
         run: |
-          "$GODOT" --headless --path . -- --test 2>&1 | tee tests.log
+          set -o pipefail
+          {
+            echo "Commit : $GITHUB_SHA"
+            echo "Godot : $("$GODOT" --version)"
+            echo "Plugin Meta OpenXR : $VENDORS_VERSION"
+          } > tests.log
+          "$GODOT" --headless --path . -- --test 2>&1 | tee -a tests.log
           grep -q " 0 échoués" tests.log
+          if grep -q "SCRIPT ERROR" tests.log; then exit 1; fi
+
+      - name: Envoyer le journal des tests (artefact, même en cas d'échec)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: asile-chambre17-journal-tests
+          path: |
+            tests.log
+            import.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Export Windows VR (HD)
         run: |
@@ -183,6 +204,20 @@ jobs:
     steps:
       - name: Récupérer le projet
         uses: actions/checkout@v4
+
+      - name: Clé de signature jetable (créée pour cette compilation, jamais conservée)
+        run: |
+          KEYTOOL="$(command -v keytool || echo "${JAVA_HOME_17_X64}/bin/keytool")"
+          MDP="$(openssl rand -hex 24)"
+          echo "::add-mask::$MDP"
+          CLE="$RUNNER_TEMP/cle_jetable.p12"
+          rm -f "$CLE"
+          "$KEYTOOL" -genkeypair -noprompt -storetype PKCS12 -keystore "$CLE" -alias jetable -keyalg RSA -keysize 2048 -validity 10000 -storepass "$MDP" -keypass "$MDP" -dname "CN=Asile Chambre 17"
+          {
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$CLE"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=jetable"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$MDP"
+          } >> "$GITHUB_ENV"
 
       - name: Cache de Godot et des modèles d'export
         id: cache-godot
@@ -288,10 +323,6 @@ jobs:
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" import.log; then exit 1; fi
 
       - name: Export Quest 3 (.apk)
-        env:
-          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/outils/asile_chambre17.keystore
-          GODOT_ANDROID_KEYSTORE_RELEASE_USER: asile17
-          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: asile-chambre-17
         run: |
           APK="$RUNNER_TEMP/sortie/quest/Asile_Chambre17_Quest.apk"
           mkdir -p "$RUNNER_TEMP/sortie/quest"
@@ -308,6 +339,10 @@ jobs:
           done
           [ "$reussi" = 1 ]
           ls -la "$RUNNER_TEMP/sortie/quest"
+
+      - name: Effacer la clé jetable
+        if: always()
+        run: rm -f "$RUNNER_TEMP/cle_jetable.p12"
 
       - name: Envoyer le jeu Quest (artefact)
         uses: actions/upload-artifact@v4

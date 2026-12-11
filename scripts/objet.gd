@@ -165,7 +165,7 @@ func _physics_process(delta: float) -> void:
 
 func dans_limites(p: Vector3) -> bool:
 	var dans_chambre := p.x > LIMITES_MIN.x and p.x < LIMITES_MAX.x and p.y > LIMITES_MIN.y and p.y < LIMITES_MAX.y and p.z > LIMITES_MIN.z and p.z < LIMITES_MAX.z
-	var dans_couloir := p.x > LIMITES_COULOIR_MIN.x and p.x < LIMITES_COULOIR_MAX.x and p.y > LIMITES_COULOIR_MIN.y and p.z > LIMITES_COULOIR_MIN.z and p.z < LIMITES_COULOIR_MAX.z
+	var dans_couloir := p.x > LIMITES_COULOIR_MIN.x and p.x < LIMITES_COULOIR_MAX.x and p.y > LIMITES_COULOIR_MIN.y and p.y < LIMITES_COULOIR_MAX.y and p.z > LIMITES_COULOIR_MIN.z and p.z < LIMITES_COULOIR_MAX.z
 	return dans_chambre or dans_couloir
 
 
@@ -196,7 +196,8 @@ func recuperer() -> void:
 		return
 	_vers_monde()
 	teleporter(ancre_secours)
-	deplace = false
+	# L'objet n'est plus à sa place d'origine : sa nouvelle position est sauvegardée.
+	deplace = true
 	Jeu.demander_sauvegarde()
 
 
@@ -242,6 +243,7 @@ func restaurer(d: Dictionary) -> void:
 	if d.get("consomme", false):
 		consommer()
 		return
+	activer_objet(bool(d.get("actif", actif)))
 	if d.get("deplace", false):
 		var p: Array = d.get("pos", [])
 		var r: Array = d.get("rot", [])

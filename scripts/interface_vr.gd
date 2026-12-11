@@ -22,6 +22,8 @@ var vignette: MeshInstance3D
 var _mat_vignette: ShaderMaterial
 var _rafraichir_menu_a := 0.0
 var _a_placer: Node3D = null
+var _origine_menu := Vector3.ZERO
+var _avant_menu := Vector3(0, 0, -1)
 
 
 func _init(j: JoueurVR, m: Menu, p: Node) -> void:
@@ -189,6 +191,8 @@ func ouvrir_menu(page: String) -> void:
 		panneau.name = "PanneauMenu"
 		get_tree().current_scene.add_child(panneau)
 		_placer_devant(panneau, 0.75)
+		_avant_menu = -panneau.global_basis.z
+		_origine_menu = panneau.global_position - _avant_menu * 0.75
 	Jeu.en_pause = true
 	_remplir_menu()
 	Sons.jouer_ui("sfx_papier", -12.0)
@@ -217,6 +221,13 @@ func _remplir_menu() -> void:
 	y -= 0.075
 	y = _poser_entrees(panneau, menu.entrees(), y, func(): _remplir_menu())
 	_fond(panneau, y)
+	panneau.global_position = _origine_menu + _avant_menu * distance_menu(-y + 0.06)
+
+
+## Une page haute (beaucoup de réglages ou d'objets à rappeler, grand texte) recule
+## un peu pour rester dans le champ de vision : environ 50° de haut au maximum.
+static func distance_menu(hauteur: float) -> float:
+	return clampf(hauteur * 1.07, 0.75, 1.4)
 
 
 func _poser_entrees(parent: Node3D, entrees: Array, y: float, apres: Callable) -> float:

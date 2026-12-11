@@ -29,6 +29,9 @@ var _energie_appoint := 0.38
 const COUCHE_COULOIR := 4
 var lot_couloir: Fab.Lot
 var _prochain_gresillement := 25.0
+var _tween_neon: Tween = null
+var _mat_abat_chevet: StandardMaterial3D
+var _z_tiroir_bas := 0.0
 
 # Énigmes
 var matelas: Bouton
@@ -112,6 +115,8 @@ func _ready() -> void:
 	_lumieres()
 	_ambiances()
 	lot.valider(self, "Decor")
+	Jeu.source_pieces = etat_pieces
+	Jeu.reglages_changes.connect(_sur_reglages)
 
 
 func _process(delta: float) -> void:
@@ -380,9 +385,10 @@ func _table_de_nuit() -> void:
 	tiroir_haut.sur_recevoir = func(o): _deverrouiller_tiroir(o, true)
 
 	tiroir_bas = _tiroir(Vector3(c.x, 0.47, c.z + d / 2), "Tiroir du bas")
+	_z_tiroir_bas = c.z + d / 2
 	tiroir_bas.sur_activer = func(_t):
 		tiroir_bas_ouvert = not tiroir_bas_ouvert
-		_animer_tiroir(tiroir_bas, tiroir_bas_ouvert, c.z + d / 2)
+		_animer_tiroir(tiroir_bas, tiroir_bas_ouvert, _z_tiroir_bas)
 
 	# Contenu du tiroir du haut : lampe UV et carte I02
 	lampe_uv = LampeUV.new()
@@ -628,15 +634,7 @@ func ouvrir_pochette(avec_animation: bool) -> void:
 
 
 func _mettre_a_jour_miroir(delta: float) -> void:
-	var intensite := 0.0
-	if lampe_uv != null and lampe_uv.allumee:
-		var vers := miroir_centre - lampe_uv.bout()
-		var d := vers.length()
-		if d > 0.15 and d < 1.3:
-			var angle := rad_to_deg(lampe_uv.direction().angle_to(vers))
-			if angle < 32.0:
-				intensite = clamp(1.0 - angle / 32.0, 0.0, 1.0) * clamp((1.3 - d) / 0.3, 0.0, 1.0)
-				intensite = clamp(intensite * 1.6, 0.0, 1.0)
+	var intensite := intensite_uv_miroir()
 	if intensite > 0.25:
 		revelation = min(1.0, revelation + delta / 1.2)
 	var alpha: float = intensite * max(revelation, 0.25)
@@ -653,6 +651,30 @@ func _mettre_a_jour_miroir(delta: float) -> void:
 # =========================================================================
 # Horloge (E03)
 # =========================================================================
+
+## Force de la lumière UV sur le message du miroir (0 à 1) : même cône que le faisceau
+## de la lampe, et rien si un objet ou un meuble se trouve entre la lampe et le miroir.
+func intensite_uv_miroir() -> float:
+	if lampe_uv == null or not lampe_uv.allumee:
+		return 0.0
+	var depart := lampe_uv.bout()
+	var vers := miroir_centre - depart
+	var d := vers.length()
+	if d <= 0.15 or d >= 1.3:
+		return 0.0
+	var cone := LampeUV.ANGLE_FAISCEAU
+	var angle := rad_to_deg(lampe_uv.direction().angle_to(vers))
+	if angle >= cone:
+		return 0.0
+	if lampe_uv.is_inside_tree():
+		var q := PhysicsRayQueryParameters3D.create(depart, miroir_centre - vers.normalized() * 0.03,
+			Interaction.MASQUE_MONDE | Interaction.MASQUE_OBJETS | Interaction.MASQUE_INTERACTIFS)
+		q.exclude = [lampe_uv.get_rid()]
+		if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			return 0.0
+	var i: float = clamp(1.0 - angle / cone, 0.0, 1.0) * clamp((1.3 - d) / 0.3, 0.0, 1.0)
+	return clamp(i * 1.6, 0.0, 1.0)
+
 
 func _horloge() -> void:
 	horloge = Bouton.new()
@@ -677,8 +699,8 @@ func _horloge() -> void:
 		var a2 := deg_to_rad(m * 6.0)
 		Fab.boite(horloge, Vector3(0.002, 0.008, 0.001), Vector3(sin(a2) * 0.135, cos(a2) * 0.135, 0.0275), Fab.m_noir(), Vector3(0, 0, -m * 6.0))
 	# Aiguilles figées à 03:17 : minute 102°, heure 98,5° depuis midi, sens horaire.
-	_aiguille(102.0, 0.12, 0.006, 0.031)
-	_aiguille(98.5, 0.075, 0.01, 0.033)
+	_aiguille(102.0, 0.12, 0.006, 0.031).name = "AiguilleMinutes"
+	_aiguille(98.5, 0.075, 0.01, 0.033).name = "AiguilleHeures"
 	Fab.cylindre(horloge, 0.008, 0.01, Vector3(0, 0, 0.034), Fab.m_noir(), Vector3(90, 0, 0), 10)
 	# Dos : trappe et pile
 	trappe_horloge = Node3D.new()
@@ -696,10 +718,23 @@ func _horloge() -> void:
 	pile.activer_objet(false)
 
 
-func _aiguille(angle: float, longueur: float, largeur: float, z: float) -> void:
+func _aiguille(angle: float, longueur: float, largeur: float, z: float) -> Node3D:
 	var a := deg_to_rad(angle)
 	var centre := Vector3(sin(a), cos(a), 0) * (longueur / 2 - 0.01)
-	Fab.boite(horloge, Vector3(largeur, longueur, 0.002), Vector3(centre.x, centre.y, z), Fab.simple("aiguille", Color("#121212"), 0.5), Vector3(0, 0, -angle))
+	return Fab.boite(horloge, Vector3(largeur, longueur, 0.002), Vector3(centre.x, centre.y, z), Fab.simple("aiguille", Color("#121212"), 0.5), Vector3(0, 0, -angle))
+
+
+## Reprise : horloge décrochée sans son ni animation.
+func placer_horloge_decrochee() -> void:
+	if horloge_decrochee:
+		return
+	horloge_decrochee = true
+	horloge.position = Vector3(L - 0.33, 1.35, horloge.position.z)
+	horloge.rotation_degrees.y = 90.0
+	trappe_horloge.rotation_degrees.y = -110.0
+	var pile: Objet = Jeu.objets.get("B01")
+	if pile and not pile.consomme and not pile.deplace:
+		pile.activer_objet(true)
 
 
 func basculer_horloge() -> void:
@@ -1311,6 +1346,15 @@ func ouvrir_porte(avec_animation: bool) -> void:
 # Couloir et sortie
 # =========================================================================
 
+## Téléportation : partout dans la chambre, dans le couloir seulement une fois la porte ouverte.
+static func destination_permise(p: Vector3) -> bool:
+	if p.x > 0.15 and p.x < L - 0.15 and p.z > 0.15 and p.z < P - 0.15:
+		return true
+	if not Jeu.a("porte_ouverte"):
+		return false
+	return p.x > 1.65 and p.x < 3.95 and p.z >= P - 0.15 and p.z < 8.5
+
+
 func _couloir() -> void:
 	lot_couloir = Fab.Lot.new()
 	var mur := Fab.m_mur()
@@ -1365,7 +1409,7 @@ func _couloir() -> void:
 
 
 func franchir_seuil() -> void:
-	if chapitre_fini or not Jeu.a("porte_deverrouillee"):
+	if chapitre_fini or not Jeu.a("porte_deverrouillee") or not porte_ouverte:
 		return
 	chapitre_fini = true
 	Jeu.poser("chapitre_2")
@@ -1420,14 +1464,12 @@ func _decor_mural() -> void:
 	mat_abat.emission = Color("#ffb66b")
 	mat_abat.emission_energy_multiplier = 0.25
 	abat.material_override = mat_abat
+	_mat_abat_chevet = mat_abat
 	lampe.add_child(abat)
 	chevet_ampoule = Fab.cylindre(lampe, 0.03, 0.04, Vector3(0, 0.29, 0), Fab.emissif("ampoule", Color("#ffcf8a"), 3.0), Vector3.ZERO, 10)
 	lampe.forme_boite(Vector3(0.22, 0.42, 0.22), Vector3(0, 0.21, 0))
 	lampe.sur_activer = func(_t):
-		chevet_allumee = not chevet_allumee
-		chevet_lumiere.visible = chevet_allumee
-		chevet_ampoule.material_override = Fab.emissif("ampoule", Color("#ffcf8a"), 3.0) if chevet_allumee else Fab.simple("ampoule_off", Color("#6b6355"), 0.4)
-		mat_abat.emission_enabled = chevet_allumee
+		regler_chevet(not chevet_allumee)
 		Sons.jouer("sfx_clic", lampe.global_position)
 	lampe.fn_invite = func(_t): return "Éteindre la lampe de chevet" if chevet_allumee else "Allumer la lampe de chevet"
 
@@ -1499,14 +1541,17 @@ func _ambiances() -> void:
 func coupure_neon() -> void:
 	if Jeu.reglages["sans_clignotement"]:
 		return
-	var tw := create_tween()
-	tw.tween_property(neon_spot, "light_energy", 0.4, 0.6)
-	tw.parallel().tween_property(neon_fill, "light_energy", 0.06, 0.6)
-	tw.tween_interval(2.5)
-	tw.tween_property(neon_spot, "light_energy", _energie_neon, 0.5)
-	tw.parallel().tween_property(neon_fill, "light_energy", _energie_appoint, 0.5)
+	_arreter_effet_neon()
+	_tween_neon = create_tween()
+	_tween_neon.tween_property(neon_spot, "light_energy", 0.4, 0.6)
+	_tween_neon.parallel().tween_property(neon_fill, "light_energy", 0.06, 0.6)
+	_tween_neon.tween_interval(2.5)
+	_tween_neon.tween_property(neon_spot, "light_energy", _energie_neon, 0.6)
+	_tween_neon.parallel().tween_property(neon_fill, "light_energy", _energie_appoint, 0.6)
 
 
+## Le néon baisse doucement de temps en temps, avec son grésillement.
+## Jamais de variation rapide (aucun effet stroboscopique), et rien du tout en mode sans clignotement.
 func _gresillement_neon(delta: float) -> void:
 	if Jeu.reglages["sans_clignotement"]:
 		return
@@ -1514,11 +1559,24 @@ func _gresillement_neon(delta: float) -> void:
 	if _prochain_gresillement > 0.0:
 		return
 	_prochain_gresillement = randf_range(25.0, 50.0)
-	var tw := create_tween()
-	for k in 3:
-		tw.tween_property(neon_spot, "light_energy", _energie_neon * 0.55, 0.05)
-		tw.tween_property(neon_spot, "light_energy", _energie_neon, 0.07)
+	_arreter_effet_neon()
+	_tween_neon = create_tween()
+	_tween_neon.tween_property(neon_spot, "light_energy", _energie_neon * 0.75, 0.6).set_trans(Tween.TRANS_SINE)
+	_tween_neon.tween_property(neon_spot, "light_energy", _energie_neon, 0.9).set_trans(Tween.TRANS_SINE)
 	Sons.jouer("sfx_gresillement", neon_spot.global_position, -14.0)
+
+
+func _arreter_effet_neon() -> void:
+	if _tween_neon != null and _tween_neon.is_valid():
+		_tween_neon.kill()
+	_tween_neon = null
+
+
+func _sur_reglages() -> void:
+	if Jeu.reglages["sans_clignotement"] and _tween_neon != null:
+		_arreter_effet_neon()
+		neon_spot.light_energy = _energie_neon
+		neon_fill.light_energy = _energie_appoint
 
 
 # =========================================================================
@@ -1636,4 +1694,53 @@ func restaurer_etat() -> void:
 		_rafraichir_ecran()
 	if Jeu.a("porte_ouverte"):
 		ouvrir_porte(false)
+	appliquer_pieces(Jeu.etats_pieces)
 	_rafraichir_ecran()
+
+
+## État des éléments que les drapeaux ne décrivent pas (sauvegardé avec la partie).
+func etat_pieces() -> Dictionary:
+	return {
+		"horloge_decrochee": horloge_decrochee,
+		"vis": [bool(vis_retirees[0]), bool(vis_retirees[1])],
+		"armoire": [bool(armoire_ouverte[0]), bool(armoire_ouverte[1])],
+		"tiroir_haut": tiroir_haut_ouvert,
+		"tiroir_bas": tiroir_bas_ouvert,
+		"cache_ouvert": cache_ouvert,
+		"chevet": chevet_allumee,
+	}
+
+
+## Reprise : remet ces éléments en place, sans son, sans animation et sans sauvegarde intermédiaire.
+## Une sauvegarde plus ancienne sans ces informations garde le comportement d'avant.
+func appliquer_pieces(d: Dictionary) -> void:
+	if d.get("horloge_decrochee", false) == true:
+		placer_horloge_decrochee()
+	var v = d.get("vis", [])
+	if typeof(v) == TYPE_ARRAY:
+		for k in mini(v.size(), 2):
+			if v[k] == true:
+				retirer_vis(k, false)
+	var arm = d.get("armoire", [])
+	if typeof(arm) == TYPE_ARRAY:
+		for i in mini(arm.size(), armoire_portes.size()):
+			if arm[i] == true and not armoire_ouverte[i]:
+				armoire_ouverte[i] = true
+				(armoire_portes[i] as Node3D).rotation_degrees.y = -105.0 if i == 0 else 105.0
+	if d.get("tiroir_haut", true) == false and tiroir_haut_ouvert:
+		tiroir_haut_ouvert = false
+		tiroir_haut.position.z = 0.875 + 0.275
+	if d.get("tiroir_bas", false) == true and not tiroir_bas_ouvert:
+		tiroir_bas_ouvert = true
+		tiroir_bas.position.z = _z_tiroir_bas + 0.28
+	if d.get("cache_ouvert", false) == true and not cache_ouvert and vis_retirees[0] and vis_retirees[1] and not Jeu.a("digicode_alimente"):
+		ouvrir_cache(false)
+	if d.has("chevet") and typeof(d["chevet"]) == TYPE_BOOL:
+		regler_chevet(d["chevet"])
+
+
+func regler_chevet(allumee: bool) -> void:
+	chevet_allumee = allumee
+	chevet_lumiere.visible = allumee
+	chevet_ampoule.material_override = Fab.emissif("ampoule", Color("#ffcf8a"), 3.0) if allumee else Fab.simple("ampoule_off", Color("#6b6355"), 0.4)
+	_mat_abat_chevet.emission_enabled = allumee

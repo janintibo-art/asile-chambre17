@@ -15,12 +15,33 @@ echo Mets le casque : si une fenetre demande d'autoriser le debogage USB, accept
 echo En attente du casque...
 "platform-tools\adb.exe" wait-for-device
 echo Installation de %APK%
-"platform-tools\adb.exe" install -r "%APK%"
+set "JOURNAL=%TEMP%\asile_installation_quest.txt"
+"platform-tools\adb.exe" install -r "%APK%" > "%JOURNAL%" 2>&1
+set "CODE=%ERRORLEVEL%"
+type "%JOURNAL%"
+if "%CODE%"=="0" goto reussi
+findstr /c:"INSTALL_FAILED_UPDATE_INCOMPATIBLE" "%JOURNAL%" >nul
 if errorlevel 1 goto echec
+echo.
+echo Une ancienne version du jeu est deja dans le casque.
+echo Chaque version du jeu a sa propre cle de signature : il faut desinstaller l'ancienne.
+echo Attention : la partie sauvegardee dans le casque sera effacee.
+set "REPONSE="
+set /p "REPONSE=Desinstaller l'ancienne version puis installer la nouvelle ? Tape O puis Entree : "
+if /i not "%REPONSE%"=="O" goto annule
+"platform-tools\adb.exe" uninstall com.asile.chambre17
+"platform-tools\adb.exe" install "%APK%"
+if errorlevel 1 goto echec
+:reussi
 echo.
 echo C'est installe. Dans le casque : Bibliotheque, puis Sources inconnues, puis Asile Chambre 17.
 pause
 exit /b 0
+:annule
+echo.
+echo Rien n'a ete change dans le casque.
+pause
+exit /b 1
 :echec
 echo.
 echo L'installation a echoue. Verifie le cable, le mode developpeur, puis relance ce fichier.

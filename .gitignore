@@ -9,3 +9,8 @@
 /sortie/
 /captures/
 *.tmp
+
+# Clés de signature : jamais dans le dépôt
+*.keystore
+*.jks
+*.p12

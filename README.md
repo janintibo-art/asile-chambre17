@@ -19,12 +19,13 @@ Seule la **chambre 17** (chapitre 1) est construite pour l'instant : on la peauf
 Chaque envoi sur GitHub lance la compilation automatique (onglet **Actions**) :
 
 1. import du projet avec Godot 4.7.2 ;
-2. tests automatiques de la chambre (les jeux PC ne sont pas fabriqués si un test échoue) ;
+2. tests automatiques de la chambre, une centaine (les jeux PC ne sont pas fabriqués si un test échoue ; le journal `tests.log` est joint) ;
 3. export Windows VR et Windows écran (`.exe`), puis les deux installateurs (Inno Setup 6.7.4, sur un serveur Windows) ;
 4. en parallèle, export Quest 3 (`.apk`, plugin Meta OpenXR 5.2.1) ;
-5. quatre artefacts à télécharger, gardés 7 jours :
+5. des artefacts à télécharger, gardés 7 jours :
    `asile-chambre17-installateurs-windows`, `asile-chambre17-windows-hd`,
-   `asile-chambre17-windows-ecran` et `asile-chambre17-quest`.
+   `asile-chambre17-windows-ecran`, `asile-chambre17-quest`
+   et `asile-chambre17-journal-tests` (toujours envoyé, même si un test échoue).
 
 L'artefact Windows contient aussi les fichiers `.bat` de test (voir `outils/windows/LISEZMOI.txt`).
 
@@ -35,6 +36,7 @@ L'artefact Windows contient aussi les fichiers `.bat` de test (voir `outils/wind
 - Quest 3 : rendu Mobile, fovéation dynamique, 72 Hz, une seule ombre dynamique.
 - Physique Jolt. Décor statique regroupé en quelques maillages (peu d'appels de rendu).
 - Textures, sons et décor générés par le code (aucun fichier lourd) : le dépôt pèse environ 5 Mo, surtout à cause des images du logo et des installateurs.
+- Signature de l'APK : une clé jetable est créée par `keytool` à chaque compilation, puis effacée. Rien n'est stocké (ni dans le dépôt, ni dans les secrets GitHub). Chaque `.apk` a donc sa propre signature : il faut désinstaller l'ancienne version avant d'installer la nouvelle (`5_installer_sur_le_quest.bat` le propose). Une clé permanente sera nécessaire plus tard pour le Play Store ou des mises à jour sans désinstaller.
 - La voix de l'interphone est une voix de synthèse provisoire (espeak-ng + MBROLA fr1, licence non commerciale) : à remplacer par une vraie voix avant toute diffusion publique.
 
 ## Organisation
@@ -51,6 +53,7 @@ scripts/
   sons.gd                sons 3D et ambiances
   joueur_vr.gd           joueur VR (déplacement, téléportation, rotation, mode assis)
   main_vr.gd             mains VR (prendre, lancer, viser, appuyer, vibrations)
+  appui_doigt.gd         appui du doigt sur le digicode (un appui par contact)
   interface_vr.gd        menus, sous-titres et lecture en VR
   joueur_pc.gd           joueur écran (clavier, souris)
   interface_pc.gd        menus, sous-titres et lecture sur écran
@@ -59,9 +62,10 @@ scripts/
   fab.gd                 matériaux procéduraux et regroupement des maillages
   tests.gd               tests automatiques (lancer avec -- --test)
   captures.gd            captures d'écran automatiques (-- --captures=dossier)
+  mesures.gd             mesures de performance en fichier CSV (réglage ou -- --mesures)
 shaders/                 peinture usée, carrelage, pluie, vitre, fondu, vignette
 audio/                   sons et ambiances (.ogg)
-outils/                  clé de signature Android, fichiers .bat pour Windows
+outils/                  miroir Maven pour Gradle, fichiers .bat pour Windows
 outils/installateur/     script Inno Setup (asile.iss) et images des installateurs
 .github/workflows/       compilation automatique
 ```
@@ -71,5 +75,6 @@ outils/installateur/     script Inno Setup (asile.iss) et images des installateu
 ```
 godot --path . --xr-mode off -- --ecran          # jouer sur l'écran
 godot --headless --path . -- --test              # tests automatiques
-godot --path . --xr-mode off -- --captures=caps  # 18 captures
+godot --path . --xr-mode off -- --captures=caps  # 20 captures
+godot --path . --xr-mode off -- --ecran --mesures  # jouer en écrivant les mesures CSV
 ```

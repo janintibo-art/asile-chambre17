@@ -119,7 +119,9 @@ func _physics_process(delta: float) -> void:
 			recalibrer_hauteur()
 			placer(position_depart, cap_depart)
 		return
-	var bloque: bool = Jeu.en_pause or interface.ecran_bloquant() or interface.menu_ouvert()
+	var bloque: bool = Jeu.en_pause or interface.ecran_bloquant() or interface.menu_ouvert() or interface.lecture_ouverte()
+	if bloque:
+		annuler_visee()
 	var gauche := main_g.get_vector2("primary")
 	var droite := main_d.get_vector2("primary")
 	mouvement = move_toward(mouvement, 0.0, delta * 3.0)
@@ -191,6 +193,13 @@ func _teleportation(droite: Vector2) -> void:
 			Sons.jouer("sfx_pas", _cible_teleport, -14.0)
 
 
+func annuler_visee() -> void:
+	_visee_teleport = false
+	_teleport_valide = false
+	if marqueur != null:
+		marqueur.visible = false
+
+
 func _calculer_teleport() -> void:
 	var espace := get_world_3d().direct_space_state
 	var p := main_d.global_position
@@ -214,7 +223,7 @@ func _calculer_teleport() -> void:
 				qs.shape = forme
 				qs.transform = Transform3D(Basis(), r.position + Vector3(0, 0.75, 0))
 				qs.collision_mask = Interaction.MASQUE_MONDE
-				sol = espace.intersect_shape(qs, 1).is_empty()
+				sol = espace.intersect_shape(qs, 1).is_empty() and Chambre.destination_permise(r.position)
 			_teleport_valide = sol
 			_cible_teleport = r.position
 			marqueur.material_override = _mat_ok if sol else _mat_ko

@@ -174,6 +174,9 @@ func _affichage() -> Array:
 	r.append(_cycle("vol_voix", niveaux, lib, "Volume des voix"))
 	r.append(_cycle("vol_ambiance", niveaux, lib, "Volume de l'ambiance"))
 	r.append(_cycle("vol_effets", niveaux, lib, "Volume des effets"))
+	r.append(_oui_non("mesures", "Mesures de performance (fichier CSV)"))
+	if Jeu.reglages["mesures"]:
+		r.append(_texte(Mesures.resume()))
 	return r
 
 
@@ -184,6 +187,9 @@ func _partie() -> Array:
 	r.append(_titre("Partie"))
 	r.append(_bouton("Reprendre", func(): principal.fermer_menu()))
 	r.append(_bouton("Récupérer un objet perdu", func(): Jeu.recuperer_objets_perdus()))
+	for id in Jeu.objets_rappelables():
+		var o = Jeu.objets[id]
+		r.append(_bouton("Rappeler : " + str(o.nom), func(): Jeu.rappeler(id)))
 	if Jeu.en_vr:
 		r.append(_bouton("Recentrer la vue", func(): principal.recentrer()))
 		r.append(_bouton("Recalibrer la hauteur", func(): principal.recalibrer_hauteur()))

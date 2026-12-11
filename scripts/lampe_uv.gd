@@ -2,6 +2,9 @@ class_name LampeUV
 extends Objet
 ## Lampe d'inspection UV : fonctionne avec la pile de l'horloge (B01).
 
+## Le message du miroir n'apparaît que dans ce cône, le même que celui du faisceau visible.
+const ANGLE_FAISCEAU := 24.0
+
 var a_pile := false
 var allumee := false
 var faisceau: SpotLight3D
@@ -37,7 +40,7 @@ func construire() -> void:
 	faisceau.light_color = Color("#8a4dff")
 	faisceau.light_energy = 3.0
 	faisceau.spot_range = 1.8
-	faisceau.spot_angle = 18.0
+	faisceau.spot_angle = ANGLE_FAISCEAU
 	faisceau.spot_attenuation = 1.2
 	faisceau.shadow_enabled = false
 	faisceau.position = Vector3(0, 0, -0.11)
