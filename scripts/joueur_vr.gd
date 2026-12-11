@@ -22,6 +22,8 @@ var mouvement := 0.0
 var position_depart := Vector3.ZERO
 var cap_depart := PI
 var _pas := 0.0
+## false : le joueur ne peut plus se déplacer ni tourner au joystick (sonné, écran de fin).
+var actif := true
 
 
 func _ready() -> void:
@@ -119,7 +121,7 @@ func _physics_process(delta: float) -> void:
 			recalibrer_hauteur()
 			placer(position_depart, cap_depart)
 		return
-	var bloque: bool = Jeu.en_pause or interface.ecran_bloquant() or interface.menu_ouvert() or interface.lecture_ouverte()
+	var bloque: bool = not actif or Jeu.en_pause or interface.ecran_bloquant() or interface.menu_ouvert() or interface.lecture_ouverte()
 	if bloque:
 		annuler_visee()
 	var gauche := main_g.get_vector2("primary")

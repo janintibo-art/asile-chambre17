@@ -200,8 +200,10 @@ func _physics_process(_delta: float) -> void:
 	elif tenu != null:
 		_aimanter()
 		_devisser()
+		_porter_a_la_bouche()
 	_poke()
 	_indiquer_poignee()
+	_indiquer_objet_tenu()
 
 
 func _viser() -> void:
@@ -309,6 +311,29 @@ func _devisser() -> void:
 		while _degres_vibration >= 30.0:
 			_degres_vibration -= 30.0
 			vibrer(0.25, 0.02)
+
+
+## Le bol de ragoût porté à la bouche : on le mange (comme avec A / X).
+func _porter_a_la_bouche() -> void:
+	if tenu == null or not tenu.a_la_bouche or joueur == null or joueur.get("camera") == null:
+		return
+	if pres_de_la_bouche(tenu.global_position, (joueur.camera as Node3D).global_transform):
+		tenu.utiliser()
+		vibrer(0.5, 0.2)
+
+
+## La bouche est un peu sous les yeux et devant eux.
+static func pres_de_la_bouche(p: Vector3, tete: Transform3D) -> bool:
+	return p.distance_to(tete * Vector3(0, -0.09, -0.07)) < 0.14
+
+
+## Objet tenu qui a une action (le bol) : rappel de cette action au-dessus de lui.
+func _indiquer_objet_tenu() -> void:
+	if tenu == null or tenu.indication_vr == "" or etiquette.visible or not Jeu.reglages["indications"]:
+		return
+	etiquette.text = tenu.indication_vr
+	etiquette.global_position = tenu.global_position + Vector3(0, 0.12, 0)
+	etiquette.visible = true
 
 
 ## Main ouverte près d'une poignée : petite vibration et indication.

@@ -4,6 +4,9 @@ extends Node3D
 ## Repère : origine au coin intérieur nord-ouest, X vers l'est, Z vers le sud, Y vertical.
 
 signal fin_chapitre
+## Gags (v14) : le ragoût est mangé (nausée), la grosse boîte tombe sur la tête du joueur.
+signal vomissement
+signal coup_sur_la_tete
 
 const L := 5.6
 const P := 4.8
@@ -90,6 +93,22 @@ var miroir_centre := Vector3(L - 0.012, 1.375, 2.775)
 var revelation := 0.0
 var sortie: Area3D
 var chapitre_fini := false
+# Gags (v14)
+## Où est la tête du joueur (Transform3D de sa caméra) ; non renseigné dans les tests sans joueur.
+var tete: Callable
+var repas: Objet
+var ragout_visuel: MeshInstance3D
+var repas_mange := false
+var flaque: MeshInstance3D
+var _mouches: AudioStreamPlayer3D
+var carton_lourd: Bouton
+var carton_tombe := false
+const CARTON_X := 5.01
+const CARTON_Y := 2.09
+const CARTON_Z := 1.1
+## Au-delà de cette distance (à l'horizontale), la boîte tombe par terre au lieu de tomber sur la tête.
+const PORTEE_CHUTE := 2.4
+const DEMI_HAUTEUR_CARTON := 0.14
 
 
 func _ready() -> void:
@@ -116,11 +135,13 @@ func _ready() -> void:
 	_lit()
 	_table_de_nuit()
 	_armoire()
+	_carton_lourd()
 	_lavabo_miroir()
 	_horloge()
 	_tableau()
 	_poubelle()
 	_bureau()
+	_repas()
 	_porte_et_panneau()
 	_couloir()
 	_decor_mural()
@@ -139,6 +160,7 @@ func _process(delta: float) -> void:
 		_rafraichir_ecran()
 	_gresillement_neon(delta)
 	_evenements(delta)
+	_surveiller_carton()
 
 
 # =========================================================================
@@ -1719,6 +1741,201 @@ func _papier(id: String, nom: String, taille: Vector3, pos: Vector3, rot: Vector
 
 
 # =========================================================================
+# Gags (v14) : le repas douteux sur le bureau, la grosse boîte sur l'armoire.
+# Ce que ressent le joueur (voile, étoiles, vue qui penche) est dans Malaise.
+# =========================================================================
+
+func _repas() -> void:
+	# Plateau de cantine (fixe) : pain rassis, cuillère, serviette, et une mouche.
+	var base := Fab.t_pos(Vector3(0.97, 0.7605, 3.88))
+	lot.modele("PlateauRepas", base)
+	Fab.collision(monde, Vector3(0.26, 0.018, 0.36), base.origin + Vector3(0, 0.009, 0))
+	var carte := Fab.boite(self, Vector3(0.05, 0.0012, 0.075), base.origin + Vector3(0.093, 0.0068, -0.08), Fab.simple("etiquette", Color("#e3dcc5"), 0.9), Vector3(0, -6, 0))
+	carte.name = "MenuDuJour"
+	Fab.texte(carte, "MENU DU JOUR\nRagoût du chef\n(ne pas demander)", Vector3(0, 0.0008, 0), 18, 0.00028, Vector3(-90, 90, 0), Color("#3a3128"))
+	# Le bol (objet à prendre) et son ragoût gris
+	repas = _objet("R01", "Bol de ragoût douteux", Vector3(0.133, 0.055, 0.133), Fab.simple("bol", Color("#d8ccb0"), 0.4), base.origin + Vector3(0, 0.0325, -0.07), Vector3.ZERO, null, false, "cyl")
+	repas.mass = 0.35
+	Fab.habiller(repas.get_node("Surface"), "BolRepas")
+	ragout_visuel = Fab.instance_modele(repas, "Ragout")
+	repas.sur_utiliser = func(): manger_repas(true)
+	repas.libelle_usage = "manger"
+	repas.indication_vr = "Manger : porter à la bouche (ou A / X)"
+	repas.a_la_bouche = true
+	# La flaque, cachée jusqu'au drame
+	flaque = Fab.instance_modele(self, "Flaque")
+	flaque.visible = false
+	# Des mouches tournent au-dessus du plateau (on ne les entend que de près)
+	_mouches = Sons.ambiance(self, "amb_mouches", base.origin + Vector3(-0.03, 0.12, 0.05), -16.0, 0.45)
+
+
+func manger_repas(avec_effet := true) -> void:
+	if repas_mange:
+		if avec_effet:
+			Jeu.dire("Le bol est vide. Heureusement.")
+		return
+	repas_mange = true
+	ragout_visuel.visible = false
+	repas.nom = "Bol vide"
+	repas.libelle_usage = ""
+	repas.indication_vr = ""
+	repas.a_la_bouche = false
+	Jeu.demander_sauvegarde()
+	if not avec_effet:
+		return
+	Sons.jouer("sfx_clic", repas.global_position, -14.0, 0.7)
+	vomissement.emit()
+	# La flaque arrive avec le bruit d'éclaboussure, devant le joueur.
+	get_tree().create_timer(1.5).timeout.connect(func():
+		if is_inside_tree():
+			placer_flaque(_point_de_flaque(), randf_range(0.0, 360.0)))
+
+
+## Endroit du sol devant le joueur (jamais dans un meuble : on se rapproche de ses pieds si besoin).
+func _point_de_flaque() -> Vector3:
+	if not tete.is_valid():
+		return Vector3(1.3, 0.0, 3.3)
+	var t: Transform3D = tete.call()
+	var avant := -t.basis.z
+	avant.y = 0.0
+	avant = avant.normalized() if avant.length() > 0.01 else Vector3.FORWARD
+	for d in [0.5, 0.38, 0.26, 0.15, 0.0]:
+		var p: Vector3 = t.origin + avant * d
+		p.x = clampf(p.x, 0.25, L - 0.25)
+		p.z = clampf(p.z, 0.25, P - 0.25)
+		# La flaque s'étale : il faut aussi du sol libre un peu plus loin.
+		if _sol_libre(p) and _sol_libre(p + avant * 0.15):
+			return Vector3(p.x, 0.0, p.z)
+	return Vector3(clampf(t.origin.x, 0.25, L - 0.25), 0.0, clampf(t.origin.z, 0.25, P - 0.25))
+
+
+## Rien de posé au sol à cet endroit (meuble, pièce mobile) ?
+func _sol_libre(p: Vector3) -> bool:
+	if not is_inside_tree():
+		return true
+	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, 1.6, p.z), Vector3(p.x, -0.1, p.z), Interaction.MASQUE_MONDE | Interaction.MASQUE_INTERACTIFS)
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	return r.is_empty() or (r.position as Vector3).y < 0.05
+
+
+func placer_flaque(p: Vector3, angle: float) -> void:
+	flaque.position = Vector3(p.x, 0.002, p.z)
+	flaque.rotation_degrees = Vector3(0, angle, 0)
+	flaque.visible = true
+	# Les mouches ont trouvé mieux que le plateau.
+	if _mouches != null:
+		_mouches.position = flaque.position + Vector3(0, 0.15, 0)
+	Jeu.demander_sauvegarde()
+
+
+func _carton_lourd() -> void:
+	carton_lourd = Bouton.new()
+	carton_lourd.name = "CartonLourd"
+	carton_lourd.nom = "Tirer la grosse boîte"
+	carton_lourd.position = Vector3(CARTON_X, CARTON_Y, CARTON_Z)
+	add_child(carton_lourd)
+	Fab.instance_modele(carton_lourd, "CartonLourd")
+	carton_lourd.forme_boite(Vector3(0.43, 0.28, 0.40))
+	var rouge := Color(0.6, 0.16, 0.12, 0.92)
+	Fab.texte(carton_lourd, "LOURD", Vector3(-0.2185, -0.015, 0.0), 64, 0.0011, Vector3(0, -90, 0), rouge)
+	Fab.texte(carton_lourd, "NE PAS TIRER", Vector3(-0.2185, -0.075, 0.0), 40, 0.0008, Vector3(0, -90, 0), rouge)
+	Fab.texte(carton_lourd, "ARCHIVES 1987", Vector3(-0.2175, 0.108, 0.0), 30, 0.0006, Vector3(0, -90, 0), Color(0.16, 0.13, 0.10, 0.85))
+	carton_lourd.fn_invite = func(_t): return "Grosse boîte d'archives" if carton_tombe else "Tirer la grosse boîte"
+	carton_lourd.sur_activer = func(_t):
+		if carton_tombe:
+			Jeu.dire("Des dossiers de 1987 et un vieil annuaire. Ça explique la bosse.")
+		else:
+			faire_tomber_carton()
+
+
+## En VR : la boîte tirée à la main bascule dès qu'elle dépasse du bord (sans attendre qu'on la lâche).
+func _surveiller_carton() -> void:
+	if carton_lourd == null or carton_tombe or carton_lourd.geste == null:
+		return
+	var g := carton_lourd.geste
+	if g.tenue and g.progression() >= 0.6:
+		if g.main != null and g.main.has_method("lacher_geste"):
+			g.main.lacher_geste()
+		else:
+			g.finir()
+
+
+func faire_tomber_carton() -> void:
+	if carton_tombe:
+		return
+	carton_tombe = true
+	carton_lourd.desactive = true
+	var depart := carton_lourd.position
+	var sur_tete := false
+	var tete_pos := Vector3.ZERO
+	if tete.is_valid():
+		tete_pos = (tete.call() as Transform3D).origin
+		sur_tete = Vector2(tete_pos.x - depart.x, tete_pos.z - depart.z).length() < PORTEE_CHUTE
+	var sol := _point_de_chute(tete_pos if sur_tete else Vector3.INF)
+	var angle_final := randf_range(-30.0, 30.0)
+	var tw := Geste.animation(carton_lourd)
+	# Elle glisse et bascule par-dessus le bord de l'armoire...
+	var bord := Vector3(4.86, CARTON_Y - 0.03, depart.z)
+	tw.tween_property(carton_lourd, "position", bord, 0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(carton_lourd, "rotation_degrees:z", 28.0, 0.22).set_ease(Tween.EASE_IN)
+	Sons.jouer("sfx_tiroir", depart, -6.0, 0.6)
+	if sur_tete:
+		# ... droit sur la tête du joueur, puis rebondit à ses pieds.
+		var impact := tete_pos + Vector3(0, 0.22, 0)
+		tw.tween_method(func(k: float): carton_lourd.position = _courbe(bord, impact, k), 0.0, 1.0, 0.38).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(carton_lourd, "rotation_degrees", Vector3(10, angle_final * 0.5, 60), 0.38)
+		tw.tween_callback(func():
+			Sons.jouer("sfx_bong", impact, 4.0)
+			coup_sur_la_tete.emit())
+		tw.tween_method(func(k: float): carton_lourd.position = _courbe(impact, sol, k, 0.25), 0.0, 1.0, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(carton_lourd, "rotation_degrees", Vector3(0, angle_final, 0), 0.45)
+	else:
+		tw.tween_method(func(k: float): carton_lourd.position = _courbe(bord, sol, k), 0.0, 1.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(carton_lourd, "rotation_degrees", Vector3(0, angle_final, 0), 0.55)
+	tw.tween_callback(func():
+		Sons.jouer("sfx_carton_sol", sol, 0.0)
+		poser_carton_au_sol(sol, angle_final)
+		if not sur_tete:
+			Jeu.dire("La boîte s'écrase au sol. Heureusement que vous n'étiez pas dessous."))
+	Jeu.demander_sauvegarde()
+
+
+## Arc de chute : part de a, monte un peu (hausse), retombe en b.
+func _courbe(a: Vector3, b: Vector3, k: float, hausse := 0.08) -> Vector3:
+	var p := a.lerp(b, k)
+	p.y += hausse * 4.0 * k * (1.0 - k)
+	return p
+
+
+## Où la boîte finit au sol : aux pieds du joueur (côté armoire) s'il l'a reçue sur la tête,
+## sinon devant l'armoire. Centre de la boîte, posée à plat.
+func _point_de_chute(tete_pos: Vector3) -> Vector3:
+	var devant_armoire := Vector3(4.5, DEMI_HAUTEUR_CARTON, CARTON_Z)
+	if tete_pos == Vector3.INF:
+		return devant_armoire
+	var vers := Vector3(CARTON_X - tete_pos.x, 0, CARTON_Z - tete_pos.z)
+	vers = vers.normalized() if vers.length() > 0.01 else Vector3.RIGHT
+	var cote := Vector3(-vers.z, 0, vers.x)
+	for decalage in [cote * 0.25, -cote * 0.25, Vector3.ZERO]:
+		var p: Vector3 = tete_pos + vers * 0.55 + decalage
+		p.x = clampf(p.x, 0.3, L - 0.3)
+		p.z = clampf(p.z, 0.3, P - 0.3)
+		if _sol_libre(p):
+			return Vector3(p.x, DEMI_HAUTEUR_CARTON, p.z)
+	return devant_armoire
+
+
+## La boîte est au sol : on ne la traverse plus (elle bloque comme un meuble).
+func poser_carton_au_sol(p: Vector3, angle: float) -> void:
+	carton_tombe = true
+	carton_lourd.position = Vector3(p.x, DEMI_HAUTEUR_CARTON, p.z)
+	carton_lourd.rotation_degrees = Vector3(0, angle, 0)
+	carton_lourd.collision_layer = Interactif.COUCHE | Interaction.MASQUE_MONDE
+	carton_lourd.desactive = false
+	Jeu.demander_sauvegarde()
+
+
+# =========================================================================
 # Gestes à la main en VR : tiroirs, armoire, cache, porte, matelas, tableau, horloge.
 # La gâchette à distance garde l'action habituelle (aide pour jouer assis).
 # =========================================================================
@@ -1850,6 +2067,22 @@ func _gestes() -> void:
 			basculer_horloge()
 
 
+	var gb := Geste.sur(carton_lourd, Geste.Type.GLISSIERE)
+	gb.propriete = NodePath("position:x")
+	gb.ferme = CARTON_X
+	gb.ouvert = CARTON_X - 0.14
+	gb.axe_local = Vector3(1, 0, 0)
+	gb.poignee = Vector3(-0.215, 0.0, -0.15)
+	gb.poignee_b = Vector3(-0.215, 0.0, 0.15)
+	gb.rayon = 0.15
+	gb.seuil = 0.5
+	gb.invite_ouvrir = "Tirer la grosse boîte"
+	gb.disponible = func(): return not carton_tombe
+	gb.sur_fin = func(o):
+		if o:
+			faire_tomber_carton()
+
+
 ## Porte tirée à la main au-delà du premier quart : elle s'ouvre pour de bon.
 func _porte_ouverte_a_la_main() -> void:
 	porte_ouverte = true
@@ -1920,6 +2153,10 @@ func etat_pieces() -> Dictionary:
 		"tiroir_bas": tiroir_bas_ouvert,
 		"cache_ouvert": cache_ouvert,
 		"chevet": chevet_allumee,
+		"repas_mange": repas_mange,
+		"flaque": [flaque.position.x, flaque.position.z, flaque.rotation_degrees.y] if flaque.visible else [],
+		"carton_tombe": carton_tombe,
+		"carton": [carton_lourd.position.x, carton_lourd.position.z, carton_lourd.rotation_degrees.y] if carton_tombe else [],
 	}
 
 
@@ -1949,6 +2186,17 @@ func appliquer_pieces(d: Dictionary) -> void:
 		ouvrir_cache(false)
 	if d.has("chevet") and typeof(d["chevet"]) == TYPE_BOOL:
 		regler_chevet(d["chevet"])
+	if d.get("repas_mange", false) == true:
+		manger_repas(false)
+		var f = d.get("flaque", [])
+		if typeof(f) == TYPE_ARRAY and f.size() == 3:
+			placer_flaque(Vector3(float(f[0]), 0.0, float(f[1])), float(f[2]))
+	if d.get("carton_tombe", false) == true:
+		var c = d.get("carton", [])
+		if typeof(c) == TYPE_ARRAY and c.size() == 3:
+			poser_carton_au_sol(Vector3(float(c[0]), 0.0, float(c[1])), float(c[2]))
+		else:
+			poser_carton_au_sol(Vector3(4.5, 0.0, CARTON_Z), 0.0)
 
 
 func regler_chevet(allumee: bool) -> void:

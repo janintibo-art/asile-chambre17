@@ -2,7 +2,8 @@
 #
 # Lancer avec le module Blender pour Python (bpy 5.3) :
 #   python3 -I outils/modeles/meubles.py
-# Résultat : modeles/meubles.glb, un objet par meuble, élément de décor, pièce mobile ou petit objet à prendre (v13).
+# Résultat : modeles/meubles.glb, un objet par meuble, élément de décor, pièce mobile, petit objet à prendre (v13)
+# ou élément des gags (v14 : repas douteux, flaque, grosse boîte).
 #
 # Les coordonnées sont écrites comme dans Godot (X vers l'est, Y vers le haut, Z vers le sud),
 # en mètres, avec les mêmes cotes que scripts/chambre.gd :
@@ -42,6 +43,11 @@ COULEURS = {
 	"livre2": (0.17, 0.24, 0.31), "carnet": (0.42, 0.40, 0.31), "email": (0.91, 0.89, 0.84),
 	"email_bord": (0.12, 0.18, 0.29), "email_eclat": (0.10, 0.09, 0.08), "serviette": (0.81, 0.78, 0.71),
 	"lisere": (0.55, 0.18, 0.16), "serviette_pli": (0.70, 0.67, 0.60), "papier": (0.88, 0.86, 0.80),
+	"plateau": (0.31, 0.38, 0.44), "pain": (0.62, 0.45, 0.25), "pain_mie": (0.80, 0.72, 0.55),
+	"mouche": (0.04, 0.04, 0.04), "aile": (0.35, 0.37, 0.38), "bol": (0.85, 0.80, 0.69), "bol_bord": (0.40, 0.50, 0.42),
+	"ragout": (0.43, 0.42, 0.32), "ragout_morceau": (0.35, 0.27, 0.21), "ragout_vert": (0.44, 0.54, 0.23),
+	"os": (0.85, 0.82, 0.72), "gras": (0.64, 0.60, 0.42), "vomi": (0.61, 0.54, 0.31), "vomi_morceau": (0.43, 0.35, 0.23),
+	"carton_lourd": (0.49, 0.39, 0.27),
 }
 
 
@@ -1239,6 +1245,179 @@ def papier_froisse():
 	return m.finir(angle_vif=20.0)
 
 
+# --- Gags (v14) : repas douteux, flaque, grosse boîte sur l'armoire -------------------------
+
+def _bosses(rayon, nb, graine, ecrase=0.6, subdiv=1):
+	"""Petits morceaux irréguliers (icosphère bosselée, aplatie en hauteur)."""
+	import random
+	alea = random.Random(graine)
+	bm = bmesh.new()
+	bmesh.ops.create_icosphere(bm, subdivisions=subdiv, radius=1.0)
+	base = [(v.co.x, v.co.z, -v.co.y) for v in bm.verts]
+	faces = [[v.index for v in f.verts] for f in bm.faces]
+	bm.free()
+	morceaux = []
+	for _ in range(nb):
+		k = [1.0 + alea.uniform(-0.25, 0.2) for _ in base]
+		r = rayon * alea.uniform(0.7, 1.15)
+		pos = [(x * r * k[i], y * r * ecrase * k[i], z * r * k[i]) for i, (x, y, z) in enumerate(base)]
+		morceaux.append((pos, faces))
+	return morceaux
+
+
+def _nappe(rayon_de, hauteur_de, anneaux_nb, cotes):
+	"""Surface en disque (vue de dessus) : rayon_de(angle) donne le bord, hauteur_de(r, angle, bord) la hauteur."""
+	pos = [(0.0, hauteur_de(0.0, 0.0, 1.0), 0.0)]
+	for i in range(1, anneaux_nb + 1):
+		for k in range(cotes):
+			a = 2 * math.pi * k / cotes
+			bord = rayon_de(a)
+			r = bord * i / anneaux_nb
+			pos.append((r * math.cos(a), hauteur_de(r, a, bord), r * math.sin(a)))
+	faces = []
+	for k in range(cotes):
+		faces.append([0, 1 + (k + 1) % cotes, 1 + k])
+	for i in range(anneaux_nb - 1):
+		for k in range(cotes):
+			k2 = (k + 1) % cotes
+			a0 = 1 + i * cotes
+			a1 = 1 + (i + 1) * cotes
+			faces.append([a0 + k, a0 + k2, a1 + k2, a1 + k])
+	return pos, faces
+
+
+def plateau_repas():
+	"""Plateau de cantine avec un petit pain rassis, une cuillère, une serviette en papier
+	et une mouche posée sur le pain ; repère : centre du dessous du plateau (le bol est à part)."""
+	m = Modele("PlateauRepas")
+	a, b = 0.13, 0.18
+	boucles = [superellipse(a - 0.012, b - 0.012, 5, 0.0), superellipse(a - 0.002, b - 0.002, 5, 0.014),
+		superellipse(a, b, 5, 0.0172), superellipse(a - 0.0035, b - 0.0035, 5, 0.018),
+		superellipse(a - 0.0075, b - 0.0075, 5, 0.0165), superellipse(a - 0.011, b - 0.011, 5, 0.005)]
+	m.ajouter(anneaux(boucles, fermer_bas=True, fermer_haut=True), "plateau")
+	# Petit pain rassis, une entaille sur le dessus
+	profil = [(0.0, -0.0001), (0.024, 0.0), (0.031, 0.006), (0.032, 0.016), (0.027, 0.028), (0.016, 0.035), (0.0, 0.037)]
+
+	def allonger(x, y, z):
+		return x * 1.45, y, z * 0.95
+
+	pos, faces = tour(profil, 28)
+	pos = [allonger(*p) for p in pos]
+	m.ajouter((pos, faces), "pain", (-0.045, 0.005, 0.095))
+	m.ajouter(boite((0.05, 0.004, 0.007), 0.0015), "pain_mie", (-0.045, 0.0405, 0.095), (0, 0, 4))
+	# Mouche sur le pain
+	m.ajouter(boite((0.0065, 0.0032, 0.0036), 0.0015), "mouche", (-0.03, 0.0405, 0.104), (0, 30, 0))
+	m.ajouter(boite((0.0028, 0.003, 0.003), 0.0012), "mouche", (-0.0262, 0.0408, 0.1062), (0, 30, 0))
+	for s in (-1, 1):
+		m.ajouter(boite((0.0055, 0.0004, 0.0026), 0.0), "aile", (-0.0322, 0.0425, 0.104 + s * 0.0028), (0, 30 + s * 25, 0), False)
+	# Serviette en papier pliée, cuillère posée dessus
+	m.ajouter(boite((0.075, 0.003, 0.125), 0.001), "papier", (0.068, 0.0065, 0.07), (0, 4, 0))
+	m.ajouter(tube([(0.068, 0.0095, 0.01), (0.069, 0.0105, 0.07), (0.07, 0.0135, 0.115)], 0.0028, 8, 0.03), "metal_brut")
+	cuilleron = [(0.0, -0.004), (0.010, -0.0032), (0.0155, -0.001), (0.017, 0.001), (0.0165, 0.0016), (0.0, 0.0002)]
+	pos, faces = tour(cuilleron, 20, ferme=True)
+	pos = [(x * 0.8, y, z * 1.25) for (x, y, z) in pos]
+	m.ajouter((pos, faces), "metal_brut", (0.07, 0.013, 0.003))
+	return m.finir(angle_vif=40.0)
+
+
+def bol_repas():
+	"""Bol de cantine en mélamine ; repère : centre (5,5 cm de haut), comme sa forme de collision."""
+	m = Modele("BolRepas")
+	profil = [(0.030, -0.0275), (0.036, -0.0275), (0.040, -0.022), (0.056, 0.0), (0.065, 0.022), (0.0665, 0.0265),
+		(0.0655, 0.0278), (0.0636, 0.0274), (0.0618, 0.022), (0.053, 0.0), (0.038, -0.019), (0.030, -0.0215)]
+	m.ajouter(tour(profil, 40, cap_debut=True, cap_fin=True), "bol")
+	m.ajouter(tour([(0.0654, 0.0225), (0.0664, 0.0255)], 40), "bol_bord")
+	# Restes collés au fond (cachés sous le ragoût tant qu'il est là)
+	m.ajouter(_nappe(lambda a: 0.026 * (1 + 0.15 * math.sin(3 * a + 1.0)), lambda r, a, b: -0.0206 + 0.0004 * (1 - r / b), 2, 24), "ragout")
+	return m.finir(angle_vif=40.0)
+
+
+def ragout():
+	"""Le ragoût gris dans le bol : nappe grasse, morceaux douteux, deux pois et un bout d'os."""
+	import random
+	m = Modele("Ragout")
+	alea = random.Random(14)
+	bosses = [(alea.uniform(0, 6.28), alea.uniform(0.0, 0.045), alea.uniform(0.0012, 0.0025)) for _ in range(9)]
+
+	def hauteur(r, a, bord):
+		h = 0.0095
+		for (ab, rb, hb) in bosses:
+			dx = r * math.cos(a) - rb * math.cos(ab)
+			dz = r * math.sin(a) - rb * math.sin(ab)
+			h += hb * math.exp(-(dx * dx + dz * dz) / 0.00012)
+		return h - 0.002 * (r / 0.057) ** 4
+
+	m.ajouter(_nappe(lambda a: 0.0572, hauteur, 6, 36), "ragout")
+	for i, (pos, faces) in enumerate(_bosses(0.011, 6, 3, 0.6, 2)):
+		ang = 2.4 * i + 0.3
+		rr = 0.012 + 0.032 * ((i * 0.37) % 1.0)
+		m.ajouter((pos, faces), "ragout_morceau", (rr * math.cos(ang), 0.0115, rr * math.sin(ang)), (0, i * 47, 0))
+	for (x, z) in ((0.02, -0.018), (-0.026, 0.012)):
+		m.ajouter(tour([(0.0, -0.0042), (0.0032, -0.0028), (0.0042, 0.0), (0.0032, 0.0028), (0.0, 0.0042)], 10), "ragout_vert", (x, 0.0118, z))
+	# Un bout d'os qui dépasse, renflé aux deux bouts
+	a_os, b_os = (0.008, 0.009, 0.03), (0.022, 0.024, 0.04)
+	m.ajouter(tube([a_os, b_os], 0.0032, 8, 0), "os")
+	for c in (a_os, b_os):
+		m.ajouter(tour([(0.0, -0.0042), (0.0038, -0.0025), (0.0048, 0.0), (0.0038, 0.0025), (0.0, 0.0042)], 10), "os", c)
+	for (x, z, r) in ((-0.03, -0.02, 0.006), (0.0, 0.035, 0.004), (0.035, -0.03, 0.005)):
+		m.ajouter(cylindre(r, 0.0006, 14), "gras", (x, hauteur(math.hypot(x, z), math.atan2(z, x), 0.057) + 0.0003, z))
+	return m.finir(angle_vif=60.0)
+
+
+def flaque():
+	"""Flaque de vomi sur le sol (on y retrouve les pois) ; repère : centre, posée sur le sol (y = 0)."""
+	import random
+	m = Modele("Flaque")
+	alea = random.Random(5)
+	ph = [alea.uniform(0, 6.28) for _ in range(4)]
+
+	def bord(a):
+		return 0.17 * (1 + 0.20 * math.sin(3 * a + ph[0]) + 0.11 * math.sin(5 * a + ph[1]) + 0.05 * math.sin(9 * a + ph[2]))
+
+	def hauteur(r, a, b):
+		t = min(1.0, r / b)
+		return 0.0012 + 0.0045 * (1 - t * t) ** 0.7 + 0.0007 * math.sin(7 * a + 13 * r + ph[3])
+
+	m.ajouter(_nappe(bord, hauteur, 7, 48), "vomi")
+	for i, (pos, faces) in enumerate(_bosses(0.012, 9, 8, 0.55)):
+		ang = 2.1 * i + 0.4
+		rr = 0.02 + 0.09 * ((i * 0.41) % 1.0)
+		m.ajouter((pos, faces), "vomi_morceau", (rr * math.cos(ang), 0.004, rr * math.sin(ang)), (0, i * 33, 0))
+	for (x, z) in ((0.05, 0.03), (-0.07, -0.02)):
+		m.ajouter(tour([(0.0, -0.0042), (0.0032, -0.0028), (0.0042, 0.0), (0.0032, 0.0028), (0.0, 0.0042)], 10), "ragout_vert", (x, 0.0055, z))
+	for k in range(5):
+		a = alea.uniform(0, 6.28)
+		d = bord(a) + alea.uniform(0.03, 0.08)
+		r = alea.uniform(0.008, 0.018)
+		m.ajouter(_nappe(lambda _a, r=r: r, lambda rr, _a, b: 0.0008 + 0.002 * (1 - min(1.0, rr / b) ** 2), 2, 16), "vomi",
+			(d * math.cos(a), 0.0, d * math.sin(a)))
+	return m.finir(angle_vif=70.0)
+
+
+def carton_lourd():
+	"""Gros carton d'archives, flancs gonflés par le poids, poignées découpées à l'ouest et à l'est ;
+	repère : centre (42 x 28 x 40 cm)."""
+	m = Modele("CartonLourd")
+	hx, hy, hz = 0.21, 0.14, 0.20
+
+	def gonfle(x, y, z):
+		k = (1 - (y / hy) ** 2) * (1 - (z / hz) ** 2)
+		x += math.copysign(0.006 * max(0.0, k), x)
+		if y > 0:
+			y -= 0.004 * (1 - (x / hx) ** 2) * (1 - (z / hz) ** 2)
+		return x, y, z
+
+	m.ajouter(boite((2 * hx, 2 * hy, 2 * hz), 0.004, 0.06, 2, gonfle), "carton_lourd")
+	m.ajouter(boite((0.05, 0.0007, 2 * hz + 0.0016), 0.0, 0.05, 1, _bombe(0.025, 0.00035, hz + 0.0008, 0.004)), "scotch", (0, hy + 0.0002, 0))
+	for s in (-1, 1):
+		m.ajouter(boite((0.05, 0.07, 0.0007)), "scotch", (0, hy - 0.035, s * (hz + 0.00035)))
+		m.ajouter(boite((2 * hx * 0.98, 0.0012, 0.0012)), "carton_ombre", (0, hy - 0.0004, s * 0.002))
+	poignee = [(0.034 * math.cos(2 * math.pi * k / 20), 0.011 * math.sin(2 * math.pi * k / 20)) for k in range(20)]
+	for s in (-1, 1):
+		m.ajouter(plaque(poignee, 0.0012), "noir", (s * (hx + 0.0004), 0.07, 0), (0, 90, 0), False)
+	return m.finir(angle_vif=40.0)
+
+
 # --- Fabrication ---------------------------------------------------------------------------
 
 def main():
@@ -1254,7 +1433,8 @@ def main():
 			lambda: carton("Carton1", (0.3, 0.22, 0.28), "carton_clair"), lambda: carton("Carton2", (0.25, 0.18, 0.3), "carton_fonce"),
 			boite_petite, flacon,
 			lambda: livre("Livre1", (0.15, 0.035, 0.22), "livre1"), lambda: livre("Livre2", (0.14, 0.03, 0.2), "livre2"),
-			carnet, gobelet, serviette, linge_plie, papier_froisse):
+			carnet, gobelet, serviette, linge_plie, papier_froisse,
+			plateau_repas, bol_repas, ragout, flaque, carton_lourd):
 		fabrique()
 	os.makedirs(os.path.dirname(SORTIE), exist_ok=True)
 	bpy.ops.export_scene.gltf(

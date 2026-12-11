@@ -27,6 +27,14 @@ var accepte: Array = []
 var point_reception := Vector3.ZERO
 var rayon_reception := 0.10
 var parent_origine: Node = null
+## Action propre donnée par la chambre (manger le ragoût) : F sur PC, A / X ou gâchette en VR.
+var sur_utiliser: Callable
+## Nom de cette action dans les aides à l'écran (« manger »), vide s'il n'y en a plus.
+var libelle_usage := ""
+## Indication montrée en VR au-dessus de l'objet tenu.
+var indication_vr := ""
+## En VR, porter l'objet à la bouche fait aussi son action (le bol de ragoût).
+var a_la_bouche := false
 var _historique: Array = []
 var _minuteur := 0.0
 var _reappliquer := 0
@@ -73,7 +81,7 @@ func peut_etre_saisi() -> bool:
 
 ## L'objet a-t-il une action propre (allumer, lire) ?
 func a_usage() -> bool:
-	return texte_lecture != ""
+	return texte_lecture != "" or sur_utiliser.is_valid()
 
 
 ## Le porteur (main VR ou point devant la caméra) tient l'objet.
@@ -223,6 +231,9 @@ func activer_objet(oui: bool) -> void:
 
 ## Action de la gâchette ou de la touche F avec l'objet en main.
 func utiliser() -> void:
+	if sur_utiliser.is_valid():
+		sur_utiliser.call()
+		return
 	if texte_lecture != "":
 		Jeu.lire(titre_lecture, texte_lecture)
 

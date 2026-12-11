@@ -19,6 +19,9 @@ var _fin_message := 0.0
 var fondu: MeshInstance3D
 var _mat_fondu: ShaderMaterial
 var vignette: MeshInstance3D
+## Voile des gags (nausée, coup sur la tête) : sous le fondu, les étoiles et les sous-titres.
+var voile: MeshInstance3D
+var _mat_voile: ShaderMaterial
 var _mat_vignette: ShaderMaterial
 var _rafraichir_menu_a := 0.0
 var _a_placer: Node3D = null
@@ -158,6 +161,67 @@ func clignement() -> void:
 	var tw := create_tween()
 	tw.tween_method(regler_fondu, 0.0, 1.0, 0.08)
 	tw.tween_method(regler_fondu, 1.0, 0.0, 0.15)
+
+
+func regler_voile(v: float, couleur := Color.BLACK) -> void:
+	if voile == null:
+		voile = MeshInstance3D.new()
+		voile.name = "Voile"
+		var sphere := SphereMesh.new()
+		sphere.radius = 0.24
+		sphere.height = 0.48
+		sphere.radial_segments = 16
+		sphere.rings = 8
+		sphere.flip_faces = true
+		voile.mesh = sphere
+		_mat_voile = Fab.shader_mat("res://shaders/fondu.gdshader")
+		_mat_voile.render_priority = 35
+		voile.material_override = _mat_voile
+		voile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		joueur.camera.add_child(voile)
+		Fab.couche(voile, Fab.COUCHE_INTERFACE)
+	_mat_voile.set_shader_parameter("opacite", v)
+	_mat_voile.set_shader_parameter("teinte", couleur)
+	voile.visible = v > 0.001
+
+
+## Étoiles qui tournent devant les yeux (sonné par la boîte). Elles restent devant la vue,
+## lentes et sans clignoter ; la vue elle-même ne bouge pas.
+func etoiles(duree: float) -> void:
+	var groupe := Node3D.new()
+	groupe.name = "Etoiles"
+	groupe.position = Vector3(0, 0.11, -0.6)
+	joueur.camera.add_child(groupe)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.no_depth_test = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = Color("#ffd84a")
+	mat.render_priority = 50
+	var maillage := Fab.maillage_etoile(0.022, 0.0095)
+	var liste: Array = []
+	for k in 5:
+		var e := MeshInstance3D.new()
+		e.mesh = maillage
+		e.material_override = mat
+		e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		groupe.add_child(e)
+		liste.append(e)
+	Fab.couche(groupe, Fab.COUCHE_INTERFACE)
+	var tw := groupe.create_tween()
+	tw.tween_method(func(t: float): _placer_etoiles(mat, liste, t, duree), 0.0, duree, duree)
+	tw.tween_callback(groupe.queue_free)
+
+
+func _placer_etoiles(mat: StandardMaterial3D, liste: Array, t: float, duree: float) -> void:
+	mat.albedo_color.a = clampf((duree - t) / 1.2, 0.0, 1.0) * clampf(t / 0.3, 0.0, 1.0)
+	for k in liste.size():
+		var a := t * TAU * 0.45 + k * TAU / liste.size()
+		var e: MeshInstance3D = liste[k]
+		e.position = Vector3(cos(a) * 0.17, 0.0, sin(a) * 0.06)
+		e.rotation.z = t * 2.0 + k
+		e.scale = Vector3.ONE * (0.75 + 0.25 * sin(a))
 
 
 # --- Panneaux -------------------------------------------------------------------

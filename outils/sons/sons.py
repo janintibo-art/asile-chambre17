@@ -312,6 +312,124 @@ def sfx_couloir_porte():
 	ecrire("sfx_couloir_porte", passe_bas(reverb(x, 2.2, 0.6, 2000), 2500))
 
 
+# --- Gags (v14) : repas douteux, grosse boîte sur la tête ------------------------------------
+
+def _voix_rauque(d, f0, f1, formants, bruit_part=0.6):
+	"""Son de gorge : impulsions glottiques (hauteur de f0 à f1) et souffle, passés dans des formants."""
+	tt = t(d)
+	f = f0 + (f1 - f0) * tt / d + 6 * passe_bas(bruit(d), 8) / 0.05
+	phase = np.cumsum(f / SR)
+	source = 2 * (phase % 1.0) - 1
+	source = source * (1 - bruit_part) + bruit(d) * bruit_part
+	x = np.zeros(len(tt))
+	for (fr, q, g) in formants:
+		x += resonance(source, fr, q) * g
+	return x
+
+
+@son
+def sfx_vomi():
+	"""On avale le ragoût, deux haut-le-cœur, puis ça tombe par terre (éclaboussure, bulles)."""
+	d = 3.0
+	x = np.zeros(int(d * SR))
+	# Gloups : deux petites déglutitions graves
+	for (p, f) in ((0.0, 260), (0.22, 210)):
+		g = t(0.11)
+		gl = np.sin(2 * np.pi * np.cumsum(np.linspace(f, f * 0.45, len(g))) / SR) * decroissance(len(g), 0.035)
+		gl += passe_bas(bruit(0.11), 600) * 0.3 * decroissance(len(g), 0.02)
+		poser(x, gl * 0.5, p)
+	# Haut-le-cœur : « heurk », puis le grand « bleuargh »
+	h1 = _voix_rauque(0.32, 150, 95, ((480, 6, 1.0), (1250, 8, 0.6), (2600, 10, 0.25)), 0.7)
+	h1 *= enveloppe(len(h1), 0.04, 0.12)
+	poser(x, h1 / np.max(np.abs(h1)) * 0.55, 0.72)
+	h2a = _voix_rauque(0.5, 135, 80, ((450, 5, 1.0), (1150, 7, 0.6), (2500, 9, 0.2)), 0.6)
+	h2b = _voix_rauque(0.5, 135, 80, ((720, 5, 1.0), (1100, 7, 0.7), (2450, 9, 0.25)), 0.6)
+	k = np.linspace(0, 1, len(h2a))
+	h2 = (h2a * (1 - k) + h2b * k) * enveloppe(len(h2a), 0.05, 0.2)
+	poser(x, h2 / np.max(np.abs(h2)) * 0.85, 1.1)
+	# Éclaboussure au sol : souffle mouillé, gouttes et bulles
+	n = int(0.9 * SR)
+	splash = passe_bande(bruit(0.9), 250, 3200) * decroissance(n, 0.12)
+	splash += passe_bas(bruit(0.9), 180) * 2.0 * decroissance(n, 0.05)
+	for _ in range(26):
+		b = t(0.025)
+		fb = rng.uniform(350, 1500)
+		bulle = np.sin(2 * np.pi * np.cumsum(np.linspace(fb, fb * 1.9, len(b))) / SR) * decroissance(len(b), 0.008)
+		poser(splash, bulle * rng.uniform(0.2, 0.6), rng.uniform(0.02, 0.8) ** 1.6)
+	poser(x, splash / np.max(np.abs(splash)) * 0.9, 1.5)
+	# Petit crachat pour finir
+	cr = passe_bande(bruit(0.12), 1200, 5000) * enveloppe(int(0.12 * SR), 0.01, 0.06)
+	poser(x, cr / np.max(np.abs(cr)) * 0.3, 2.65)
+	ecrire("sfx_vomi", reverb(x, 0.5, 0.12, 3500))
+
+
+@son
+def sfx_acouphene():
+	"""Le sifflement d'oreille quand on est sonné (5 s), qui s'éteint doucement."""
+	d = 5.5
+	tt = t(d)
+	n = len(tt)
+	x = np.sin(2 * np.pi * 3900 * tt) + 0.6 * np.sin(2 * np.pi * 4030 * tt)
+	x += 0.25 * passe_bande(bruit(d), 3500, 4500) / 0.2
+	x *= enveloppe(n, 0.03, 0.0) * np.exp(-tt / 2.2)
+	ecrire("sfx_acouphene", x)
+
+
+@son
+def sfx_bong():
+	"""La grosse boîte sur la tête : choc sourd, un objet en métal dedans qui sonne, papiers secoués."""
+	d = 1.6
+	n = int(d * SR)
+	x = np.zeros(n)
+	choc = passe_bas(bruit(0.4), 260, 3) * decroissance(int(0.4 * SR), 0.06) * 3.0
+	choc += np.sin(2 * np.pi * 82 * t(0.4)) * decroissance(int(0.4 * SR), 0.09) * 1.5
+	poser(x, choc, 0.0)
+	bong = partiels([196, 523, 893, 1310, 2120], 1.5, [0.9, 0.5, 0.35, 0.22, 0.12], [1.0, 0.55, 0.32, 0.18, 0.08])
+	poser(x, bong * 0.55, 0.006)
+	papiers = passe_bande(bruit(0.35), 2000, 7000) * enveloppe(int(0.35 * SR), 0.01, 0.2)
+	poser(x, papiers * 0.25, 0.03)
+	ecrire("sfx_bong", reverb(x, 0.7, 0.15, 4000))
+
+
+@son
+def sfx_carton_sol():
+	"""La boîte pleine d'archives tombe par terre."""
+	d = 0.9
+	x = np.zeros(int(d * SR))
+	coup = passe_bas(bruit(0.35), 220, 3) * decroissance(int(0.35 * SR), 0.05) * 3.0
+	coup += np.sin(2 * np.pi * 64 * t(0.35)) * decroissance(int(0.35 * SR), 0.08) * 1.4
+	claque = passe_bande(bruit(0.05), 400, 1600) * decroissance(int(0.05 * SR), 0.01)
+	poser(x, coup, 0.0)
+	poser(x, claque * 1.2, 0.0)
+	for _ in range(7):
+		c = partiels([rng.uniform(900, 2500)], 0.06, [0.012]) + passe_haut(bruit(0.06), 1500) * decroissance(int(0.06 * SR), 0.005)
+		poser(x, c * rng.uniform(0.08, 0.2), rng.uniform(0.02, 0.25))
+	ecrire("sfx_carton_sol", reverb(x, 0.6, 0.2, 3000))
+
+
+@son
+def amb_mouches():
+	"""Deux mouches qui tournent au-dessus du plateau, se posent, repartent (boucle de 8 s)."""
+	d = 8.5
+	tt = t(d)
+	n = len(tt)
+	x = np.zeros(n)
+	for k in range(2):
+		f = 205 + 25 * k + 30 * passe_bas(bruit(d), 1.5) / 0.03
+		phase = np.cumsum(np.clip(f, 150, 280) / SR)
+		aile = sum(np.sin(2 * np.pi * h * phase) / h ** 0.7 for h in range(1, 12))
+		aile = passe_bande(aile, 250, 3500)
+		# Elle s'approche, s'éloigne, se pose (silence) puis repart
+		vol = 0.6 + 0.4 * np.sin(2 * np.pi * (0.23 + 0.11 * k) * tt + k * 2.0)
+		pose = np.ones(n)
+		debut = int(rng.uniform(1.5, 5.5) * SR)
+		lg = int(rng.uniform(0.8, 1.6) * SR)
+		pose[debut:debut + lg] = 0.0
+		pose = passe_bas(pose, 6)
+		x += aile * vol * np.clip(pose, 0, 1) * (1.0 if k == 0 else 0.7)
+	ecrire("amb_mouches", x, boucle=True)
+
+
 def main():
 	noms = sys.argv[1:] or list(SONS)
 	inconnus = [n for n in noms if n not in SONS]

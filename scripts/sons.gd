@@ -11,6 +11,8 @@ var _filtre_couloir: AudioEffectLowPassFilter
 var _tween_couloir: Tween
 var _pool: Array[AudioStreamPlayer3D] = []
 var _pool2d: Array[AudioStreamPlayer] = []
+var _etouffe: Array = []
+var _tween_etourdi: Tween
 
 
 func _ready() -> void:
@@ -121,8 +123,8 @@ func arreter_tout() -> void:
 	_cache.clear()
 
 
-## Son non spatialisé (interface).
-func jouer_ui(nom: String, volume_db := -6.0) -> void:
+## Son non spatialisé (interface, ou ce qui se passe dans la tête du joueur).
+func jouer_ui(nom: String, volume_db := -6.0, bus := "Effets") -> void:
 	var s := flux(nom)
 	if s == null:
 		return
@@ -130,8 +132,34 @@ func jouer_ui(nom: String, volume_db := -6.0) -> void:
 		if not c.playing:
 			c.stream = s
 			c.volume_db = volume_db
+			c.bus = bus
 			c.play()
 			return
+
+
+## Sonné (v14) : la pièce et les bruits s'entendent étouffés, puis reviennent peu à peu.
+func etourdir(duree: float) -> void:
+	if _etouffe.is_empty():
+		for nom in ["Ambiance", "Effets"]:
+			var f := AudioEffectLowPassFilter.new()
+			f.cutoff_hz = COUPURE_OUVERTE
+			AudioServer.add_bus_effect(AudioServer.get_bus_index(nom), f)
+			_etouffe.append(f)
+	if _tween_etourdi != null and _tween_etourdi.is_valid():
+		_tween_etourdi.kill()
+	_regler_etouffe(2.6)
+	_tween_etourdi = create_tween()
+	_tween_etourdi.tween_interval(duree * 0.3)
+	_tween_etourdi.tween_method(_regler_etouffe, 2.6, log(COUPURE_OUVERTE) / log(10.0), duree * 0.7).set_trans(Tween.TRANS_SINE)
+
+
+func _regler_etouffe(log_hz: float) -> void:
+	for f in _etouffe:
+		(f as AudioEffectLowPassFilter).cutoff_hz = pow(10.0, log_hz)
+
+
+func etourdi() -> bool:
+	return not _etouffe.is_empty() and (_etouffe[0] as AudioEffectLowPassFilter).cutoff_hz < 2000.0
 
 
 ## Crée une ambiance en boucle attachée à un nœud.

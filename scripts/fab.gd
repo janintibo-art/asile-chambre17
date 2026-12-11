@@ -195,7 +195,9 @@ const NOMS_MODELES := ["Lit", "Matelas", "Couverture", "Oreiller", "TableDeNuit"
 	"Digicode", "Touche", "HautParleur", "Reglette",
 	# Petits objets à prendre (v13)
 	"Pile", "Cle", "Tournevis", "Fusible", "LampeUV", "Carton1", "Carton2", "BoitePetite", "Flacon",
-	"Livre1", "Livre2", "Carnet", "Gobelet", "Serviette", "LingePlie", "PapierFroisse"]
+	"Livre1", "Livre2", "Carnet", "Gobelet", "Serviette", "LingePlie", "PapierFroisse",
+	# Gags (v14)
+	"PlateauRepas", "BolRepas", "Ragout", "Flaque", "CartonLourd"]
 ## Matériaux unis des petites pièces : [couleur, rugosité, métal] (mêmes clés que dans chambre.gd).
 const SIMPLES := {
 	"chrome": [Color("#b4b8b7"), 0.25, 1.0], "caoutchouc": [Color("#1b1b1a"), 0.9, 0.0],
@@ -223,6 +225,15 @@ const SIMPLES := {
 	"email": [Color("#e8e4d6"), 0.3, 0.0], "email_bord": [Color("#1f2f4a"), 0.3, 0.0],
 	"email_eclat": [Color("#1a1714"), 0.8, 0.0], "serviette": [Color("#cfc8b6"), 0.98, 0.0],
 	"lisere": [Color("#8c2f2a"), 0.9, 0.0], "serviette_pli": [Color("#b3ac9b"), 0.98, 0.0],
+	# Gags (v14) : le ragoût et la flaque brillent un peu (gras, mouillé)
+	"plateau": [Color("#4f6170"), 0.45, 0.0], "pain": [Color("#a0733f"), 0.85, 0.0],
+	"pain_mie": [Color("#cdb88c"), 0.95, 0.0], "mouche": [Color("#0b0b0b"), 0.35, 0.0],
+	"aile": [Color("#5a5f62"), 0.2, 0.0], "bol": [Color("#d8ccb0"), 0.4, 0.0],
+	"bol_bord": [Color("#66806b"), 0.4, 0.0], "ragout": [Color("#6e6b52"), 0.3, 0.0],
+	"ragout_morceau": [Color("#5a4636"), 0.55, 0.0], "ragout_vert": [Color("#708a3b"), 0.35, 0.0],
+	"os": [Color("#d9d0b8"), 0.6, 0.0], "gras": [Color("#a39a6a"), 0.12, 0.0],
+	"vomi": [Color("#9c8a4e"), 0.12, 0.0], "vomi_morceau": [Color("#6e5a3a"), 0.3, 0.0],
+	"carton_lourd": [Color("#7d6444"), 0.95, 0.0],
 }
 static var _modeles: Dictionary = {}
 
@@ -286,6 +297,31 @@ static func habiller(mi: MeshInstance3D, nom: String) -> bool:
 
 
 # Aides géométriques ---------------------------------------------------------
+
+## Contour d'une étoile à cinq branches (pointe en haut), centré sur l'origine.
+static func points_etoile(r_ext: float, r_int: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for k in 10:
+		var r := r_ext if k % 2 == 0 else r_int
+		var a := -PI / 2 + k * PI / 5
+		pts.append(Vector2(cos(a), sin(a)) * r)
+	return pts
+
+
+## Étoile plate (plan XY, face vers +Z) pour la 3D.
+static func maillage_etoile(r_ext: float, r_int: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts := points_etoile(r_ext, r_int)
+	for k in pts.size():
+		var a := pts[k]
+		var b := pts[(k + 1) % pts.size()]
+		# Y vers le haut en 3D (le contour 2D a Y vers le bas)
+		st.add_vertex(Vector3.ZERO)
+		st.add_vertex(Vector3(b.x, -b.y, 0))
+		st.add_vertex(Vector3(a.x, -a.y, 0))
+	return st.commit()
+
 
 static func t_pos(p: Vector3, rot_deg := Vector3.ZERO) -> Transform3D:
 	var b := Basis.from_euler(Vector3(deg_to_rad(rot_deg.x), deg_to_rad(rot_deg.y), deg_to_rad(rot_deg.z)))

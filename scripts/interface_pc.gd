@@ -24,6 +24,8 @@ var contenu: VBoxContainer
 var ecran: PanelContainer
 var ecran_contenu: VBoxContainer
 var noir: ColorRect
+## Voile des gags (nausée, coup sur la tête) : sous les sous-titres, qui restent lisibles.
+var voile: ColorRect
 var logo: TextureRect
 var aide_touches: Label
 var _fin_sous_titre := 0.0
@@ -262,6 +264,8 @@ func _process(delta: float) -> void:
 		var actions := []
 		if o is LampeUV:
 			actions.append("F : " + ("éteindre" if (o as LampeUV).allumee else "allumer"))
+		elif o.libelle_usage != "":
+			actions.append("F : " + o.libelle_usage)
 		if o.texte_lecture != "":
 			actions.append("R : lire")
 		actions.append("G : lâcher")
@@ -476,3 +480,47 @@ func fondre(de: float, vers: float, duree: float) -> void:
 
 func clignement() -> void:
 	pass
+
+
+func regler_voile(v: float, couleur := Color.BLACK) -> void:
+	if voile == null:
+		voile = ColorRect.new()
+		voile.set_anchors_preset(Control.PRESET_FULL_RECT)
+		voile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		racine.add_child(voile)
+		racine.move_child(voile, boite_sous_titres.get_index())
+	voile.color = Color(couleur.r, couleur.g, couleur.b, v)
+	voile.visible = v > 0.001
+
+
+## Étoiles qui tournent devant les yeux (sonné par la boîte), au-dessus du voile.
+func etoiles(duree: float) -> void:
+	var calque := Control.new()
+	calque.name = "Etoiles"
+	calque.set_anchors_preset(Control.PRESET_FULL_RECT)
+	calque.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	racine.add_child(calque)
+	racine.move_child(calque, boite_sous_titres.get_index())
+	var liste: Array = []
+	for k in 5:
+		var e := Polygon2D.new()
+		e.polygon = Fab.points_etoile(26.0, 11.0)
+		e.color = Color("#ffd84a")
+		calque.add_child(e)
+		liste.append(e)
+	var tw := calque.create_tween()
+	tw.tween_method(func(t: float): _placer_etoiles(calque, liste, t, duree), 0.0, duree, duree)
+	tw.tween_callback(calque.queue_free)
+
+
+func _placer_etoiles(calque: Control, liste: Array, t: float, duree: float) -> void:
+	var centre := Vector2(calque.size.x / 2, calque.size.y * 0.3)
+	var alpha := clampf((duree - t) / 1.2, 0.0, 1.0) * clampf(t / 0.3, 0.0, 1.0)
+	for k in liste.size():
+		var a := t * TAU * 0.55 + k * TAU / liste.size()
+		var e: Polygon2D = liste[k]
+		e.position = centre + Vector2(cos(a) * 190.0, sin(a) * 48.0)
+		e.rotation = t * 2.0 + k
+		var proche := 0.75 + 0.25 * sin(a)
+		e.scale = Vector2.ONE * proche
+		e.color.a = alpha * (0.55 + 0.45 * proche)

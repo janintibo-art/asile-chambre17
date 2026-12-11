@@ -337,6 +337,19 @@ func _fichiers() -> void:
 
 # --- Défauts relevés par l'audit (A01 à A12) ---------------------------------------
 
+## Interface sans écran pour les gags : retient le voile et les étoiles demandés.
+class FausseVue:
+	extends Node
+	var voile := 0.0
+	var couleur := Color.BLACK
+	var etoiles_vues := 0
+	func regler_voile(v: float, c := Color.BLACK) -> void:
+		voile = v
+		couleur = c
+	func etoiles(_duree: float) -> void:
+		etoiles_vues += 1
+
+
 class FausseInterface:
 	extends RefCounted
 	var menu := false
@@ -365,6 +378,7 @@ func _audit() -> void:
 	await _lumiere_et_sons()
 	await _gestes_vr()
 	_credits_et_voix()
+	await _gags()
 
 
 # Crédits, licences et voix de l'interphone (v11)
@@ -626,6 +640,106 @@ func _gestes_vr() -> void:
 	ok(plie and ouvert, "G26 gant : les doigts se plient quand on serre, l'index reste tendu pour les touches")
 
 
+# Gags (v14) : le repas douteux fait vomir, la grosse boîte tombe sur la tête (sonné 5 s)
+func _gags() -> void:
+	print("-- Gags : repas douteux et grosse boîte --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	_effacer_sauvegardes()
+	await nouvelle_chambre()
+	if ch.get("repas") == null:
+		ok(false, "X01 gags absents de cette version")
+		return
+	var vomis := [0]
+	var coups := [0]
+	ch.vomissement.connect(func(): vomis[0] += 1)
+	ch.coup_sur_la_tete.connect(func(): coups[0] += 1)
+	var bol := obj("R01")
+	ok(bol != null and (bol.get_node("Surface") as MeshInstance3D).mesh == Fab.modele("BolRepas") and ch.ragout_visuel.visible and ch.ragout_visuel.mesh == Fab.modele("Ragout"), "X01 le bol de ragoût gris est sur le plateau du bureau")
+	ok(bol.a_usage() and bol.libelle_usage == "manger" and bol.a_la_bouche, "X02 le bol tenu propose « manger » (F sur PC, A / X ou à la bouche en VR)")
+	# Le joueur est debout devant le bureau et regarde vers le nord
+	# (tableau : la fonction lit toujours la dernière position donnée)
+	var tete := [Transform3D(Basis(), Vector3(1.75, 1.62, 3.3))]
+	ch.tete = func() -> Transform3D: return tete[0]
+	bol.saisir(prise)
+	bol.utiliser()
+	ok(vomis[0] == 1 and ch.repas_mange and not ch.ragout_visuel.visible, "X03 manger le ragoût : le joueur vomit, le bol est vide")
+	await attendre(1.7)
+	var fp: Vector3 = ch.flaque.position
+	ok(ch.flaque.visible and fp.y < 0.01 and Vector2(fp.x - 1.75, fp.z - 3.3).length() <= 0.55 and fp.z < 3.3, "X04 la flaque arrive par terre devant le joueur (%.2f, %.2f)" % [fp.x, fp.z])
+	_dernier_message = ""
+	bol.utiliser()
+	ok(vomis[0] == 1 and _dernier_message.begins_with("Le bol est vide"), "X05 un bol vide ne fait pas vomir une deuxième fois")
+	bol.lacher(false)
+	# Le joueur regarde le lit : la flaque ne doit pas finir dans le matelas
+	ch.flaque.visible = false
+	tete[0] = Transform3D(Basis(Vector3.UP, deg_to_rad(90)), Vector3(1.6, 1.62, 1.6))
+	var p2: Vector3 = ch.call("_point_de_flaque")
+	ok(p2.x > 1.3 and ch.call("_sol_libre", p2), "X06 face au lit, la flaque reste sur le sol libre (%.2f, %.2f)" % [p2.x, p2.z])
+	var yeux := Transform3D(Basis(), Vector3(1, 1.6, 1))
+	ok(MainVR.pres_de_la_bouche(yeux * Vector3(0, -0.1, -0.1), yeux) and not MainVR.pres_de_la_bouche(yeux * Vector3(0, -0.3, -0.45), yeux), "X07 en VR, le bol porté à la bouche se mange (pas à bout de bras)")
+	# Ce que ressent le joueur : bloqué un moment, voile vert, puis tout revient
+	var jp := JoueurPC.new()
+	add_child(jp)
+	jp.placer(Vector3(2.0, 0.0, 2.0), 0.0)
+	var vue := FausseVue.new()
+	add_child(vue)
+	var m := Malaise.new(jp, vue, func(oui: bool): jp.actif = not oui)
+	add_child(m)
+	m.vomir()
+	await attendre(0.6)
+	ok(not jp.actif and vue.voile > 0.3 and vue.couleur.g > vue.couleur.r, "X08 nausée : joueur arrêté, voile vert")
+	await attendre(Malaise.DUREE_NAUSEE)
+	ok(jp.actif and vue.voile < 0.01 and absf(jp.camera.rotation.x) < 0.01, "X09 la nausée passe : on peut rebouger, la vue est redressée")
+	ok(Malaise.DUREE_SONNE == 5.0, "X10 sonné pendant 5 secondes")
+	m.sonner(0.8)
+	await get_tree().process_frame
+	ok(not jp.actif and vue.voile > 0.6 and vue.etoiles_vues == 1 and Sons.etourdi(), "X11 sonné : joueur arrêté, voile noir, étoiles, sons étouffés")
+	await attendre(1.0)
+	ok(jp.actif and vue.voile < 0.01 and absf(jp.camera.rotation.z) < 0.01, "X12 on reprend ses esprits : on peut rebouger, la tête est droite")
+	m.queue_free()
+	vue.queue_free()
+	jp.queue_free()
+	# La grosse boîte : tirée de près, elle tombe sur la tête puis aux pieds du joueur
+	ok(ch.carton_lourd.position.distance_to(Vector3(ch.CARTON_X, ch.CARTON_Y, ch.CARTON_Z)) < 0.001 and ch.carton_lourd.get_node_or_null("CartonLourd") != null, "X13 la grosse boîte est en haut de l'armoire")
+	ok(Interaction.invite(ch.carton_lourd, null) == "Tirer la grosse boîte", "X14 invite : « Tirer la grosse boîte »")
+	tete[0] = Transform3D(Basis(Vector3.UP, deg_to_rad(-90)), Vector3(4.0, 1.62, 1.1))
+	Interaction.utiliser_sur(ch.carton_lourd, null)
+	await attendre(1.4)
+	var cp: Vector3 = ch.carton_lourd.position
+	ok(coups[0] == 1 and ch.carton_tombe, "X15 la boîte tombe sur la tête du joueur")
+	ok(absf(cp.y - 0.14) < 0.01 and Vector2(cp.x - 4.0, cp.z - 1.1).length() > 0.4 and (ch.carton_lourd.collision_layer & Interaction.MASQUE_MONDE) != 0, "X16 elle finit par terre, à côté du joueur, et bloque le passage (%.2f, %.2f)" % [cp.x, cp.z])
+	Interaction.utiliser_sur(ch.carton_lourd, null)
+	await attendre(0.3)
+	ok(coups[0] == 1 and ch.carton_lourd.position.distance_to(cp) < 0.001 and Interaction.invite(ch.carton_lourd, null) == "Grosse boîte d'archives", "X17 au sol, elle ne retombe plus")
+	# Reprise de la partie : bol vide, flaque et boîte retrouvés au même endroit
+	ch.placer_flaque(Vector3(1.7, 0, 2.8), 40.0)
+	# La sauvegarde automatique demandée part d'abord (sinon elle écraserait la suivante).
+	await get_tree().process_frame
+	await get_tree().process_frame
+	ok(Jeu.sauvegarder(), "X18 sauvegarde après les gags")
+	await nouvelle_chambre()
+	ok(Jeu.charger() == "ok", "X18 sauvegarde relue")
+	ch.restaurer_etat()
+	await get_tree().physics_frame
+	ok(ch.repas_mange and not ch.ragout_visuel.visible and obj("R01").nom == "Bol vide", "X19 reprise : le bol est toujours vide")
+	ok(ch.flaque.visible and ch.flaque.position.distance_to(Vector3(1.7, 0.002, 2.8)) < 0.01, "X19 reprise : la flaque est au même endroit")
+	ok(ch.carton_tombe and ch.carton_lourd.position.distance_to(cp) < 0.01 and (ch.carton_lourd.collision_layer & Interaction.MASQUE_MONDE) != 0, "X20 reprise : la boîte est par terre au même endroit")
+	# Ancienne sauvegarde (sans ces informations) : rien ne change
+	await nouvelle_chambre()
+	ch.appliquer_pieces({"chevet": true})
+	ok(not ch.repas_mange and not ch.flaque.visible and not ch.carton_tombe and ch.carton_lourd.position.y > 2.0, "X21 ancienne sauvegarde : repas intact, boîte sur l'armoire")
+	# En VR : tirer la boîte à la main la fait basculer (personne dessous : elle tombe devant l'armoire)
+	var g: Geste = ch.carton_lourd.geste
+	var poignee := g.point_poignee()
+	ok(g.est_disponible() and g.commencer(poignee, null), "X22 VR : la main saisit le bord de la boîte")
+	_tirer_droit(g, poignee, Vector3(-0.11, 0, 0))
+	await attendre(1.3)
+	var cp2: Vector3 = ch.carton_lourd.position
+	ok(ch.carton_tombe and not g.tenue and cp2.distance_to(Vector3(4.5, 0.14, ch.CARTON_Z)) < 0.01 and not g.est_disponible(), "X23 VR : tirée de 11 cm, elle bascule et tombe devant l'armoire")
+	_effacer_sauvegardes()
+
+
 func _noter_message(texte: String, _duree: float) -> void:
 	_dernier_message = texte
 
@@ -643,7 +757,7 @@ func _meubles_3d() -> void:
 			continue
 		for s in m.get_surface_count():
 			triangles += m.surface_get_array_index_len(s) / 3
-	ok(noms.size() == 49 and manquants.is_empty(), "M01 les 49 modèles 3D sont chargés (33 meubles et décor, 16 petits objets) %s" % [manquants])
+	ok(noms.size() == 54 and manquants.is_empty(), "M01 les 54 modèles 3D sont chargés (33 meubles et décor, 16 petits objets, 5 pour les gags) %s" % [manquants])
 	ok(triangles > 10000 and triangles < 90000, "M02 poids raisonnable pour le Quest (%d triangles)" % triangles)
 	await nouvelle_chambre()
 	var mousse := ch.matelas.get_node_or_null("Mousse") as MeshInstance3D

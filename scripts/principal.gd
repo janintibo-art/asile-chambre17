@@ -10,6 +10,7 @@ var menu: Menu
 var xr: OpenXRInterface
 var env: WorldEnvironment
 var haut_parleur: AudioStreamPlayer3D
+var malaise: Malaise
 
 var forcer_ecran := false
 var mode_test := false
@@ -202,6 +203,12 @@ func _construire() -> void:
 		add_child(ipc)
 		joueur = jp
 		interface = ipc
+	# Gags (v14) : la chambre sait où est la tête du joueur ; le malaise s'occupe de ce qu'il ressent.
+	malaise = Malaise.new(joueur, interface, _bloquer)
+	add_child(malaise)
+	chambre.tete = func() -> Transform3D: return joueur.camera.global_transform
+	chambre.vomissement.connect(malaise.vomir)
+	chambre.coup_sur_la_tete.connect(malaise.sonner.bind(Malaise.DUREE_SONNE))
 
 
 func _demarrer() -> void:
@@ -244,6 +251,8 @@ func _confirmer_nouvelle(d: Dictionary) -> void:
 func _bloquer(oui: bool) -> void:
 	if joueur is JoueurPC:
 		(joueur as JoueurPC).actif = not oui
+	elif joueur is JoueurVR:
+		(joueur as JoueurVR).actif = not oui
 
 
 func _nouvelle_partie() -> void:
