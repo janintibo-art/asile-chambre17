@@ -347,6 +347,31 @@ func _audit() -> void:
 	_audit_aides()
 	await _audit_uv()
 	await _audit_neon()
+	await _meubles_3d()
+
+
+# Meubles en 3D (modeles/meubles.glb) : tous présents, branchés sur les bonnes pièces mobiles
+func _meubles_3d() -> void:
+	print("-- Meubles en 3D --")
+	var noms: Array = Fab.NOMS_MODELES
+	var manquants := []
+	var triangles := 0
+	for nom in noms:
+		var m: Mesh = Fab.modele(nom)
+		if m == null or m.get_surface_count() == 0:
+			manquants.append(nom)
+			continue
+		for s in m.get_surface_count():
+			triangles += m.surface_get_array_index_len(s) / 3
+	ok(noms.size() == 13 and manquants.is_empty(), "M01 les 13 modèles de meubles sont chargés %s" % [manquants])
+	ok(triangles > 10000 and triangles < 60000, "M02 poids raisonnable pour le Quest (%d triangles)" % triangles)
+	await nouvelle_chambre()
+	var mousse := ch.matelas.get_node_or_null("Mousse") as MeshInstance3D
+	ok(mousse != null and mousse.mesh == Fab.modele("Matelas"), "M03 le matelas utilise le modèle 3D (il se soulève avec lui)")
+	ok(ch.tiroir_haut.get_node_or_null("Tiroir") != null and ch.tiroir_bas.get_node_or_null("Tiroir") != null, "M04 les deux tiroirs utilisent le modèle 3D")
+	ok(ch.armoire_portes[0].get_node_or_null("PorteArmoireNord") != null and ch.armoire_portes[1].get_node_or_null("PorteArmoireSud") != null, "M05 les portes de l'armoire utilisent le modèle 3D")
+	var chaise: Node = Jeu.objets.get("P19")
+	ok(chaise != null and (chaise.get_node("Surface") as MeshInstance3D).mesh == Fab.modele("Chaise"), "M06 la chaise utilise le modèle 3D")
 
 
 # A01 : pas de sortie ni de téléportation dans le couloir tant que la porte est fermée

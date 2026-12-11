@@ -261,28 +261,11 @@ func _lire_radiateur() -> void:
 # =========================================================================
 
 func _lit() -> void:
-	var m := Fab.m_metal_peint()
 	var x0 := 0.30
 	var x1 := 1.30
 	var z0 := 0.60
 	var z1 := 2.70
-	for x in [x0 + 0.03, x1 - 0.03]:
-		for z in [z0 + 0.03, z1 - 0.03]:
-			lot.cylindre(0.022, 0.46, Fab.t_pos(Vector3(x, 0.23, z)), m, 10)
-		lot.cylindre(0.02, z1 - z0, Fab.t_pos(Vector3(x, 0.42, (z0 + z1) / 2), Vector3(90, 0, 0)), m, 10)
-	# tête de lit (nord) et pied (sud)
-	for x in [x0 + 0.03, x1 - 0.03]:
-		lot.cylindre(0.022, 1.08, Fab.t_pos(Vector3(x, 0.54, z0 + 0.03)), m, 10)
-		lot.cylindre(0.022, 0.86, Fab.t_pos(Vector3(x, 0.43, z1 - 0.03)), m, 10)
-	for y in [0.78, 1.04]:
-		lot.cylindre(0.018, x1 - x0, Fab.t_pos(Vector3((x0 + x1) / 2, y, z0 + 0.03), Vector3(0, 0, 90)), m, 10)
-	lot.cylindre(0.018, x1 - x0, Fab.t_pos(Vector3((x0 + x1) / 2, 0.82, z1 - 0.03), Vector3(0, 0, 90)), m, 10)
-	for i in 6:
-		var x := x0 + 0.17 + i * 0.133
-		lot.cylindre(0.011, 0.26, Fab.t_pos(Vector3(x, 0.91, z0 + 0.03)), m, 8)
-		lot.cylindre(0.011, 0.2, Fab.t_pos(Vector3(x, 0.72, z1 - 0.03)), m, 8)
-	# sommier
-	lot.boite(Vector3(0.94, 0.025, 2.04), Fab.t_pos(Vector3((x0 + x1) / 2, 0.445, (z0 + z1) / 2)), Fab.m_metal_brut())
+	lot.modele("Lit")
 	Fab.collision(monde, Vector3(1.0, 0.455, 2.1), Vector3((x0 + x1) / 2, 0.2275, (z0 + z1) / 2))
 	Fab.collision(monde, Vector3(1.0, 0.5, 0.06), Vector3((x0 + x1) / 2, 0.8, z0 + 0.03))
 
@@ -292,15 +275,13 @@ func _lit() -> void:
 	matelas.nom = "Soulever le matelas"
 	matelas.position = Vector3(0.35, 0.46, 1.655)
 	add_child(matelas)
-	var mm := Fab.boite(matelas, Vector3(0.9, 0.16, 1.95), Vector3(0.45, 0.08, 0), Fab.m_matelas())
+	var mm := Fab.instance_modele(matelas, "Matelas")
 	mm.name = "Mousse"
 	matelas.forme_boite(Vector3(0.9, 0.16, 1.95), Vector3(0.45, 0.08, 0))
-	# couture usée et légère bosse : l'indice visuel
-	Fab.boite(matelas, Vector3(0.006, 0.12, 0.26), Vector3(0.902, 0.08, -0.62), Fab.simple("couture", Color("#5b5242"), 0.95))
-	Fab.boite(matelas, Vector3(0.2, 0.025, 0.24), Vector3(0.78, 0.165, -0.62), Fab.m_matelas())
+	# couture usée (la légère bosse au-dessus fait partie du modèle) : l'indice visuel
+	Fab.boite(matelas, Vector3(0.006, 0.11, 0.26), Vector3(0.902, 0.08, -0.62), Fab.simple("couture", Color("#5b5242"), 0.95))
 	# couverture repliée sur le matelas (suit le matelas)
-	Fab.boite(matelas, Vector3(0.96, 0.05, 1.15), Vector3(0.45, 0.185, 0.38), Fab.m_tissu_fonce(), Vector3(0, 0, 0))
-	Fab.boite(matelas, Vector3(0.05, 0.3, 1.15), Vector3(0.94, 0.05, 0.38), Fab.m_tissu_fonce())
+	Fab.instance_modele(matelas, "Couverture")
 	matelas.sur_activer = func(_t): soulever_matelas(true)
 
 	# Clé K01 dans la poche, cachée tant que le matelas n'est pas soulevé.
@@ -316,6 +297,7 @@ func _lit() -> void:
 	# Oreiller (décor déplaçable) et lettre N01 dessous
 	var oreiller := _objet("P03", "Oreiller", Vector3(0.55, 0.1, 0.35), Fab.m_tissu(), Vector3.ZERO, Vector3.ZERO, matelas)
 	oreiller.position = Vector3(0.45, 0.21, -0.795)
+	Fab.habiller(oreiller.get_node("Surface"), "Oreiller")
 	oreiller.ancre_secours = Fab.t_pos(Vector3(0.8, 0.67, 0.86))
 	oreiller.mass = 0.6
 	var lettre := _papier("N01", "Lettre", Vector3(0.105, 0.002, 0.148), Vector3.ZERO, Vector3.ZERO,
@@ -352,19 +334,10 @@ func soulever_matelas(avec_animation: bool) -> void:
 # =========================================================================
 
 func _table_de_nuit() -> void:
-	var m := Fab.m_metal_vert()
 	var c := Vector3(1.765, 0, 0.875)
 	var w := 0.57
 	var d := 0.55
-	lot.boite(Vector3(w, 0.03, d), Fab.t_pos(c + Vector3(0, 0.765, 0)), m)
-	lot.boite(Vector3(0.02, 0.70, d), Fab.t_pos(c + Vector3(-w / 2 + 0.01, 0.40, 0)), m)
-	lot.boite(Vector3(0.02, 0.70, d), Fab.t_pos(c + Vector3(w / 2 - 0.01, 0.40, 0)), m)
-	lot.boite(Vector3(w, 0.70, 0.02), Fab.t_pos(c + Vector3(0, 0.40, -d / 2 + 0.01)), m)
-	lot.boite(Vector3(w, 0.02, d), Fab.t_pos(c + Vector3(0, 0.06, 0)), m)
-	lot.boite(Vector3(w - 0.04, 0.02, d - 0.02), Fab.t_pos(c + Vector3(0, 0.395, 0)), m)
-	for sx in [-1, 1]:
-		for sz in [-1, 1]:
-			lot.cylindre(0.012, 0.05, Fab.t_pos(c + Vector3(sx * (w / 2 - 0.03), 0.025, sz * (d / 2 - 0.03))), Fab.m_metal_brut(), 8)
+	lot.modele("TableDeNuit")
 	Fab.collision(monde, Vector3(w, 0.03, d), c + Vector3(0, 0.765, 0))
 	Fab.collision(monde, Vector3(0.02, 0.70, d), c + Vector3(-w / 2 + 0.01, 0.40, 0))
 	Fab.collision(monde, Vector3(0.02, 0.70, d), c + Vector3(w / 2 - 0.01, 0.40, 0))
@@ -417,13 +390,7 @@ func _tiroir(pos_face: Vector3, nom: String) -> Bouton:
 	t.nom = nom
 	t.position = pos_face
 	add_child(t)
-	var m := Fab.m_metal_vert()
-	Fab.boite(t, Vector3(0.53, 0.15, 0.02), Vector3(0, 0, 0.0), m)
-	Fab.boite(t, Vector3(0.5, 0.01, 0.48), Vector3(0, -0.06, -0.24), Fab.m_metal_brut())
-	Fab.boite(t, Vector3(0.01, 0.09, 0.48), Vector3(-0.245, -0.02, -0.24), Fab.m_metal_brut())
-	Fab.boite(t, Vector3(0.01, 0.09, 0.48), Vector3(0.245, -0.02, -0.24), Fab.m_metal_brut())
-	Fab.boite(t, Vector3(0.5, 0.09, 0.01), Vector3(0, -0.02, -0.475), Fab.m_metal_brut())
-	Fab.cylindre(t, 0.008, 0.12, Vector3(0, -0.03, 0.025), Fab.m_metal_brut(), Vector3(0, 0, 90), 8)
+	Fab.instance_modele(t, "Tiroir")
 	t.forme_boite(Vector3(0.53, 0.15, 0.03), Vector3(0, 0, 0))
 	t.forme_boite(Vector3(0.5, 0.01, 0.48), Vector3(0, -0.06, -0.24))
 	t.forme_boite(Vector3(0.01, 0.09, 0.48), Vector3(-0.245, -0.02, -0.24))
@@ -475,7 +442,6 @@ func _deverrouiller_tiroir(o: Objet, avec_animation: bool) -> void:
 # =========================================================================
 
 func _armoire() -> void:
-	var m := Fab.m_metal_peint()
 	var x0 := 4.85
 	var x1 := 5.45
 	var z0 := 0.55
@@ -483,24 +449,15 @@ func _armoire() -> void:
 	var h := 1.95
 	var cx := (x0 + x1) / 2
 	var cz := (z0 + z1) / 2
-	lot.boite(Vector3(0.02, h, z1 - z0), Fab.t_pos(Vector3(x1 - 0.01, h / 2, cz)), m)
-	lot.boite(Vector3(x1 - x0, h, 0.02), Fab.t_pos(Vector3(cx, h / 2, z0 + 0.01)), m)
-	lot.boite(Vector3(x1 - x0, h, 0.02), Fab.t_pos(Vector3(cx, h / 2, z1 - 0.01)), m)
-	lot.boite(Vector3(x1 - x0, 0.02, z1 - z0), Fab.t_pos(Vector3(cx, h - 0.01, cz)), m)
-	lot.boite(Vector3(x1 - x0, 0.08, z1 - z0), Fab.t_pos(Vector3(cx, 0.04, cz)), m)
-	lot.boite(Vector3(x1 - x0 - 0.04, 0.02, z1 - z0 - 0.04), Fab.t_pos(Vector3(cx + 0.01, 0.95, cz)), m)
-	lot.cylindre(0.01, z1 - z0 - 0.04, Fab.t_pos(Vector3(cx + 0.02, 1.80, cz), Vector3(90, 0, 0)), Fab.m_metal_brut(), 8)
+	lot.modele("Armoire")
 	Fab.collision(monde, Vector3(0.02, h, z1 - z0), Vector3(x1 - 0.01, h / 2, cz))
 	Fab.collision(monde, Vector3(x1 - x0, h, 0.02), Vector3(cx, h / 2, z0 + 0.01))
 	Fab.collision(monde, Vector3(x1 - x0, h, 0.02), Vector3(cx, h / 2, z1 - 0.01))
 	Fab.collision(monde, Vector3(x1 - x0, 0.02, z1 - z0), Vector3(cx, h - 0.01, cz))
 	Fab.collision(monde, Vector3(x1 - x0, 0.08, z1 - z0), Vector3(cx, 0.04, cz))
 	Fab.collision(monde, Vector3(x1 - x0 - 0.04, 0.02, z1 - z0 - 0.04), Vector3(cx + 0.01, 0.95, cz))
-	# Blouse suspendue (décor fixe)
-	lot.boite(Vector3(0.08, 0.66, 0.38), Fab.t_pos(Vector3(cx + 0.02, 1.45, cz - 0.16)), Fab.simple("blouse", Color("#b9b8ad"), 0.95))
-	lot.boite(Vector3(0.012, 0.03, 0.3), Fab.t_pos(Vector3(cx + 0.02, 1.79, cz - 0.16)), Fab.m_metal_brut())
-	lot.boite(Vector3(0.07, 0.6, 0.32), Fab.t_pos(Vector3(cx + 0.03, 1.48, cz + 0.24)), Fab.m_tissu())
-	lot.boite(Vector3(0.012, 0.03, 0.26), Fab.t_pos(Vector3(cx + 0.03, 1.79, cz + 0.24)), Fab.m_metal_brut())
+	# Blouse et veste suspendues (décor fixe)
+	lot.modele("Vetements")
 	# Portes : charnières aux bords nord et sud, ouverture vers l'ouest
 	for i in 2:
 		var p := Bouton.new()
@@ -510,10 +467,7 @@ func _armoire() -> void:
 		p.position = Vector3(x0 - 0.01, 0, zh)
 		add_child(p)
 		var sens := 1.0 if i == 0 else -1.0
-		Fab.boite(p, Vector3(0.02, h - 0.04, 0.545), Vector3(0, h / 2, sens * 0.2725), m)
-		Fab.boite(p, Vector3(0.025, 0.14, 0.02), Vector3(-0.02, 1.0, sens * 0.5), Fab.m_metal_brut())
-		for k in 3:
-			Fab.boite(p, Vector3(0.005, 0.01, 0.3), Vector3(-0.011, 1.62 + k * 0.03, sens * 0.27), Fab.m_noir())
+		Fab.instance_modele(p, "PorteArmoireNord" if i == 0 else "PorteArmoireSud")
 		p.forme_boite(Vector3(0.02, h - 0.04, 0.545), Vector3(0, h / 2, sens * 0.2725))
 		p.sur_activer = func(_t): _basculer_armoire(i)
 		p.fn_invite = func(_t): return "Fermer l'armoire" if armoire_ouverte[i] else "Ouvrir l'armoire"
@@ -547,16 +501,8 @@ func _basculer_armoire(i: int) -> void:
 # =========================================================================
 
 func _lavabo_miroir() -> void:
-	var cer := Fab.m_ceramique()
 	var cz := 2.775
-	lot.boite(Vector3(0.55, 0.05, 0.62), Fab.t_pos(Vector3(5.23, 0.825, cz)), cer)
-	lot.boite(Vector3(0.45, 0.14, 0.5), Fab.t_pos(Vector3(5.24, 0.73, cz)), cer)
-	lot.boite(Vector3(0.38, 0.005, 0.42), Fab.t_pos(Vector3(5.24, 0.852, cz)), Fab.simple("bac", Color("#8f8c80"), 0.2))
-	lot.cylindre(0.02, 0.4, Fab.t_pos(Vector3(5.4, 0.47, cz)), Fab.m_metal_brut(), 10)
-	lot.cylindre(0.012, 0.18, Fab.t_pos(Vector3(5.5, 0.95, cz)), Fab.m_metal_brut(), 10)
-	lot.cylindre(0.01, 0.12, Fab.t_pos(Vector3(5.45, 1.02, cz), Vector3(0, 0, 70)), Fab.m_metal_brut(), 8)
-	lot.cylindre(0.018, 0.03, Fab.t_pos(Vector3(5.52, 0.92, cz - 0.1)), Fab.m_metal_brut(), 8)
-	lot.cylindre(0.018, 0.03, Fab.t_pos(Vector3(5.52, 0.92, cz + 0.1)), Fab.m_metal_brut(), 8)
+	lot.modele("Lavabo")
 	Fab.collision(monde, Vector3(0.55, 0.19, 0.62), Vector3(5.23, 0.76, cz))
 	Sons.ambiance(self, "sfx_goutte", Vector3(5.24, 0.86, cz), -14.0, 1.5, "Effets").autoplay = false
 	# Miroir (bas 1,05 m), message UV I01
@@ -593,7 +539,6 @@ func _lavabo_miroir() -> void:
 	# Serviette (décor)
 	var serviette := _objet("D08", "Serviette", Vector3(0.04, 0.32, 0.22), Fab.simple("serviette", Color("#cfc8b6"), 0.98), Vector3(5.53, 0.62, 3.2))
 	serviette.mass = 0.2
-	lot.boite(Vector3(0.05, 0.015, 0.015), Fab.t_pos(Vector3(5.575, 0.79, 3.2)), Fab.m_metal_brut())
 	Fab.boite(serviette, Vector3(0.041, 0.02, 0.22), Vector3(0, -0.1, 0), Fab.simple("liseré", Color("#8c2f2a"), 0.9))
 	# Pochette sous le lavabo
 	pochette = Bouton.new()
@@ -912,14 +857,8 @@ func fouiller_poubelle(avec_animation: bool) -> void:
 
 
 func _bureau() -> void:
-	var bois := Fab.m_bois()
-	var m := Fab.m_metal_vert()
 	var c := Vector3(0.675, 0, 4.075)
-	lot.boite(Vector3(0.95, 0.035, 0.85), Fab.t_pos(c + Vector3(0, 0.7425, 0)), bois)
-	for sx in [-1, 1]:
-		for sz in [-1, 1]:
-			lot.boite(Vector3(0.035, 0.725, 0.035), Fab.t_pos(c + Vector3(sx * 0.44, 0.3625, sz * 0.39)), m)
-	lot.boite(Vector3(0.88, 0.08, 0.02), Fab.t_pos(c + Vector3(0, 0.68, -0.4)), m)
+	lot.modele("Bureau")
 	Fab.collision(monde, Vector3(0.95, 0.035, 0.85), c + Vector3(0, 0.7425, 0))
 	for sx in [-1, 1]:
 		for sz in [-1, 1]:
@@ -967,10 +906,7 @@ func _bureau() -> void:
 	_objet("D06", "Gobelet émaillé", Vector3(0.08, 0.09, 0.08), Fab.simple("email", Color("#e8e4d6"), 0.3), Vector3(1.95, 0.826, 0.78), Vector3.ZERO, null, false, "cyl").mass = 0.15
 	var chaise := _objet("P19", "Chaise", Vector3(0.42, 0.04, 0.42), Fab.m_metal_peint(), Vector3(1.575, 0.45, 3.925), Vector3(0, 90, 0))
 	chaise.mass = 4.0
-	for sx in [-1, 1]:
-		for sz in [-1, 1]:
-			Fab.boite(chaise, Vector3(0.025, 0.45, 0.025), Vector3(sx * 0.19, -0.225, sz * 0.19), Fab.m_metal_brut())
-	Fab.boite(chaise, Vector3(0.42, 0.35, 0.025), Vector3(0, 0.25, 0.2), Fab.m_metal_peint())
+	Fab.habiller(chaise.get_node("Surface"), "Chaise")
 	var cs := CollisionShape3D.new()
 	var b := BoxShape3D.new()
 	b.size = Vector3(0.42, 0.45, 0.42)

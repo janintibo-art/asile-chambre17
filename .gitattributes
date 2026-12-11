@@ -5,3 +5,4 @@ outils/windows/*.txt text eol=crlf
 *.png binary
 *.keystore binary
 *.ico binary
+*.glb binary

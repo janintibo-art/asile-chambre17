@@ -34,7 +34,8 @@ L'artefact `asile-2-pc-vr-et-outils` contient aussi les fichiers `.bat` de test 
 - PC : rendu Forward+ (ombres, occlusion ambiante, brouillard volumétrique sur écran), Vulkan.
 - Quest 3 : rendu Mobile, fovéation dynamique, 72 Hz, une seule ombre dynamique.
 - Physique Jolt. Décor statique regroupé en quelques maillages (peu d'appels de rendu).
-- Textures, sons et décor générés par le code (aucun fichier lourd) : le dépôt pèse environ 5 Mo, surtout à cause des images du logo et des installateurs.
+- Textures, sons et décor générés par le code : le dépôt pèse environ 6 Mo, surtout à cause des images du logo et des installateurs.
+- Meubles en 3D (lit, matelas, couverture, oreiller, table de nuit, tiroirs, armoire, vêtements, lavabo, bureau, chaise) : modèles faits par le projet avec Blender, sans droits tiers. Le script `outils/modeles/meubles.py` les fabrique dans `modeles/meubles.glb` (environ 34 000 triangles, mêmes cotes que le plan). Dans le jeu, leurs matériaux sont remplacés par les matériaux usés de `fab.gd`.
 - Signature de l'APK : une clé jetable est créée par `keytool` à chaque compilation, puis effacée. Rien n'est stocké (ni dans le dépôt, ni dans les secrets GitHub). Chaque `.apk` a donc sa propre signature : il faut désinstaller l'ancienne version avant d'installer la nouvelle (`5_installer_sur_le_quest.bat` le propose). Une clé permanente sera nécessaire plus tard pour le Play Store ou des mises à jour sans désinstaller.
 - La voix de l'interphone est une voix de synthèse provisoire (espeak-ng + MBROLA fr1, licence non commerciale) : à remplacer par une vraie voix avant toute diffusion publique.
 
@@ -66,6 +67,8 @@ shaders/                 peinture usée, carrelage, pluie, vitre, fondu, vignett
 audio/                   sons et ambiances (.ogg)
 outils/                  miroir Maven pour Gradle, fichiers .bat pour Windows
 outils/installateur/     script Inno Setup (asile.iss) et images des installateurs
+outils/modeles/          meubles.py : fabrique les meubles en 3D avec Blender (python3 -I outils/modeles/meubles.py, module bpy 5.3)
+modeles/                 meubles.glb : les meubles en 3D
 .github/workflows/       compilation automatique
 ```
 

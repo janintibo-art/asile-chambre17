@@ -141,12 +141,21 @@ static func m_noir() -> StandardMaterial3D:
 class Lot:
 	var outils: Dictionary = {}
 
-	func ajouter(maillage: Mesh, t: Transform3D, mat: Material) -> void:
+	func ajouter(maillage: Mesh, t: Transform3D, mat: Material, surface := 0) -> void:
 		if not outils.has(mat):
 			var st := SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
 			outils[mat] = st
-		(outils[mat] as SurfaceTool).append_from(maillage, 0, t)
+		(outils[mat] as SurfaceTool).append_from(maillage, surface, t)
+
+	## Ajoute au décor fixe un meuble de modeles/meubles.glb (chaque matériau rejoint son lot).
+	func modele(nom: String, t := Transform3D.IDENTITY) -> void:
+		var m := Fab.modele(nom)
+		if m == null:
+			push_warning("Modèle 3D absent : " + nom)
+			return
+		for s in m.get_surface_count():
+			ajouter(m, t, Fab.materiau_nomme(Fab.nom_surface(m, s)), s)
 
 	func boite(taille: Vector3, t: Transform3D, mat: Material) -> void:
 		var b := BoxMesh.new()
@@ -174,6 +183,70 @@ class Lot:
 			parent.add_child(mi)
 			i += 1
 		outils.clear()
+
+
+# Meubles en 3D (modeles/meubles.glb, fabriqués par outils/modeles/meubles.py) -----
+
+const FICHIER_MODELES := "res://modeles/meubles.glb"
+const NOMS_MODELES := ["Lit", "Matelas", "Couverture", "Oreiller", "TableDeNuit", "Tiroir", "Armoire",
+	"PorteArmoireNord", "PorteArmoireSud", "Vetements", "Lavabo", "Bureau", "Chaise"]
+static var _modeles: Dictionary = {}
+
+
+static func modele(nom: String) -> Mesh:
+	if _modeles.is_empty():
+		var scene := load(FICHIER_MODELES) as PackedScene
+		if scene != null:
+			var racine := scene.instantiate()
+			for n in racine.find_children("*", "MeshInstance3D", true, false):
+				_modeles[String(n.name)] = (n as MeshInstance3D).mesh
+			racine.free()
+	return _modeles.get(nom)
+
+
+static func nom_surface(m: Mesh, s: int) -> String:
+	var mat := m.surface_get_material(s)
+	return mat.resource_name if mat != null else ""
+
+
+## Les modèles portent des noms de matériaux : on les remplace par les matériaux usés du jeu.
+static func materiau_nomme(nom: String) -> Material:
+	match nom:
+		"metal_peint": return m_metal_peint()
+		"metal_vert": return m_metal_vert()
+		"metal_brut": return m_metal_brut()
+		"bois": return m_bois()
+		"tissu": return m_tissu()
+		"tissu_fonce": return m_tissu_fonce()
+		"matelas": return m_matelas()
+		"ceramique": return m_ceramique()
+		"chrome": return simple("chrome", Color("#b4b8b7"), 0.25, 1.0)
+		"caoutchouc": return simple("caoutchouc", Color("#1b1b1a"), 0.9)
+		"blouse": return simple("blouse", Color("#b9b8ad"), 0.95)
+	return m_noir()
+
+
+## Pièce mobile (matelas, tiroir, porte...) : le modèle suit son nœud parent.
+static func instance_modele(parent: Node3D, nom: String, pos := Vector3.ZERO, rot_deg := Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = nom
+	habiller(mi, nom)
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	parent.add_child(mi)
+	return mi
+
+
+static func habiller(mi: MeshInstance3D, nom: String) -> bool:
+	var m := modele(nom)
+	if m == null:
+		push_warning("Modèle 3D absent : " + nom)
+		return false
+	mi.mesh = m
+	mi.material_override = null
+	for s in m.get_surface_count():
+		mi.set_surface_override_material(s, materiau_nomme(nom_surface(m, s)))
+	return true
 
 
 # Aides géométriques ---------------------------------------------------------
