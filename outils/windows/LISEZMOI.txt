@@ -7,7 +7,7 @@ Les noms en bref
 ----------------
 Le jeu existe en trois versions, et chaque nom de fichier dit laquelle :
   PC VR     le jeu sur le PC, joué avec le Quest 3 relié au PC (Link ou Air Link)
-  PC Écran  le jeu sur le PC, sans casque, au clavier et à la souris
+  PC Écran  le jeu sur le PC, sans casque, au clavier et à la souris ou à la manette
   Quest     le jeu installé directement dans le Quest 3, sans PC
 
   Installer_ASILE_PC_VR.exe     installe la version PC VR
@@ -35,7 +35,7 @@ Pour les tests, décompresse asile-2 et asile-4 dans CE dossier
 ----------------------------------------------
 Dans asile-1-installateurs-pc :
   Installer_ASILE_PC_VR.exe     version PC VR (Quest 3 relié au PC)
-  Installer_ASILE_PC_Ecran.exe  version PC Écran (clavier et souris, sans casque)
+  Installer_ASILE_PC_Ecran.exe  version PC Écran (clavier et souris ou manette, sans casque)
 Double-clic, puis suivre les pages. Pas besoin des droits administrateur.
 Les deux versions peuvent être installées en même temps et partagent la même sauvegarde.
 Si une version était déjà installée avec les anciens noms, elle est simplement mise à jour.
@@ -46,7 +46,7 @@ Pour désinstaller : Paramètres > Applications > ASILE - Le Protocole 17 (PC VR
 3) Les fichiers .bat (double-clic)
 ----------------------------------
 1_jouer_en_vr.bat            Jouer en VR sur le PC (Quest 3 relié par Link ou Air Link).
-2_jouer_sur_ecran.bat        Jouer sans casque, clavier et souris.
+2_jouer_sur_ecran.bat        Jouer sans casque, clavier et souris ou manette.
 3_tests_automatiques.bat     Lance les tests de la chambre 17 et écrit resultats_tests.txt.
 4_captures_ecran.bat         Prend 20 captures de la chambre dans le dossier « captures ».
 5_installer_sur_le_quest.bat Installe le .apk dans le Quest 3 par câble USB.
@@ -82,12 +82,21 @@ VR (manettes Quest 3)
   A / X                : utiliser l'objet tenu (allumer la lampe UV...)
   Y ou Menu (gauche)   : carnet, aides, confort, partie
   Index tendu          : appuyer directement sur les touches du digicode
+  Régler les mains     : menu, onglet « Confort », « Régler les mains »
 Écran (clavier AZERTY ou QWERTY)
   ZQSD / flèches : marcher        Souris : regarder
   E ou clic      : prendre / utiliser
   F : utiliser l'objet tenu   R : lire   G : lâcher
   Clic droit maintenu : tourner l'objet tenu
   Tab : carnet   H : aides   Échap : menu   F11 : plein écran
+Écran (manette Xbox ou autre ; sur PlayStation : A = croix, B = rond, X = carré, Y = triangle)
+  Stick gauche : marcher          Stick droit : regarder
+  A ou gâchette droite (RT) : prendre / utiliser
+  X : utiliser l'objet tenu   Y : lire   B : lâcher
+  LB maintenu + stick droit : tourner l'objet tenu
+  Select : carnet   Start : menu
+  Dans les menus : croix ou stick pour choisir, A pour valider, B pour fermer, LB / RB pour changer d'onglet
+  Le jeu passe tout seul de la manette au clavier selon ce qu'on touche.
 
 La sauvegarde est automatique.
 Si un objet tombe hors de portée : menu, onglet « Partie », bouton « Rappeler : nom de l'objet ».

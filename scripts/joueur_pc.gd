@@ -3,6 +3,7 @@ extends CharacterBody3D
 ## Joueur sur écran : souris pour regarder, ZQSD/WASD pour marcher (touches physiques),
 ## E ou clic gauche pour prendre/utiliser, F pour utiliser l'objet tenu, R pour lire,
 ## G pour lâcher, clic droit maintenu pour tourner l'objet tenu.
+## Manette aussi (v18) : voir manette.gd.
 
 const PORTEE := 2.3
 const HAUTEUR_YEUX := 1.62
@@ -15,6 +16,9 @@ var actif := true
 var _tangage := 0.0
 var _rotation_objet := false
 var _pas := 0.0
+## LB maintenu : le stick droit tourne l'objet tenu.
+var _rotation_manette := false
+var _gachette_appuyee := false
 
 
 func _ready() -> void:
@@ -86,6 +90,25 @@ func _unhandled_input(e: InputEvent) -> void:
 				lacher()
 			KEY_R:
 				lire_tenu()
+	elif e is InputEventJoypadButton:
+		var jb := e as InputEventJoypadButton
+		if jb.button_index == JOY_BUTTON_LEFT_SHOULDER:
+			_rotation_manette = jb.pressed
+		elif jb.pressed:
+			match jb.button_index:
+				JOY_BUTTON_A:
+					interagir()
+				JOY_BUTTON_X:
+					utiliser_tenu()
+				JOY_BUTTON_Y:
+					lire_tenu()
+				JOY_BUTTON_B:
+					lacher()
+	elif e is InputEventJoypadMotion and (e as InputEventJoypadMotion).axis == JOY_AXIS_TRIGGER_RIGHT:
+		var appuyee := (e as InputEventJoypadMotion).axis_value > Manette.SEUIL_GACHETTE
+		if appuyee and not _gachette_appuyee:
+			interagir()
+		_gachette_appuyee = appuyee
 
 
 func _physics_process(delta: float) -> void:
@@ -99,7 +122,12 @@ func _physics_process(delta: float) -> void:
 			dir.x -= 1
 		if Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
 			dir.x += 1
-	var vitesse := float(Jeu.reglages["vitesse"]) * 1.15
+	# Stick gauche : on peut marcher doucement en le poussant à peine.
+	var force := 1.0
+	if dir == Vector2.ZERO and peut_agir():
+		dir = Manette.stick(false)
+		force = minf(dir.length(), 1.0)
+	var vitesse := float(Jeu.reglages["vitesse"]) * 1.15 * force
 	var v := (transform.basis * Vector3(dir.x, 0, dir.y)).normalized() * vitesse
 	velocity.x = v.x
 	velocity.z = v.z
@@ -116,12 +144,33 @@ func _physics_process(delta: float) -> void:
 	_viser()
 
 
+## Stick droit : regarder (ou tourner l'objet tenu avec LB maintenu).
+func _process(delta: float) -> void:
+	if not peut_agir():
+		return
+	var r := Manette.stick(true)
+	if r == Vector2.ZERO:
+		return
+	# Courbe douce : précis près du centre, rapide poussé à fond.
+	var c := r * r.length()
+	if _rotation_manette and tenu != null:
+		var b := tenu.decalage.basis
+		b = Basis(Vector3.UP, c.x * 2.5 * delta) * b
+		b = Basis(Vector3.RIGHT, c.y * 2.5 * delta) * b
+		tenu.decalage.basis = b.orthonormalized()
+		return
+	var s := Manette.VITESSE_REGARD * float(Jeu.reglages["sensibilite"]) * delta
+	var sens_y := -1.0 if Jeu.reglages["manette_inverser"] else 1.0
+	rotate_y(-c.x * s)
+	_tangage = clamp(_tangage - c.y * s * sens_y, -1.45, 1.45)
+	camera.rotation.x = _tangage
+
+
 func _viser() -> void:
 	var depuis := camera.global_position
 	var vers := depuis - camera.global_basis.z * PORTEE
-	var q := PhysicsRayQueryParameters3D.create(depuis, vers, Interaction.MASQUE_MONDE | Interaction.MASQUE_OBJETS | Interaction.MASQUE_INTERACTIFS, [get_rid()])
-	var r := get_world_3d().direct_space_state.intersect_ray(q)
-	cible = Interaction.cible_depuis(r.collider) if not r.is_empty() else null
+	var r := Interaction.viser(get_world_3d().direct_space_state, depuis, vers, Interaction.MASQUE_MONDE | Interaction.MASQUE_OBJETS | Interaction.MASQUE_INTERACTIFS, [get_rid()])
+	cible = r.cible
 
 
 func invite() -> String:

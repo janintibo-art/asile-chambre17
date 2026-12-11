@@ -380,6 +380,10 @@ func _audit() -> void:
 	_credits_et_voix()
 	await _gags()
 	await _chocs()
+	await _gags_v16()
+	await _mains_vr()
+	await _aide_visee()
+	await _manette_pc()
 
 
 # Crédits, licences et voix de l'interphone (v11)
@@ -439,8 +443,11 @@ func _lumiere_et_sons() -> void:
 	ok(Sons.couloir_etouffe(), "S06 nouvelle partie : le couloir est de nouveau étouffé")
 	Jeu.reglages["sans_clignotement"] = false
 	ch.eclair(true)
-	await attendre(0.05)
-	var pendant: float = ch.fenetre_lumiere.light_energy
+	# Le plus fort de l'éclair pendant 0,3 s (une seule mesure dépendait trop de la machine).
+	var pendant := 0.0
+	for k in 18:
+		await get_tree().process_frame
+		pendant = maxf(pendant, ch.fenetre_lumiere.light_energy)
 	await attendre(1.6)
 	ok(pendant > Chambre.ENERGIE_FENETRE + 2.0 and is_equal_approx(ch.fenetre_lumiere.light_energy, Chambre.ENERGIE_FENETRE), "S07 éclair : la fenêtre s'illumine puis revient (%.1f)" % pendant)
 	Jeu.reglages["sans_clignotement"] = true
@@ -800,6 +807,84 @@ func _chocs() -> void:
 	tenu_.lacher(false)
 
 
+# Gags (v16) : sonnette d'appel, robinet qui crache de l'eau rouillée, poulet en caoutchouc
+func _gags_v16() -> void:
+	print("-- Gags : sonnette, robinet, poulet --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	var sous_titres := [""]
+	var noter := func(t: String, _d: float): sous_titres[0] = t
+	Jeu.sous_titre.connect(noter)
+	_effacer_sauvegardes()
+	await nouvelle_chambre()
+	if ch.get("sonnette") == null:
+		ok(false, "Y01 gags de la v16 absents de cette version")
+		Jeu.sous_titre.disconnect(noter)
+		return
+	ok(ch.sonnette.get_node_or_null("BoutonAppel") != null and ch.robinets.size() == 2 and ch.robinets.all(func(r): return r.get_node_or_null("Croisillon") != null) and (obj("P20").get_node("Surface") as MeshInstance3D).mesh == Fab.modele("Poulet"), "Y01 sonnette, croisillons du robinet et poulet en 3D")
+	# Sonnette pendant l'annonce du début : personne ne répond
+	Jeu.intro_terminee = false
+	_dernier_message = ""
+	Interaction.utiliser_sur(ch.sonnette, null)
+	await attendre(2.3)
+	ok(ch.appels == 0 and _dernier_message.begins_with("Personne ne répond"), "Y02 pendant l'annonce du début, personne ne répond")
+	Jeu.intro_terminee = true
+	var attendues := ["quarante-sept ans", "file d'attente", "pas un jouet"]
+	var bonnes := 0
+	for k in 3:
+		sous_titres[0] = ""
+		Interaction.utiliser_sur(ch.sonnette, null)
+		Interaction.utiliser_sur(ch.sonnette, null)
+		await attendre(2.0)
+		if ch.appels == k + 1 and sous_titres[0].contains(attendues[k]) and ch.voyant_appel.visible:
+			bonnes += 1
+		ch._occupe_jusqua = 0.0
+	ok(bonnes == 3, "Y03 trois appels : trois réponses de plus en plus agacées (%d/3)" % bonnes)
+	ok(ResourceLoader.exists("res://audio/voix_appel_1.ogg") and ResourceLoader.exists("res://audio/voix_appel_3.ogg"), "Y04 les trois réponses de l'interphone existent")
+	_dernier_message = ""
+	Interaction.utiliser_sur(ch.sonnette, null)
+	ok(ch.appels == 4 and _dernier_message.contains("cassé") and Interaction.invite(ch.sonnette, null) == "Sonnette cassée", "Y05 quatrième appel : la sonnette casse")
+	# Robinet : il tousse, crache de l'eau rouillée, puis elle s'éclaircit
+	ok(Interaction.invite(ch.robinets[1], null) == "Ouvrir le robinet", "Y06 invite : « Ouvrir le robinet »")
+	Interaction.utiliser_sur(ch.robinets[1], null)
+	await attendre(1.2)
+	ok(ch.robinet_ouvert and ch._crachote and is_equal_approx(ch.robinets[1].rotation_degrees.x, -90.0), "Y07 le robinet tourne, l'eau crachote d'abord")
+	await attendre(1.3)
+	var c1: Color = ch._mat_eau.albedo_color
+	ok(ch.filet_eau.visible and not ch._crachote and c1.r > c1.b + 0.15, "Y08 puis l'eau coule, toute brune")
+	await attendre(4.2)
+	var c2: Color = ch._mat_eau.albedo_color
+	ok(c2.b > c2.r and _dernier_message.contains("presque claire"), "Y09 l'eau s'éclaircit (presque)")
+	Interaction.utiliser_sur(ch.robinets[1], null)
+	await attendre(0.5)
+	ok(not ch.robinet_ouvert and not ch.filet_eau.visible and is_equal_approx(ch.robinets[1].rotation_degrees.x, 0.0), "Y10 robinet fermé : plus d'eau")
+	Interaction.utiliser_sur(ch.robinets[0], null)
+	await get_tree().process_frame
+	var c3: Color = ch._mat_eau.albedo_color
+	ok(ch.filet_eau.visible and c3.b > c3.r, "Y11 rouvert : l'eau coule claire tout de suite")
+	# Poulet en caoutchouc
+	var p := obj("P20")
+	_dernier_message = ""
+	p.saisir(prise)
+	ok(p.libelle_usage == "presser" and p.matiere == "couic", "Y12 le poulet se presse (F, A / X ou gâchette) et couine en tombant")
+	p.utiliser()
+	ok(ch.couics == 1 and _dernier_message == "Couic.", "Y13 couic.")
+	p.lacher(false)
+	# Reprise : sonnette cassée, robinet ouvert (eau claire, sans refaire la rouille)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	ok(Jeu.sauvegarder(), "Y14 sauvegarde après les gags")
+	await nouvelle_chambre()
+	Jeu.charger()
+	ch.restaurer_etat()
+	await get_tree().physics_frame
+	var c4: Color = ch._mat_eau.albedo_color
+	ok(ch.appels == 4 and ch.robinet_ouvert and ch.robinet_utilise == 0 and ch.filet_eau.visible and c4.b > c4.r and is_equal_approx(ch.robinets[0].rotation_degrees.x, -90.0), "Y15 reprise : sonnette cassée, robinet ouvert, eau claire")
+	ch.ouvrir_robinet(false, 0, false)
+	Jeu.sous_titre.disconnect(noter)
+	_effacer_sauvegardes()
+
+
 func _noter_message(texte: String, _duree: float) -> void:
 	_dernier_message = texte
 
@@ -817,7 +902,7 @@ func _meubles_3d() -> void:
 			continue
 		for s in m.get_surface_count():
 			triangles += m.surface_get_array_index_len(s) / 3
-	ok(noms.size() == 54 and manquants.is_empty(), "M01 les 54 modèles 3D sont chargés (33 meubles et décor, 16 petits objets, 5 pour les gags) %s" % [manquants])
+	ok(noms.size() == 58 and manquants.is_empty(), "M01 les 58 modèles 3D sont chargés (33 meubles et décor, 16 petits objets, 9 pour les gags) %s" % [manquants])
 	ok(triangles > 10000 and triangles < 90000, "M02 poids raisonnable pour le Quest (%d triangles)" % triangles)
 	await nouvelle_chambre()
 	var mousse := ch.matelas.get_node_or_null("Mousse") as MeshInstance3D
@@ -1116,3 +1201,288 @@ func _audit_neon() -> void:
 	await attendre(1.0)
 	ok(is_equal_approx(ch.neon_spot.light_energy, e0), "A12 et elle ne bouge plus ensuite")
 	Jeu.regler("sans_clignotement", false)
+
+
+# Réglage des mains VR dans le casque (v17) : position, angle, taille, doigts, distance de prise.
+func _main_test(gauche: bool) -> Node3D:
+	var MainS = load("res://scripts/main_vr.gd")
+	var m: XRController3D = MainS.new()
+	m.tracker = &"left_hand" if gauche else &"right_hand"
+	add_child(m)
+	m.set_physics_process(false)
+	m.global_transform = Transform3D(Basis(), Vector3(2.5, 1.2, 2.5))
+	return m
+
+
+func _mains_vr() -> void:
+	print("-- Réglage des mains VR --")
+	var MainS = load("res://scripts/main_vr.gd")
+	var GesteS = load("res://scripts/geste.gd")
+	var DevissageS = load("res://scripts/devissage.gd")
+	Jeu.mains_par_defaut()
+	ok(Jeu.code_mains() == "MAINS a0 h0 e0 i0 r0 t100 d18 s80 p10 v0" and MainS.decalage_reglages(Jeu.reglages, false).is_equal_approx(Transform3D.IDENTITY), "W01 réglages de départ : mains comme avant, code %s" % Jeu.code_mains())
+	var md: Node3D = _main_test(false)
+	var mg: Node3D = _main_test(true)
+	var pg0: Vector3 = md.point_geste()
+	var doigt0: Vector3 = md.bout_du_doigt()
+	ok(md.reglage.transform.is_equal_approx(Transform3D.IDENTITY) and md.prise.position.is_equal_approx(MainS.POINT_PRISE) and pg0.is_equal_approx(md.global_transform * MainS.POINT_GESTE) and md.get_node("ReglageMain/Gant") != null, "W02 sans réglage, le gant et les points de prise restent à leur place")
+	Jeu.regler("main_avant", 2.0)
+	ok(absf(md.reglage.position.z + 0.02) < 0.0001 and absf(md.prise.position.z - (MainS.POINT_PRISE.z - 0.02)) < 0.0001 and absf((md.point_geste() - pg0).z + 0.02) < 0.0001, "W03 main avancée de 2 cm : le gant, la prise des objets et celle des poignées suivent tout de suite")
+	Jeu.regler("main_avant", 0.0)
+	Jeu.regler("main_ecart", 1.0)
+	ok(absf(md.reglage.position.x - 0.01) < 0.0001 and absf(mg.reglage.position.x + 0.01) < 0.0001, "W04 écarter les mains : les deux s'écartent en miroir")
+	Jeu.regler("main_ecart", 0.0)
+	Jeu.regler("main_inclinaison", 30.0)
+	var doigt_haut: Vector3 = md.bout_du_doigt()
+	Jeu.regler("main_inclinaison", -30.0)
+	var doigt_bas: Vector3 = md.bout_du_doigt()
+	ok(doigt_haut.y > doigt0.y + 0.02 and doigt_bas.y < doigt0.y - 0.02, "W05 incliner les doigts vers le haut ou le bas déplace le bout de l'index")
+	Jeu.regler("main_inclinaison", 0.0)
+	Jeu.regler("main_rotation", 20.0)
+	var dessus_d: Vector3 = md.reglage.transform.basis.y
+	var dessus_g: Vector3 = mg.reglage.transform.basis.y
+	ok(dessus_d.x > 0.3 and dessus_g.x < -0.3, "W06 tourner le poignet vers l'extérieur : en miroir pour les deux mains")
+	Jeu.regler("main_rotation", 0.0)
+	Jeu.regler("main_taille", 120.0)
+	var doigt_grand: Vector3 = md.bout_du_doigt()
+	ok(absf(md.reglage.transform.basis.get_scale().x - 1.2) < 0.001 and doigt_grand.distance_to(md.global_position) > doigt0.distance_to(md.global_position) * 1.15 and md.prise.transform.basis.get_scale().is_equal_approx(Vector3.ONE), "W07 main plus grande : le gant grandit, l'objet tenu garde sa taille")
+	Jeu.regler("main_taille", 100.0)
+	Jeu.regler("doigts_repos", 30.0)
+	Jeu.regler("doigts_serres", 95.0)
+	var doigt: Node3D = md.get_node("ReglageMain/Gant/Doigt2")
+	md.plier_doigts(0.0, 0.0)
+	var repos: float = doigt.rotation_degrees.x
+	md.plier_doigts(1.0, 0.0)
+	var serres: float = doigt.rotation_degrees.x
+	ok(absf(repos + 30.0) < 0.01 and absf(serres + 95.0) < 0.01, "W08 doigts au repos et doigts serrés : le gant suit les deux angles")
+	md.plier_doigts(0.0, 0.0)
+	Jeu.regler("doigts_repos", 18.0)
+	Jeu.regler("doigts_serres", 80.0)
+	await nouvelle_chambre()
+	var g = ch.tiroir_bas.get("geste")
+	var p0: Vector3 = g.point_poignee() + Vector3(0, 0, 1).normalized() * g.rayon * 0.8
+	var normal: bool = GesteS.a_portee(get_tree(), p0) == g
+	Jeu.regler("distance_prise", 5.0)
+	var courte: bool = GesteS.a_portee(get_tree(), p0) == null
+	Jeu.regler("distance_prise", 20.0)
+	var longue: bool = GesteS.a_portee(get_tree(), g.point_poignee() + Vector3(0, 0, 1) * g.rayon * 1.5) == g
+	ok(normal and courte and longue and absf(MainS.rayon_prise() - 0.2) < 0.0001, "W09 distance de prise : poignées et objets se prennent de plus près ou de plus loin")
+	Jeu.regler("distance_prise", 10.0)
+	var v0: Node3D = ch.vis[0]
+	var gauche_aiguilles := func(inverse: bool) -> float:
+		Jeu.regler("devissage_inverse", inverse)
+		var dv = DevissageS.new()
+		dv.mettre_a_jour(_outil_dans(v0, 0.0), ch.vis)
+		var total := 0.0
+		for k in 4:
+			var r: Dictionary = dv.mettre_a_jour(_outil_dans(v0, -20.0 * (k + 1)), ch.vis)
+			total += r.degres
+		return total
+	var normal_deg: float = gauche_aiguilles.call(false)
+	var inverse_deg: float = gauche_aiguilles.call(true)
+	ok(normal_deg == 0.0 and inverse_deg > 60.0, "W10 sens pour dévisser inversé : tourner dans le sens des aiguilles dévisse (%d°)" % int(inverse_deg))
+	Jeu.regler("devissage_inverse", false)
+	# Le menu
+	var m := Menu.new(null)
+	var etait_vr := Jeu.en_vr
+	Jeu.en_vr = true
+	m.changer_page("confort")
+	var vers_mains: Callable
+	for e in m.entrees():
+		if e["type"] == "bouton" and String(e["texte"]).begins_with("Régler les mains"):
+			vers_mains = e["action"]
+	if vers_mains.is_valid():
+		vers_mains.call()
+	ok(m.page == "mains", "W11 en VR, le menu Confort mène au réglage des mains")
+	var lignes := m.entrees().filter(func(e): return e["type"] == "reglage")
+	var avant: Dictionary = lignes[0]
+	(avant["plus"] as Callable).call()
+	(avant["plus"] as Callable).call()
+	(avant["plus"] as Callable).call()
+	var texte_avant: String = m.entrees().filter(func(e): return e["type"] == "reglage")[0]["texte"]
+	for k in 30:
+		(avant["plus"] as Callable).call()
+	ok(lignes.size() == 9 and texte_avant == "Avancer / reculer : 1,5 cm en avant" and is_equal_approx(float(Jeu.reglages["main_avant"]), 8.0), "W12 boutons − et + : la valeur change par pas et reste dans ses limites (« %s »)" % texte_avant)
+	(lignes[4]["moins"] as Callable).call()
+	var code_vu := ""
+	for e in m.entrees():
+		if e["type"] == "texte" and String(e["texte"]).begins_with("Code à m'envoyer"):
+			code_vu = e["texte"]
+	ok(code_vu.ends_with("MAINS a8 h0 e0 i0 r-5 t100 d18 s80 p10 v0"), "W13 le code à envoyer suit les réglages : " + code_vu)
+	Jeu.sauver_reglages()
+	Jeu.reglages["main_avant"] = 0.0
+	Jeu.charger_reglages()
+	var garde := is_equal_approx(float(Jeu.reglages["main_avant"]), 8.0) and is_equal_approx(float(Jeu.reglages["main_rotation"]), -5.0)
+	for e in m.entrees():
+		if e["type"] == "bouton" and e["texte"] == "Remettre les mains par défaut":
+			(e["action"] as Callable).call()
+	ok(garde and Jeu.code_mains() == "MAINS a0 h0 e0 i0 r0 t100 d18 s80 p10 v0" and md.reglage.transform.is_equal_approx(Transform3D.IDENTITY), "W14 réglages gardés au redémarrage, et « Remettre les mains par défaut » remet tout")
+	# Panneau VR de la page : 9 lignes avec − et +, pas trop haut
+	var ivr := InterfaceVR.new(null, m, null)
+	var panneau := Node3D.new()
+	add_child(panneau)
+	var y: float = ivr._poser_entrees(panneau, m.entrees(), -0.075, Callable())
+	var plus := panneau.get_children().filter(func(c): return c.name.begins_with("Plus"))
+	var moins := panneau.get_children().filter(func(c): return c.name.begins_with("Moins"))
+	ok(plus.size() == 9 and moins.size() == 9 and -y < 1.0, "W15 panneau VR du réglage : 9 lignes avec − et +, hauteur %.2f m" % -y)
+	if plus.size() > 0:
+		(plus[1] as BoutonUI).activer(null)
+	ok(is_equal_approx(float(Jeu.reglages["main_haut"]), 0.5), "W16 le bouton + du panneau VR change la valeur")
+	# Écran PC : la ligne de réglage a aussi ses deux boutons
+	var ipc = load("res://scripts/interface_pc.gd").new(null, null, null)
+	var boite := VBoxContainer.new()
+	add_child(boite)
+	ipc._poser(boite, [{"type": "reglage", "texte": "Essai : 1 cm", "moins": func(): pass, "plus": func(): pass}], Callable())
+	var ligne = boite.get_child(0) if boite.get_child_count() > 0 else null
+	ok(ligne is HBoxContainer and ligne.get_child_count() == 3, "W17 sur écran, une ligne de réglage a ses boutons − et +")
+	Jeu.mains_par_defaut()
+	var bout_ouvert: Vector3 = md.bout_du_doigt()
+	md.plier_doigts(0.0, 1.0)
+	var bout_plie: Vector3 = md.bout_du_doigt()
+	md.plier_doigts(0.0, 0.0)
+	ok(bout_ouvert.is_equal_approx(md.global_transform * md.bout_du_doigt_local()) and bout_plie.distance_to(bout_ouvert) > 0.02, "W18 le digicode se tape au bout de l'index visible, qui suit le pli du doigt")
+	Jeu.en_vr = etait_vr
+	m.changer_page("carnet")
+	for n in [md, mg, panneau, boite]:
+		n.queue_free()
+	ipc.free()
+	ivr.free()
+	await get_tree().process_frame
+
+
+# Aide à la visée (v18) : les petits objets se visent même si le rayon passe juste à côté.
+func _aide_visee() -> void:
+	print("-- Aide à la visée --")
+	await nouvelle_chambre()
+	var espace := get_viewport().get_world_3d().direct_space_state
+	var masque := Interaction.MASQUE_MONDE | Interaction.MASQUE_OBJETS | Interaction.MASQUE_INTERACTIFS
+	ch.soulever_matelas(false)
+	await attendre(0.3)
+	var k := obj("K01")
+	var pk: Vector3 = k.global_position
+	var oeil := Vector3(pk.x + 0.9, 1.6, pk.z + 0.5)
+	var dir := (pk - oeil).normalized()
+	var cote := dir.cross(Vector3.UP).normalized()
+	var a_cote: Dictionary = Interaction.viser(espace, oeil, oeil + (pk + cote * 0.022 - oeil).normalized() * 2.3, masque)
+	var r_direct := espace.intersect_ray(PhysicsRayQueryParameters3D.create(oeil, oeil + (pk + cote * 0.022 - oeil).normalized() * 2.3, masque))
+	ok(k.peut_etre_saisi() and a_cote.cible == k and (r_direct.is_empty() or r_direct.collider != k), "V01 clé sous le matelas : visée à 2 cm à côté, elle est prise quand même")
+	var loin: Dictionary = Interaction.viser(espace, oeil, oeil + (pk + cote * 0.08 - oeil).normalized() * 2.3, masque)
+	ok(loin.cible != k, "V02 à 8 cm à côté, la clé n'est pas visée")
+	var dessus: Dictionary = Interaction.viser(espace, oeil, oeil + (ch.tiroir_haut.global_position - oeil).normalized() * 2.3, masque)
+	ok(dessus.cible == ch.tiroir_haut, "V03 le rayon garde la priorité : viser le tiroir vise le tiroir")
+	var b := obj("B01")
+	b.activer_objet(true)
+	b.global_position = Vector3(-0.05, 1.3, 2.0)
+	b.freeze = true
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var mur: Dictionary = Interaction.viser(espace, Vector3(1.4, 1.5, 2.0), Vector3(-0.3, 1.3, 2.02), masque)
+	ok(mur.cible != b, "V04 jamais à travers un mur")
+	b.freeze = false
+
+
+# Manette sur la version PC Écran (v18) : sticks, boutons, menus au focus.
+func _axe_test(a: JoyAxis, v: float) -> void:
+	var ev := InputEventJoypadMotion.new()
+	ev.device = 0
+	ev.axis = a
+	ev.axis_value = v
+	Input.parse_input_event(ev)
+
+
+func _bouton_test(b: JoyButton, appui: bool) -> InputEventJoypadButton:
+	var ev := InputEventJoypadButton.new()
+	ev.device = 0
+	ev.button_index = b
+	ev.pressed = appui
+	return ev
+
+
+func _manette_pc() -> void:
+	print("-- Manette (PC Écran) --")
+	await nouvelle_chambre()
+	ok(Manette.zone_morte(Vector2(0.1, 0.1)) == Vector2.ZERO and is_equal_approx(Manette.zone_morte(Vector2(0, -1)).y, -1.0) and Manette.zone_morte(Vector2(0.6, 0)).x < 0.6, "J01 sticks : zone morte au centre, pleine vitesse à fond")
+	var jp := JoueurPC.new()
+	add_child(jp)
+	jp.placer(Vector3(2.0, 0.0, 2.2), 0.0)
+	await get_tree().physics_frame
+	var z0 := jp.global_position.z
+	_axe_test(JOY_AXIS_LEFT_Y, -1.0)
+	await attendre(0.5)
+	_axe_test(JOY_AXIS_LEFT_Y, 0.0)
+	var avance := z0 - jp.global_position.z
+	ok(avance > 0.3, "J02 stick gauche poussé : le joueur avance (%.2f m)" % avance)
+	_axe_test(JOY_AXIS_RIGHT_Y, -1.0)
+	await attendre(0.2)
+	_axe_test(JOY_AXIS_RIGHT_Y, 0.0)
+	var haut := jp.camera.rotation.x
+	Jeu.regler("manette_inverser", true)
+	jp.placer(Vector3(2.0, 0.0, 2.2), 0.0)
+	_axe_test(JOY_AXIS_RIGHT_Y, -1.0)
+	await attendre(0.2)
+	_axe_test(JOY_AXIS_RIGHT_Y, 0.0)
+	var inverse := jp.camera.rotation.x
+	Jeu.regler("manette_inverser", false)
+	ok(haut > 0.1 and inverse < -0.1, "J03 stick droit : regarder en haut, et à l'envers si « inverser haut / bas »")
+	jp.placer(Vector3(2.0, 0.0, 2.2), 0.0)
+	_axe_test(JOY_AXIS_RIGHT_X, 1.0)
+	await attendre(0.3)
+	_axe_test(JOY_AXIS_RIGHT_X, 0.0)
+	ok(jp.rotation.y < -0.2, "J04 stick droit vers la droite : la vue tourne à droite")
+	# Le stick relâché n'est pris en compte qu'à l'image suivante : on attend avant de viser.
+	await attendre(0.15)
+	jp.placer(Vector3(2.0, 0.0, 2.2), 0.0)
+	var g := obj("D06")
+	g.freeze = true
+	g.global_position = Vector3(2.0, 1.62, 1.6)
+	await attendre(0.15)
+	jp._unhandled_input(_bouton_test(JOY_BUTTON_A, true))
+	var pris := jp.tenu == g
+	jp._unhandled_input(_bouton_test(JOY_BUTTON_B, true))
+	var lache := jp.tenu == null
+	ok(pris and lache, "J05 A prend l'objet visé, B le lâche")
+	g.freeze = true
+	g.global_position = Vector3(2.0, 1.62, 1.6)
+	await attendre(0.15)
+	var rt := InputEventJoypadMotion.new()
+	rt.axis = JOY_AXIS_TRIGGER_RIGHT
+	rt.axis_value = 1.0
+	jp._unhandled_input(rt)
+	var pris_rt := jp.tenu == g
+	jp._unhandled_input(rt)
+	ok(pris_rt and jp.tenu == g, "J06 gâchette droite : prendre, un seul appui tant qu'elle reste enfoncée")
+	jp.lacher()
+	# Menus à la manette
+	var ipc := InterfacePC.new(jp, Menu.new(null), null)
+	add_child(ipc)
+	await get_tree().process_frame
+	ipc.passer_manette(true)
+	await get_tree().process_frame
+	ok(ipc.aide_touches.text == Manette.AIDE, "J07 manette utilisée : l'aide affiche les boutons de la manette")
+	ipc.bouton_manette(JOY_BUTTON_START)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var focus0 := get_viewport().gui_get_focus_owner()
+	ok(ipc.menu_ouvert() and ipc.menu.page == "partie" and focus0 != null and focus0 == ipc._boutons_contenu[0], "J08 Start ouvre le menu, le premier bouton a le focus")
+	ipc.bouton_manette(JOY_BUTTON_RIGHT_SHOULDER)
+	var page_rb: String = ipc.menu.page
+	ipc.bouton_manette(JOY_BUTTON_LEFT_SHOULDER)
+	ipc.bouton_manette(JOY_BUTTON_LEFT_SHOULDER)
+	ok(page_rb == "carnet" and ipc.menu.page == "affichage", "J09 RB / LB : onglet suivant ou précédent (en boucle)")
+	(ipc._boutons_contenu[2] as Button).pressed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	ok(get_viewport().gui_get_focus_owner() == ipc._boutons_contenu[2], "J10 après un réglage, le même bouton garde le focus")
+	(ipc._boutons_contenu[2] as Button).pressed.emit()
+	ipc.bouton_manette(JOY_BUTTON_B)
+	ok(not ipc.menu_ouvert() and not Jeu.en_pause, "J11 B ferme le menu")
+	ipc.ouvrir_lecture("Essai", "Un texte.")
+	var aide_b := ipc.lecture_aide.text.ends_with("B : fermer")
+	ipc.bouton_manette(JOY_BUTTON_B)
+	ok(aide_b and not ipc.lecture_ouverte(), "J12 lecture : « B : fermer », et B la ferme")
+	ipc.passer_manette(false)
+	ok(ipc.aide_touches.text == ipc.AIDE_CLAVIER, "J13 retour au clavier : l'aide redevient celle du clavier")
+	ipc.queue_free()
+	jp.queue_free()
+	Jeu.en_pause = false
+	await get_tree().process_frame

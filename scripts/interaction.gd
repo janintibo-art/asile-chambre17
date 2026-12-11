@@ -9,6 +9,71 @@ const MASQUE_JOUEUR := 8
 const MASQUE_UI := 16
 
 
+## Aide à la visée (v18) : si le rayon ne touche rien d'utile, un petit objet à prendre
+## (clé, pile, fusible...) passant à moins de RAYON_AIDE du rayon est visé quand même.
+const RAYON_AIDE := 0.03
+
+
+## Ce que vise un rayon de depuis vers vers : {"cible": Node ou null, "position": Vector3}.
+## Le rayon d'abord ; sinon l'aide à la visée, jamais à travers un mur ou un meuble.
+static func viser(espace: PhysicsDirectSpaceState3D, depuis: Vector3, vers: Vector3, masque: int, exclure: Array[RID] = []) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(depuis, vers, masque, exclure)
+	var r := espace.intersect_ray(q)
+	var res := {"cible": null, "position": vers}
+	if not r.is_empty():
+		res.cible = cible_depuis(r.collider)
+		res.position = r.position
+	if res.cible != null or (masque & MASQUE_OBJETS) == 0:
+		return res
+	var o := objet_proche_du_rayon(espace, depuis, res.position, exclure)
+	if o != null:
+		res.cible = o
+		res.position = o.global_position
+	return res
+
+
+## Petit objet à prendre le plus proche du segment depuis → jusqua, à moins de RAYON_AIDE,
+## et visible d'ici (rien du décor entre l'œil et lui). Sinon null.
+static func objet_proche_du_rayon(espace: PhysicsDirectSpaceState3D, depuis: Vector3, jusqua: Vector3, exclure: Array[RID] = []) -> Objet:
+	var longueur := depuis.distance_to(jusqua)
+	if longueur < 0.05:
+		return null
+	var dir := (jusqua - depuis) / longueur
+	var forme := SphereShape3D.new()
+	forme.radius = RAYON_AIDE
+	var qs := PhysicsShapeQueryParameters3D.new()
+	qs.shape = forme
+	qs.transform = Transform3D(Basis(), depuis)
+	qs.motion = dir * longueur
+	qs.collision_mask = MASQUE_OBJETS
+	qs.exclude = exclure
+	var f := espace.cast_motion(qs)
+	if f.size() < 2 or f[1] >= 1.0:
+		return null
+	qs.motion = Vector3.ZERO
+	qs.transform = Transform3D(Basis(), depuis + dir * longueur * f[1])
+	forme.radius = RAYON_AIDE + 0.004
+	var meilleur: Objet = null
+	var dmin := INF
+	for h in espace.intersect_shape(qs, 8):
+		var c = h.collider
+		if not (c is Objet) or not (c as Objet).peut_etre_saisi():
+			continue
+		var o: Objet = c
+		var p := o.global_position
+		var t := clampf((p - depuis).dot(dir), 0.0, longueur + RAYON_AIDE)
+		var d := (depuis + dir * t).distance_to(p)
+		if d >= dmin:
+			continue
+		var qv := PhysicsRayQueryParameters3D.create(depuis, p, MASQUE_MONDE | MASQUE_INTERACTIFS, exclure)
+		var rv := espace.intersect_ray(qv)
+		if not rv.is_empty() and depuis.distance_to(rv.position) < depuis.distance_to(p) - 0.04:
+			continue
+		dmin = d
+		meilleur = o
+	return meilleur
+
+
 static func cible_depuis(collider: Object) -> Node:
 	if collider is Interactif:
 		var b: Interactif = collider

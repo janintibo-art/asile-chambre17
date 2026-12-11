@@ -33,6 +33,15 @@ var _fin_message := 0.0
 var _rafraichir := 0.0
 
 
+## Manette utilisée en dernier (v18) : aides et invites en boutons de manette,
+## et dans les menus un bouton a toujours le focus (croix ou stick pour choisir, A pour valider).
+var manette := false
+var _boutons_contenu: Array = []
+var _boutons_ecran: Array = []
+var _index_focus := 0
+const AIDE_CLAVIER := "ZQSD / WASD : marcher   •   E ou clic : prendre / utiliser\nF : utiliser l'objet tenu   •   R : lire   •   G : lâcher\nClic droit maintenu : tourner l'objet   •   Tab : carnet   •   Échap : menu\nF11 : plein écran"
+
+
 func _init(j: JoueurPC, m: Menu, p: Node) -> void:
 	joueur = j
 	menu = m
@@ -42,6 +51,8 @@ func _init(j: JoueurPC, m: Menu, p: Node) -> void:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 10
+	# Une manette branchée au démarrage : aides de la manette tout de suite.
+	_manette_au_demarrage.call_deferred()
 	racine = Control.new()
 	racine.set_anchors_preset(Control.PRESET_FULL_RECT)
 	racine.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -79,7 +90,7 @@ func _ready() -> void:
 	aide_touches.offset_top = 16
 	aide_touches.offset_bottom = 120
 	aide_touches.modulate = Color(1, 1, 1, 0.55)
-	aide_touches.text = "ZQSD / WASD : marcher   •   E ou clic : prendre / utiliser\nF : utiliser l'objet tenu   •   R : lire   •   G : lâcher\nClic droit maintenu : tourner l'objet   •   Tab : carnet   •   Échap : menu\nF11 : plein écran"
+	aide_touches.text = AIDE_CLAVIER
 	racine.add_child(aide_touches)
 
 	boite_sous_titres = PanelContainer.new()
@@ -155,6 +166,7 @@ func _ready() -> void:
 	var defil := ScrollContainer.new()
 	defil.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	defil.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	defil.follow_focus = true
 	vm.add_child(defil)
 	contenu = VBoxContainer.new()
 	contenu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -211,7 +223,11 @@ func _theme() -> Theme:
 	t.set_stylebox("normal", "Button", b)
 	t.set_stylebox("hover", "Button", _style(Color(0.78, 0.66, 0.42, 0.95), 4, 10))
 	t.set_stylebox("pressed", "Button", _style(Color(0.6, 0.5, 0.3, 0.95), 4, 10))
-	t.set_stylebox("focus", "Button", _style(Color(0, 0, 0, 0), 4, 10))
+	# Bouton choisi à la manette ou au clavier : un cadre doré bien visible.
+	var f := _style(Color(0.78, 0.66, 0.42, 0.16), 4, 10)
+	f.set_border_width_all(3)
+	f.border_color = Color(0.95, 0.8, 0.45)
+	t.set_stylebox("focus", "Button", f)
 	t.set_color("font_hover_color", "Button", Color(0.08, 0.07, 0.05))
 	t.set_color("font_color", "Button", Color(0.92, 0.92, 0.9))
 	return t
@@ -250,6 +266,13 @@ func _appliquer_reglages() -> void:
 
 func _process(delta: float) -> void:
 	var t := Jeu.temps()
+	if lecture_ouverte():
+		var v := Manette.stick(true).y
+		var v2 := Manette.stick(false).y
+		if absf(v2) > absf(v):
+			v = v2
+		if v != 0.0:
+			lecture_defil.scroll_vertical += int(v * 900.0 * delta)
 	if boite_sous_titres.visible and t > _fin_sous_titre:
 		boite_sous_titres.visible = false
 	if message.visible and t > _fin_message:
@@ -258,18 +281,19 @@ func _process(delta: float) -> void:
 	viseur.visible = libre
 	aide_touches.visible = not ecran_bloquant()
 	var inv := joueur.invite() if libre else ""
-	invite.text = ("E : " + inv) if inv != "" else ""
+	invite.text = (("A : " if manette else "E : ") + inv) if inv != "" else ""
 	var o := joueur.tenu
 	if o != null and libre:
 		var actions := []
+		var f := "X : " if manette else "F : "
 		if o is LampeUV:
-			actions.append("F : " + ("éteindre" if (o as LampeUV).allumee else "allumer"))
+			actions.append(f + ("éteindre" if (o as LampeUV).allumee else "allumer"))
 		elif o.libelle_usage != "":
-			actions.append("F : " + o.libelle_usage)
+			actions.append(f + o.libelle_usage)
 		if o.texte_lecture != "":
-			actions.append("R : lire")
-		actions.append("G : lâcher")
-		actions.append("clic droit : tourner")
+			actions.append("Y : lire" if manette else "R : lire")
+		actions.append("B : lâcher" if manette else "G : lâcher")
+		actions.append("LB + stick droit : tourner" if manette else "clic droit : tourner")
 		en_main.text = "En main : %s   —   %s" % [o.nom, "   ".join(actions)]
 	else:
 		en_main.text = ""
@@ -280,7 +304,47 @@ func _process(delta: float) -> void:
 			_remplir_menu()
 
 
+## Repère si l'on joue au clavier et à la souris, ou à la manette (sans rien consommer).
+func _input(e: InputEvent) -> void:
+	if not manette and Manette.vient_de_la_manette(e):
+		passer_manette(true)
+	elif manette and Manette.vient_du_clavier(e):
+		passer_manette(false)
+
+
+func _manette_au_demarrage() -> void:
+	if Input.get_connected_joypads().size() > 0:
+		passer_manette(true)
+
+
+func passer_manette(oui: bool) -> void:
+	manette = oui
+	aide_touches.text = Manette.AIDE if oui else AIDE_CLAVIER
+	if lecture_ouverte():
+		lecture_aide.text = _aide_lecture(lecture_texte.text)
+	if oui:
+		_donner_focus()
+
+
+## Le bouton choisi garde le focus quand le menu se reconstruit (après un réglage).
+func _donner_focus() -> void:
+	if not manette:
+		return
+	var b: Control = null
+	if ecran_bloquant():
+		if not _boutons_ecran.is_empty():
+			b = _boutons_ecran[0]
+	elif menu_ouvert() and not _boutons_contenu.is_empty():
+		b = _boutons_contenu[clampi(_index_focus, 0, _boutons_contenu.size() - 1)]
+	if b != null and is_instance_valid(b):
+		b.grab_focus.call_deferred()
+
+
 func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventJoypadButton and (e as InputEventJoypadButton).pressed:
+		if _bouton_manette((e as InputEventJoypadButton).button_index):
+			get_viewport().set_input_as_handled()
+		return
 	if not (e is InputEventKey and e.pressed and not e.echo):
 		return
 	var k := (e as InputEventKey).physical_keycode
@@ -313,6 +377,61 @@ func _unhandled_input(e: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 
 
+## Boutons de la manette pour les menus et la lecture. Renvoie true si le bouton a servi.
+func bouton_manette(b: JoyButton) -> bool:
+	return _bouton_manette(b)
+
+
+func _bouton_manette(b: JoyButton) -> bool:
+	if ecran_bloquant():
+		return false
+	if lecture_ouverte():
+		if b in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_Y, JOY_BUTTON_START]:
+			fermer_lecture()
+			return true
+		return false
+	match b:
+		JOY_BUTTON_START:
+			if menu_ouvert():
+				fermer_menu()
+			else:
+				ouvrir_menu("partie")
+			return true
+		JOY_BUTTON_BACK:
+			if menu_ouvert():
+				fermer_menu()
+			else:
+				ouvrir_menu("carnet")
+			return true
+		JOY_BUTTON_B:
+			if menu_ouvert():
+				if menu.page == "mains":
+					menu.changer_page("confort")
+					_remplir_menu()
+				else:
+					fermer_menu()
+				return true
+		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
+			if menu_ouvert():
+				changer_onglet(1 if b == JOY_BUTTON_RIGHT_SHOULDER else -1)
+				return true
+	return false
+
+
+## Onglet suivant (1) ou précédent (-1) du menu.
+func changer_onglet(sens: int) -> void:
+	var ids := []
+	for o in menu.onglets():
+		ids.append(o[0])
+	var i: int = ids.find(menu.page)
+	if i < 0:
+		i = 0
+	menu.changer_page(ids[posmod(i + sens, ids.size())])
+	_index_focus = 0
+	_remplir_menu()
+	Sons.jouer_ui("sfx_clic", -10.0)
+
+
 func _sur_sous_titre(texte: String, duree: float) -> void:
 	if not Jeu.reglages["sous_titres"]:
 		return
@@ -333,9 +452,15 @@ func ouvrir_lecture(titre: String, texte: String) -> void:
 	lecture_titre.text = titre
 	lecture_texte.text = texte
 	lecture_defil.scroll_vertical = 0
-	lecture_aide.text = ("Molette : faire défiler    " if texte.length() > 500 else "") + "R, E ou Échap : fermer"
+	lecture_aide.text = _aide_lecture(texte)
 	lecture.visible = true
 	Sons.jouer_ui("sfx_papier", -10.0)
+
+
+func _aide_lecture(texte: String) -> String:
+	if manette:
+		return ("Stick : faire défiler    " if texte.length() > 500 else "") + "B : fermer"
+	return ("Molette : faire défiler    " if texte.length() > 500 else "") + "R, E ou Échap : fermer"
 
 
 func fermer_lecture() -> void:
@@ -369,6 +494,7 @@ func ouvrir_menu(page: String) -> void:
 	panneau_menu.visible = true
 	Jeu.en_pause = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_index_focus = 0
 	_remplir_menu()
 	Sons.jouer_ui("sfx_papier", -12.0)
 
@@ -394,13 +520,17 @@ func _remplir_menu() -> void:
 			b.add_theme_stylebox_override("normal", _style(Color(0.45, 0.52, 0.48, 0.95), 4, 10))
 		b.pressed.connect(func():
 			menu.changer_page(id)
+			_index_focus = 0
 			_remplir_menu())
 		onglets.add_child(b)
-	_poser(contenu, menu.entrees(), func(): _remplir_menu())
+	_boutons_contenu = _poser(contenu, menu.entrees(), func(): _remplir_menu())
+	_donner_focus()
 
 
-func _poser(parent: VBoxContainer, entrees: Array, apres: Callable, largeur := 820) -> void:
+## Pose les entrées ; renvoie les boutons dans l'ordre (pour le focus à la manette).
+func _poser(parent: VBoxContainer, entrees: Array, apres: Callable, largeur := 820) -> Array:
 	var t := float(Jeu.reglages["taille_texte"])
+	var boutons: Array = []
 	for e in entrees:
 		match e["type"]:
 			"titre":
@@ -420,12 +550,38 @@ func _poser(parent: VBoxContainer, entrees: Array, apres: Callable, largeur := 8
 				b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 				b.add_theme_font_size_override("font_size", int(19 * t))
 				var action: Callable = e["action"]
+				var idx := boutons.size()
 				b.pressed.connect(func():
 					Sons.jouer_ui("sfx_clic", -8.0)
+					_index_focus = idx
 					action.call()
 					if apres.is_valid():
 						apres.call())
 				parent.add_child(b)
+				boutons.append(b)
+			"reglage":
+				var ligne := HBoxContainer.new()
+				var l3 := _label(int(19 * t), HORIZONTAL_ALIGNMENT_LEFT)
+				l3.text = e["texte"]
+				l3.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				ligne.add_child(l3)
+				for k in 2:
+					var bt := Button.new()
+					bt.text = "−" if k == 0 else "+"
+					bt.custom_minimum_size = Vector2(48, 0)
+					bt.add_theme_font_size_override("font_size", int(19 * t))
+					var act: Callable = e["moins"] if k == 0 else e["plus"]
+					var idx2 := boutons.size()
+					bt.pressed.connect(func():
+						Sons.jouer_ui("sfx_clic", -8.0)
+						_index_focus = idx2
+						act.call()
+						if apres.is_valid():
+							apres.call())
+					ligne.add_child(bt)
+					boutons.append(bt)
+				parent.add_child(ligne)
+	return boutons
 
 
 # --- Écrans d'accueil et de fin ----------------------------------------------------------
@@ -454,8 +610,9 @@ func ouvrir_ecran(titre: String, texte: String, boutons: Array, avec_logo := fal
 		entrees.append({"type": "texte", "texte": texte})
 	for b in boutons:
 		entrees.append({"type": "bouton", "texte": b[0], "action": b[1]})
-	_poser(ecran_contenu, entrees, Callable(), largeur)
+	_boutons_ecran = _poser(ecran_contenu, entrees, Callable(), largeur)
 	ecran.visible = true
+	_donner_focus()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 

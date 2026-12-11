@@ -135,6 +135,8 @@ func _bouger_vue(propriete: String, ecart: float, aller: float, retour: float) -
 
 
 func _vibrer(force: float, duree: float) -> void:
+	if not (joueur is JoueurVR):
+		Manette.vibrer(force, duree)
 	if joueur is JoueurVR:
 		for m in [(joueur as JoueurVR).main_g, (joueur as JoueurVR).main_d]:
 			if m != null:

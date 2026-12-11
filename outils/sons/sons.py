@@ -535,6 +535,88 @@ def _enregistrer_impacts():
 _enregistrer_impacts()
 
 
+# --- Gags (v16) : sonnette d'appel, robinet, poulet en caoutchouc -----------------------------
+
+@son
+def sfx_sonnette():
+	"""Carillon électronique de la sonnette d'appel (ding-dong)."""
+	d = 1.8
+	x = np.zeros(int(d * SR))
+	for (p, f) in ((0.0, 659.3), (0.42, 523.3)):
+		note = partiels([f, f * 2, f * 3.01], 1.3, [0.5, 0.25, 0.12], [1.0, 0.35, 0.12])
+		poser(x, note, p)
+	ecrire("sfx_sonnette", reverb(x, 0.6, 0.15, 5000))
+
+
+@son
+def sfx_sonnette_cassee():
+	"""La sonnette grésille, une étincelle, puis plus rien."""
+	d = 1.0
+	tt = t(d)
+	n = len(tt)
+	buzz = np.sign(np.sin(2 * np.pi * 100 * tt)) * 0.5 + passe_bande(bruit(d), 2000, 8000) * 0.4
+	buzz = passe_bas(buzz, 3500) * enveloppe(n, 0.01, 0.0) * (tt < 0.55) * (0.6 + 0.4 * (np.sin(2 * np.pi * 13 * tt) > 0))
+	x = buzz
+	for p in (0.12, 0.3, 0.52):
+		poser(x, _clic(0.02, 2500) * 2.0, p)
+	poser(x, partiels([180, 410], 0.4, [0.08, 0.05]) * 0.6, 0.55)
+	ecrire("sfx_sonnette_cassee", x)
+
+
+@son
+def sfx_tuyaux():
+	"""Les tuyaux toussent avant que l'eau arrive : coups, gargouillis, crachats d'air."""
+	d = 2.4
+	x = np.zeros(int(d * SR))
+	p = 0.0
+	for _ in range(4):
+		coup = partiels([330, 880, 1720], 0.4, [0.12, 0.06, 0.03], [1.0, 0.5, 0.2])
+		poser(x, coup * rng.uniform(0.4, 0.8), p)
+		p += rng.uniform(0.12, 0.3)
+	for _ in range(30):
+		b = t(0.04)
+		fb = rng.uniform(150, 600)
+		bulle = np.sin(2 * np.pi * np.cumsum(np.linspace(fb, fb * 2.2, len(b))) / SR) * decroissance(len(b), 0.012)
+		poser(x, bulle * rng.uniform(0.2, 0.5), rng.uniform(0.3, 1.6))
+	for q in (0.9, 1.3, 1.6, 1.85, 2.05):
+		souffle = passe_bande(bruit(0.15), 600, 5000) * enveloppe(int(0.15 * SR), 0.005, 0.08)
+		poser(x, souffle * rng.uniform(0.5, 1.0), q)
+	ecrire("sfx_tuyaux", reverb(x, 0.4, 0.15, 3500))
+
+
+@son
+def amb_robinet():
+	"""L'eau du robinet qui coule dans le lavabo (boucle)."""
+	d = 6.5
+	n = int(d * SR)
+	x = passe_bande(bruit(d), 500, 7000) * (0.8 + 0.2 * passe_bas(bruit(d), 6) / 0.04)
+	for _ in range(220):
+		b = t(0.02)
+		fb = rng.uniform(700, 3000)
+		bulle = np.sin(2 * np.pi * np.cumsum(np.linspace(fb, fb * 1.6, len(b))) / SR) * decroissance(len(b), 0.005)
+		poser(x, bulle * rng.uniform(0.3, 1.2), rng.uniform(0, d - 0.03))
+	x += passe_bas(bruit(d), 250) * 0.6
+	ecrire("amb_robinet", x, boucle=True)
+
+
+def _impact_couic():
+	"""Couic du poulet en caoutchouc : l'air passe dans le sifflet en caoutchouc."""
+	d = rng.uniform(0.3, 0.45)
+	tt = t(d)
+	n = len(tt)
+	f0 = rng.uniform(800, 1000)
+	f = f0 + 500 * np.sin(np.pi * tt / d) * (1 - tt / d) + 40 * np.sin(2 * np.pi * 28 * tt)
+	phase = np.cumsum(f / SR)
+	source = 2 * (phase % 1.0) - 1
+	x = resonance(source, 1300, 4) + 0.7 * resonance(source, 2700, 6) + 0.4 * resonance(source, 4200, 8)
+	x += passe_bande(bruit(d), 2000, 7000) * 0.25
+	return x * enveloppe(n, 0.02, d * 0.4)
+
+
+MATIERES["couic"] = _impact_couic
+_enregistrer_impacts()
+
+
 def main():
 	noms = sys.argv[1:] or list(SONS)
 	inconnus = [n for n in noms if n not in SONS]

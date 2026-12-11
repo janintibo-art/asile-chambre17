@@ -60,7 +60,35 @@ var reglages := {
 	"indications": true,
 	"sensibilite": 1.0,
 	"plein_ecran": true,
+	"manette_inverser": false,
 	"mesures": false,
+	# Mains VR (v17) : réglées dans le casque, menu Confort, « Régler les mains ».
+	"main_avant": 0.0,
+	"main_haut": 0.0,
+	"main_ecart": 0.0,
+	"main_inclinaison": 0.0,
+	"main_rotation": 0.0,
+	"main_taille": 100.0,
+	"doigts_repos": 18.0,
+	"doigts_serres": 80.0,
+	"distance_prise": 10.0,
+	"devissage_inverse": false,
+	"montrer_prise": false,
+}
+
+## Valeurs de départ des réglages des mains, pour « Remettre les mains par défaut ».
+const MAINS_DEFAUT := {
+	"main_avant": 0.0,
+	"main_haut": 0.0,
+	"main_ecart": 0.0,
+	"main_inclinaison": 0.0,
+	"main_rotation": 0.0,
+	"main_taille": 100.0,
+	"doigts_repos": 18.0,
+	"doigts_serres": 80.0,
+	"distance_prise": 10.0,
+	"devissage_inverse": false,
+	"montrer_prise": false,
 }
 
 var _sauvegarde_demandee := false
@@ -283,6 +311,33 @@ func regler(cle: String, valeur) -> void:
 	reglages[cle] = valeur
 	sauver_reglages()
 	reglages_changes.emit()
+
+
+## Remet tous les réglages des mains à leur valeur de départ (une seule sauvegarde).
+func mains_par_defaut() -> void:
+	for k in MAINS_DEFAUT:
+		reglages[k] = MAINS_DEFAUT[k]
+	sauver_reglages()
+	reglages_changes.emit()
+
+
+## Code court des réglages des mains, à lire dans le casque et à envoyer :
+## MAINS a(avant cm) h(haut cm) e(écart cm) i(inclinaison °) r(rotation °) t(taille %)
+## d(doigts au repos °) s(doigts serrés °) p(distance de prise cm) v(dévissage inversé 0/1)
+func code_mains() -> String:
+	var r := reglages
+	return "MAINS a%s h%s e%s i%s r%s t%s d%s s%s p%s v%d" % [
+		_nombre(r["main_avant"]), _nombre(r["main_haut"]), _nombre(r["main_ecart"]),
+		_nombre(r["main_inclinaison"]), _nombre(r["main_rotation"]), _nombre(r["main_taille"]),
+		_nombre(r["doigts_repos"]), _nombre(r["doigts_serres"]), _nombre(r["distance_prise"]),
+		1 if r["devissage_inverse"] else 0]
+
+
+static func _nombre(v) -> String:
+	var f := snappedf(float(v), 0.1)
+	if is_equal_approx(f, roundf(f)):
+		return str(int(roundf(f)))
+	return str(f)
 
 
 func sauver_reglages() -> void:

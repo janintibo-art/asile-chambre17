@@ -48,6 +48,8 @@ COULEURS = {
 	"ragout": (0.43, 0.42, 0.32), "ragout_morceau": (0.35, 0.27, 0.21), "ragout_vert": (0.44, 0.54, 0.23),
 	"os": (0.85, 0.82, 0.72), "gras": (0.64, 0.60, 0.42), "vomi": (0.61, 0.54, 0.31), "vomi_morceau": (0.43, 0.35, 0.23),
 	"carton_lourd": (0.49, 0.39, 0.27),
+	"verre_orange": (1.0, 0.55, 0.15), "rouge_appel": (0.75, 0.08, 0.06), "jaune_poulet": (0.95, 0.80, 0.18),
+	"orange_bec": (0.95, 0.45, 0.08),
 }
 
 
@@ -611,9 +613,7 @@ def lavabo():
 	m.ajouter(tube([(L - 0.01, 0.99, cz), (5.42, 0.99, cz), (5.38, 0.93, cz)], 0.009, 12, 0.04), "chrome")
 	for dz in (-0.1, 0.1):
 		m.ajouter(tube([(L - 0.01, 0.95, cz + dz), (5.53, 0.95, cz + dz)], 0.012, 12, 0), "chrome")
-		m.ajouter(tube([(5.528, 0.925, cz + dz), (5.528, 0.975, cz + dz)], 0.0045, 8, 0), "chrome")
-		m.ajouter(tube([(5.528, 0.95, cz + dz - 0.025), (5.528, 0.95, cz + dz + 0.025)], 0.0045, 8, 0), "chrome")
-		m.ajouter(cylindre(0.006, 0.004, 10), "noir" if dz < 0 else "chrome", (5.524, 0.95, cz + dz), (0, 0, 90))
+	# (les croisillons sont un modèle à part depuis la v16 : ils tournent quand on ouvre l'eau)
 	# siphon jusqu'au mur
 	zs = cz + 0.05
 	m.ajouter(tube([(cx, yh - 0.195, zs), (cx, 0.46, zs), (cx + 0.1, 0.46, zs), (cx + 0.1, 0.53, zs), (L - 0.005, 0.53, zs)], 0.017, 12, 0.045), "chrome")
@@ -1418,6 +1418,76 @@ def carton_lourd():
 	return m.finir(angle_vif=40.0)
 
 
+# --- Gags (v16) : sonnette d'appel, croisillons du robinet, poulet en caoutchouc ----------------
+
+def croisillon():
+	"""Croisillon de robinet ; repère : moyeu, axe X (la tige sort du mur vers -X)."""
+	m = Modele("Croisillon")
+	m.ajouter(tube([(0.0, -0.025, 0.0), (0.0, 0.025, 0.0)], 0.0045, 8, 0), "chrome")
+	m.ajouter(tube([(0.0, 0.0, -0.025), (0.0, 0.0, 0.025)], 0.0045, 8, 0), "chrome")
+	for (y, z) in ((-0.025, 0), (0.025, 0), (0, -0.025), (0, 0.025)):
+		m.ajouter(tour([(0.0, -0.0055), (0.004, -0.004), (0.0055, 0.0), (0.004, 0.004), (0.0, 0.0055)], 10), "chrome", (0.0, y, z))
+	m.ajouter(cylindre(0.008, 0.012, 14), "chrome", (0.0015, 0, 0), (0, 0, 90))
+	return m.finir(angle_vif=40.0)
+
+
+def boitier_appel():
+	"""Boîtier d'appel au mur (repère : centre du dos, contre le mur ouest, face vers +X)."""
+	m = Modele("BoitierAppel")
+	m.ajouter(boite((0.03, 0.15, 0.10), 0.006), "plastique", (0.015, 0, 0))
+	m.ajouter(cylindre(0.031, 0.006, 28), "boitier", (0.031, -0.015, 0), (0, 0, 90))
+	m.ajouter(tour([(0.0, 0.0), (0.006, 0.0), (0.008, 0.003), (0.006, 0.006), (0.0, 0.007)], 16), "verre_orange", (0.03, 0.05, 0), (0, 0, -90))
+	m.ajouter(boite((0.002, 0.018, 0.07), 0.0008), "etiquette", (0.031, -0.058, 0))
+	# Le cordon qui descend vers le lit
+	m.ajouter(tube([(0.02, -0.075, 0.03), (0.03, -0.16, 0.035), (0.05, -0.3, 0.05), (0.12, -0.45, 0.08)], 0.0035, 8, 0.04), "cable_n")
+	return m.finir(angle_vif=40.0)
+
+
+def bouton_appel():
+	"""Gros bouton rouge du boîtier ; repère : base du bouton, face vers +X."""
+	m = Modele("BoutonAppel")
+	m.ajouter(tour([(0.0, 0.0), (0.022, 0.0), (0.023, 0.006), (0.021, 0.013), (0.014, 0.018), (0.0, 0.0195)], 28, cap_debut=True), "rouge_appel", (0, 0, 0), (0, 0, -90))
+	return m.finir(angle_vif=40.0)
+
+
+def poulet():
+	"""Poulet en caoutchouc debout sur ses pattes ; repère : milieu du corps, le bec vers -X, environ 30 cm."""
+	m = Modele("Poulet")
+	ellipsoide = [(0.0, -1.0), (0.5, -0.87), (0.87, -0.5), (1.0, 0.0), (0.87, 0.5), (0.5, 0.87), (0.0, 1.0)]
+
+	def couche(pos, sx, sy, sz):
+		# pièce tournée autour de Y -> allongée le long de X
+		return [(y * sx, x * sy, z * sz) for (x, y, z) in pos]
+
+	# Corps fin et allongé, la queue relevée
+	profil = [(0.0, -0.09), (0.015, -0.085), (0.024, -0.065), (0.029, -0.035), (0.03, 0.0), (0.027, 0.035), (0.02, 0.06), (0.012, 0.075), (0.0, 0.08)]
+	pos, faces = tour(profil, 24)
+	pos = [(y, x * 0.95 + 0.3 * max(0.0, y - 0.02), z * 0.85) for (x, y, z) in pos]
+	m.ajouter((pos, faces), "jaune_poulet", (0.02, 0, 0))
+	# Ailes collées au corps
+	pos, faces = tour(ellipsoide, 16)
+	for s_ in (-1, 1):
+		m.ajouter((couche(pos, 0.045, 0.017, 0.007), faces), "jaune_poulet", (0.01, 0.006, s_ * 0.022), (0, s_ * 6, -8))
+	# Long cou, tête
+	m.ajouter(tube([(-0.055, 0.0, 0.0), (-0.1, 0.008, 0.0), (-0.14, 0.024, 0.001), (-0.165, 0.042, 0.002)], 0.0105, 12, 0.04), "jaune_poulet")
+	m.ajouter((couche(pos, 0.019, 0.017, 0.016), faces), "jaune_poulet", (-0.172, 0.047, 0.002))
+	# Bec ouvert (il crie), crête, barbillon
+	for (a, dy) in ((8, 0.004), (-18, -0.002)):
+		m.ajouter(tour([(0.006, 0.0), (0.004, 0.009), (0.0, 0.019)], 10, cap_debut=True), "orange_bec", (-0.187, 0.046 + dy, 0.002), (0, 0, 90 + a))
+	crete = [(-0.018, 0.0), (-0.015, 0.011), (-0.009, 0.005), (-0.004, 0.015), (0.0, 0.006), (0.005, 0.014), (0.01, 0.005), (0.015, 0.009), (0.018, 0.0)]
+	m.ajouter(plaque(crete, 0.005), "rouge_appel", (-0.17, 0.062, 0.002), (0, 0, 12))
+	m.ajouter((couche(pos, 0.006, 0.009, 0.004), faces), "rouge_appel", (-0.183, 0.03, 0.002))
+	# Yeux
+	for s_ in (-1, 1):
+		m.ajouter(cylindre(0.0038, 0.002, 12), "noir", (-0.176, 0.051, 0.002 + s_ * 0.0155), (90, 0, 0))
+	# Pattes raides, orange
+	for dz in (-0.012, 0.012):
+		m.ajouter(tube([(0.015, -0.018, dz), (0.028, -0.055, dz * 1.4), (0.032, -0.075, dz * 1.6)], 0.0035, 8, 0.02), "orange_bec")
+		for a in (-30, 0, 30):
+			ang = math.radians(a)
+			m.ajouter(tube([(0.032, -0.075, dz * 1.6), (0.032 - 0.02 * math.cos(ang), -0.077, dz * 1.6 + 0.02 * math.sin(ang))], 0.0026, 6, 0), "orange_bec")
+	return m.finir(angle_vif=50.0)
+
 # --- Fabrication ---------------------------------------------------------------------------
 
 def main():
@@ -1434,7 +1504,8 @@ def main():
 			boite_petite, flacon,
 			lambda: livre("Livre1", (0.15, 0.035, 0.22), "livre1"), lambda: livre("Livre2", (0.14, 0.03, 0.2), "livre2"),
 			carnet, gobelet, serviette, linge_plie, papier_froisse,
-			plateau_repas, bol_repas, ragout, flaque, carton_lourd):
+			plateau_repas, bol_repas, ragout, flaque, carton_lourd,
+			croisillon, boitier_appel, bouton_appel, poulet):
 		fabrique()
 	os.makedirs(os.path.dirname(SORTIE), exist_ok=True)
 	bpy.ops.export_scene.gltf(

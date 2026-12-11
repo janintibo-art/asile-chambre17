@@ -197,7 +197,9 @@ const NOMS_MODELES := ["Lit", "Matelas", "Couverture", "Oreiller", "TableDeNuit"
 	"Pile", "Cle", "Tournevis", "Fusible", "LampeUV", "Carton1", "Carton2", "BoitePetite", "Flacon",
 	"Livre1", "Livre2", "Carnet", "Gobelet", "Serviette", "LingePlie", "PapierFroisse",
 	# Gags (v14)
-	"PlateauRepas", "BolRepas", "Ragout", "Flaque", "CartonLourd"]
+	"PlateauRepas", "BolRepas", "Ragout", "Flaque", "CartonLourd",
+	# Gags (v16)
+	"Croisillon", "BoitierAppel", "BoutonAppel", "Poulet"]
 ## Matériaux unis des petites pièces : [couleur, rugosité, métal] (mêmes clés que dans chambre.gd).
 const SIMPLES := {
 	"chrome": [Color("#b4b8b7"), 0.25, 1.0], "caoutchouc": [Color("#1b1b1a"), 0.9, 0.0],
@@ -234,6 +236,9 @@ const SIMPLES := {
 	"os": [Color("#d9d0b8"), 0.6, 0.0], "gras": [Color("#a39a6a"), 0.12, 0.0],
 	"vomi": [Color("#9c8a4e"), 0.12, 0.0], "vomi_morceau": [Color("#6e5a3a"), 0.3, 0.0],
 	"carton_lourd": [Color("#7d6444"), 0.95, 0.0],
+	# Gags (v16)
+	"verre_orange": [Color("#ff8c26"), 0.2, 0.0], "rouge_appel": [Color("#c01510"), 0.35, 0.0],
+	"jaune_poulet": [Color("#f2cc30"), 0.45, 0.0], "orange_bec": [Color("#f27314"), 0.45, 0.0],
 }
 static var _modeles: Dictionary = {}
 

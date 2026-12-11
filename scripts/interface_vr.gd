@@ -244,7 +244,8 @@ func basculer_menu() -> void:
 	if panneau != null:
 		fermer_menu()
 	else:
-		ouvrir_menu("carnet")
+		# Pendant le réglage des mains, on ferme pour essayer puis on revient au même endroit.
+		ouvrir_menu("mains" if menu.page == "mains" else "carnet")
 
 
 func ouvrir_menu(page: String) -> void:
@@ -316,7 +317,27 @@ func _poser_entrees(parent: Node3D, entrees: Array, y: float, apres: Callable) -
 					if apres.is_valid():
 						apres.call(), false, int(26 * t))
 				y -= h + 0.008
+			"reglage":
+				y = _ligne_reglage(parent, e, y, t, apres)
 	return y
+
+
+## Réglage avec deux boutons : libellé à gauche, − et + à droite.
+func _ligne_reglage(parent: Node3D, e: Dictionary, y: float, t: float, apres: Callable) -> float:
+	var h: float = 0.05 * max(1.0, t * 0.9)
+	var lb := 0.085
+	var l := _texte(parent, e["texte"], Vector3(-LARGEUR / 2, y - h / 2, 0.001), int(26 * t), Color(0.9, 0.9, 0.88))
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.width = (LARGEUR - 2 * lb - 0.02) / TAILLE_PIXEL
+	l.name = "Reglage"
+	for k in 2:
+		var action: Callable = e["moins"] if k == 0 else e["plus"]
+		var b := _bouton(parent, "−" if k == 0 else "+", Vector3(LARGEUR / 2 - lb * (1.5 - k), y - h / 2, 0), Vector2(lb - 0.008, h), func():
+			action.call()
+			if apres.is_valid():
+				apres.call(), false, int(34 * t))
+		b.name = "Moins" if k == 0 else "Plus"
+	return y - h - 0.008
 
 
 func _hauteur_texte(texte: String, taille: int) -> float:

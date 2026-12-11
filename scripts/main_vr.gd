@@ -5,9 +5,14 @@ extends XRController3D
 ## gestes à la main (tirer un tiroir, pousser une porte, dévisser au poignet).
 
 const PORTEE := 3.5
+## Distance de prise des objets par défaut (réglable : « Distance de prise »).
 const RAYON_PRISE := 0.10
 ## Point de la main qui saisit les poignées : au creux des doigts repliés.
 const POINT_GESTE := Vector3(0, -0.025, -0.035)
+## Point où les objets sont tenus, devant la paume.
+const POINT_PRISE := Vector3(0, -0.02, -0.07)
+## Bout de l'index, au bout de sa deuxième phalange (longueur 7,5 cm : 0,23 + 0,52 / 2).
+const BOUT_INDEX := 0.075 * (0.23 + 0.26)
 
 var joueur: Node
 var gauche := false
@@ -30,6 +35,11 @@ var _doigts: Array = []
 var _phalanges: Array = []
 var _pouce: Node3D
 var _index: Node3D
+## Réglage des mains (v17) : déplace, tourne et agrandit le gant et ses points de prise.
+var reglage: Node3D
+var decalage := Transform3D.IDENTITY
+## Points de prise montrés pendant le réglage : objets, poignées, bout de l'index.
+var marques: Node3D
 
 
 func _ready() -> void:
@@ -40,8 +50,9 @@ func _ready() -> void:
 	_modele()
 	prise = PointPrise.new()
 	prise.proprietaire = self
-	prise.position = Vector3(0, -0.02, -0.07)
+	prise.position = POINT_PRISE
 	add_child(prise)
+	_marques()
 	_mat_rayon = StandardMaterial3D.new()
 	_mat_rayon.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_mat_rayon.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -77,6 +88,8 @@ func _ready() -> void:
 	etiquette.top_level = true
 	add_child(etiquette)
 	Fab.couche(self, Fab.COUCHE_INTERFACE)
+	Jeu.reglages_changes.connect(appliquer_reglages)
+	appliquer_reglages()
 
 
 func _modele() -> void:
@@ -84,10 +97,14 @@ func _modele() -> void:
 	m.albedo_color = Color("#4a5157")
 	m.roughness = 0.8
 	var s := -1.0 if gauche else 1.0
+	if reglage == null:
+		reglage = Node3D.new()
+		reglage.name = "ReglageMain"
+		add_child(reglage)
 	var racine := Node3D.new()
 	racine.name = "Gant"
 	racine.position = Vector3(0, -0.01, 0.05)
-	add_child(racine)
+	reglage.add_child(racine)
 	# Paume : capsule aplatie
 	var paume := _capsule(racine, 0.042, 0.11, m)
 	paume.name = "Paume"
@@ -147,10 +164,13 @@ func _capsule(parent: Node3D, rayon: float, hauteur: float, mat: Material) -> Me
 
 ## Pose du gant : serrer (0 à 1) plie les trois doigts et le pouce, gachette (0 à 1) plie l'index.
 ## Main ouverte : l'index reste tendu pour appuyer sur les touches.
+## Pliage des doigts réglable : « Doigts au repos » et « Doigts serrés ».
 func plier_doigts(serrer: float, gachette: float) -> void:
 	var s := -1.0 if gauche else 1.0
+	var repos := float(Jeu.reglages["doigts_repos"])
+	var serres := float(Jeu.reglages["doigts_serres"])
 	for k in _doigts.size():
-		var a := 18.0 + 62.0 * serrer
+		var a := repos + (serres - repos) * serrer
 		(_doigts[k] as Node3D).rotation_degrees = Vector3(-a, 0, 0)
 		(_phalanges[k + 1] as Node3D).rotation_degrees = Vector3(-a * 1.1, 0, 0)
 	if _index != null:
@@ -167,12 +187,84 @@ func _pose_du_gant() -> void:
 
 
 func point_geste() -> Vector3:
-	return global_transform * POINT_GESTE
+	return global_transform * (decalage * POINT_GESTE)
 
 
+## Bout de l'index tel qu'on le voit (v18) : il suit le pli du doigt, la taille et la position
+## réglées. Le chiffre du digicode se tape quand ce bout touche la touche.
 func bout_du_doigt() -> Vector3:
+	if _phalanges.size() > 0 and (_phalanges[0] as Node3D).is_inside_tree():
+		return (_phalanges[0] as Node3D).global_transform * Vector3(0, 0, -BOUT_INDEX)
+	return global_transform * (decalage * bout_du_doigt_local())
+
+
+## Bout de l'index, main ouverte, dans le repère de la manette (sans réglage).
+func bout_du_doigt_local() -> Vector3:
 	var s := -1.0 if gauche else 1.0
-	return global_transform * Vector3(-0.027 * s, -0.018, -0.065)
+	return Vector3(-0.027 * s, -0.018, 0.028 - 0.075 * 0.52 - BOUT_INDEX)
+
+
+## Distance de prise des objets, en mètres (réglage « Distance de prise »).
+static func rayon_prise() -> float:
+	return float(Jeu.reglages["distance_prise"]) * 0.01
+
+
+## Décalage du gant d'après les réglages : avant, haut, écart (vers l'extérieur),
+## inclinaison (bout des doigts vers le haut), rotation du poignet (dessus de la main
+## vers l'extérieur) et taille. Les deux mains sont réglées en miroir.
+static func decalage_reglages(r: Dictionary, main_gauche: bool) -> Transform3D:
+	var s := -1.0 if main_gauche else 1.0
+	var pos := Vector3(float(r["main_ecart"]) * 0.01 * s, float(r["main_haut"]) * 0.01, -float(r["main_avant"]) * 0.01)
+	var b := Basis.from_euler(Vector3(deg_to_rad(float(r["main_inclinaison"])), 0.0, -deg_to_rad(float(r["main_rotation"])) * s))
+	var k := float(r["main_taille"]) / 100.0
+	return Transform3D(b.scaled(Vector3(k, k, k)), pos)
+
+
+## Applique les réglages des mains : gant, point où l'on tient les objets, marques.
+func appliquer_reglages() -> void:
+	decalage = decalage_reglages(Jeu.reglages, gauche)
+	if reglage != null:
+		reglage.transform = decalage
+	if prise != null:
+		prise.transform = Transform3D(decalage.basis.orthonormalized(), decalage * POINT_PRISE)
+	if marques != null:
+		marques.visible = bool(Jeu.reglages["montrer_prise"])
+		(marques.get_node("Objets") as Node3D).position = decalage * POINT_PRISE
+		(marques.get_node("Poignees") as Node3D).position = decalage * POINT_GESTE
+		_placer_marques()
+	if _doigts.size() > 0:
+		plier_doigts(0.0, 0.0)
+
+
+func _placer_marques() -> void:
+	if marques == null or not marques.visible or not marques.is_inside_tree():
+		return
+	(marques.get_node("Index") as Node3D).global_position = bout_du_doigt()
+
+
+## Trois petites boules vues à travers le gant : jaune = objets, verte = poignées, bleue = index.
+func _marques() -> void:
+	marques = Node3D.new()
+	marques.name = "MarquesPrise"
+	marques.visible = false
+	add_child(marques)
+	for m in [["Objets", Color(1.0, 0.85, 0.2)], ["Poignees", Color(0.35, 1.0, 0.45)], ["Index", Color(0.35, 0.65, 1.0)]]:
+		var mi := MeshInstance3D.new()
+		mi.name = m[0]
+		var sm := SphereMesh.new()
+		sm.radius = 0.006
+		sm.height = 0.012
+		sm.radial_segments = 8
+		sm.rings = 4
+		mi.mesh = sm
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = m[1]
+		mat.no_depth_test = true
+		mat.render_priority = 30
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		marques.add_child(mi)
 
 
 ## Le monde ne réagit pas aux gestes quand un menu, une lecture ou un écran est ouvert.
@@ -191,6 +283,7 @@ func peut_interagir_monde() -> bool:
 func _physics_process(_delta: float) -> void:
 	_viser()
 	_pose_du_gant()
+	_placer_marques()
 	if not peut_interagir_monde():
 		if geste_tenu != null:
 			lacher_geste()
@@ -214,11 +307,9 @@ func _viser() -> void:
 	var masque := Interaction.MASQUE_MONDE | Interaction.MASQUE_OBJETS | Interaction.MASQUE_INTERACTIFS
 	if menu:
 		masque = Interaction.MASQUE_UI
-	var q := PhysicsRayQueryParameters3D.create(depuis, depuis + dir * PORTEE, masque)
-	var r := get_world_3d().direct_space_state.intersect_ray(q)
-	var nouvelle: Node = null
-	if not r.is_empty():
-		nouvelle = Interaction.cible_depuis(r.collider)
+	var r := Interaction.viser(get_world_3d().direct_space_state, depuis, depuis + dir * PORTEE, masque)
+	var nouvelle: Node = r.cible
+	if nouvelle != null or not menu:
 		point_impact = r.position
 	if _survol != nouvelle:
 		if _survol != null and is_instance_valid(_survol) and _survol.has_method("survol"):
@@ -425,7 +516,7 @@ func _pose(o: Objet) -> Transform3D:
 
 func _objet_proche() -> Objet:
 	var forme := SphereShape3D.new()
-	forme.radius = RAYON_PRISE
+	forme.radius = rayon_prise()
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = forme
 	q.transform = Transform3D(Basis(), prise.global_position)

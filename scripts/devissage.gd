@@ -3,7 +3,8 @@ extends RefCounted
 ## Dévissage au poignet, pour une main : la pointe du tournevis tenu entre dans la tête
 ## d'une vis, puis chaque rotation du poignet dans le sens inverse des aiguilles d'une
 ## montre (vu de face) fait tourner la vis. L'autre sens ne fait rien, comme un cliquet :
-## on revient en arrière et on recommence sans lâcher l'outil.
+## on revient en arrière et on recommence sans lâcher l'outil. Le sens peut être inversé
+## dans les réglages des mains.
 
 ## Pointe du tournevis, dans le repère de l'outil (le manche suit l'axe Z).
 const POINTE_TOURNEVIS := Vector3(0, 0, -0.16)
@@ -64,6 +65,9 @@ func mettre_a_jour(outil: Transform3D, candidates: Array) -> Dictionary:
 		return res
 	var deg := rad_to_deg(_ref.signed_angle_to(r, nrm))
 	_ref = r
+	# Réglage « Sens pour dévisser » : si le geste semble à l'envers au casque.
+	if Jeu.reglages["devissage_inverse"]:
+		deg = -deg
 	if absf(deg) <= PAS_MAX:
 		res.degres = maxf(deg, 0.0)
 	return res

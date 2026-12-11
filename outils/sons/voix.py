@@ -3,6 +3,7 @@
 
 Usage :
   python3 -I outils/sons/voix.py pico   [sortie.ogg]   voix Pico TTS (SVOX, Apache 2.0), paquet libttspico-utils
+  python3 -I outils/sons/voix.py appels                réponses de l'interphone à la sonnette (v16) : audio/voix_appel_1.ogg à 3
   python3 -I outils/sons/voix.py espeak [sortie.ogg]   voix eSpeak NG (sans MBROLA)
   python3 -I outils/sons/voix.py fichier.wav [sortie.ogg]  une voix déjà enregistrée (avec l'accord écrit de la personne)
 
@@ -32,8 +33,18 @@ PHRASES = [
 ]
 
 
-def synthese_pico(chemin):
-    morceaux = "".join("%s<break time='%dms'/> " % (p, b) if b else p for p, b in PHRASES)
+# Réponses à la sonnette d'appel (v16), de plus en plus agacées.
+APPELS = [
+    [("Votre appel a bien été enregistré.", 350), ("Un membre du personnel passera vous voir dans environ", 700),
+     ("quarante-sept ans.", 400), ("Merci de votre patience.", 0)],
+    [("Vous avez déjà appelé.", 400), ("Votre position dans la file d'attente :", 500), ("dix-sept.", 0)],
+    [("Ce bouton n'est pas un jouet.", 450), ("Le patient dix-sept est prié de cesser immédiatement.", 0)],
+]
+
+
+def synthese_pico(chemin, phrases=None):
+    phrases = phrases or PHRASES
+    morceaux = "".join("%s<break time='%dms'/> " % (p, b) if b else p for p, b in phrases)
     texte = "<speed level='93'><pitch level='94'>%s</pitch></speed>" % morceaux
     subprocess.run(["pico2wave", "-l", "fr-FR", "-w", chemin, texte], check=True)
 
@@ -113,8 +124,25 @@ def ecrire(x, chemin):
                         "-fflags", "+bitexact", "-map_metadata", "-1", chemin], check=True)
 
 
+def fabriquer(phrases, sortie, graine):
+    rng = np.random.default_rng(zlib.crc32(graine.encode()))
+    with tempfile.TemporaryDirectory() as d:
+        brut = os.path.join(d, "brut.wav")
+        synthese_pico(brut, phrases)
+        voix = lire(brut)
+    idx = np.where(np.abs(voix) > 0.02)[0]
+    voix = voix[max(0, idx[0] - 400): idx[-1] + 2000]
+    x = assembler(voix, rng)
+    ecrire(x, sortie)
+    print("%s : %.1f s" % (sortie, len(x) / SR))
+
+
 def main():
     source = sys.argv[1] if len(sys.argv) > 1 else "pico"
+    if source == "appels":
+        for k, phrases in enumerate(APPELS, 1):
+            fabriquer(phrases, os.path.join(PROJET, "audio", "voix_appel_%d.ogg" % k), "voix_appel_%d" % k)
+        return
     sortie = sys.argv[2] if len(sys.argv) > 2 else os.path.join(PROJET, "audio", "voix_patient17.ogg")
     rng = np.random.default_rng(zlib.crc32(b"voix_patient17"))
     with tempfile.TemporaryDirectory() as d:

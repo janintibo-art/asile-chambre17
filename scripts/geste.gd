@@ -66,9 +66,11 @@ static func sur(b: Interactif, t := Type.GLISSIERE) -> Geste:
 
 
 ## Poignée libre la plus proche de p, à portée de main, ou null.
+## La portée de chaque poignée suit le réglage « Distance de prise » (10 cm = normale).
 static func a_portee(arbre: SceneTree, p: Vector3) -> Geste:
 	var meilleur: Geste = null
 	var dmin := INF
+	var facteur := float(Jeu.reglages["distance_prise"]) / 10.0
 	for n in arbre.get_nodes_in_group("gestes"):
 		if not (n is Interactif):
 			continue
@@ -76,7 +78,7 @@ static func a_portee(arbre: SceneTree, p: Vector3) -> Geste:
 		if g == null or not g.est_disponible():
 			continue
 		var d := g.distance(p)
-		if d < g.rayon and d < dmin:
+		if d < g.rayon * facteur and d < dmin:
 			dmin = d
 			meilleur = g
 	return meilleur

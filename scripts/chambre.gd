@@ -109,6 +109,36 @@ const CARTON_Z := 1.1
 ## Au-delà de cette distance (à l'horizontale), la boîte tombe par terre au lieu de tomber sur la tête.
 const PORTEE_CHUTE := 2.4
 const DEMI_HAUTEUR_CARTON := 0.14
+# Gags (v16) : sonnette d'appel, robinet du lavabo, poulet en caoutchouc
+var sonnette: Bouton
+var bouton_appel: MeshInstance3D
+var voyant_appel: MeshInstance3D
+## Nombre d'appels : 1 à 3 = une réponse de l'interphone chacun, 4 = sonnette cassée.
+var appels := 0
+var _hp_appel: AudioStreamPlayer3D
+var _occupe_jusqua := 0.0
+var robinets: Array = []
+var robinet_ouvert := false
+var robinet_utilise := 1
+## La rouille n'est crachée qu'une fois : après, l'eau coule claire.
+var eau_claire := false
+var filet_eau: MeshInstance3D
+var eclabous: MeshInstance3D
+var _mat_eau: StandardMaterial3D
+var _son_eau: AudioStreamPlayer3D
+var _tween_eau: Tween
+var _crachote := false
+var poulet: Objet
+var couics := 0
+const HAUT_PARLEUR := Vector3(2.8, 2.5, 4.72)
+const BEC_ROBINET := Vector3(5.38, 0.925, 2.775)
+const EAU_ROUILLEE := Color(0.45, 0.25, 0.09, 0.92)
+const EAU_CLAIRE := Color(0.78, 0.85, 0.9, 0.38)
+const REPONSES_APPEL := [
+	"Haut-parleur : « Votre appel a bien été enregistré. Un membre du personnel passera vous voir dans environ… quarante-sept ans. Merci de votre patience. »",
+	"Haut-parleur : « Vous avez déjà appelé. Votre position dans la file d'attente : dix-sept. »",
+	"Haut-parleur : « Ce bouton n'est pas un jouet. Le patient dix-sept est prié de cesser immédiatement. »",
+]
 
 
 func _ready() -> void:
@@ -142,6 +172,9 @@ func _ready() -> void:
 	_poubelle()
 	_bureau()
 	_repas()
+	_sonnette()
+	_robinets()
+	_poulet()
 	_porte_et_panneau()
 	_couloir()
 	_decor_mural()
@@ -162,6 +195,7 @@ func _process(delta: float) -> void:
 	_gresillement_neon(delta)
 	_evenements(delta)
 	_surveiller_carton()
+	_animer_eau()
 
 
 # =========================================================================
@@ -1750,7 +1784,7 @@ const MATIERES := {
 	"D09a": ["carton", 1.3], "D09b": ["carton", 1.0], "D09c": ["carton", 1.05],
 	"D05a": ["livre", 1.0], "D05b": ["livre", 1.05], "D05c": ["livre", 1.25],
 	"P03": ["tissu", 0.9], "P09": ["tissu", 1.0], "D08": ["tissu", 1.1],
-	"R01": ["plastique", 1.0], "D04": ["papier", 1.0],
+	"R01": ["plastique", 1.0], "D04": ["papier", 1.0], "P20": ["couic", 1.0],
 }
 
 
@@ -1955,6 +1989,229 @@ func poser_carton_au_sol(p: Vector3, angle: float) -> void:
 	carton_lourd.collision_layer = Interactif.COUCHE | Interaction.MASQUE_MONDE
 	carton_lourd.desactive = false
 	Jeu.demander_sauvegarde()
+
+
+# =========================================================================
+# Gags (v16) : sonnette d'appel près du lit, robinet du lavabo, poulet en caoutchouc
+# =========================================================================
+
+func _sonnette() -> void:
+	var base := Fab.t_pos(Vector3(0.0, 1.08, 0.95))
+	lot.modele("BoitierAppel", base)
+	sonnette = Bouton.new()
+	sonnette.name = "SonnetteAppel"
+	sonnette.position = base.origin + Vector3(0.034, -0.015, 0.0)
+	add_child(sonnette)
+	bouton_appel = Fab.instance_modele(sonnette, "BoutonAppel")
+	sonnette.forme_boite(Vector3(0.04, 0.07, 0.07), Vector3(0.0, 0.0, 0.0))
+	Fab.texte(self, "APPEL\nINFIRMIÈRE", base.origin + Vector3(0.0332, -0.058, 0.0), 22, 0.00032, Vector3(0, 90, 0), Color("#2a2520"))
+	var sm := SphereMesh.new()
+	sm.radius = 0.0075
+	sm.height = 0.008
+	voyant_appel = MeshInstance3D.new()
+	voyant_appel.mesh = sm
+	voyant_appel.material_override = Fab.emissif("voyant_appel", Color("#ffae3a"), 4.0)
+	voyant_appel.position = base.origin + Vector3(0.031, 0.05, 0.0)
+	voyant_appel.visible = false
+	add_child(voyant_appel)
+	sonnette.fn_invite = func(_t): return "Sonnette cassée" if appels >= 4 else "Appeler l'infirmière"
+	sonnette.sur_activer = func(_t): appeler_infirmiere()
+	_hp_appel = AudioStreamPlayer3D.new()
+	_hp_appel.name = "HautParleurAppel"
+	_hp_appel.bus = "Voix"
+	_hp_appel.unit_size = 8.0
+	_hp_appel.max_distance = 30.0
+	add_child(_hp_appel)
+	_hp_appel.position = HAUT_PARLEUR
+
+
+func appeler_infirmiere() -> void:
+	# Une sonnerie ou une réponse en cours : on attend la fin.
+	if Jeu.temps() < _occupe_jusqua:
+		Sons.jouer("sfx_clic", sonnette.global_position, -10.0)
+		return
+	_enfoncer_bouton()
+	if appels >= 3:
+		Sons.jouer("sfx_sonnette_cassee", sonnette.global_position, -4.0)
+		Jeu.dire("Plus rien. Vous avez cassé la sonnette." if appels == 3 else "La sonnette est cassée.")
+		appels = 4
+		Jeu.demander_sauvegarde()
+		return
+	Sons.jouer("sfx_sonnette", sonnette.global_position, -6.0)
+	voyant_appel.visible = true
+	_occupe_jusqua = Jeu.temps() + 2.2
+	# Pendant l'annonce du début, personne ne répond (et ça ne compte pas).
+	if not Jeu.intro_terminee:
+		get_tree().create_timer(2.0).timeout.connect(func():
+			voyant_appel.visible = false
+			Jeu.dire("Personne ne répond… pour l'instant."))
+		return
+	var k := appels
+	appels += 1
+	Jeu.demander_sauvegarde()
+	get_tree().create_timer(1.8).timeout.connect(func(): repondre_appel(k))
+
+
+func repondre_appel(k: int) -> void:
+	if not is_inside_tree():
+		return
+	var flux := Sons.flux("voix_appel_%d" % (k + 1))
+	var duree := 8.0
+	if flux != null:
+		_hp_appel.stream = flux
+		_hp_appel.play()
+		duree = flux.get_length()
+	_occupe_jusqua = Jeu.temps() + duree
+	Jeu.afficher_sous_titre(REPONSES_APPEL[k], duree + 0.5)
+	get_tree().create_timer(duree).timeout.connect(func(): voyant_appel.visible = false)
+
+
+func _enfoncer_bouton() -> void:
+	var tw := Geste.animation(sonnette)
+	tw.tween_property(bouton_appel, "position:x", -0.007, 0.06)
+	tw.tween_property(bouton_appel, "position:x", 0.0, 0.12)
+
+
+func _robinets() -> void:
+	var cz := 2.775
+	for i in 2:
+		var r := Bouton.new()
+		r.name = "Robinet%d" % i
+		r.position = Vector3(5.528, 0.95, cz + (-0.1 if i == 0 else 0.1))
+		add_child(r)
+		Fab.instance_modele(r, "Croisillon")
+		Fab.cylindre(r, 0.006, 0.004, Vector3(-0.0045, 0, 0), Fab.m_noir() if i == 0 else Fab.simple("chrome", Color("#b4b8b7"), 0.25, 1.0), Vector3(0, 0, 90), 10)
+		r.forme_boite(Vector3(0.03, 0.065, 0.065))
+		r.fn_invite = func(_t): return "Fermer le robinet" if robinet_ouvert else "Ouvrir le robinet"
+		r.sur_activer = func(_t): ouvrir_robinet(not robinet_ouvert, i, true)
+		robinets.append(r)
+	# Le filet d'eau, du bec jusqu'au fond de la cuvette
+	var haut := BEC_ROBINET.y
+	var bas := 0.775
+	var c := CylinderMesh.new()
+	c.top_radius = 0.0045
+	c.bottom_radius = 0.0055
+	c.height = haut - bas
+	c.radial_segments = 10
+	c.rings = 1
+	filet_eau = MeshInstance3D.new()
+	filet_eau.name = "FiletEau"
+	filet_eau.mesh = c
+	_mat_eau = StandardMaterial3D.new()
+	_mat_eau.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mat_eau.roughness = 0.08
+	_mat_eau.albedo_color = EAU_CLAIRE
+	filet_eau.material_override = _mat_eau
+	filet_eau.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	filet_eau.position = Vector3(BEC_ROBINET.x, (haut + bas) / 2, BEC_ROBINET.z)
+	filet_eau.visible = false
+	add_child(filet_eau)
+	# Petite éclaboussure là où l'eau touche la cuvette
+	var sp := SphereMesh.new()
+	sp.radius = 0.016
+	sp.height = 0.008
+	sp.radial_segments = 12
+	sp.rings = 4
+	eclabous = MeshInstance3D.new()
+	eclabous.name = "Eclaboussure"
+	eclabous.mesh = sp
+	eclabous.material_override = _mat_eau
+	eclabous.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	eclabous.position = Vector3(0, bas - (haut + bas) / 2, 0)
+	filet_eau.add_child(eclabous)
+	_son_eau = AudioStreamPlayer3D.new()
+	_son_eau.name = "Eau"
+	_son_eau.bus = "Effets"
+	_son_eau.stream = Sons.flux("amb_robinet", true)
+	_son_eau.volume_db = -12.0
+	_son_eau.unit_size = 1.5
+	add_child(_son_eau)
+	_son_eau.position = Vector3(BEC_ROBINET.x, 0.8, BEC_ROBINET.z)
+
+
+## i : le croisillon tourné (0 = eau chaude à gauche, 1 = eau froide à droite).
+func ouvrir_robinet(oui: bool, i := 1, avec_effet := true) -> void:
+	if oui == robinet_ouvert:
+		return
+	robinet_ouvert = oui
+	if oui:
+		robinet_utilise = i
+	var r: Node3D = robinets[robinet_utilise]
+	if avec_effet:
+		var tw := Geste.animation(r)
+		tw.tween_property(r, "rotation_degrees:x", -90.0 if oui else 0.0, 0.35).set_trans(Tween.TRANS_SINE)
+		Sons.jouer("sfx_clic", r.global_position, -12.0, 0.5)
+	else:
+		r.rotation_degrees.x = -90.0 if oui else 0.0
+	if _tween_eau != null and _tween_eau.is_valid():
+		_tween_eau.kill()
+	_crachote = false
+	Jeu.demander_sauvegarde()
+	if not oui:
+		filet_eau.visible = false
+		_son_eau.stop()
+		return
+	if eau_claire or not avec_effet:
+		eau_claire = true
+		_couler(EAU_CLAIRE)
+		return
+	# Première fois : les tuyaux toussent, l'eau crache rouillée, puis s'éclaircit.
+	eau_claire = true
+	Sons.jouer("sfx_tuyaux", BEC_ROBINET + Vector3(0.15, 0.0, 0.0), -2.0)
+	_tween_eau = create_tween()
+	_tween_eau.tween_interval(0.8)
+	_tween_eau.tween_callback(func():
+		_mat_eau.albedo_color = EAU_ROUILLEE
+		_crachote = true)
+	_tween_eau.tween_interval(1.4)
+	_tween_eau.tween_callback(func():
+		_crachote = false
+		_couler(EAU_ROUILLEE)
+		Jeu.dire("L'eau sort toute brune…"))
+	_tween_eau.tween_method(func(k: float): _mat_eau.albedo_color = EAU_ROUILLEE.lerp(EAU_CLAIRE, k), 0.0, 1.0, 4.0)
+	_tween_eau.tween_callback(func(): Jeu.dire("… puis presque claire. Presque."))
+
+
+func _couler(couleur: Color) -> void:
+	_mat_eau.albedo_color = couleur
+	filet_eau.visible = true
+	if not _son_eau.playing:
+		_son_eau.play()
+
+
+## Le filet d'eau tremble un peu ; au début, il crachote par à-coups.
+func _animer_eau() -> void:
+	if not robinet_ouvert or filet_eau == null:
+		return
+	if _crachote:
+		filet_eau.visible = randf() > 0.45
+		var s := randf_range(0.6, 1.6)
+		filet_eau.scale = Vector3(s, 1.0, s)
+	elif filet_eau.visible:
+		var s2 := randf_range(0.9, 1.1)
+		filet_eau.scale = Vector3(s2, 1.0, s2)
+		eclabous.scale = Vector3.ONE * randf_range(0.8, 1.25)
+
+
+func _poulet() -> void:
+	# Sur le radiateur, au chaud. Couché sur le flanc.
+	poulet = _objet("P20", "Poulet en caoutchouc", Vector3(0.31, 0.16, 0.07), Fab.simple("jaune_poulet", Color("#f2cc30"), 0.45), Vector3(2.55, 0.786, 0.24), Vector3(90, 15, 0))
+	poulet.mass = 0.15
+	var surface := poulet.get_node("Surface") as MeshInstance3D
+	Fab.habiller(surface, "Poulet")
+	surface.position = Vector3(0.053, 0.0, 0.0)
+	poulet.libelle_usage = "presser"
+	poulet.indication_vr = "Presser : gâchette ou A / X"
+	poulet.sur_utiliser = func(): presser_poulet()
+
+
+func presser_poulet() -> void:
+	couics += 1
+	Sons.jouer("sfx_impact_couic", poulet.global_position, -2.0, randf_range(0.9, 1.15))
+	if couics == 1:
+		Jeu.dire("Couic.")
+	elif couics == 10:
+		Jeu.dire("Ça ne vous aidera pas à sortir. Mais ça fait du bien.")
 
 
 # =========================================================================
@@ -2179,6 +2436,8 @@ func etat_pieces() -> Dictionary:
 		"flaque": [flaque.position.x, flaque.position.z, flaque.rotation_degrees.y] if flaque.visible else [],
 		"carton_tombe": carton_tombe,
 		"carton": [carton_lourd.position.x, carton_lourd.position.z, carton_lourd.rotation_degrees.y] if carton_tombe else [],
+		"appels": appels,
+		"robinet": [robinet_ouvert, eau_claire, robinet_utilise],
 	}
 
 
@@ -2219,6 +2478,14 @@ func appliquer_pieces(d: Dictionary) -> void:
 			poser_carton_au_sol(Vector3(float(c[0]), 0.0, float(c[1])), float(c[2]))
 		else:
 			poser_carton_au_sol(Vector3(4.5, 0.0, CARTON_Z), 0.0)
+	var na = d.get("appels", 0)
+	if typeof(na) in [TYPE_INT, TYPE_FLOAT]:
+		appels = clampi(int(na), 0, 4)
+	var rb = d.get("robinet", [])
+	if typeof(rb) == TYPE_ARRAY and rb.size() == 3:
+		eau_claire = rb[1] == true
+		if rb[0] == true:
+			ouvrir_robinet(true, clampi(int(rb[2]), 0, 1), false)
 
 
 func regler_chevet(allumee: bool) -> void:

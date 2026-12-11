@@ -2,6 +2,7 @@ class_name Menu
 extends RefCounted
 ## Contenu du carnet et des menus, commun à l'écran PC et aux panneaux VR.
 ## Chaque entrée : {"type": "titre" | "texte" | "bouton", "texte": String, "action": Callable}
+## ou {"type": "reglage", "texte": String, "moins": Callable, "plus": Callable} (boutons − et +).
 
 const ONGLETS := [["carnet", "Carnet"], ["aides", "Aides"], ["confort", "Confort"], ["affichage", "Affichage et son"], ["partie", "Partie"]]
 
@@ -35,6 +36,8 @@ func entrees() -> Array:
 			return _affichage()
 		"partie":
 			return _partie()
+		"mains":
+			return _mains()
 	return []
 
 
@@ -48,6 +51,10 @@ func _texte(t: String) -> Dictionary:
 
 func _bouton(t: String, action: Callable) -> Dictionary:
 	return {"type": "bouton", "texte": t, "action": action}
+
+
+func _reglage(t: String, moins: Callable, plus: Callable) -> Dictionary:
+	return {"type": "reglage", "texte": t, "moins": moins, "plus": plus}
 
 
 # --- Carnet -----------------------------------------------------------------
@@ -143,7 +150,9 @@ func _confort() -> Array:
 	r.append(_titre("Confort"))
 	if not Jeu.en_vr:
 		r.append(_texte("ZQSD ou WASD (ou les flèches) pour marcher, souris pour regarder. F11 : plein écran."))
-		r.append(_cycle("sensibilite", [0.6, 1.0, 1.5, 2.0], ["basse", "normale", "haute", "très haute"], "Sensibilité de la souris"))
+		r.append(_texte("Manette : stick gauche pour marcher, stick droit pour regarder, A ou RT : prendre / utiliser, X : utiliser l'objet tenu, Y : lire, B : lâcher, LB maintenu : tourner l'objet, Select : carnet, Start : menu. Sur PlayStation : A = croix, B = rond, X = carré, Y = triangle."))
+		r.append(_cycle("sensibilite", [0.6, 1.0, 1.5, 2.0], ["basse", "normale", "haute", "très haute"], "Sensibilité de la souris et de la manette"))
+		r.append(_oui_non("manette_inverser", "Manette : inverser haut / bas"))
 		r.append(_cycle("vitesse", [1.0, 1.6, 2.2], ["lent", "normal", "rapide"], "Vitesse de marche"))
 		return r
 	r.append(_cycle("deplacement", ["continu", "teleportation"], ["continu", "téléportation"], "Déplacement"))
@@ -154,6 +163,61 @@ func _confort() -> Array:
 	r.append(_oui_non("vignette", "Vignette pendant les déplacements"))
 	r.append(_cycle("assis", [false, true], ["debout", "assis"], "Position"))
 	r.append(_oui_non("indications", "Indications près du rayon (VR)"))
+	r.append(_bouton("Régler les mains (position, taille, doigts)", func(): changer_page("mains")))
+	return r
+
+
+# --- Réglage des mains VR (v17) ---------------------------------------------------
+# [clé, libellé, pas, minimum, maximum, unité, texte si négatif, texte si positif]
+const REGLAGES_MAINS := [
+	["main_avant", "Avancer / reculer", 0.5, -8.0, 8.0, "cm", "en arrière", "en avant"],
+	["main_haut", "Monter / descendre", 0.5, -8.0, 8.0, "cm", "plus bas", "plus haut"],
+	["main_ecart", "Écarter / rapprocher", 0.5, -5.0, 5.0, "cm", "vers l'intérieur", "vers l'extérieur"],
+	["main_inclinaison", "Incliner les doigts", 5.0, -60.0, 60.0, "°", "vers le bas", "vers le haut"],
+	["main_rotation", "Tourner le poignet", 5.0, -45.0, 45.0, "°", "vers l'intérieur", "vers l'extérieur"],
+	["main_taille", "Taille de la main", 5.0, 70.0, 130.0, "%", "", ""],
+	["doigts_repos", "Doigts au repos", 5.0, 0.0, 60.0, "°", "", ""],
+	["doigts_serres", "Doigts serrés", 5.0, 40.0, 110.0, "°", "", ""],
+	["distance_prise", "Distance de prise", 1.0, 5.0, 20.0, "cm", "", ""],
+]
+
+
+## Ajoute pas à un réglage numérique, sans sortir de ses limites.
+static func pas_reglage(cle: String, sens: int) -> void:
+	for d in REGLAGES_MAINS:
+		if d[0] == cle:
+			var v := clampf(snappedf(float(Jeu.reglages[cle]) + float(d[2]) * sens, 0.1), float(d[3]), float(d[4]))
+			Jeu.regler(cle, v)
+			return
+
+
+static func libelle_reglage(d: Array) -> String:
+	var v := float(Jeu.reglages[d[0]])
+	var n := Jeu._nombre(absf(v) if d[6] != "" else v).replace(".", ",")
+	var u: String = d[5]
+	var t := "%s : %s%s%s" % [d[1], n, "" if u == "°" else " ", u]
+	if d[6] != "":
+		if v < -0.001:
+			t += " " + d[6]
+		elif v > 0.001:
+			t += " " + d[7]
+	return t
+
+
+func _mains() -> Array:
+	var r := []
+	r.append(_titre("Réglage des mains"))
+	r.append(_texte("Garde une main sous le panneau pour la voir changer. Ferme le menu pour essayer, il se rouvrira ici."))
+	for d in REGLAGES_MAINS:
+		var cle: String = d[0]
+		r.append(_reglage(libelle_reglage(d), func(): pas_reglage(cle, -1), func(): pas_reglage(cle, 1)))
+	r.append(_cycle("devissage_inverse", [false, true], ["inverse des aiguilles", "sens des aiguilles"], "Pour dévisser, tourner"))
+	r.append(_oui_non("montrer_prise", "Montrer les points de prise"))
+	if Jeu.reglages["montrer_prise"]:
+		r.append(_texte("Jaune : objets. Vert : poignées. Bleu : bout de l'index (digicode)."))
+	r.append(_texte("Code à m'envoyer : " + Jeu.code_mains()))
+	r.append(_bouton("Remettre les mains par défaut", func(): Jeu.mains_par_defaut()))
+	r.append(_bouton("Retour au confort", func(): changer_page("confort")))
 	return r
 
 
