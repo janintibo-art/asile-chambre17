@@ -343,11 +343,14 @@ class FausseVue:
 	var voile := 0.0
 	var couleur := Color.BLACK
 	var etoiles_vues := 0
+	var fondus: Array = []
 	func regler_voile(v: float, c := Color.BLACK) -> void:
 		voile = v
 		couleur = c
 	func etoiles(_duree: float) -> void:
 		etoiles_vues += 1
+	func fondre(de: float, vers: float, duree: float) -> void:
+		fondus.append([de, vers, duree])
 
 
 class FausseInterface:
@@ -384,6 +387,7 @@ func _audit() -> void:
 	await _mains_vr()
 	await _aide_visee()
 	await _manette_pc()
+	await _fin_du_chapitre()
 
 
 # Crédits, licences et voix de l'interphone (v11)
@@ -1485,4 +1489,255 @@ func _manette_pc() -> void:
 	ipc.queue_free()
 	jp.queue_free()
 	Jeu.en_pause = false
+	await get_tree().process_frame
+
+
+func _titres_carnet() -> Array:
+	var m := Menu.new(null)
+	m.changer_page("carnet")
+	var r := []
+	for e in m.entrees():
+		if e["type"] == "titre":
+			r.append(e["texte"])
+	return r
+
+
+# Fin du chapitre (v19) : bêtises comptées, durée de la partie, alerte dans le couloir, rapport de sortie
+func _fin_du_chapitre() -> void:
+	print("-- Fin du chapitre : bêtises, alerte, rapport de sortie --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	var sous_titres := [""]
+	var noter := func(t: String, _d: float): sous_titres[0] = t
+	Jeu.sous_titre.connect(noter)
+	_effacer_sauvegardes()
+	await nouvelle_chambre()
+	ok(Jeu.texte_duree(41.0) == "41 s" and Jeu.texte_duree(1385.2) == "23 min 05 s" and Jeu.texte_duree(3725.0) == "1 h 02 min" and Jeu.texte_duree(59.7) == "1 min 00 s", "Z01 durée écrite en clair : 41 s, 23 min 05 s, 1 h 02 min")
+	ok(Jeu.betises.is_empty() and not _titres_carnet().any(func(t): return str(t).begins_with("Bêtises")), "Z02 nouvelle partie : aucune bêtise, pas de rubrique dans le carnet")
+	# Le poulet : une bêtise, annoncée un peu après le « Couic. »
+	var p := obj("P20")
+	p.saisir(prise)
+	p.utiliser()
+	p.utiliser()
+	p.lacher(false)
+	ok(Jeu.betises == ["poulet"] and _dernier_message == "Couic.", "Z03 presser le poulet : une bêtise, comptée une seule fois")
+	ok(_titres_carnet().has("Bêtises : 1 sur 5"), "Z04 le carnet affiche « Bêtises : 1 sur 5 »")
+	await attendre(3.0)
+	var trop_tot := _dernier_message == "Couic."
+	await attendre(1.4)
+	ok(trop_tot and _dernier_message == "Bêtise notée dans le carnet (1 sur 5).", "Z05 la bêtise est annoncée après le gag, sans couper son message")
+	# Les quatre autres gags
+	ch.ouvrir_robinet(true, 1, true)
+	ch.manger_repas(true)
+	ch.faire_tomber_carton()
+	Jeu.intro_terminee = true
+	ch._occupe_jusqua = 0.0
+	ch.appeler_infirmiere()
+	var une_sonnerie: bool = not Jeu.betises.has("sonnette")
+	for k in 3:
+		ch._occupe_jusqua = 0.0
+		ch.appeler_infirmiere()
+	var lignes := PackedStringArray()
+	var m := Menu.new(null)
+	m.changer_page("carnet")
+	for e in m.entrees():
+		if e["type"] == "texte" and str(e["texte"]).begins_with("• "):
+			lignes = str(e["texte"]).split("\n")
+	ok(une_sonnerie and Jeu.betises == ["poulet", "robinet", "ragout", "boite", "sonnette"], "Z06 robinet, ragoût, grosse boîte et sonnette cassée : 5 bêtises (sonner une fois ne suffit pas)")
+	ok(_titres_carnet().has("Bêtises : 5 sur 5") and lignes.size() == 5 and lignes[0] == "• A goûté le ragoût du chef." and lignes[4].contains("poulet"), "Z07 le carnet les liste toutes, dans l'ordre du dossier")
+	# Le temps de jeu
+	Jeu.chrono_actif = true
+	Jeu.duree_jeu = 100.0
+	await attendre(0.4)
+	var d1: float = Jeu.duree_jeu
+	Jeu.en_pause = true
+	await attendre(0.3)
+	var d2: float = Jeu.duree_jeu
+	Jeu.en_pause = false
+	Jeu.chrono_actif = false
+	ok(d1 > 100.25 and d1 < 100.9 and is_equal_approx(d2, d1), "Z08 le temps de jeu avance, mais pas quand le carnet est ouvert (%.2f s)" % (d1 - 100.0))
+	# Sauvegarde et reprise
+	await attendre(1.0)
+	Jeu.duree_jeu = 1385.2
+	ok(Jeu.sauvegarder(), "Z09 sauvegarde avec les bêtises et la durée")
+	var sauve: Dictionary = Jeu.examiner_sauvegarde()["donnees"]
+	await nouvelle_chambre()
+	var vide: bool = Jeu.betises.is_empty() and Jeu.duree_jeu == 0.0
+	Jeu.charger()
+	ch.restaurer_etat()
+	await get_tree().physics_frame
+	ok(vide and Jeu.betises.size() == 5 and absf(Jeu.duree_jeu - 1385.2) < 0.06, "Z10 reprise : les 5 bêtises et la durée sont retrouvées")
+	var ancienne: Dictionary = sauve.duplicate(true)
+	ancienne.erase("betises")
+	ancienne.erase("duree")
+	await nouvelle_chambre()
+	var valide: bool = Jeu.donnees_valides(ancienne)
+	Jeu.appliquer_donnees(ancienne)
+	ch.restaurer_etat()
+	await get_tree().physics_frame
+	var sans_duree: bool = Jeu.sauvegarder() and not Jeu.examiner_sauvegarde()["donnees"].has("duree")
+	ok(valide and Jeu.betises.size() == 4 and not Jeu.betises.has("poulet") and Jeu.duree_jeu < 0.0 and sans_duree and Jeu.texte_bilan().contains("Durée du séjour : non mesurée"), "Z11 sauvegarde d'avant la v19 : 4 bêtises retrouvées d'après la chambre, durée non mesurée")
+	var refusees := 0
+	for cas in [{"betises": "poulet"}, {"betises": [1]}, {"duree": -5.0}, {"duree": "long"}]:
+		var d: Dictionary = sauve.duplicate(true)
+		for k in cas:
+			d[k] = cas[k]
+		if not Jeu.donnees_valides(d):
+			refusees += 1
+	var inconnue: Dictionary = sauve.duplicate(true)
+	inconnue["betises"] = ["poulet", "licorne", "poulet"]
+	Jeu.appliquer_donnees(inconnue)
+	ok(refusees == 4 and Jeu.donnees_valides(inconnue) and Jeu.betises == ["poulet"], "Z12 sauvegarde abîmée refusée ; une bêtise inconnue ou en double est ignorée")
+	# Le rapport de sortie
+	Jeu.nouvelle_partie()
+	Jeu.duree_jeu = 1385.2
+	Jeu.niveau_aide = {"E01": 2, "E03": 1}
+	Jeu.preuves = ["N01", "N03"]
+	Jeu.betises = ["poulet", "boite", "ragout"]
+	var tb: String = Jeu.texte_bilan()
+	ok(tb.contains("Durée du séjour : 23 min 05 s") and tb.contains("Aides demandées : 3") and tb.contains("Preuves trouvées : 2 sur 4") and tb.contains("Bêtises : 3 sur 5") and tb.contains("Patient agité"), "Z13 rapport de sortie : durée, aides, preuves, bêtises et avis du personnel")
+	var avis := func(n: int, pr: int) -> String: return Jeu.avis_personnel({"betises": n, "betises_total": 5, "preuves": pr, "preuves_total": 4})
+	ok(str(avis.call(0, 0)).contains("modèle") and str(avis.call(1, 0)).contains("curieux") and str(avis.call(5, 0)).contains("ingérable") and str(avis.call(2, 4)).ends_with("Il en sait trop."), "Z14 l'avis du personnel change selon les bêtises et les preuves")
+	var er: Array = Fin.entrees_rapport()
+	Jeu.niveau_aide = {}
+	ok(er.size() == 3 and er[0] == {"type": "titre", "texte": "Rapport de sortie du patient 17"} and str(er[1]["texte"]).contains("Aides demandées : 3") and str(er[2]["texte"]).contains("chapitre 2") and Fin.TEXTE.contains("aile abandonnée") and Jeu.texte_bilan().contains("Aides demandées : aucune"), "Z15 l'écran de fin montre le rapport, puis annonce la suite")
+	Jeu.nouvelle_partie()
+	Jeu.chrono_actif = true
+	Jeu.poser("chapitre_2")
+	await attendre(0.3)
+	Jeu.chrono_actif = false
+	ok(Jeu.duree_jeu == 0.0, "Z16 chapitre terminé : le temps ne compte plus")
+	# La scène de fin dans le couloir
+	await nouvelle_chambre()
+	ok(ch.texte_sortie.text == "SORTIE" and ch.enseigne_sortie != null and is_equal_approx(ch.lumiere_couloir.light_energy, Chambre.ENERGIE_COULOIR) and not ch._son_alarme.playing and not ch.issue_verrouillee, "Z17 au fond du couloir : sortie de secours, enseigne « SORTIE », lumière rouge calme")
+	var manquants := []
+	for nom in ["voix_alerte", "amb_alarme", "sfx_verrou_issue"]:
+		if Sons.flux(nom) == null:
+			manquants.append(nom)
+	var voix := Sons.flux("voix_alerte")
+	var longueur: float = voix.get_length() if voix != null else 0.0
+	ok(manquants.is_empty() and longueur > 5.0 and longueur < 12.0, "Z18 voix d'alerte (%.1f s), sirène et verrou sont là %s" % [longueur, manquants])
+	var vue := FausseVue.new()
+	add_child(vue)
+	var hp := AudioStreamPlayer3D.new()
+	add_child(hp)
+	hp.position = Chambre.HAUT_PARLEUR
+	var bloque := [false]
+	var rapports := [0]
+	var fin := Fin.new(ch, vue, func(oui: bool): bloque[0] = oui, hp, null)
+	add_child(fin)
+	fin.set_process(false)
+	fin.rapport.connect(func(): rapports[0] += 1)
+	fin.avancer(1.0)
+	ok(fin.etape == Fin.ATTENTE and not ch.alerte and not fin.joueur_arrete(), "Z19 tant que le seuil n'est pas passé, rien ne se passe")
+	Jeu.reglages["sans_clignotement"] = false
+	sous_titres[0] = ""
+	fin.lancer()
+	fin.avancer(0.3)
+	var avant_voix: bool = sous_titres[0] == "" and not hp.playing
+	fin.avancer(0.5)
+	ok(fin.etape == Fin.ALERTE and ch.alerte and ch._son_alarme.playing and avant_voix and hp.playing and sous_titres[0] == Fin.ANNONCE and not bloque[0] and not fin.joueur_arrete(), "Z20 seuil passé : la sirène part, puis le haut-parleur annonce l'alerte ; on peut encore marcher")
+	var mini := 99.0
+	var maxi := 0.0
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 1800:
+		await get_tree().process_frame
+		mini = minf(mini, ch.lumiere_couloir.light_energy)
+		maxi = maxf(maxi, ch.lumiere_couloir.light_energy)
+	var saut := 0.0
+	for k in 400:
+		saut = maxf(saut, absf(Chambre.energie_alerte((k + 1) * 0.02) - Chambre.energie_alerte(k * 0.02)))
+	ok(maxi > 2.0 and mini < 0.8 and saut < 0.12, "Z21 la lumière rouge bat lentement (de %.1f à %.1f), jamais d'éclair" % [mini, maxi])
+	ok(is_equal_approx(ch._son_alarme.volume_db, Chambre.VOLUME_ALARME_VOIX) and Chambre.VOLUME_ALARME_VOIX < Chambre.VOLUME_ALARME - 6.0, "Z30 pendant l'annonce, la sirène baisse pour laisser passer la voix")
+	Jeu.reglages["sans_clignotement"] = true
+	await attendre(0.7)
+	var fixe: float = ch.lumiere_couloir.light_energy
+	await attendre(0.4)
+	ok(is_equal_approx(fixe, Chambre.ENERGIE_ALERTE_FIXE) and is_equal_approx(ch.lumiere_couloir.light_energy, fixe), "Z22 mode sans clignotement : la lumière rouge reste fixe")
+	Jeu.reglages["sans_clignotement"] = false
+	fin.avancer(fin.instant_verrou - fin.temps - 0.05)
+	var pas_encore: bool = fin.etape == Fin.ALERTE and vue.fondus.is_empty() and fin.instant_verrou < 10.0
+	fin.avancer(0.1)
+	ok(pas_encore and fin.etape == Fin.VERROUILLAGE and bloque[0] and fin.joueur_arrete() and vue.fondus == [[0.0, 1.0, Fin.DUREE_FONDU]], "Z23 fin de l'annonce (%.1f s) : le joueur est arrêté, l'écran passe au noir" % fin.instant_verrou)
+	ok(ch.issue_verrouillee and ch.texte_sortie.text == "CONDAMNÉE" and sous_titres[0] == Fin.VERROU, "Z24 la sortie se verrouille : l'enseigne passe à « CONDAMNÉE »")
+	fin.avancer(Fin.DUREE_FONDU)
+	var avant_rapport: int = rapports[0]
+	fin.avancer(0.4)
+	fin.avancer(5.0)
+	fin.lancer()
+	fin.avancer(5.0)
+	ok(avant_rapport == 0 and rapports[0] == 1 and fin.etape == Fin.RAPPORT and not ch.alerte and not ch._son_alarme.playing and is_equal_approx(ch.lumiere_couloir.light_energy, Chambre.ENERGIE_COULOIR), "Z25 puis le rapport de sortie s'affiche, une seule fois ; la sirène est coupée")
+	ch.chapitre_fini = true
+	ch._occupe_jusqua = 0.0
+	ch.appeler_infirmiere()
+	ok(ch.appels == 0, "Z26 chapitre terminé : la sonnette ne répond plus (rien ne couvre l'annonce)")
+	fin.queue_free()
+	hp.queue_free()
+	await nouvelle_chambre()
+	var fin2 := Fin.new(ch, vue, Callable(), null, null)
+	add_child(fin2)
+	fin2.set_process(false)
+	fin2.terminer()
+	ok(fin2.etape == Fin.RAPPORT and fin2.joueur_arrete() and ch.issue_verrouillee and ch.texte_sortie.text == "CONDAMNÉE" and not ch._son_alarme.playing, "Z27 partie déjà terminée reprise : sortie condamnée, pas de sirène, rapport tout de suite")
+	fin2.queue_free()
+	vue.queue_free()
+	# Sur écran : le noir des fondus passe sous les sous-titres ; l'écran de fin tient en entier
+	var jp := JoueurPC.new()
+	add_child(jp)
+	var ipc := InterfacePC.new(jp, Menu.new(null), null)
+	add_child(ipc)
+	await get_tree().process_frame
+	ok(ipc.boite_sous_titres.get_index() > ipc.noir.get_index() and ipc.panneau_menu.get_index() > ipc.noir.get_index() and ipc.viseur.get_index() < ipc.noir.get_index() and ipc.ecran.get_index() == ipc.racine.get_child_count() - 1, "Z28 PC : pendant un fondu au noir, les sous-titres et le carnet restent lisibles")
+	Jeu.duree_jeu = 4021.0
+	Jeu.betises = ["poulet", "boite", "ragout", "robinet", "sonnette"]
+	Jeu.preuves = ["N01", "N02", "N03", "N04"]
+	Jeu.reglages["taille_texte"] = 1.6
+	ipc.ouvrir_lecture("Essai", "Un texte.")
+	ipc.ouvrir_ecran(Fin.TITRE, Fin.TEXTE, [["Rejouer la chambre 17", func(): pass], ["Quitter", func(): pass]], false, Fin.entrees_rapport())
+	await get_tree().process_frame
+	await get_tree().process_frame
+	# L'écran du jeu fait toujours au moins 900 de haut (voir principal._preparer_fenetre).
+	var cadre: Rect2 = ipc.ecran.get_global_rect()
+	var milieu: float = ipc.racine.size.y / 2.0
+	ok(ipc.ecran.visible and not ipc.logo.visible and not ipc.lecture_ouverte() and cadre.size.y <= 900.0 and absf(cadre.get_center().y - milieu) < 2.0, "Z29 PC : l'écran de fin reste entier et centré, même en très grand texte (%d sur 900)" % int(cadre.size.y))
+	Jeu.reglages["taille_texte"] = 1.0
+	ipc.fermer_ecran()
+	ipc.queue_free()
+	jp.queue_free()
+	# En VR : le panneau de l'écran de fin a la même marge au-dessus du titre et sous le dernier bouton
+	var ivr := InterfaceVR.new(null, null, null)
+	var pv := Node3D.new()
+	add_child(pv)
+	var entrees_vr: Array = [{"type": "titre", "texte": Fin.TITRE}, {"type": "texte", "texte": Fin.TEXTE}]
+	entrees_vr.append_array(Fin.entrees_rapport())
+	entrees_vr.append({"type": "bouton", "texte": "Quitter", "action": func(): pass})
+	var y_vr: float = ivr._poser_entrees(pv, entrees_vr, 0.0, Callable())
+	ivr._fond(pv, y_vr, true)
+	var fond_vr := pv.get_node_or_null("Fond") as MeshInstance3D
+	var titre_vr := pv.get_node_or_null("Titre") as Node3D
+	var boutons_vr: Array = pv.get_children().filter(func(c): return c is BoutonUI)
+	var textes_vr: Array = pv.get_children().filter(func(c): return c is Label3D and not str(c.name).begins_with("Titre"))
+	var marge_haut := -1.0
+	var marge_bas := -2.0
+	var h_vr := 0.0
+	var milieu_vr := 1.0
+	var ecart_suite := 0.0
+	var suite_en_dernier := false
+	if fond_vr != null and titre_vr != null and boutons_vr.size() == 1 and textes_vr.size() == 3:
+		h_vr = (fond_vr.mesh as QuadMesh).size.y
+		milieu_vr = fond_vr.position.y
+		marge_haut = milieu_vr + h_vr / 2.0 - titre_vr.position.y
+		marge_bas = (boutons_vr[0] as Node3D).position.y - 0.025 - (milieu_vr - h_vr / 2.0)
+		# Le paragraphe « La suite... » est détaché de la dernière ligne du rapport.
+		var rapport_vr := textes_vr[1] as Label3D
+		var suite_vr := textes_vr[2] as Label3D
+		ecart_suite = rapport_vr.position.y - ivr._hauteur_texte(rapport_vr.text, 26) - suite_vr.position.y
+		suite_en_dernier = suite_vr.text == Fin.SUITE
+	ok(marge_haut > 0.02 and absf(marge_haut - marge_bas) < 0.005 and absf(milieu_vr) < 0.001 and h_vr > 0.2 and h_vr < 0.7, "Z31 VR : le panneau de l'écran de fin est à la hauteur des yeux, avec la même marge en haut et en bas (%.3f et %.3f m, hauteur %.2f m)" % [marge_haut, marge_bas, h_vr])
+	ok(suite_en_dernier and ecart_suite > 0.018 and ecart_suite < 0.03, "Z32 VR : l'annonce de la suite est détachée du rapport de sortie (%.3f m)" % ecart_suite)
+	pv.queue_free()
+	ivr.free()
+	Jeu.sous_titre.disconnect(noter)
+	Jeu.nouvelle_partie()
+	_effacer_sauvegardes()
 	await get_tree().process_frame

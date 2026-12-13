@@ -14,7 +14,7 @@ const PAPILLONS := [[0.85, 0.0], [0.35, 0.18], [0.7, 0.3], [0.25, 0.5], [0.5, 0.
 
 var joueur: Node
 var interface: Node
-## Bloque ou libère le joueur (principal._bloquer).
+## Bloque ou libère le joueur (principal._bloquer_gag).
 var bloquer: Callable
 var sonne := false
 var nauseeux := false
@@ -104,9 +104,7 @@ func _fin_sonne() -> void:
 # --- Outils ---------------------------------------------------------------------------------------
 
 func _bloquer(oui: bool) -> void:
-	# Jamais libérer le joueur si le chapitre s'est terminé entre-temps.
-	if not oui and Jeu.a("chapitre_2"):
-		return
+	# La scène principale refuse de libérer le joueur si la fin du chapitre l'a arrêté entre-temps.
 	if bloquer.is_valid():
 		bloquer.call(oui)
 

@@ -93,6 +93,23 @@ var miroir_centre := Vector3(L - 0.012, 1.375, 2.775)
 var revelation := 0.0
 var sortie: Area3D
 var chapitre_fini := false
+## Couloir et fin du chapitre (v19) : lumière rouge, sirène, sortie de secours au fond.
+var lumiere_couloir: OmniLight3D
+var enseigne_sortie: MeshInstance3D
+var texte_sortie: Label3D
+var issue_verrouillee := false
+var alerte := false
+var _t_alerte := 0.0
+var _son_alarme: AudioStreamPlayer3D
+var _tween_alarme: Tween
+const ENERGIE_COULOIR := 0.7
+const ENERGIE_ALERTE_FIXE := 1.7
+## La lumière bat au rythme de la sirène (un coup toutes les 1,6 s).
+const PERIODE_ALERTE := 1.6
+const VOLUME_ALARME := -11.0
+## Pendant l'annonce du haut-parleur, la sirène baisse pour laisser passer la voix.
+const VOLUME_ALARME_VOIX := -19.0
+const SORTIE_SECOURS := Vector3(2.8, 1.2, 8.45)
 # Gags (v14)
 ## Où est la tête du joueur (Transform3D de sa caméra) ; non renseigné dans les tests sans joueur.
 var tete: Callable
@@ -196,6 +213,7 @@ func _process(delta: float) -> void:
 	_evenements(delta)
 	_surveiller_carton()
 	_animer_eau()
+	_animer_alerte(delta)
 
 
 # =========================================================================
@@ -1398,16 +1416,27 @@ func _couloir() -> void:
 	for m in murs:
 		lot_couloir.boite(m[0], Fab.t_pos(m[1]), m[2])
 		Fab.collision(monde, m[0], m[1])
-	# Lumière de secours rouge, faible, qui n'éclaire que le couloir
-	var l := OmniLight3D.new()
-	l.light_color = Color("#b8403a")
-	l.light_energy = 0.7
-	l.omni_range = 3.6
-	l.light_cull_mask = COUCHE_COULOIR
-	l.position = Vector3(2.8, 2.3, 7.4)
-	add_child(l)
-	lot_couloir.boite(Vector3(0.2, 0.08, 0.06), Fab.t_pos(Vector3(2.8, 2.45, z1 - 0.04)), Fab.emissif("secours", Color("#c4463c"), 1.5))
+	# Lumière de secours rouge, faible, qui n'éclaire que le couloir (et son plafonnier)
+	lumiere_couloir = OmniLight3D.new()
+	lumiere_couloir.name = "LumiereCouloir"
+	lumiere_couloir.light_color = Color("#b8403a")
+	lumiere_couloir.light_energy = ENERGIE_COULOIR
+	lumiere_couloir.omni_range = 3.6
+	lumiere_couloir.light_cull_mask = COUCHE_COULOIR
+	lumiere_couloir.position = Vector3(2.8, 2.3, 7.4)
+	add_child(lumiere_couloir)
+	lot_couloir.boite(Vector3(0.34, 0.05, 0.12), Fab.t_pos(Vector3(2.8, hc - 0.025, 7.4)), Fab.emissif("secours", Color("#c4463c"), 1.5))
+	_sortie_de_secours(z1)
 	lot_couloir.valider(self, "Couloir", COUCHE_COULOIR)
+	_son_alarme = AudioStreamPlayer3D.new()
+	_son_alarme.name = "Alarme"
+	_son_alarme.bus = "Couloir"
+	_son_alarme.stream = Sons.flux("amb_alarme", true)
+	_son_alarme.volume_db = VOLUME_ALARME
+	_son_alarme.unit_size = 5.0
+	_son_alarme.max_distance = 30.0
+	add_child(_son_alarme)
+	_son_alarme.position = Vector3(2.8, 2.3, 8.3)
 	Sons.ambiance(self, "amb_couloir", Vector3(2.8, 1.5, 7.0), -6.0, 3.0, "Couloir")
 	Sons.etouffer_couloir(true)
 	# Déclencheur de fin de chapitre
@@ -1434,6 +1463,88 @@ func franchir_seuil() -> void:
 	Jeu.point_controle = "chapitre_2"
 	Jeu.sauvegarder()
 	fin_chapitre.emit()
+
+
+## La sortie au bout du couloir (v19) : porte double en métal, hublots grillagés, barres
+## anti-panique et enseigne verte « SORTIE ». À la fin du chapitre elle se verrouille.
+func _sortie_de_secours(z: float) -> void:
+	var cx := SORTIE_SECOURS.x
+	var h := 2.08
+	var lv := 0.78
+	var cadre := Fab.m_metal_brut()
+	for cote in [-1.0, 1.0]:
+		lot_couloir.boite(Vector3(0.09, h + 0.09, 0.1), Fab.t_pos(Vector3(cx + cote * (lv + 0.045), (h + 0.09) / 2, z - 0.05)), cadre)
+	lot_couloir.boite(Vector3(2 * lv + 0.18, 0.09, 0.1), Fab.t_pos(Vector3(cx, h + 0.045, z - 0.05)), cadre)
+	for cote in [-1.0, 1.0]:
+		var x: float = cx + cote * (lv / 2 + 0.004)
+		lot_couloir.boite(Vector3(lv - 0.008, h, 0.05), Fab.t_pos(Vector3(x, h / 2, z - 0.035)), Fab.m_metal_vert())
+		# Hublot grillagé (noir : personne derrière), son cadre, la barre anti-panique, la plaque de pied
+		lot_couloir.boite(Vector3(0.3, 0.46, 0.008), Fab.t_pos(Vector3(x, 1.55, z - 0.063)), cadre)
+		lot_couloir.boite(Vector3(0.25, 0.41, 0.008), Fab.t_pos(Vector3(x, 1.55, z - 0.068)), Fab.materiau_nomme("judas"))
+		lot_couloir.boite(Vector3(lv - 0.16, 0.05, 0.05), Fab.t_pos(Vector3(x, 1.02, z - 0.085)), Fab.simple("barre_issue", Color("#b9b7ae"), 0.45, 0.1))
+		lot_couloir.boite(Vector3(lv - 0.008, 0.22, 0.006), Fab.t_pos(Vector3(x, 0.11, z - 0.062)), cadre)
+	enseigne_sortie = Fab.boite(self, Vector3(0.6, 0.18, 0.05), Vector3(cx, h + 0.25, z - 0.03), Fab.emissif("enseigne_sortie", Color("#2fae5a"), 1.8))
+	enseigne_sortie.name = "EnseigneSortie"
+	enseigne_sortie.layers = COUCHE_COULOIR
+	texte_sortie = Fab.texte(self, "SORTIE", Vector3(cx, h + 0.25, z - 0.058), 96, 0.0011, Vector3(0, 180, 0), Color("#f4fff5"))
+	texte_sortie.name = "TexteSortie"
+	texte_sortie.shaded = false
+
+
+## Fin du chapitre (v19) : la sirène part et la lumière rouge du couloir bat lentement.
+## Mode sans clignotement : la lumière monte une fois et reste fixe.
+func alerte_couloir(oui: bool) -> void:
+	alerte = oui
+	_t_alerte = 0.0
+	if _tween_alarme != null and _tween_alarme.is_valid():
+		_tween_alarme.kill()
+	if oui:
+		# L'interphone se tait : l'annonce d'alerte passe avant tout.
+		_hp_appel.stop()
+		voyant_appel.visible = false
+		_son_alarme.volume_db = VOLUME_ALARME
+		_son_alarme.play()
+	else:
+		_son_alarme.stop()
+		lumiere_couloir.light_energy = ENERGIE_COULOIR
+
+
+## Battement lent et doux de la lumière d'alerte (jamais d'éclair), au plus fort pendant la sirène.
+static func energie_alerte(t: float) -> float:
+	var k := 0.5 - 0.5 * cos((t + 0.35) / PERIODE_ALERTE * TAU)
+	return lerpf(ENERGIE_COULOIR, lerpf(0.45, 2.4, k), minf(1.0, t / 0.4))
+
+
+func _animer_alerte(delta: float) -> void:
+	if not alerte:
+		return
+	_t_alerte += delta
+	if Jeu.reglages["sans_clignotement"]:
+		lumiere_couloir.light_energy = minf(ENERGIE_ALERTE_FIXE, ENERGIE_COULOIR + _t_alerte * 2.0)
+	else:
+		lumiere_couloir.light_energy = energie_alerte(_t_alerte)
+
+
+## Les issues se verrouillent : l'enseigne verte « SORTIE » passe au rouge « CONDAMNÉE ».
+## avec_effet : bruit du verrou, et la sirène baisse pendant que l'écran passe au noir.
+func verrouiller_issue(avec_effet := true) -> void:
+	issue_verrouillee = true
+	enseigne_sortie.material_override = Fab.emissif("enseigne_condamnee", Color("#d92b1e"), 2.2)
+	texte_sortie.text = "CONDAMNÉE"
+	texte_sortie.font_size = 64
+	if not avec_effet:
+		return
+	Sons.jouer("sfx_verrou_issue", SORTIE_SECOURS, 2.0)
+	if _son_alarme.playing:
+		regler_alarme(-40.0, 2.5)
+
+
+## Monte ou baisse la sirène en douceur.
+func regler_alarme(volume_db: float, duree: float) -> void:
+	if _tween_alarme != null and _tween_alarme.is_valid():
+		_tween_alarme.kill()
+	_tween_alarme = create_tween()
+	_tween_alarme.tween_property(_son_alarme, "volume_db", volume_db, duree)
 
 
 # =========================================================================
@@ -1831,6 +1942,7 @@ func manger_repas(avec_effet := true) -> void:
 			Jeu.dire("Le bol est vide. Heureusement.")
 		return
 	repas_mange = true
+	Jeu.noter_betise("ragout", 7.5 if avec_effet else -1.0)
 	ragout_visuel.visible = false
 	repas.nom = "Bol vide"
 	repas.libelle_usage = ""
@@ -1920,6 +2032,7 @@ func faire_tomber_carton() -> void:
 	if carton_tombe:
 		return
 	carton_tombe = true
+	Jeu.noter_betise("boite", 9.5)
 	carton_lourd.desactive = true
 	var depart := carton_lourd.position
 	var sur_tete := false
@@ -2026,8 +2139,8 @@ func _sonnette() -> void:
 
 
 func appeler_infirmiere() -> void:
-	# Une sonnerie ou une réponse en cours : on attend la fin.
-	if Jeu.temps() < _occupe_jusqua:
+	# Une sonnerie ou une réponse en cours : on attend la fin. Pendant l'alerte de la fin, plus personne n'écoute.
+	if Jeu.temps() < _occupe_jusqua or chapitre_fini:
 		Sons.jouer("sfx_clic", sonnette.global_position, -10.0)
 		return
 	_enfoncer_bouton()
@@ -2035,6 +2148,7 @@ func appeler_infirmiere() -> void:
 		Sons.jouer("sfx_sonnette_cassee", sonnette.global_position, -4.0)
 		Jeu.dire("Plus rien. Vous avez cassé la sonnette." if appels == 3 else "La sonnette est cassée.")
 		appels = 4
+		Jeu.noter_betise("sonnette", 4.0)
 		Jeu.demander_sauvegarde()
 		return
 	Sons.jouer("sfx_sonnette", sonnette.global_position, -6.0)
@@ -2053,7 +2167,7 @@ func appeler_infirmiere() -> void:
 
 
 func repondre_appel(k: int) -> void:
-	if not is_inside_tree():
+	if not is_inside_tree() or chapitre_fini:
 		return
 	var flux := Sons.flux("voix_appel_%d" % (k + 1))
 	var duree := 8.0
@@ -2157,6 +2271,7 @@ func ouvrir_robinet(oui: bool, i := 1, avec_effet := true) -> void:
 		return
 	# Première fois : les tuyaux toussent, l'eau crache rouillée, puis s'éclaircit.
 	eau_claire = true
+	Jeu.noter_betise("robinet", 10.0)
 	Sons.jouer("sfx_tuyaux", BEC_ROBINET + Vector3(0.15, 0.0, 0.0), -2.0)
 	_tween_eau = create_tween()
 	_tween_eau.tween_interval(0.8)
@@ -2210,6 +2325,7 @@ func presser_poulet() -> void:
 	Sons.jouer("sfx_impact_couic", poulet.global_position, -2.0, randf_range(0.9, 1.15))
 	if couics == 1:
 		Jeu.dire("Couic.")
+		Jeu.noter_betise("poulet", 4.0)
 	elif couics == 10:
 		Jeu.dire("Ça ne vous aidera pas à sortir. Mais ça fait du bien.")
 
@@ -2443,6 +2559,7 @@ func etat_pieces() -> Dictionary:
 
 ## Reprise : remet ces éléments en place, sans son, sans animation et sans sauvegarde intermédiaire.
 ## Une sauvegarde plus ancienne sans ces informations garde le comportement d'avant.
+## Les bêtises déjà faites (v19) sont retrouvées d'après l'état de la chambre.
 func appliquer_pieces(d: Dictionary) -> void:
 	if d.get("horloge_decrochee", false) == true:
 		placer_horloge_decrochee()
@@ -2473,6 +2590,7 @@ func appliquer_pieces(d: Dictionary) -> void:
 		if typeof(f) == TYPE_ARRAY and f.size() == 3:
 			placer_flaque(Vector3(float(f[0]), 0.0, float(f[1])), float(f[2]))
 	if d.get("carton_tombe", false) == true:
+		Jeu.noter_betise("boite", -1.0)
 		var c = d.get("carton", [])
 		if typeof(c) == TYPE_ARRAY and c.size() == 3:
 			poser_carton_au_sol(Vector3(float(c[0]), 0.0, float(c[1])), float(c[2]))
@@ -2481,9 +2599,13 @@ func appliquer_pieces(d: Dictionary) -> void:
 	var na = d.get("appels", 0)
 	if typeof(na) in [TYPE_INT, TYPE_FLOAT]:
 		appels = clampi(int(na), 0, 4)
+		if appels >= 4:
+			Jeu.noter_betise("sonnette", -1.0)
 	var rb = d.get("robinet", [])
 	if typeof(rb) == TYPE_ARRAY and rb.size() == 3:
 		eau_claire = rb[1] == true
+		if eau_claire:
+			Jeu.noter_betise("robinet", -1.0)
 		if rb[0] == true:
 			ouvrir_robinet(true, clampi(int(rb[2]), 0, 1), false)
 

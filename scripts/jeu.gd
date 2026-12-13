@@ -15,10 +15,28 @@ var CHEMIN_PRECEDENTE := "user://sauvegarde.bak"
 var CHEMIN_REGLAGES := "user://reglages.cfg"
 const CODE := "0317"
 const DELAI_AIDE := 180.0
+## Preuves facultatives (lettre, dossier médical, gravure du radiateur, photographie).
+const PREUVES := ["N01", "N02", "N03", "N04"]
+## Bêtises (v19) : les gags trouvés par le joueur, comptés dans le carnet et dans le rapport
+## de sortie. Le texte est celui que le personnel note dans le dossier du patient.
+const BETISES := {
+	"ragout": "A goûté le ragoût du chef.",
+	"boite": "A tiré la boîte « NE PAS TIRER ».",
+	"sonnette": "A cassé la sonnette d'appel.",
+	"robinet": "A fait couler l'eau rouillée.",
+	"poulet": "A fait couiner le poulet en caoutchouc.",
+}
 
 var drapeaux: Dictionary = {}
 var notes: Array = []
 var preuves: Array = []
+## Bêtises trouvées (clés de BETISES), dans l'ordre où le joueur les a faites.
+var betises: Array = []
+## Temps passé dans la chambre, en secondes (menus et écrans d'accueil non comptés).
+## -1 : inconnu (partie commencée avant la version 19).
+var duree_jeu := 0.0
+## Vrai tant qu'une partie se joue (mis par la scène principale) : le temps est compté.
+var chrono_actif := false
 var intro_terminee := false
 var point_controle := "chambre17"
 var etats_objets: Dictionary = {}
@@ -93,6 +111,8 @@ const MAINS_DEFAUT := {
 
 var _sauvegarde_demandee := false
 var _temps := 0.0
+var _fin_message := 0.0
+var _annonce_betise := -1.0
 
 
 func _ready() -> void:
@@ -111,6 +131,13 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not en_pause:
 		_temps += delta
+		if chrono_actif and duree_jeu >= 0.0 and not a("chapitre_2"):
+			duree_jeu += delta
+	# La bêtise est annoncée après le gag, quand ses propres messages sont passés.
+	if _annonce_betise >= 0.0 and _temps >= _annonce_betise and _temps >= _fin_message + 1.0:
+		_annonce_betise = -1.0
+		if not a("chapitre_2"):
+			dire("Bêtise notée dans le carnet (%d sur %d)." % [betises.size(), BETISES.size()], 3.5)
 	if _sauvegarde_demandee:
 		_sauvegarde_demandee = false
 		sauvegarder()
@@ -153,7 +180,7 @@ func ajouter_note(id: String, titre: String, texte: String) -> void:
 		if n["id"] == id:
 			return
 	notes.append({"id": id, "titre": titre, "texte": texte})
-	if id in ["N01", "N02", "N03", "N04"] and not preuves.has(id):
+	if id in PREUVES and not preuves.has(id):
 		preuves.append(id)
 	carnet_change.emit()
 	demander_sauvegarde()
@@ -167,6 +194,7 @@ func a_note(id: String) -> bool:
 
 
 func dire(texte: String, duree := 2.5) -> void:
+	_fin_message = _temps + duree
 	message.emit(texte, duree)
 
 
@@ -176,6 +204,98 @@ func afficher_sous_titre(texte: String, duree: float) -> void:
 
 func lire(titre: String, texte: String) -> void:
 	lecture.emit(titre, texte)
+
+
+# --- Bêtises et rapport de sortie (v19) ---------------------------------------
+
+## Note une bêtise (une seule fois chacune). Renvoie vrai si elle est nouvelle.
+## delai_annonce : secondes avant le petit message « Bêtise notée » (le temps que le gag
+## finisse) ; négatif : rien n'est annoncé ni sauvegardé (reprise d'une partie).
+func noter_betise(id: String, delai_annonce := 10.0) -> bool:
+	if not BETISES.has(id) or betises.has(id):
+		return false
+	betises.append(id)
+	carnet_change.emit()
+	if delai_annonce >= 0.0:
+		_annonce_betise = maxf(_annonce_betise, _temps + delai_annonce)
+		demander_sauvegarde()
+	return true
+
+
+## Les bêtises trouvées, dans l'ordre du dossier (une phrase par bêtise).
+func betises_trouvees() -> Array:
+	var r := []
+	for id in BETISES:
+		if betises.has(id):
+			r.append(BETISES[id])
+	return r
+
+
+## Ce que le joueur a fait dans la chambre, pour l'écran de fin du chapitre.
+func bilan() -> Dictionary:
+	var aides := 0
+	for k in niveau_aide:
+		aides += clampi(int(niveau_aide[k]), 0, 3)
+	var trouvees := 0
+	for id in PREUVES:
+		if preuves.has(id):
+			trouvees += 1
+	return {
+		"duree": duree_jeu,
+		"aides": aides,
+		"preuves": trouvees,
+		"preuves_total": PREUVES.size(),
+		"betises": betises.size(),
+		"betises_total": BETISES.size(),
+	}
+
+
+## « 41 s », « 23 min 05 s », « 1 h 02 min ».
+static func texte_duree(secondes: float) -> String:
+	var total := int(round(maxf(0.0, secondes)))
+	var h := floori(total / 3600.0)
+	var m := floori((total % 3600) / 60.0)
+	var s := total % 60
+	if h > 0:
+		return "%d h %02d min" % [h, m]
+	if m > 0:
+		return "%d min %02d s" % [m, s]
+	return "%d s" % s
+
+
+## Ce que le personnel pense du patient, selon ses bêtises et les preuves qu'il a trouvées.
+static func avis_personnel(b: Dictionary) -> String:
+	var n := int(b.get("betises", 0))
+	var avis := "Patient modèle. Beaucoup trop calme pour être honnête."
+	if n >= int(b.get("betises_total", 5)):
+		avis = "Patient ingérable. A fait toutes les bêtises possibles."
+	elif n >= 3:
+		avis = "Patient agité. Ne rien laisser à sa portée."
+	elif n >= 1:
+		avis = "Patient curieux. À surveiller."
+	if int(b.get("preuves", 0)) >= int(b.get("preuves_total", 4)):
+		avis += " Il en sait trop."
+	return avis
+
+
+const TITRE_BILAN := "Rapport de sortie du patient 17"
+
+
+## Les lignes du rapport de sortie affiché à la fin du chapitre.
+func lignes_bilan() -> Array:
+	var b := bilan()
+	return [
+		"Durée du séjour : " + (texte_duree(b["duree"]) if b["duree"] >= 0.0 else "non mesurée"),
+		"Aides demandées : " + (str(b["aides"]) if b["aides"] > 0 else "aucune"),
+		"Preuves trouvées : %d sur %d" % [b["preuves"], b["preuves_total"]],
+		"Bêtises : %d sur %d" % [b["betises"], b["betises_total"]],
+		"Avis du personnel : « %s »" % avis_personnel(b),
+	]
+
+
+## Le rapport en un seul texte, titre compris.
+func texte_bilan() -> String:
+	return TITRE_BILAN + "\n" + "\n".join(lignes_bilan())
 
 
 # --- Objets essentiels ----------------------------------------------------
@@ -386,7 +506,10 @@ func sauvegarder() -> bool:
 		"checkpoint": point_controle,
 		"aides": niveau_aide,
 		"room_state": source_pieces.call() if source_pieces.is_valid() else etats_pieces,
+		"betises": betises,
 	}
+	if duree_jeu >= 0.0:
+		donnees["duree"] = snappedf(duree_jeu, 0.1)
 	var texte := JSON.stringify(donnees, "\t")
 	var f := FileAccess.open(CHEMIN_TEMP, FileAccess.WRITE)
 	if f == null:
@@ -505,6 +628,15 @@ static func donnees_valides(d) -> bool:
 			return false
 	if typeof(d.get("room_state", {})) != TYPE_DICTIONARY:
 		return false
+	# Ajouts de la version 19 : absents des sauvegardes plus anciennes.
+	var liste_betises = d.get("betises", [])
+	if typeof(liste_betises) != TYPE_ARRAY:
+		return false
+	for x in liste_betises:
+		if typeof(x) != TYPE_STRING:
+			return false
+	if d.has("duree") and (not _nombre_fini(d["duree"]) or float(d["duree"]) < 0.0):
+		return false
 	return true
 
 
@@ -583,6 +715,13 @@ func appliquer_donnees(d: Dictionary) -> void:
 	for k in aides:
 		niveau_aide[str(k)] = clampi(int(aides[k]), 0, 3)
 	etats_pieces = d.get("room_state", {})
+	betises = []
+	for x in d.get("betises", []):
+		if BETISES.has(x) and not betises.has(x):
+			betises.append(x)
+	# Partie commencée avant la version 19 : la durée n'a pas été mesurée.
+	duree_jeu = float(d["duree"]) if d.has("duree") else -1.0
+	_annonce_betise = -1.0
 	dernier_progres = _temps
 	donnees_chargees = d
 
@@ -596,5 +735,8 @@ func nouvelle_partie() -> void:
 	etats_objets = {}
 	etats_pieces = {}
 	niveau_aide = {}
+	betises = []
+	duree_jeu = 0.0
+	_annonce_betise = -1.0
 	dernier_progres = _temps
 	donnees_chargees = {}

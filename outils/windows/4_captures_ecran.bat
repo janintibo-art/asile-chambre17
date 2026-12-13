@@ -4,7 +4,7 @@ cd /d "%~dp0"
 if not exist "ASILE_PC_VR.exe" goto absent
 set "DOSSIER=%~dp0captures"
 set "DOSSIER=%DOSSIER:\=/%"
-echo Le jeu va s'ouvrir, prendre 20 captures de la chambre, puis se fermer tout seul.
+echo Le jeu va s'ouvrir, prendre 22 captures de la chambre, puis se fermer tout seul.
 echo Ne touche a rien pendant ce temps.
 "ASILE_PC_VR.exe" --xr-mode off -- --captures="%DOSSIER%"
 echo Captures terminees : dossier "captures".

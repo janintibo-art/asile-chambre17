@@ -96,6 +96,13 @@ func _carnet() -> Array:
 		r.append(_texte("Rien pour l'instant."))
 	if n_frag == 3 and not Jeu.a("note_assemblee"):
 		r.append(_bouton("Assembler les fragments sur le bureau", func(): principal.assembler_fragments()))
+	# Bêtises (v19) : la rubrique n'apparaît qu'à la première bêtise, pour garder la surprise.
+	if not Jeu.betises.is_empty():
+		r.append(_titre("Bêtises : %d sur %d" % [Jeu.betises.size(), Jeu.BETISES.size()]))
+		var lignes := []
+		for phrase in Jeu.betises_trouvees():
+			lignes.append("• " + str(phrase))
+		r.append(_texte("\n".join(lignes)))
 	return r
 
 

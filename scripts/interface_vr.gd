@@ -5,6 +5,7 @@ extends Node3D
 
 const LARGEUR := 0.8
 const TAILLE_PIXEL := 0.0006
+const ESPACE_PARAGRAPHE := 0.014
 
 var joueur: JoueurVR
 var menu: Menu
@@ -307,6 +308,9 @@ func _poser_entrees(parent: Node3D, entrees: Array, y: float, apres: Callable) -
 				y -= _hauteur_texte(e["texte"], int(34 * t)) + 0.006
 				l.name = "Titre"
 			"texte":
+				# « espace » : paragraphe détaché de ce qui le précède (écran de fin).
+				if e.get("espace", false):
+					y -= ESPACE_PARAGRAPHE
 				_texte(parent, e["texte"], Vector3(-LARGEUR / 2, y, 0.001), int(26 * t), Color(0.9, 0.9, 0.88))
 				y -= _hauteur_texte(e["texte"], int(26 * t)) + 0.008
 			"bouton":
@@ -377,8 +381,13 @@ func _bouton(parent: Node3D, texte: String, pos: Vector3, taille: Vector2, actio
 	return b
 
 
-func _fond(parent: Node3D, y_bas: float) -> void:
-	var h := -y_bas + 0.06
+## Fond sombre derrière le contenu, qui est ensuite centré à la hauteur des yeux.
+## equilibre : même marge en haut et en bas (écrans d'accueil et de fin, qui n'ont pas
+## la rangée d'onglets du menu au-dessus de leur titre).
+func _fond(parent: Node3D, y_bas: float, equilibre := false) -> void:
+	var haut := 0.02 if equilibre else 0.0575
+	var bas := y_bas - (0.025 if equilibre else 0.0025)
+	var h := haut - bas
 	var f := MeshInstance3D.new()
 	var q := QuadMesh.new()
 	q.size = Vector2(LARGEUR + 0.06, h)
@@ -390,12 +399,14 @@ func _fond(parent: Node3D, y_bas: float) -> void:
 	m.no_depth_test = true
 	m.render_priority = 50
 	f.material_override = m
-	f.position = Vector3(0, -h / 2 + 0.03 + 0.0275, -0.002)
+	f.position = Vector3(0, (haut + bas) / 2, -0.002)
 	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	f.name = "Fond"
 	parent.add_child(f)
 	# Centrer verticalement le contenu sur la hauteur des yeux
+	var decalage := -(haut + bas) / 2 if equilibre else h / 2 - 0.06
 	for c in parent.get_children():
-		(c as Node3D).position.y += h / 2 - 0.06
+		(c as Node3D).position.y += decalage
 
 
 func _vider(n: Node) -> void:
@@ -547,8 +558,10 @@ func fermer_lecture() -> void:
 
 # --- Écrans d'accueil et de fin -----------------------------------------------------
 
-func ouvrir_ecran(titre: String, texte: String, boutons: Array, _avec_logo := false) -> void:
+## suite : entrées en plus (titre, texte) placées entre le texte et les boutons.
+func ouvrir_ecran(titre: String, texte: String, boutons: Array, _avec_logo := false, suite: Array = []) -> void:
 	fermer_ecran()
+	fermer_lecture()
 	fermer_menu()
 	ecran = Node3D.new()
 	ecran.name = "Ecran"
@@ -557,10 +570,11 @@ func ouvrir_ecran(titre: String, texte: String, boutons: Array, _avec_logo := fa
 	var entrees := [{"type": "titre", "texte": titre}]
 	if texte != "":
 		entrees.append({"type": "texte", "texte": texte})
+	entrees.append_array(suite)
 	for b in boutons:
 		entrees.append({"type": "bouton", "texte": b[0], "action": b[1]})
 	var y := _poser_entrees(ecran, entrees, 0.0, Callable())
-	_fond(ecran, y)
+	_fond(ecran, y, true)
 	if not joueur.est_place():
 		_a_placer = ecran
 

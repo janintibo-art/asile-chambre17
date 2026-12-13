@@ -1,0 +1,133 @@
+class_name Fin
+extends Node
+## Fin du chapitre 1 (v19). Le joueur vient de passer le seuil de la chambre :
+## le haut-parleur donne l'alerte, la sirène part et le couloir bat en rouge. Il peut encore
+## marcher vers la sortie de secours. Puis les issues se verrouillent devant lui, l'écran passe
+## au noir et le rapport de sortie s'affiche (signal rapport).
+## Tout avance avec avancer(delta) : les tests font défiler la scène sans attendre.
+
+signal rapport
+
+const ANNONCE := "Haut-parleur : « Attention. Le patient numéro 17 a quitté sa chambre. Fermeture de toutes les issues. »"
+const VERROU := "[Un lourd verrou claque : la sortie est condamnée]"
+## Écran de fin : titre, ce qui vient de se passer, puis (sous le rapport) la suite.
+const TITRE := "Chapitre 1 terminé"
+const TEXTE := "Tu es sorti de la chambre 17, mais toutes les issues viennent de se refermer. Il ne reste qu'un chemin : l'aile abandonnée."
+const SUITE := "La suite (chapitre 2, l'aile abandonnée) arrivera dans une prochaine version."
+## La sirène part d'abord, la voix un instant après.
+const DEBUT_VOIX := 0.6
+const DUREE_FONDU := 2.5
+enum {ATTENTE, ALERTE, VERROUILLAGE, RAPPORT}
+
+var chambre: Chambre
+var interface: Node
+## Bloque ou libère le joueur (principal._bloquer).
+var bloquer: Callable
+var haut_parleur: AudioStreamPlayer3D
+var joueur: Node
+var etape := ATTENTE
+var temps := 0.0
+## Moment où les issues se verrouillent : juste après la fin de l'annonce.
+var instant_verrou := 8.0
+var _voix_lancee := false
+
+
+func _init(c: Chambre = null, i: Node = null, b := Callable(), hp: AudioStreamPlayer3D = null, j: Node = null) -> void:
+	chambre = c
+	interface = i
+	bloquer = b
+	haut_parleur = hp
+	joueur = j
+	name = "Fin"
+
+
+## Le joueur a passé le seuil : l'alerte commence (une seule fois).
+func lancer() -> void:
+	if etape != ATTENTE:
+		return
+	etape = ALERTE
+	temps = 0.0
+	_voix_lancee = false
+	# Le verrou tombe sur les derniers grésillements de l'annonce.
+	var flux := Sons.flux("voix_alerte")
+	instant_verrou = DEBUT_VOIX + maxf(3.0, (flux.get_length() if flux != null else 9.0) - 0.8)
+	if chambre != null:
+		chambre.alerte_couloir(true)
+
+
+## Partie déjà terminée (reprise d'une sauvegarde) : on passe directement au rapport.
+func terminer() -> void:
+	etape = RAPPORT
+	if chambre != null:
+		chambre.verrouiller_issue(false)
+
+
+## Vrai dès que la fin a arrêté le joueur : plus rien ne doit le libérer.
+func joueur_arrete() -> bool:
+	return etape >= VERROUILLAGE
+
+
+## La scène ne s'arrête pas quand le carnet est ouvert : la voix et la sirène continuent aussi.
+func _process(delta: float) -> void:
+	avancer(delta)
+
+
+func avancer(delta: float) -> void:
+	if etape == ATTENTE or etape == RAPPORT:
+		return
+	temps += delta
+	if etape == ALERTE:
+		if not _voix_lancee and temps >= DEBUT_VOIX:
+			_voix_lancee = true
+			_annoncer()
+		if temps >= instant_verrou:
+			_verrouiller()
+	elif temps >= instant_verrou + DUREE_FONDU + 0.3:
+		etape = RAPPORT
+		if chambre != null:
+			chambre.alerte_couloir(false)
+		rapport.emit()
+
+
+func _annoncer() -> void:
+	var flux := Sons.flux("voix_alerte")
+	if haut_parleur != null and haut_parleur.is_inside_tree():
+		Sons.jouer("sfx_gresillement", haut_parleur.global_position, -10.0)
+		if flux != null:
+			haut_parleur.stream = flux
+			haut_parleur.play()
+	Jeu.afficher_sous_titre(ANNONCE, instant_verrou - DEBUT_VOIX)
+	# La sirène passe derrière la voix, pour qu'on comprenne l'annonce.
+	if chambre != null:
+		chambre.regler_alarme(Chambre.VOLUME_ALARME_VOIX, 0.5)
+
+
+func _verrouiller() -> void:
+	etape = VERROUILLAGE
+	if chambre != null:
+		chambre.verrouiller_issue(true)
+	Jeu.afficher_sous_titre(VERROU, DUREE_FONDU)
+	_vibrer(0.8, 0.3)
+	if bloquer.is_valid():
+		bloquer.call(true)
+	if interface != null and interface.has_method("fondre"):
+		interface.fondre(0.0, 1.0, DUREE_FONDU)
+
+
+func _vibrer(force: float, duree: float) -> void:
+	if joueur is JoueurVR:
+		for m in [(joueur as JoueurVR).main_g, (joueur as JoueurVR).main_d]:
+			if m != null:
+				(m as MainVR).vibrer(force, duree)
+	else:
+		Manette.vibrer(force, duree)
+
+
+## Sous le texte de l'écran de fin : le rapport de sortie (titre et lignes), puis l'annonce de la suite.
+## « espace » : en VR, un peu d'air avant ce paragraphe pour le détacher du rapport.
+static func entrees_rapport() -> Array:
+	return [
+		{"type": "titre", "texte": Jeu.TITRE_BILAN},
+		{"type": "texte", "texte": "\n".join(Jeu.lignes_bilan())},
+		{"type": "texte", "texte": SUITE, "espace": true},
+	]

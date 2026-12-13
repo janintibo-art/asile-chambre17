@@ -4,6 +4,7 @@
 Usage :
   python3 -I outils/sons/voix.py pico   [sortie.ogg]   voix Pico TTS (SVOX, Apache 2.0), paquet libttspico-utils
   python3 -I outils/sons/voix.py appels                réponses de l'interphone à la sonnette (v16) : audio/voix_appel_1.ogg à 3
+  python3 -I outils/sons/voix.py alerte                annonce de la fin du chapitre (v19) : audio/voix_alerte.ogg
   python3 -I outils/sons/voix.py espeak [sortie.ogg]   voix eSpeak NG (sans MBROLA)
   python3 -I outils/sons/voix.py fichier.wav [sortie.ogg]  une voix déjà enregistrée (avec l'accord écrit de la personne)
 
@@ -40,6 +41,11 @@ APPELS = [
     [("Vous avez déjà appelé.", 400), ("Votre position dans la file d'attente :", 500), ("dix-sept.", 0)],
     [("Ce bouton n'est pas un jouet.", 450), ("Le patient dix-sept est prié de cesser immédiatement.", 0)],
 ]
+
+
+# Annonce de la fin du chapitre 1 (v19) : le patient est sorti de sa chambre, les issues se ferment.
+ALERTE = [("Attention.", 450), ("Le patient numéro dix-sept a quitté sa chambre.", 500),
+          ("Fermeture de toutes les issues.", 0)]
 
 
 def synthese_pico(chemin, phrases=None):
@@ -142,6 +148,9 @@ def main():
     if source == "appels":
         for k, phrases in enumerate(APPELS, 1):
             fabriquer(phrases, os.path.join(PROJET, "audio", "voix_appel_%d.ogg" % k), "voix_appel_%d" % k)
+        return
+    if source == "alerte":
+        fabriquer(ALERTE, os.path.join(PROJET, "audio", "voix_alerte.ogg"), "voix_alerte")
         return
     sortie = sys.argv[2] if len(sys.argv) > 2 else os.path.join(PROJET, "audio", "voix_patient17.ogg")
     rng = np.random.default_rng(zlib.crc32(b"voix_patient17"))

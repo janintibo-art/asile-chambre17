@@ -194,6 +194,9 @@ func _ready() -> void:
 	noir.set_anchors_preset(Control.PRESET_FULL_RECT)
 	noir.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	racine.add_child(noir)
+	# Le noir des fondus passe sous les sous-titres, les messages, le carnet et la lecture :
+	# ils restent lisibles pendant un fondu (fin du chapitre), comme en VR.
+	racine.move_child(noir, boite_sous_titres.get_index())
 
 	logo = TextureRect.new()
 	logo.texture = load("res://images/logo.png")
@@ -586,7 +589,9 @@ func _poser(parent: VBoxContainer, entrees: Array, apres: Callable, largeur := 8
 
 # --- Écrans d'accueil et de fin ----------------------------------------------------------
 
-func ouvrir_ecran(titre: String, texte: String, boutons: Array, avec_logo := false) -> void:
+## suite : entrées en plus (titre, texte) placées entre le texte et les boutons.
+func ouvrir_ecran(titre: String, texte: String, boutons: Array, avec_logo := false, suite: Array = []) -> void:
+	fermer_lecture()
 	fermer_menu()
 	for c in ecran_contenu.get_children():
 		c.queue_free()
@@ -603,11 +608,14 @@ func ouvrir_ecran(titre: String, texte: String, boutons: Array, avec_logo := fal
 		ecran.offset_right = 420
 		ecran.offset_top = -230
 		ecran.offset_bottom = 230
+	# Sans logo, un texte long (rapport de sortie) agrandit le cadre vers le haut et vers le bas.
+	ecran.grow_vertical = Control.GROW_DIRECTION_END if avec_logo else Control.GROW_DIRECTION_BOTH
 	var entrees := []
 	if titre != "":
 		entrees.append({"type": "titre", "texte": titre})
 	if texte != "":
 		entrees.append({"type": "texte", "texte": texte})
+	entrees.append_array(suite)
 	for b in boutons:
 		entrees.append({"type": "bouton", "texte": b[0], "action": b[1]})
 	_boutons_ecran = _poser(ecran_contenu, entrees, Callable(), largeur)

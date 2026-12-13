@@ -1,6 +1,9 @@
 # Publie les APK / EXE construits par les autres workflows dans une Release,
 # pour qu'ils aient un lien de téléchargement direct (et apparaissent sur le portfolio).
 name: Publier les téléchargements
+# Dans la liste des Actions, la ligne porte le nom de la version publiée
+# (le message du commit compilé), suivi de « (téléchargements) ».
+run-name: "${{ github.event.workflow_run.display_title || github.event.workflow_run.head_commit.message || 'Lancement à la main' }} (téléchargements)"
 
 on:
   workflow_run:

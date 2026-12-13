@@ -147,5 +147,27 @@ func _lancer() -> void:
 	ui.ouvrir_menu("affichage")
 	await capturer("20_menu_affichage_mesures")
 	ui.fermer_menu()
+	# Fin du chapitre (v19) : alerte dans le couloir, sortie condamnée, puis rapport de sortie
+	ui.visible = false
+	cam.current = true
+	ch.lumiere_couloir.light_energy = Chambre.energie_alerte(0.45)
+	ch.verrouiller_issue(false)
+	vue(Vector3(2.8, 1.6, 5.9), Vector3(2.8, 1.45, 8.6), 62.0)
+	await capturer("21_alerte_sortie_condamnee")
+	ch.lumiere_couloir.light_energy = Chambre.ENERGIE_COULOIR
+	cam.current = false
+	ui.visible = true
+	# Le chapitre est noté terminé avant de placer le joueur dans le couloir :
+	# passer le seuil ne relance pas l'alerte (sirène, annonce) par-dessus le rapport.
+	ch.chapitre_fini = true
+	principal.fin.terminer()
+	principal.joueur.placer(Vector3(2.8, 0, 5.8), PI)
+	Jeu.duree_jeu = 1385.0
+	Jeu.niveau_aide = {"E03": 2}
+	Jeu.preuves = ["N01", "N02", "N03"]
+	Jeu.betises = ["ragout", "boite", "robinet", "poulet"]
+	principal._ecran_fin()
+	await get_tree().create_timer(2.6).timeout
+	await capturer("22_ecran_de_fin_rapport")
 	print("captures terminées")
 	get_tree().quit()

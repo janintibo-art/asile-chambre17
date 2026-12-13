@@ -48,7 +48,7 @@ Pour désinstaller : Paramètres > Applications > ASILE - Le Protocole 17 (PC VR
 1_jouer_en_vr.bat            Jouer en VR sur le PC (Quest 3 relié par Link ou Air Link).
 2_jouer_sur_ecran.bat        Jouer sans casque, clavier et souris ou manette.
 3_tests_automatiques.bat     Lance les tests de la chambre 17 et écrit resultats_tests.txt.
-4_captures_ecran.bat         Prend 20 captures de la chambre dans le dossier « captures ».
+4_captures_ecran.bat         Prend 22 captures de la chambre (et de la fin du chapitre) dans le dossier « captures ».
 5_installer_sur_le_quest.bat Installe le .apk dans le Quest 3 par câble USB.
 6_mesures_de_performance.bat Récupère les fichiers de mesures (PC et Quest branché) dans ce dossier.
 

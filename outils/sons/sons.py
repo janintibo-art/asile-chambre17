@@ -617,6 +617,48 @@ MATIERES["couic"] = _impact_couic
 _enregistrer_impacts()
 
 
+# --- Fin du chapitre (v19) : sirène du couloir, verrous de la sortie de secours ---------------
+
+# Même rythme que la lumière rouge du couloir (Chambre.PERIODE_ALERTE).
+PERIODE_ALARME = 1.6
+
+
+@son
+def amb_alarme():
+	"""Sirène d'alerte du couloir : un vieux klaxon électrique, un coup toutes les 1,6 s (boucle)."""
+	coups = 4
+	n1 = int(round(PERIODE_ALARME * SR))
+	phase = np.arange(n1) / SR
+	# Le klaxon monte en régime en un instant, tient, puis retombe en ronflant.
+	f = 392.0 * (1.0 - 0.07 * np.exp(-phase / 0.06)) * (1.0 - 0.06 * np.clip((phase - 0.8) / 0.3, 0, 1))
+	ph = 2 * np.pi * np.cumsum(f) / SR
+	x = sum(np.sin(k * ph) / k for k in range(1, 9)) + 0.3 * np.sin(1.5 * ph) + 0.25 * np.sin(0.5 * ph)
+	env = np.clip(phase / 0.05, 0, 1) * np.clip((1.05 - phase) / 0.22, 0, 1)
+	x = x * env * (1.0 + 0.18 * np.sin(2 * np.pi * 23 * phase))
+	# Le même coup répété : l'écho d'un coup déborde sur le suivant, et la boucle se referme sans couture.
+	x = passe_bande(np.tile(x, coups + 3), 240, 2600)
+	x = reverb(x, 1.4, 0.35, 2500)[:len(x)]
+	debut = n1 * 2
+	ecrire("amb_alarme", x[debut: debut + n1 * coups + int(0.5 * SR)], boucle=True)
+
+
+@son
+def sfx_verrou_issue():
+	"""Les verrous de la sortie de secours tombent : gros choc de métal, pênes qui claquent, écho du couloir."""
+	x = np.zeros(int(1.2 * SR))
+	coup = passe_bas(bruit(0.5), 220, 3) * decroissance(int(0.5 * SR), 0.07)
+	coup = coup / np.max(np.abs(coup)) + 0.6 * partiels([62, 148, 310, 520], 0.5, [0.22, 0.12, 0.07, 0.04], [1.0, 0.7, 0.4, 0.25])
+	poser(x, coup, 0.0)
+	for (p, g) in ((0.07, 0.5), (0.17, 0.35)):
+		clac = partiels([1150, 2300, 3400], 0.2, [0.035, 0.02, 0.012], [1.0, 0.6, 0.3])
+		clac += passe_haut(bruit(0.2), 2500) * decroissance(int(0.2 * SR), 0.008) * 0.6
+		poser(x, clac / np.max(np.abs(clac)) * g, p)
+	# L'électro-aimant ronfle un instant puis se coupe.
+	tt = t(0.35)
+	poser(x, 0.22 * np.sign(np.sin(2 * np.pi * 100 * tt)) * decroissance(len(tt), 0.09), 0.02)
+	ecrire("sfx_verrou_issue", reverb(passe_bas(x, 6000), 1.8, 0.4, 2600))
+
+
 def main():
 	noms = sys.argv[1:] or list(SONS)
 	inconnus = [n for n in noms if n not in SONS]
