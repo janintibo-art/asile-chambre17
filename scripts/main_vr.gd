@@ -30,6 +30,8 @@ var _survol: Node = null
 var geste_tenu: Geste = null
 var _devissage := Devissage.new()
 var _degres_vibration := 0.0
+## Force de la dernière vibration demandée, réglage appliqué (pour les essais).
+var derniere_vibration := -1.0
 var _poignee_proche: Geste = null
 var _doigts: Array = []
 var _phalanges: Array = []
@@ -669,5 +671,10 @@ func relacher_objet(o: Objet) -> void:
 		tenu = null
 
 
+## Toutes les vibrations passent ici et suivent le réglage « Vibrations » (v35) ; rien si coupées.
 func vibrer(force: float, duree: float) -> void:
-	trigger_haptic_pulse("haptic", 0.0, force, duree, 0.0)
+	var f := force * Jeu.facteur_vibrations()
+	derniere_vibration = f
+	if f <= 0.0:
+		return
+	trigger_haptic_pulse("haptic", 0.0, f, duree, 0.0)

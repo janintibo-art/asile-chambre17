@@ -19,6 +19,8 @@ extends Resource
 ## Rectangle (X, Z) où il a le droit d'aller, et ceux qu'il ne touche jamais.
 @export var zone := Rect2()
 @export var interdits: Array[Rect2] = []
+## Son d'un coup de bâton accepté (v35) : tissu pour la présence, métal pour le Gardien.
+@export var son_impact := "sfx_impact_tissu"
 
 
 static func d41() -> ProfilEnnemi:
@@ -48,4 +50,5 @@ static func g41() -> ProfilEnnemi:
 	p.vitesse = 0.0
 	p.zone = Rect2(EnigmesSousSol.POSITION_G41.x, EnigmesSousSol.POSITION_G41.z, 0, 0)
 	p.interdits = [SousSol.RENFONCEMENT.grow(0.3)]
+	p.son_impact = "sfx_impact_metal"
 	return p

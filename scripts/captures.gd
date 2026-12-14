@@ -544,6 +544,10 @@ func _sous_sol() -> void:
 	cam.current = true
 	cam.near = 0.02
 	await get_tree().create_timer(1.0).timeout
+	if OS.get_cmdline_user_args().has("--adversaires"):
+		await _sous_sol_adversaires(a)
+		print("captures terminées")
+		return
 	if OS.get_cmdline_user_args().has("--combat"):
 		await _sous_sol_combat(a)
 		print("captures terminées")
@@ -660,6 +664,48 @@ func _sous_sol_enigmes(a: SousSol) -> void:
 	e.ouvrir_sas(false)
 	vue(Vector3(19.6, 1.62, 6.6), Vector3(22.6, 1.2, 6.2))
 	await capturer("t13_lecteur_et_sas_ouvert")
+
+
+## Les modèles animés des adversaires (v35, --chapitre=4 --adversaires) : m01 à m10, poses
+## tirées de leurs animations. Une lampe d'appoint éclaire le modèle (aperçu seulement).
+func _sous_sol_adversaires(a: SousSol) -> void:
+	var e: EnigmesSousSol = a.enigmes
+	a.combat.fn_actif = func() -> bool: return false
+	var appoint := OmniLight3D.new()
+	appoint.omni_range = 4.0
+	appoint.light_energy = 1.6
+	add_child(appoint)
+	var poses_d41 := [["m01_d41_attente", "attente", 0.6], ["m02_d41_marche", "marche", 0.3], ["m03_d41_apparition", "apparition", 0.5],
+		["m04_d41_anticipation", "anticipation", 1.2], ["m05_d41_attaque", "attaque", 0.18], ["m06_d41_neutralisee", "neutralise", 1.5]]
+	var d := e.d41
+	d.visible = true
+	d.position = Vector3(18.4, 0, 2.0)
+	d.rotation.y = atan2(-(19.6 - 18.4), -(3.3 - 2.0))
+	appoint.global_position = Vector3(19.4, 2.0, 3.0)
+	var m: ModeleAdversaire = e.modele_d41
+	for p in poses_d41:
+		if m != null:
+			m.lecteur.play(p[1])
+			m.lecteur.seek(p[2], true)
+			m.lecteur.pause()
+		e._signal_d41.visible = p[1] == "anticipation"
+		vue(Vector3(19.6, 1.35, 3.3), Vector3(18.4, 1.0, 2.0), 60.0)
+		await capturer(p[0], 30)
+	e._signal_d41.visible = false
+	d.visible = false
+	var g: ModeleAdversaire = e.modele_g41
+	appoint.global_position = EnigmesSousSol.POSITION_G41 + Vector3(1.2, 2.0, -1.0)
+	var poses_g41 := [["m07_g41_veille", "veille", 0.5], ["m08_g41_preparation", "preparation", 1.5], ["m09_g41_attaque", "attaque", 0.15], ["m10_g41_neutralise", "neutralise", 1.5]]
+	var cible := EnigmesSousSol.POSITION_G41
+	e.g41.rotation.y = 0.0
+	for p in poses_g41:
+		if g != null:
+			g.lecteur.play(p[1])
+			g.lecteur.seek(p[2], true)
+			g.lecteur.pause()
+		vue(cible + Vector3(1.3, 1.45, -1.9), cible + Vector3(0, 1.0, 0), 60.0)
+		await capturer(p[0], 30)
+	appoint.queue_free()
 
 
 ## Le combat fictif du sous-sol (v34, --chapitre=4 --combat) : c01 à c04.

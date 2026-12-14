@@ -70,7 +70,7 @@ func _groupes() -> Array:
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
 		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
-		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34],
+		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35],
 	]
 
 
@@ -6961,3 +6961,236 @@ func _combat_v34() -> void:
 func e_d41_actif(s: SousSol) -> bool:
 	var r: Rencontre = s.enigmes.rencontre_d41
 	return r != null and r.active()
+
+
+# =========================================================================
+# v35 : les modèles animés des adversaires (conseils V35)
+# =========================================================================
+
+## Boîte englobante des maillages d'un modèle, dans le repère du modèle (pose de repos).
+func _boite_modele(m: Node3D) -> AABB:
+	var b := AABB()
+	var premier := true
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		var t: Transform3D = m.global_transform.affine_inverse() * (mi as MeshInstance3D).global_transform
+		var a: AABB = t * (mi as MeshInstance3D).get_aabb()
+		b = a if premier else b.merge(a)
+		premier = false
+	return b
+
+
+func _adversaires_v35() -> void:
+	print("-- Adversaires animés : modèles, animations, impacts, secours (v35) --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	Jeu.regler("difficulte", "normal")
+	Jeu.regler("vibrations", 1.0)
+	# --- Les modèles ---
+	var md := ModeleAdversaire.creer(ModeleAdversaire.D41)
+	var mg := ModeleAdversaire.creer(ModeleAdversaire.G41)
+	var charges := md != null and mg != null
+	if charges:
+		add_child(md)
+		add_child(mg)
+		await get_tree().process_frame
+	var anims_ok := charges
+	if charges:
+		for n in ModeleAdversaire.ANIMS[ModeleAdversaire.D41]:
+			anims_ok = anims_ok and md.lecteur.has_animation(n) and md.lecteur.get_animation(n).length > 0.05
+		for n in ModeleAdversaire.ANIMS[ModeleAdversaire.G41]:
+			anims_ok = anims_ok and mg.lecteur.has_animation(n) and mg.lecteur.get_animation(n).length > 0.05
+	var tri_d := md.nombre_triangles() if charges else -1
+	var tri_g := mg.nombre_triangles() if charges else -1
+	print("        (triangles : D-41 %d, G-41 %d)" % [tri_d, tri_g])
+	ok(charges and anims_ok and md.squelette.get_bone_count() == 17 and mg.squelette.get_bone_count() == 7 and tri_d > 500 and tri_d <= 15000 and tri_g > 500 and tri_g <= 12000, "AD01 deux modèles distincts avec squelette (17 et 7 os) et leurs 9 animations nommées ; triangles dans le budget proposé pour le Quest (D-41 ≤ 15 k, G-41 ≤ 12 k)")
+	var bd := _boite_modele(md) if charges else AABB()
+	var bg := _boite_modele(mg) if charges else AABB()
+	ok(charges and absf(bd.position.y) < 0.06 and bd.end.y > 1.75 and bd.end.y < 2.0 and bd.size.x < 0.9 and bd.size.z < 0.6 and absf(bg.position.y) < 0.03 and bg.end.y > 1.7 and bg.end.y < 1.95 and bg.size.x <= 1.0 and bg.position.z >= -0.45 and bg.end.z <= 0.45, "AD02 mètre Godot, origine aux pieds ; D-41 ≈ 1,9 m, tient dans sa cible ; G-41 tient dans son volume de collision (0,9 × 1,75 × 0,7, socle rond)")
+	var face := false
+	var long_bras := false
+	if charges:
+		var tete := md.squelette.get_bone_global_rest(md.squelette.find_bone("tete")).origin
+		var main_g := md.squelette.get_bone_global_rest(md.squelette.find_bone("main_g")).origin
+		var main_d := md.squelette.get_bone_global_rest(md.squelette.find_bone("main_d")).origin
+		var pince := mg.squelette.get_bone_global_rest(mg.squelette.find_bone("pince_g")).origin
+		var pince_fin := pince + mg.squelette.get_bone_global_rest(mg.squelette.find_bone("pince_g")).basis.y * 0.1
+		face = tete.z < 0.0 and pince_fin.z < pince.z
+		long_bras = main_g.x < 0.0 and main_g.y < main_d.y - 0.3
+	ok(face and long_bras, "AD03 le regard est vers -Z (comme le jeu) ; le bras gauche (côté -X) est le plus long : silhouette asymétrique")
+	if charges:
+		md.jouer("attente")
+		await get_tree().process_frame
+		md.jouer("impact")
+		var apres_impact: bool = md.courante == "impact"
+		await attendre(md.lecteur.get_animation("impact").length + 0.35)
+		var revenu: bool = md.courante == "attente" and md.lecteur.is_playing()
+		md.jouer("anticipation", 0.6)
+		var vitesse_ok := absf(md.lecteur.get_playing_speed() - md.lecteur.get_animation("anticipation").length / 0.6) < 0.05
+		await attendre(0.9)
+		var figee: bool = md.courante == "anticipation"
+		ok(apres_impact and revenu and figee and vitesse_ok, "AD04 une animation brève (impact) revient à la boucle d'attente ; l'anticipation reste sur sa dernière pose, à la durée demandée")
+	else:
+		ok(false, "AD04 animations (modèles absents)")
+	if charges:
+		md.queue_free()
+		mg.queue_free()
+		await get_tree().process_frame
+	# --- Dans le sous-sol ---
+	var s := await _sous_sol_jusqu_barriere()
+	var e: EnigmesSousSol = s.enigmes
+	var simples := 0
+	for c in e.d41.get_children():
+		if c is MeshInstance3D and c != e._signal_d41:
+			simples += 1
+	var couches_ok := true
+	for mi in e.modele_d41.find_children("*", "MeshInstance3D", true, false):
+		couches_ok = couches_ok and (mi as MeshInstance3D).layers == int(SousSol.COUCHES["confinement"])
+	var oeil_attache: bool = e._oeil_g41.get_parent() is BoneAttachment3D and e._signal_d41.get_parent() is BoneAttachment3D
+	ok(e.modele_d41 != null and e.modele_g41 != null and simples == 0 and couches_ok and oeil_attache and e.modele_g41.courante == "veille" and not e.modele_d41.lecteur.is_playing(), "AD05 le sous-sol utilise les modèles (plus de volumes simples) ; couches de rendu de la salle ; signal et œil fixés à la tête ; Gardien en veille ; présence cachée sans animation qui tourne")
+	var rest_signal: Vector3 = e._signal_d41.position
+	await _faire_apparaitre_d41(e)
+	var apparue: bool = e.modele_d41.historique.has("apparition") and e.modele_d41.lecteur.is_playing()
+	await attendre(1.9)
+	var r: Rencontre = e.rencontre_d41
+	var corps := _corps_test(Vector3(17.4, 0, 2.6))
+	await _images_physiques(4)
+	var marche := false
+	var anticipe := false
+	var attaque := false
+	for i in 80:
+		await attendre(0.1)
+		marche = marche or e.modele_d41.courante == "marche"
+		anticipe = anticipe or e.modele_d41.courante == "anticipation"
+		attaque = attaque or e.modele_d41.historique.has("attaque")
+		if attaque and e.modele_d41.historique.has("recuperation"):
+			break
+	ok(apparue and anticipe and attaque and e.modele_d41.historique.has("recuperation") and s.combat.degats_recus >= 1, "AD06 D-41 : apparition, puis anticipation (signal), attaque et récupération suivent les états logiques ; le coup ne vient que de la rencontre")
+	var vers_joueur := Vector3(corps.global_position.x - e.d41.global_position.x, 0, corps.global_position.z - e.d41.global_position.z).normalized()
+	var devant := -e.d41.global_transform.basis.z
+	devant.y = 0.0
+	var tete := e.modele_d41.squelette.global_transform * e.modele_d41.squelette.get_bone_global_pose(e.modele_d41.squelette.find_bone("tete")).origin
+	var vers_tete := Vector3(tete.x - e.d41.global_position.x, 0, tete.z - e.d41.global_position.z)
+	ok(marche or e.modele_d41.historique.has("marche"), "AD07 D-41 marche quand elle se déplace vers le joueur, attend sinon")
+	ok(devant.normalized().dot(vers_joueur) > 0.7, "AD07b D-41 fait face au joueur (son regard, vers -Z, est tourné vers lui)")
+	# Un coup accepté : un seul effet, une seule vibration ; un coup refusé : rien.
+	corps.global_position = Vector3(20.0, 0, 1.2)
+	await attendre(CombatManager.GRACE_REPRISE + 0.2)
+	var portes := [0]
+	s.combat.coup_porte.connect(func(_id): portes[0] += 1)
+	var o41 := obj("O41")
+	o41.saisir(prise)
+	await _images_physiques(2)
+	var effets0 := e.effets_impact
+	var n_hist := e.modele_d41.historique.size()
+	var accepte := r.frapper(o41)
+	var refuse := r.frapper(o41)
+	await get_tree().process_frame
+	var nouvelles: Array = e.modele_d41.historique.slice(n_hist)
+	var bouffees := 0
+	for c in s.get_children():
+		if String(c.name).begins_with("EffetImpact"):
+			bouffees += 1
+	ok(accepte and not refuse and e.effets_impact == effets0 + 1 and portes[0] == 1 and nouvelles.count("impact") == 1 and bouffees == 1, "AD08 coup de bâton accepté : une animation d'impact, une bouffée de poussière, un signal de vibration ; le coup refusé juste après ne produit rien")
+	Jeu.regler("sans_clignotement", true)
+	s.combat._t += 1.0
+	await _images_physiques(2)
+	r.frapper(o41)
+	await get_tree().process_frame
+	var bouffees2 := 0
+	for c in s.get_children():
+		if String(c.name).begins_with("EffetImpact") and not (c as Node).is_queued_for_deletion():
+			bouffees2 += 1
+	Jeu.regler("sans_clignotement", false)
+	ok(e.effets_impact == effets0 + 2 and bouffees2 <= 1, "AD09 avec « sans clignotement », pas de bouffée visible (le coup compte quand même)")
+	s.combat._t += 1.0
+	await _images_physiques(2)
+	r.frapper(o41)
+	await _images_physiques(2)
+	ok(e.methodes.get("d41") == "combat" and e.modele_d41.historique.has("neutralise") and not e.modele_d41.historique.slice(n_hist).has("retrait"), "AD10 troisième coup : animation « neutralisée », pas de retrait pacifique")
+	o41.lacher(false)
+	var signal_suit: bool = e._signal_d41.get_parent() is BoneAttachment3D and e._signal_d41.position == rest_signal
+	ok(signal_suit, "AD11 le signal d'anticipation reste fixé à la tête (il suit ses mouvements)")
+	# --- Le Gardien ---
+	await attendre(EnigmesSousSol.DUREE_RETRAIT + 0.2)
+	e.ouvrir_boitier(false)
+	await _images_physiques(2)
+	obj("A41").saisir(prise)
+	var oeil_avant: Vector3 = e._oeil_g41.global_position
+	e.declencher_g41()
+	var reveil: bool = e.modele_g41.historique.has("reveil")
+	await attendre(EnigmesSousSol.DELAI_G41 + 0.3)
+	corps.global_position = Vector3(18.6, 0, 10.4)
+	await _images_physiques(4)
+	var prepare := false
+	for i in 50:
+		await attendre(0.1)
+		prepare = prepare or e.modele_g41.courante == "preparation"
+		if e.modele_g41.historique.has("attaque"):
+			break
+	var oeil_bouge: bool = e._oeil_g41.global_position.distance_to(oeil_avant) > 0.01
+	ok(reveil and prepare and e.modele_g41.historique.has("attaque") and oeil_bouge, "AD12 G-41 : réveil, préparation pendant l'anticipation, attaque ; l'œil suit la tête")
+	corps.global_position = Vector3(21.0, 0, 8.9)
+	await _images_physiques(4)
+	ok(e.try_resolve("g41", "contournement") and e.modele_g41.historique.has("desactivation"), "AD13 G-41 contourné : animation de désactivation")
+	obj("A41").lacher(false)
+	Jeu.sauvegarder()
+	corps.queue_free()
+	s = await _sous_sol_relu(s)
+	e = s.enigmes
+	await _images_physiques(3)
+	ok(e.modele_g41.courante == "desactivation" and not e.modele_g41.lecteur.is_playing() and not e.modele_g41.historique.has("reveil") and not e.d41.visible, "AD14 relu : le Gardien est posé désactivé sans rien rejouer ; la présence résolue ne revient pas")
+	e.arreter_tout()
+	ok(not e.modele_g41.lecteur.is_playing() and not e.modele_d41.lecteur.is_playing(), "AD15 arrêt (fin, changement de niveau) : plus aucune animation ne tourne")
+	s.queue_free()
+	await get_tree().process_frame
+	# --- Secours : modèle introuvable ---
+	ModeleAdversaire.chemin_force = "res://modeles/absent.glb"
+	s = await _sous_sol_jusqu_barriere()
+	e = s.enigmes
+	ModeleAdversaire.chemin_force = ""
+	var boites := 0
+	for c in e.d41.get_children():
+		if c is MeshInstance3D:
+			boites += 1
+	await _faire_apparaitre_d41(e)
+	corps = _corps_test(Vector3(20.0, 0, 1.2))
+	await _images_physiques(4)
+	e.fermer_ecran_refuge(true)
+	await attendre(1.0)
+	_essayer(e.bouton_calmer)
+	ok(e.modele_d41 == null and e.modele_g41 == null and boites >= 6 and Jeu.a("s4_d41_resolu") and e.methodes.get("d41") == "calmer", "AD16 modèle introuvable : les volumes simples reprennent, rien ne bloque (CALMER fonctionne)")
+	corps.queue_free()
+	s.queue_free()
+	await get_tree().process_frame
+	# --- Vibrations ---
+	var facteurs := []
+	for v in [1.0, 0.5, 0.0, 7.0, -2.0]:
+		Jeu.regler("vibrations", v)
+		facteurs.append(Jeu.facteur_vibrations())
+	var mv := MainVR.new()
+	Jeu.regler("vibrations", 0.0)
+	mv.vibrer(0.8, 0.1)
+	var coupee := mv.derniere_vibration == 0.0
+	mv.free()
+	Jeu.regler("vibrations", 1.0)
+	var m := Menu.new(self)
+	var vu := false
+	var ancien: bool = Jeu.en_vr
+	for vr in [false, true]:
+		Jeu.en_vr = vr
+		m.changer_page("confort")
+		vu = (vu if vr else true) and str(m.entrees()).contains("Vibrations")
+	Jeu.en_vr = ancien
+	ok(facteurs == [1.0, 0.5, 0.0, 1.0, 0.0] and coupee and vu, "AD17 réglage « Vibrations » (normales, réduites, coupées) sur PC et en VR ; coupées : aucune vibration ; une valeur hors bornes est ramenée")
+	var source := FileAccess.get_file_as_string("res://scripts/modele_adversaire.gd").to_lower()
+	ok(not source.contains("recevoir(") and not source.contains(".combat") and not source.contains("degats") and not source.contains("directeur"), "AD18 le modèle ne fait que montrer : il n'envoie aucun dégât et ne connaît pas le combat")
+	Jeu.niveau = null
+	_effacer_sauvegardes()
+	Jeu.en_vr = vr_avant
+	await get_tree().process_frame

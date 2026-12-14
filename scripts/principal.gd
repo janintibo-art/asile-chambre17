@@ -823,6 +823,18 @@ func _brancher_combat() -> void:
 	c.fn_defense = func() -> bool: return joueur != null and joueur.has_method("defense_active") and joueur.defense_active()
 	c.defaite.connect(_defaite_sous_sol)
 	c.touche.connect(_retour_touche)
+	c.coup_porte.connect(_retour_coup_porte)
+
+
+## Un coup de bâton accepté (v35) : une vibration courte sur la main qui tient le bâton.
+func _retour_coup_porte(_id: String) -> void:
+	if joueur is JoueurVR:
+		for m in [(joueur as JoueurVR).main_g, (joueur as JoueurVR).main_d]:
+			if m != null and m.tenu != null and m.tenu.id_objet == "O41":
+				m.vibrer(0.7, 0.06)
+				return
+	else:
+		Manette.vibrer(0.5, 0.08)
 
 
 ## Un coup reçu ou paré se sent : vibration (manette ou mains), jamais de caméra qui bouge.

@@ -9,6 +9,13 @@ extends Node
 ## Jamais d'attaque si le joueur est en zone sûre, à travers un mur ou hors de portée ; vérifié
 ## au moment même du coup. La résolution passe toujours par fn_resoudre (une seule fois).
 
+## v35 : la présentation (modèle animé, effet d'impact, vibration) suit ces signaux ; elle ne
+## décide de rien. etat_change : nouvel état logique ; attaque_lancee : le coup part (validé ou
+## non) ; touchee : un coup de bâton accepté (un seul signal par coup).
+signal etat_change(etat: String)
+signal attaque_lancee
+signal touchee(point: Vector3, charges_restantes: int)
+
 const FREQ_IA := 12.0
 ## Temps minimal entre deux coups du même outil, et retour obligatoire hors de la cible.
 const DELAI_OUTIL := 0.45
@@ -114,7 +121,7 @@ func _penser(dt: float) -> void:
 	match etat:
 		"APPROCHE":
 			if _joueur_expose(j) and _a_portee(j):
-				etat = "ANTICIPATION"
+				_etat("ANTICIPATION")
 				_minuteur = CombatManager.anticipation_pour(profil)
 				if fn_signal.is_valid():
 					fn_signal.call(true)
@@ -128,21 +135,22 @@ func _penser(dt: float) -> void:
 		"RECUPERATION":
 			_minuteur -= dt
 			if _minuteur <= 0.0:
-				etat = "APPROCHE"
+				_etat("APPROCHE")
 
 
 func _annuler_anticipation() -> void:
-	etat = "APPROCHE"
+	_etat("APPROCHE")
 	if fn_signal.is_valid():
 		fn_signal.call(false)
 
 
 func _attaquer(j: Vector3) -> void:
-	etat = "RECUPERATION"
+	_etat("RECUPERATION")
 	_minuteur = profil.recuperation
 	if fn_signal.is_valid():
 		fn_signal.call(false)
 	attaques += 1
+	attaque_lancee.emit()
 	# Vérifié au moment même du coup : à portée, rien entre les deux, joueur exposé.
 	if _joueur_expose(j) and _a_portee(j, 0.2):
 		combat.recevoir({"id": "%s_%d" % [profil.id, attaques], "source": profil.id, "degats": profil.degats * CombatManager.facteur_degats()})
@@ -190,15 +198,18 @@ func frapper(_o: Objet) -> bool:
 	_arme = false
 	_dernier_coup = combat.temps()
 	charges -= 1
-	Sons.jouer("sfx_impact_tissu", cible.position_reception(), -2.0)
+	# Un coup accepté : un son, un signal (effet visuel, vibration) ; jamais pour un coup refusé.
+	Sons.jouer(profil.son_impact, cible.position_reception(), -2.0)
+	touchee.emit(cible.position_reception(), charges)
+	combat.coup_porte.emit(profil.id)
 	if etat == "ANTICIPATION":
 		# Un coup interrompt l'attaque qui se prépare.
-		etat = "RECUPERATION"
+		_etat("RECUPERATION")
 		_minuteur = profil.recuperation
 		if fn_signal.is_valid():
 			fn_signal.call(false)
 	if charges <= 0:
-		etat = "NEUTRALISE"
+		_etat("NEUTRALISE")
 		if fn_signal.is_valid():
 			fn_signal.call(false)
 		if fn_resoudre.is_valid():
@@ -211,16 +222,23 @@ func frapper(_o: Objet) -> bool:
 ## La rencontre a été résolue autrement (CALMER, contournement) : elle se retire.
 func retirer() -> void:
 	if etat != "NEUTRALISE":
-		etat = "RETRAIT"
+		_etat("RETRAIT")
 	arreter()
 
 
 func arreter() -> void:
 	if etat in ["APPROCHE", "ANTICIPATION", "RECUPERATION"]:
-		etat = "ARRET"
+		_etat("ARRET")
 	set_physics_process(false)
 	if fn_signal.is_valid():
 		fn_signal.call(false)
 	if cible != null and is_instance_valid(cible):
 		cible.desactive = true
 		cible.collision_layer = 0
+
+
+func _etat(e: String) -> void:
+	if etat == e:
+		return
+	etat = e
+	etat_change.emit(e)

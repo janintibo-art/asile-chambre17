@@ -92,6 +92,10 @@ static func vient_du_clavier(e: InputEvent) -> bool:
 
 
 ## Petite vibration de toutes les manettes branchées (gags : nausée, coup sur la tête).
+## Suit le réglage « Vibrations » (v35) : rien si elles sont coupées.
 static func vibrer(force: float, duree: float) -> void:
+	var f := force * Jeu.facteur_vibrations()
+	if f <= 0.0:
+		return
 	for d in Input.get_connected_joypads():
-		Input.start_joy_vibration(d, clampf(force * 0.6, 0.0, 1.0), clampf(force, 0.0, 1.0), duree)
+		Input.start_joy_vibration(d, clampf(f * 0.6, 0.0, 1.0), clampf(f, 0.0, 1.0), duree)

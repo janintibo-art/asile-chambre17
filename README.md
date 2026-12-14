@@ -145,6 +145,12 @@ L'artefact `asile-2-pc-vr-et-outils` contient aussi les fichiers `.bat` de test 
   - Défense : sur PC, bâton en main et C (ou RB) maintenu ; en VR, bâton tenu à moins de 60 cm devant le casque ; en Assisté, tenir le bâton suffit (`defense_active` des joueurs). Vibration à chaque coup reçu ou paré ; la caméra ne bouge jamais.
   - Difficulté (`Jeu.reglages.difficulte`, onglet Confort) : exploration (aucune attaque), assisté (dégâts ÷ 2, anticipation × 2), normal, difficile (dégâts × 1,5, anticipation × 0,85, jamais moins de 0,8 s). Elle ne change pas en pleine rencontre hors d'une zone sûre. Le carnet montre la santé.
   - Images de contrôle : `-- --ecran --captures=dossier --chapitre=4 --combat` (c01 à c04). Tests : groupe `combat` (CB01–CB26).
+- Adversaires animés (v35, conseils V35) : `outils/modeles/adversaires.py` (module bpy 5.3) fabrique `modeles/d41.glb` et `modeles/g41.glb` (squelette, maillage peint, textures faites par le script, animations nommées ; regard vers -Z, origine aux pieds). D-41 « le Déformé » : 17 os, bras gauche trop long à l'avant-bras nu, tête sans visage, combinaison usée ; animations attente, marche, apparition, anticipation, attaque, recuperation, impact, neutralise, retrait. G-41 « le Gardien » : socle rond fixe (il pivote dessus), tête et pinces articulées, bande de danger ; animations veille, reveil, balayage, preparation, attaque, recuperation, impact, desactivation, neutralise. Environ 1 700 et 2 200 triangles (budget proposé pour le Quest : 15 k et 12 k).
+  - `scripts/modele_adversaire.gd` (classe `ModeleAdversaire`) : charge le modèle, vérifie ses animations, joue une animation (durée imposée pour l'anticipation, retour à la boucle après une animation brève, pose finale figée), fixe le signal de D-41 et l'œil et les voyants de G-41 aux os. Si le modèle manque ou est incomplet, les volumes simples de la v34 reprennent (secours).
+  - Le modèle ne fait que montrer : `Rencontre` émet `etat_change`, `attaque_lancee` et `touchee` ; `EnigmesSousSol._brancher_presentation` choisit l'animation. Relu, le Gardien résolu est posé dans sa pose finale sans rien rejouer. Les animations s'arrêtent avec l'adversaire caché et à la fin.
+  - Coup de bâton accepté : un son (tissu pour D-41, métal pour G-41), une bouffée de poussière sombre (aucune avec « sans clignotement »), une vibration courte sur la main qui tient le bâton (`CombatManager.coup_porte`). Rien pour un coup refusé.
+  - Réglage « Vibrations » (normales, réduites, coupées ; `Jeu.facteur_vibrations`) appliqué à toutes les vibrations, VR et manette.
+  - Images de contrôle : `-- --ecran --captures=dossier --chapitre=4 --adversaires` (m01 à m10, lampe d'appoint pour l'aperçu). Tests : groupe `adversaires` (AD01–AD18).
 - Crédits et licences (v11) : `licences/CREDITS.txt`, `licences/GODOT_COPYRIGHT.txt` (licence MIT de Godot et composants tiers du moteur, tirée du moteur par `outils/licences/extraire.gd`) et `licences/AUTRES_LICENCES.txt` (greffon OpenXR, chargeurs OpenXR, voix, polices). Ils sont copiés à côté des jeux PC, dans les installateurs et à côté de l'APK. Dans le jeu : menu, onglet « Partie », boutons « Crédits » et « Licences ».
 
 ## Organisation
@@ -163,7 +169,7 @@ scripts/
   aile_extras.gd         chapitre 2 : preuves, gags et décor facultatifs (v23)
   archives.gd            chapitre 3 : les archives interdites (archives_enigmes.gd, archives_extras.gd)
   sous_sol.gd            chapitre 4 : le sous-sol, les lieux (v31) ; énigmes dans sous_sol_enigmes.gd (v32)
-  combat.gd              chapitre 4 : combat fictif (santé, dégâts, difficulté), rencontre.gd, profil_ennemi.gd (v34)
+  combat.gd              chapitre 4 : combat fictif (santé, dégâts, difficulté), rencontre.gd, profil_ennemi.gd (v34) ; modele_adversaire.gd (v35)
   jeu.gd                 état de la partie, campagne (chapitres), sauvegarde, aides graduées, réglages, bêtises et rapport de sortie
   sons.gd                sons 3D et ambiances
   joueur_vr.gd           joueur VR (déplacement, téléportation, rotation, mode assis)
@@ -191,7 +197,7 @@ outils/sons/             sons.py : fabrique les sons dans audio/ (python3 -I out
                          voix.py : fabrique la voix de l'interphone (python3 -I outils/sons/voix.py pico, puis appels, puis alerte, puis aile)
 outils/licences/         extraire.gd : écrit licences/GODOT_COPYRIGHT.txt (à relancer si on change de version de Godot)
 licences/                crédits et textes des licences fournis avec le jeu
-outils/modeles/          meubles.py : fabrique les meubles et le décor en 3D avec Blender (python3 -I outils/modeles/meubles.py, module bpy 5.3)
+outils/modeles/          meubles.py : fabrique les meubles et le décor en 3D avec Blender (python3 -I outils/modeles/meubles.py, module bpy 5.3) ; adversaires.py : D-41 et G-41 animés (v35)
 modeles/                 meubles.glb : les meubles et le décor en 3D
 .github/workflows/       compilation automatique
 ```

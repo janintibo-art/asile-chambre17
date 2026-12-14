@@ -131,6 +131,12 @@ var methodes := {}
 var rencontre_d41: Rencontre
 var rencontre_g41: Rencontre
 var _signal_d41: MeshInstance3D
+## Les modèles animés (v35), ou null si le secours (volumes simples) est utilisé.
+var modele_d41: ModeleAdversaire
+var modele_g41: ModeleAdversaire
+## Effets d'impact montrés (un par coup accepté) : pour les essais.
+var effets_impact := 0
+var _d41_avant := Vector3.ZERO
 var _dernier_refus := -10.0
 ## Sons ponctuels des rencontres en cours : coupés quand elles se terminent ou à la fin.
 var _sons_rencontres: Array = []
@@ -583,9 +589,30 @@ func _presence_d41() -> void:
 	d41.name = "PresenceD41"
 	d41.position = POSITION_D41
 	sous_sol.add_child(d41)
+	var z := "confinement"
+	# v35 : le modèle animé ; les volumes simples ne servent que s'il ne peut pas être chargé.
+	modele_d41 = ModeleAdversaire.creer(ModeleAdversaire.D41)
+	if modele_d41 != null:
+		d41.add_child(modele_d41)
+		modele_d41.regler_couches(int(SousSol.COUCHES[z]))
+		modele_d41.jouer("attente")
+		_signal_d41 = _piece(d41, z, Vector3(0.3, 0.04, 0.3), Vector3(0.06, 1.98, 0), Fab.emissif("signal_d41", Color("#e8a33a"), 2.2))
+		modele_d41.attacher(_signal_d41, "tete")
+		modele_d41.arreter()
+	else:
+		_presence_d41_simple(z)
+	_signal_d41.visible = false
+	for i in POSITIONS_D41.size():
+		var trappe := Fab.boite(sous_sol, Vector3(0.9 if i == 0 else 0.6, 0.01, 0.9 if i == 0 else 0.6), POSITIONS_D41[i] + Vector3(0, 0.006, 0), Fab.simple("trappe", Color("#3a3d39"), 0.6, 0.4))
+		trappe.layers = SousSol.COUCHES[z]
+		trappe.name = "TrappeD41" if i == 0 else "TrappeD41_%d" % i
+	d41.visible = false
+
+
+## Secours (modèle absent) : la silhouette en volumes simples des versions 32 à 34.
+func _presence_d41_simple(z: String) -> void:
 	var combinaison := Fab.simple("combinaison_d41", Color("#6f7a70"), 0.7)
 	var peau := Fab.simple("surface_d41", Color("#b8b2a2"), 0.9)
-	var z := "confinement"
 	_piece(d41, z, Vector3(0.42, 0.9, 0.28), Vector3(0, 1.05, 0), combinaison, Vector3(0, 0, 6))
 	_piece(d41, z, Vector3(0.18, 0.8, 0.18), Vector3(-0.1, 0.4, 0), combinaison)
 	_piece(d41, z, Vector3(0.16, 0.7, 0.16), Vector3(0.13, 0.36, 0.02), combinaison, Vector3(0, 0, -4))
@@ -595,12 +622,6 @@ func _presence_d41() -> void:
 	_piece(d41, z, Vector3(0.24, 0.3, 0.24), Vector3(0.06, 1.68, 0), peau, Vector3(0, 0, 14))
 	# Signal d'attaque (v34) : une lueur ambrée au-dessus de la tête, sans clignotement.
 	_signal_d41 = _piece(d41, z, Vector3(0.3, 0.04, 0.3), Vector3(0.06, 1.95, 0), Fab.emissif("signal_d41", Color("#e8a33a"), 2.2))
-	_signal_d41.visible = false
-	for i in POSITIONS_D41.size():
-		var trappe := Fab.boite(sous_sol, Vector3(0.9 if i == 0 else 0.6, 0.01, 0.9 if i == 0 else 0.6), POSITIONS_D41[i] + Vector3(0, 0.006, 0), Fab.simple("trappe", Color("#3a3d39"), 0.6, 0.4))
-		trappe.layers = SousSol.COUCHES[z]
-		trappe.name = "TrappeD41" if i == 0 else "TrappeD41_%d" % i
-	d41.visible = false
 
 
 ## Le joueur vient de passer la barrière : d'abord un signal (grésillement, V43), puis la
@@ -630,6 +651,7 @@ func _lancer_rencontre_d41() -> void:
 	rencontre_d41 = Rencontre.new(ProfilEnnemi.d41(), sous_sol.combat, d41)
 	rencontre_d41.fn_resoudre = func(m: String): try_resolve("d41", m)
 	rencontre_d41.fn_signal = func(oui: bool): _signal_d41.visible = oui
+	_brancher_presentation(rencontre_d41, modele_d41)
 	sous_sol.add_child(rencontre_d41)
 
 
@@ -641,7 +663,73 @@ func _lancer_rencontre_g41() -> void:
 	rencontre_g41.fn_resoudre = func(m: String): try_resolve("g41", m)
 	rencontre_g41.fn_signal = func(oui: bool):
 		_oeil_g41.material_override = Fab.emissif("oeil_attaque", Color("#e0582c"), 3.2) if oui else Fab.emissif("oeil_actif", Color("#e8b33a"), 2.6)
+	_brancher_presentation(rencontre_g41, modele_g41)
 	sous_sol.add_child(rencontre_g41)
+
+
+## v35 : le modèle suit les états logiques de la rencontre (il ne décide de rien) ; chaque coup
+## de bâton accepté donne un seul effet visuel (le son et la vibration partent de la rencontre).
+func _brancher_presentation(r: Rencontre, m: ModeleAdversaire) -> void:
+	r.touchee.connect(_animer_touche.bind(m))
+	if m == null:
+		return
+	r.etat_change.connect(_animer_etat.bind(r, m))
+	r.attaque_lancee.connect(_animer_attaque.bind(r, m))
+
+
+func _animer_touche(point: Vector3, restantes: int, m: ModeleAdversaire) -> void:
+	_effet_impact(point)
+	if m != null and restantes > 0:
+		m.jouer("impact")
+
+
+func _animer_etat(e: String, r: Rencontre, m: ModeleAdversaire) -> void:
+	var gardien := r.profil.id == "enc_g41"
+	if e == "ANTICIPATION":
+		m.jouer("preparation" if gardien else "anticipation", CombatManager.anticipation_pour(r.profil))
+	elif e == "APPROCHE":
+		m.jouer("balayage" if gardien else "attente")
+	elif e == "RECUPERATION":
+		# Après une attaque ou un coup reçu pendant l'anticipation : retour vers l'attente.
+		m.fond = "balayage" if gardien else "attente"
+		if m.courante == "anticipation" or m.courante == "preparation":
+			m.jouer("recuperation")
+	elif e == "NEUTRALISE":
+		m.jouer("neutralise")
+
+
+func _animer_attaque(r: Rencontre, m: ModeleAdversaire) -> void:
+	m.fond = "balayage" if r.profil.id == "enc_g41" else "attente"
+	m.jouer("attaque", -1.0, "recuperation")
+
+
+## Une petite bouffée de poussière là où le bâton a touché : sombre, brève, sans éclair ;
+## rien si les effets lumineux sont réduits (réglage « sans clignotement »).
+func _effet_impact(point: Vector3) -> void:
+	effets_impact += 1
+	if Jeu.reglages.get("sans_clignotement", false):
+		return
+	var mi := MeshInstance3D.new()
+	var sp := SphereMesh.new()
+	sp.radius = 0.06
+	sp.height = 0.12
+	sp.radial_segments = 8
+	sp.rings = 4
+	mi.mesh = sp
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.55, 0.53, 0.48, 0.55)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.name = "EffetImpact"
+	sous_sol.add_child(mi)
+	mi.global_position = point
+	var tw := mi.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(mi, "scale", Vector3.ONE * 2.6, 0.28)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.28)
+	tw.chain().tween_callback(mi.queue_free)
 
 
 ## Après le signal : apparaître si une position sûre existe (vérifié à chaque image).
@@ -652,6 +740,9 @@ func _apparaitre_d41() -> void:
 	etat_d41 = "active"
 	position_d41 = p
 	d41.visible = true
+	if modele_d41 != null:
+		modele_d41.jouer("attente")
+		modele_d41.jouer("apparition", 1.6)
 	d41.position = p - Vector3(0, 1.9, 0)
 	_tween_d41 = create_tween()
 	_tween_d41.tween_property(d41, "position", p, 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -788,11 +879,16 @@ func _resoudre_d41(methode: String, avec_animation: bool) -> void:
 	position_d41 = Vector3(d41.position.x, 0, d41.position.z)
 	_couper_sons_rencontres()
 	if avec_animation:
+		if modele_d41 != null and methode != "combat":
+			modele_d41.jouer("retrait", DUREE_RETRAIT)
 		Sons.jouer("sfx_touche", bouton_calmer.global_position)
 		_sons_rencontres.append(Sons.jouer("sfx_trappe", position_d41 + Vector3(0, 0.3, 0), -4.0))
 		_tween_d41 = create_tween()
 		_tween_d41.tween_property(d41, "position", position_d41 - Vector3(0, 1.9, 0), DUREE_RETRAIT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-		_tween_d41.tween_callback(func(): d41.visible = false)
+		_tween_d41.tween_callback(func():
+			d41.visible = false
+			if modele_d41 != null:
+				modele_d41.arreter())
 		Jeu.dire("La présence se retire. Le boîtier de contrôle se déverrouille." if methode == "calmer" else "La présence est neutralisée : elle s'effondre et se retire. Le boîtier de contrôle se déverrouille.", 4.0)
 		if _ecran_voulu_ferme:
 			fermer_ecran_refuge(false)
@@ -800,6 +896,8 @@ func _resoudre_d41(methode: String, avec_animation: bool) -> void:
 		Jeu.demander_sauvegarde()
 	else:
 		d41.visible = false
+		if modele_d41 != null:
+			modele_d41.arreter()
 		ecran_refuge_ferme = false
 		_ecran_voulu_ferme = false
 		if _tween_ecran != null and _tween_ecran.is_valid():
@@ -887,12 +985,24 @@ func _gardien() -> void:
 	g41.position = POSITION_G41
 	sous_sol.add_child(g41)
 	var jaune := Fab.simple("gardien_jaune", Color("#a8964e"), 0.5, 0.4)
-	_piece(g41, z, Vector3(0.9, 0.25, 0.7), Vector3(0, 0.125, 0), Fab.m_metal_brut())
-	_piece(g41, z, Vector3(0.7, 1.1, 0.55), Vector3(0, 0.8, 0), jaune)
-	_piece(g41, z, Vector3(0.5, 0.35, 0.45), Vector3(0, 1.55, 0), jaune)
+	# v35 : le modèle animé (socle fixe) ; les volumes simples restent en secours.
+	modele_g41 = ModeleAdversaire.creer(ModeleAdversaire.G41)
+	if modele_g41 != null:
+		g41.add_child(modele_g41)
+		modele_g41.regler_couches(int(SousSol.COUCHES[z]))
+	else:
+		_piece(g41, z, Vector3(0.9, 0.25, 0.7), Vector3(0, 0.125, 0), Fab.m_metal_brut())
+		_piece(g41, z, Vector3(0.7, 1.1, 0.55), Vector3(0, 0.8, 0), jaune)
+		_piece(g41, z, Vector3(0.5, 0.35, 0.45), Vector3(0, 1.55, 0), jaune)
 	_oeil_g41 = _piece(g41, z, Vector3(0.16, 0.16, 0.04), Vector3(0, 1.57, -0.24), Fab.emissif("oeil_veille", Color("#3a2a10"), 0.4))
 	for i in 3:
 		_charges_g41.append(_piece(g41, z, Vector3(0.08, 0.08, 0.02), Vector3(-0.18 + i * 0.18, 1.1, -0.285), Fab.emissif("charge_eteinte", Color("#2a2a26"), 0.2)))
+	if modele_g41 != null:
+		# L'œil suit la tête, les voyants de charge suivent le torse.
+		modele_g41.attacher(_oeil_g41, "tete")
+		for c in _charges_g41:
+			modele_g41.attacher(c, "torse")
+		modele_g41.jouer("veille")
 	Fab.collision(sous_sol.monde, Vector3(0.9, 1.75, 0.7), POSITION_G41 + Vector3(0, 0.875, 0))
 	var gag := _bouton("GardienG41Bouton", "Gardien", Fab.t_pos(POSITION_G41 + Vector3(0, 1.0, 0)), Vector3(0.92, 1.8, 0.72))
 	gag.fn_invite = func(_t): return "Gardien" + (" (désactivé)" if etat_g41 == "desactive" else "")
@@ -913,6 +1023,9 @@ func declencher_g41() -> void:
 	etat_g41 = "actif"
 	_g41_depuis = _t
 	_montrer_gardien()
+	if modele_g41 != null:
+		modele_g41.jouer("balayage")
+		modele_g41.jouer("reveil")
 	_sons_rencontres.append(Sons.jouer("sfx_allumage", POSITION_G41 + Vector3(0, 1.5, 0), -2.0, 0.8))
 	Jeu.afficher_sous_titre(V44, 6.0)
 
@@ -994,6 +1107,13 @@ func _resoudre_g41(methode: String, avec_son: bool) -> void:
 	Jeu.poser("s4_g41_resolu")
 	_couper_sons_rencontres()
 	_montrer_gardien()
+	if modele_g41 != null:
+		# Relu : la pose finale, sans rien rejouer. En jeu : l'animation de la méthode.
+		var anim := "desactivation" if methode == "contournement" else "neutralise"
+		if avec_son:
+			modele_g41.jouer(anim)
+		else:
+			modele_g41.poser_fin(anim)
 	if avec_son:
 		Sons.jouer("sfx_succes", POSITION_G41 + Vector3(0, 1.5, 0), -6.0)
 		Jeu.dire("Gardien désactivé. La voie du sas est autorisée." if methode == "contournement" else "Gardien neutralisé : il s'éteint. La voie du sas est autorisée.", 3.5)
@@ -1015,6 +1135,14 @@ func _process(delta: float) -> void:
 		g41.rotation_degrees.y = sin(_t * 0.6) * 28.0
 	if etat_d41 == "active" and d41 != null and d41.visible and rencontre_d41 == null:
 		d41.rotation_degrees.y = sin(_t * 0.9) * 8.0
+	# La présence marche quand elle se déplace, attend sinon (seulement en approche).
+	if modele_d41 != null and rencontre_d41 != null and rencontre_d41.etat == "APPROCHE" and delta > 0.0:
+		var v := Vector2(d41.position.x - _d41_avant.x, d41.position.z - _d41_avant.z).length() / delta
+		var voulu := "marche" if v > 0.15 else "attente"
+		if modele_d41.fond != voulu and modele_d41.courante in ["attente", "marche"]:
+			modele_d41.jouer(voulu)
+	if d41 != null:
+		_d41_avant = d41.position
 
 
 # =========================================================================
@@ -1085,6 +1213,9 @@ func dans_meuble_ferme(p: Vector3) -> bool:
 ## animations et leurs sons aussi (pas l'ambiance du niveau).
 func arreter_tout() -> void:
 	set_process(false)
+	for m in [modele_d41, modele_g41]:
+		if m != null:
+			(m as ModeleAdversaire).arreter()
 	if sous_sol.combat != null:
 		sous_sol.combat.arreter()
 	for tw in [_tween_d41, _tween_ecran]:

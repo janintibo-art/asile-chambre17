@@ -14,6 +14,8 @@ extends Node
 signal sante_changee(sante: float)
 signal touche(degats: float, pare: bool)
 signal defaite
+## Un coup de bâton accepté sur un adversaire (v35) : la scène principale fait vibrer la main.
+signal coup_porte(id: String)
 
 const SANTE_MAX := 100.0
 const IMMUNITE := 0.8

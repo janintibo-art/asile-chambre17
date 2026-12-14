@@ -114,6 +114,8 @@ var reglages := {
 	"sans_clignotement": false,
 	## Combat fictif du sous-sol (v34) : exploration (aucune attaque), assiste, normal, difficile.
 	"difficulte": "normal",
+	## Intensité des vibrations (v35) : 0 coupées, 0,5 réduites, 1 normales.
+	"vibrations": 1.0,
 	"luminosite": 1.0,
 	"contraste_indices": false,
 	"aides_immediates": false,
@@ -166,6 +168,7 @@ const BORNES := {
 	"taille_texte": [1.0, 1.6],
 	"luminosite": [0.8, 1.5],
 	"vol_general": [0.0, 1.0],
+	"vibrations": [0.0, 1.0],
 	"vol_voix": [0.0, 1.0],
 	"vol_ambiance": [0.0, 1.0],
 	"vol_effets": [0.0, 1.0],
@@ -924,6 +927,11 @@ func aides_vues() -> Array:
 
 
 # --- Réglages -------------------------------------------------------------
+
+## Intensité des vibrations choisie (v35) : 0 coupées, 1 normales.
+func facteur_vibrations() -> float:
+	return clampf(float(reglages.get("vibrations", 1.0)), 0.0, 1.0)
+
 
 func regler(cle: String, valeur) -> void:
 	reglages[cle] = reglage_sur(cle, valeur)

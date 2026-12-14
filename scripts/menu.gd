@@ -179,6 +179,7 @@ const VALEURS := {
 	"taille_texte": [1.0, 1.3, 1.6],
 	"luminosite": [0.8, 1.0, 1.25, 1.5],
 	"volume": [0.0, 0.25, 0.5, 0.75, 1.0],
+	"vibrations": [1.0, 0.5, 0.0],
 }
 
 
@@ -249,6 +250,7 @@ func _confort() -> Array:
 		r.append(_cycle("vitesse", VALEURS["vitesse"], ["lent", "normal", "rapide"], "Vitesse de marche"))
 		r.append(_oui_non("malaise_doux", LIBELLE_MALAISE_DOUX))
 		r.append(_texte("Sous-sol : avec le bâton de service en main, clic sur un adversaire pour le frapper, C (ou RB) maintenu pour se protéger."))
+		r.append(_cycle("vibrations", VALEURS["vibrations"], ["normales", "réduites", "coupées"], "Vibrations de la manette"))
 		r.append(_difficulte())
 		return r
 	r.append(_cycle("deplacement", Jeu.CHOIX["deplacement"], ["continu", "téléportation"], "Déplacement"))
@@ -260,6 +262,7 @@ func _confort() -> Array:
 	r.append(_oui_non("malaise_doux", LIBELLE_MALAISE_DOUX))
 	r.append(_cycle("assis", [false, true], ["debout", "assis"], "Position"))
 	r.append(_oui_non("indications", "Indications près du rayon (VR)"))
+	r.append(_cycle("vibrations", VALEURS["vibrations"], ["normales", "réduites", "coupées"], "Vibrations des manettes"))
 	r.append(_difficulte())
 	r.append(_bouton("Régler les mains (position, taille, doigts)", func(): changer_page("mains")))
 	return r
