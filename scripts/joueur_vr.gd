@@ -218,7 +218,7 @@ func destination_valide(p: Vector3) -> bool:
 	if not get_world_3d().direct_space_state.intersect_shape(qs, 1).is_empty():
 		return false
 	# Chaque décor dit où l'on a le droit d'arriver (jamais derrière une porte fermée).
-	if is_instance_valid(Jeu.niveau) and (Jeu.niveau is Aile or Jeu.niveau is Archives):
+	if is_instance_valid(Jeu.niveau) and Jeu.niveau.has_method("destination_permise"):
 		return Jeu.niveau.destination_permise(p)
 	return Chambre.destination_permise(p)
 

@@ -45,6 +45,9 @@ const BETISES_ARCHIVES := {
 	"chaise": "A fait grincer la chaise de l'administration.",
 	"trombones": "A ouvert le tiroir des trombones dépliés.",
 }
+## Chapitre 4 : les preuves et les bêtises du sous-sol arriveront avec son décor (v34).
+const PREUVES_SOUS_SOL := []
+const BETISES_SOUS_SOL := {}
 
 var drapeaux: Dictionary = {}
 var notes: Array = []
@@ -71,14 +74,14 @@ var source_pieces: Callable
 
 ## Campagne (v21). Chapitre en cours : 1 (la chambre 17) ou 2 (l'aile abandonnée).
 ## Tout ce qui précède (drapeaux, carnet, durée, objets...) est l'état du chapitre en cours.
-const CHAPITRES := 3
+const CHAPITRES := 4
 ## Où est rangé chaque chapitre dans le fichier : la chambre 17 à la racine, les autres sous
 ## « campagne » (v26).
-const CLES_BLOC := {2: "aile", 3: "archives"}
+const CLES_BLOC := {2: "aile", 3: "archives", 4: "sous_sol"}
 ## Drapeau posé quand un chapitre est terminé, et point de départ de chaque chapitre.
-const FINS := {1: "chapitre_2", 2: "chapitre_3", 3: "chapitre_4"}
-const DEPARTS := {1: "chambre17", 2: "aile_entree", 3: "archives_entree"}
-const NOMS_CHAPITRE := {1: "la chambre 17", 2: "l'aile abandonnée", 3: "les archives interdites"}
+const FINS := {1: "chapitre_2", 2: "chapitre_3", 3: "chapitre_4", 4: "chapitre_5"}
+const DEPARTS := {1: "chambre17", 2: "aile_entree", 3: "archives_entree", 4: "sous_sol_entree"}
+const NOMS_CHAPITRE := {1: "la chambre 17", 2: "l'aile abandonnée", 3: "les archives interdites", 4: "le sous-sol"}
 var chapitre := 1
 ## Plus haut chapitre ouvert : le 2 s'ouvre quand le joueur est sorti de la chambre 17.
 ## Rejouer la chambre ne le referme pas.
@@ -333,17 +336,21 @@ func drapeau_fin() -> String:
 
 
 static func preuves_de(ch: int) -> Array:
-	return [PREUVES, PREUVES_AILE, PREUVES_ARCHIVES][clampi(ch, 1, CHAPITRES) - 1]
+	return [PREUVES, PREUVES_AILE, PREUVES_ARCHIVES, PREUVES_SOUS_SOL][clampi(ch, 1, CHAPITRES) - 1]
 
 
 static func betises_de(ch: int) -> Dictionary:
-	return [BETISES, BETISES_AILE, BETISES_ARCHIVES][clampi(ch, 1, CHAPITRES) - 1]
+	return [BETISES, BETISES_AILE, BETISES_ARCHIVES, BETISES_SOUS_SOL][clampi(ch, 1, CHAPITRES) - 1]
 
 
 func objectif() -> String:
+	if chapitre == 4:
+		if a("chapitre_5"):
+			return "Le laboratoire est ouvert. La suite arrivera dans une prochaine version."
+		return "Visiter le sous-sol. Les énigmes de ce chapitre arrivent dans la prochaine version."
 	if chapitre == 3:
 		if a("chapitre_4"):
-			return "Le niveau -1 est ouvert. La suite arrivera dans une prochaine version."
+			return "Le niveau -1 est ouvert : continuer vers le chapitre 4."
 		if a("a3_porte"):
 			return "Franchir la porte du niveau -1."
 		if a("a3_badge"):
@@ -487,10 +494,21 @@ static func avis_personnel(b: Dictionary) -> String:
 const TITRE_BILAN := "Rapport de sortie du patient 17"
 const TITRE_BILAN_AILE := "Rapport d'exploration — Secteur B"
 const TITRE_BILAN_ARCHIVES := "Rapport de consultation — Archives"
+const TITRE_BILAN_SOUS_SOL := "Rapport d'intervention — Niveau -1"
 
 
 func titre_bilan() -> String:
-	return [TITRE_BILAN, TITRE_BILAN_AILE, TITRE_BILAN_ARCHIVES][chapitre - 1]
+	return [TITRE_BILAN, TITRE_BILAN_AILE, TITRE_BILAN_ARCHIVES, TITRE_BILAN_SOUS_SOL][clampi(chapitre, 1, CHAPITRES) - 1]
+
+
+## Avis du service de sécurité sur le passage au sous-sol (chapitre 4).
+static func avis_sous_sol(b: Dictionary) -> String:
+	var avis := "Le patient a traversé le niveau -1."
+	if int(b.get("betises", 0)) >= 2:
+		avis = "Le patient a dérangé le matériel de maintenance."
+	if int(b.get("preuves_total", 0)) > 0 and int(b.get("preuves", 0)) >= int(b.get("preuves_total", 0)):
+		avis += " Transferts consultés sans autorisation."
+	return avis
 
 
 ## Avis de l'administration sur la consultation des archives (chapitre 3).
@@ -529,7 +547,9 @@ func lignes_bilan() -> Array:
 			r.append("Preuves trouvées : %d sur %d" % [b["preuves"], b["preuves_total"]])
 		if int(b["betises_total"]) > 0:
 			r.append("Bêtises : %d sur %d" % [b["betises"], b["betises_total"]])
-		if chapitre == 3:
+		if chapitre == 4:
+			r.append("Avis de la sécurité : « %s »" % avis_sous_sol(b))
+		elif chapitre == 3:
 			r.append("Avis de l'administration : « %s »" % avis_archives(b))
 		else:
 			r.append("Avis du personnel : « %s »" % avis_aile(b))
@@ -640,7 +660,11 @@ const AIDES_AILE := {
 
 
 func aides_table() -> Dictionary:
-	return [AIDES, AIDES_AILE, AIDES_ARCHIVES][chapitre - 1]
+	return [AIDES, AIDES_AILE, AIDES_ARCHIVES, AIDES_SOUS_SOL][clampi(chapitre, 1, CHAPITRES) - 1]
+
+
+## Aides du sous-sol : elles arriveront avec les énigmes E25 à E32 (v32).
+const AIDES_SOUS_SOL := {}
 
 
 ## Aides des archives interdites (v27), énigmes E17 à E24. Les variantes « b » servent quand une
@@ -744,6 +768,8 @@ func _etape_aile() -> String:
 
 
 func etape_courante() -> String:
+	if chapitre == 4:
+		return ""
 	if chapitre == 3:
 		return _etape_archives()
 	if chapitre == 2:
@@ -1184,7 +1210,12 @@ static func bloc_valide(d, ch := 1) -> bool:
 			return false
 	# État des éléments du décor : chaque valeur est vérifiée (v20).
 	var pieces = d.get("room_state", {})
-	var pieces_ok: bool = Chambre.pieces_valides(pieces) if ch == 1 else (Aile.pieces_valides(pieces) if ch == 2 else Archives.pieces_valides(pieces))
+	var pieces_ok := false
+	match ch:
+		1: pieces_ok = Chambre.pieces_valides(pieces)
+		2: pieces_ok = Aile.pieces_valides(pieces)
+		3: pieces_ok = Archives.pieces_valides(pieces)
+		4: pieces_ok = SousSol.pieces_valides(pieces)
 	if not pieces_ok:
 		return false
 	# Ajouts de la version 19 : absents des sauvegardes plus anciennes.
@@ -1295,6 +1326,10 @@ func appliquer_donnees(d: Dictionary) -> void:
 	var aile: Dictionary = campagne.get("aile", {})
 	chapitre = chapitre_de(d)
 	chapitre_ouvert = clampi(int(campagne.get("ouvert", 1)), chapitre, CHAPITRES)
+	# Sauvegarde d'avant la version 31 : les archives terminées (toute la chaîne des énigmes
+	# validée) ouvrent le chapitre 4. Le chapitre en cours ne change pas.
+	if archives_terminees((campagne.get("archives", {}) as Dictionary).get("flags", {})):
+		chapitre_ouvert = maxi(chapitre_ouvert, 4)
 	# Sauvegarde d'avant la version 26 : l'aile terminée ouvre le chapitre 3.
 	var drapeaux_aile: Dictionary = aile.get("flags", {})
 	if drapeaux_aile.get("chapitre_3", false) and drapeaux_aile.get("grille_ouverte", false) and drapeaux_aile.get("courant", false) and drapeaux_aile.get("liaison", false):
@@ -1326,6 +1361,21 @@ func changer_chapitre(n: int) -> bool:
 ## Recommence seulement le chapitre en cours : l'autre chapitre et la campagne sont gardés.
 func recommencer_chapitre() -> void:
 	_etat_neuf()
+
+
+## Étapes des archives exigées pour que la fin du chapitre 3 compte (v31).
+const CHAINE_FIN_ARCHIVES := ["chapitre_4", "a3_porte", "a3_armoire", "a3_trace", "a3_consultation",
+	"a3_comparaison", "a3_bande_lue", "a3_catalogue"]
+
+
+## Vrai si les drapeaux des archives montrent le chapitre 3 fini avec toute sa chaîne.
+static func archives_terminees(f) -> bool:
+	if typeof(f) != TYPE_DICTIONARY:
+		return false
+	for k in CHAINE_FIN_ARCHIVES:
+		if not bool(f.get(k, false)):
+			return false
+	return true
 
 
 func _appliquer_bloc(d: Dictionary) -> void:

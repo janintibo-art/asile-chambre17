@@ -234,7 +234,8 @@ func _physics_process(delta: float) -> void:
 
 
 func dans_limites(p: Vector3) -> bool:
-	if is_instance_valid(Jeu.niveau) and (Jeu.niveau is Aile or Jeu.niveau is Archives):
+	# Chaque décor après la chambre dit lui-même où s'arrêtent ses lieux (v31 : méthode générique).
+	if is_instance_valid(Jeu.niveau) and Jeu.niveau.has_method("dans_limites"):
 		return Jeu.niveau.dans_limites(p)
 	var dans_chambre := p.x > LIMITES_MIN.x and p.x < LIMITES_MAX.x and p.y > LIMITES_MIN.y and p.y < LIMITES_MAX.y and p.z > LIMITES_MIN.z and p.z < LIMITES_MAX.z
 	var dans_couloir := p.x > LIMITES_COULOIR_MIN.x and p.x < LIMITES_COULOIR_MAX.x and p.y > LIMITES_COULOIR_MIN.y and p.y < LIMITES_COULOIR_MAX.y and p.z > LIMITES_COULOIR_MIN.z and p.z < LIMITES_COULOIR_MAX.z

@@ -70,7 +70,7 @@ func _groupes() -> Array:
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
 		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
-		["audit7", _audit_v30],
+		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31],
 	]
 
 
@@ -3140,7 +3140,7 @@ func _campagne() -> void:
 	var finie := '"schema_version": 1, "flags": {"porte_deverrouillee": true, "porte_ouverte": true, "chapitre_2": true}'
 	for cas in [
 		['{%s, "campagne": {"chapitre": 2, "ouvert": 1}}' % finie, "chapitre en cours pas ouvert"],
-		['{%s, "campagne": {"chapitre": 4, "ouvert": 4}}' % finie, "chapitre inconnu"],
+		['{%s, "campagne": {"chapitre": 5, "ouvert": 5}}' % finie, "chapitre inconnu"],
 		['{%s, "campagne": {"chapitre": 1.5, "ouvert": 2}}' % finie, "chapitre qui n'est pas un nombre entier"],
 		['{%s, "campagne": [2, 2]}' % finie, "campagne qui n'est pas un dictionnaire"],
 		['{%s, "campagne": {"chapitre": 2, "ouvert": 2, "aile": {"schema_version": 1, "flags": {"aile_porte_laterale": "oui"}}}}' % finie, "drapeau de l'aile qui n'est pas vrai/faux"],
@@ -3892,7 +3892,7 @@ func _audit_v24() -> void:
 	e = a.enigmes
 	ok(e.casier_degage and e.boite_degagee and not a.dans_meuble_ferme(obj("B21").global_position) and not a.dans_meuble_ferme(obj("B22").global_position), "U21 A04 à la reprise, ce qui était ouvert reste accessible")
 	var MainS = load("res://scripts/main_vr.gd")
-	ok(str(MainS.source_code).contains("dans_meuble_ferme(o.global_position)") and str(MainS.source_code).contains("niveau is Aile"), "U22 A04 les mains VR appliquent cette règle dans l'aile comme dans la chambre 17")
+	ok(str(MainS.source_code).contains("dans_meuble_ferme(o.global_position)") and str(MainS.source_code).contains("niveau.has_method(\"dans_meuble_ferme\")"), "U22 A04 les mains VR appliquent cette règle dans l'aile comme dans la chambre 17")
 	# --- A05 : la fin du chapitre fait taire les autres voix ---
 	var x: ExtrasAile = a.extras
 	for i in 3:
@@ -4443,7 +4443,7 @@ func _archives_v26() -> void:
 	# --- Campagne ---
 	_partie_aile_finie()
 	var bilan_aile := Jeu.bilan()
-	ok(Jeu.CHAPITRES == 3 and Jeu.chapitre == 2 and Jeu.chapitre_ouvert == 3, "AR01 finir l'aile ouvre le chapitre 3")
+	ok(Jeu.CHAPITRES >= 3 and Jeu.chapitre == 2 and Jeu.chapitre_ouvert == 3, "AR01 finir l'aile ouvre le chapitre 3")
 	ok(Jeu.changer_chapitre(3) and Jeu.chapitre == 3 and Jeu.drapeaux.is_empty() and Jeu.point_controle == "archives_entree" and Jeu.blocs.has(1) and Jeu.blocs.has(2), "AR02 entrer dans les archives : chapitre neuf, la chambre 17 et l'aile sont gardées")
 	var d: Dictionary = Jeu.examiner_sauvegarde()["donnees"]
 	ok(int(d["campagne"]["chapitre"]) == 3 and int(d["campagne"]["ouvert"]) == 3 and d["campagne"]["archives"]["checkpoint"] == "archives_entree" and d["campagne"]["aile"]["flags"].has("chapitre_3") and d["flags"].has("chapitre_2") and Jeu.donnees_valides(d), "AR03 fichier : les archives sous « campagne.archives », l'aile et la chambre à leur place d'avant")
@@ -4475,7 +4475,7 @@ func _archives_v26() -> void:
 	ok(ex["statut"] == "ok" and ouvert_finie == 3 and int(bilan_v25["preuves"]) == 2 and is_equal_approx(float(bilan_v25["duree"]), 1500.0) and Jeu.chapitre_ouvert == 2 and Jeu.chapitre == 2, "AR08 sauvegarde de la version 25 : aile terminée, le chapitre 3 s'ouvre sans rien rejouer et le rapport est intact ; aile non terminée, il reste fermé")
 	_ecrire(Jeu.CHEMIN_PRECEDENTE, '{"schema_version": 1, "flags": {"cle": true}}')
 	var refus := 0
-	for cas in ['"campagne": {"chapitre": 3, "ouvert": 2}', '"campagne": {"chapitre": 3, "ouvert": 3, "archives": {"schema_version": 1, "flags": {"a3_ticket": "oui"}}}', '"campagne": {"chapitre": 3, "ouvert": 3, "archives": {"schema_version": 1, "flags": {}, "room_state": [1]}}', '"campagne": {"chapitre": 4, "ouvert": 4}']:
+	for cas in ['"campagne": {"chapitre": 3, "ouvert": 2}', '"campagne": {"chapitre": 3, "ouvert": 3, "archives": {"schema_version": 1, "flags": {"a3_ticket": "oui"}}}', '"campagne": {"chapitre": 3, "ouvert": 3, "archives": {"schema_version": 1, "flags": {}, "room_state": [1]}}', '"campagne": {"chapitre": 5, "ouvert": 5}']:
 		_ecrire(Jeu.CHEMIN_SAUVEGARDE, '{"schema_version": 1, "flags": {"porte_deverrouillee": true, "porte_ouverte": true, "chapitre_2": true}, %s}' % cas)
 		if Jeu.examiner_sauvegarde()["statut"] == "precedente":
 			refus += 1
@@ -4778,7 +4778,7 @@ func _enigmes_archives() -> void:
 	await _images_physiques(2)
 	var p := await _marcher(corps, Vector3(0, 0, 2.0), 90)
 	corps.queue_free()
-	ok(p.z > 8.7 and fins[0] == 1 and a.chapitre_fini and Jeu.a("chapitre_4") and Jeu.a_note("N34") and Jeu.etape_courante() == "" and Jeu.chapitre_ouvert == 3, "AE34 E24 on entre à pied dans le vestibule (Z = %.2f) : le chapitre 3 se termine une seule fois, aucun chapitre 4 n'est ouvert" % p.z)
+	ok(p.z > 8.7 and fins[0] == 1 and a.chapitre_fini and Jeu.a("chapitre_4") and Jeu.a_note("N34") and Jeu.etape_courante() == "" and Jeu.chapitre_ouvert == 4, "AE34 E24 on entre à pied dans le vestibule (Z = %.2f) : le chapitre 3 se termine une seule fois et ouvre le chapitre 4 (v31)" % p.z)
 	var noms_interdits := true
 	for txt in [EnigmesArchives.TEXTE_N32, EnigmesArchives.TEXTE_N34, EnigmesArchives.TEXTE_R31, Fin.ANNONCE_NIVEAU, Fin.NOTE_VESTIBULE, Fin.TEXTE_3]:
 		noms_interdits = noms_interdits and not txt.to_lower().contains("directeur") and not txt.to_lower().contains("docteur")
@@ -4796,7 +4796,7 @@ func _enigmes_archives() -> void:
 	var ecran: FauxEcran = pr.interface
 	pr._ecran_fin_archives()
 	var noms: Array = ecran.noms()
-	ok(ecran.titre == Fin.TITRE_3 and noms.has("Rejouer les archives") and noms.has("Revenir à l'aile abandonnée") and noms.has("Revenir à la chambre 17") and noms.has("Quitter") and Fin.SUITE_3.contains("Chapitre 4"), "AE38 écran « Chapitre 3 terminé » : rejouer, revenir aux deux autres chapitres, quitter ; le chapitre 4 est seulement annoncé")
+	ok(ecran.titre == Fin.TITRE_3 and noms.has("Rejouer les archives") and noms.has("Revenir à l'aile abandonnée") and noms.has("Revenir à la chambre 17") and noms.has("Quitter") and noms.has(Fin.BOUTON_SOUS_SOL) and Fin.SUITE_3.contains("chapitre 4"), "AE38 écran « Chapitre 3 terminé » : rejouer, continuer vers le chapitre 4 (v31), revenir aux deux autres chapitres, quitter")
 	pr.queue_free()
 	a.queue_free()
 	await get_tree().process_frame
@@ -5746,3 +5746,315 @@ func _v30_sons_et_memoire() -> void:
 	var m20: Array = mesures[2]
 	var stable: bool = m20[2] == m10[2] and m20[4] == 0 and absi(int(m20[1]) - int(m10[1])) <= 50 and absi(int(m20[3]) - int(m10[3])) <= 20
 	ok(stable, "X35 V30-35 vingt tours chambre 17 → aile → archives : nœuds identiques, aucun orphelin, objets et ressources stables entre le 10e et le 20e tour (%s → %s)" % [str(m10), str(m20)])
+
+
+# =========================================================================
+# Version 31 : campagne à quatre chapitres, et le sous-sol (chapitre 4) qui se visite
+# =========================================================================
+
+## Les drapeaux d'archives terminées avec toute leur chaîne (sauvegarde d'une v29 ou v30).
+const DRAPEAUX_ARCHIVES_FINIES := '{"a3_ticket": true, "a3_catalogue": true, "a3_d31": true, "a3_d32": true, "a3_d33": true, "a3_comparaison": true, "a3_rapport": true, "a3_cassette": true, "a3_bande_lue": true, "a3_consultation": true, "a3_trace": true, "a3_trace_prise": true, "a3_armoire": true, "a3_badge": true, "a3_porte": true, "chapitre_4": true}'
+
+
+## Un fichier comme l'écrivaient les versions 29 et 30 : trois chapitres, archives terminées.
+## en_cours : chapitre où le joueur était ; drapeaux : ceux des archives.
+static func _sauvegarde_v30(en_cours := 3, drapeaux := DRAPEAUX_ARCHIVES_FINIES) -> String:
+	return '{"schema_version": 1, "flags": {"porte_deverrouillee": true, "porte_ouverte": true, "chapitre_2": true}, "duree": 700.0, "campagne": {"chapitre": %d, "ouvert": 3, "aile": {"schema_version": 1, "flags": {"aile_porte_laterale": true, "module_1": true, "module_2": true, "module_3": true, "courant": true, "liaison": true, "grille_ouverte": true, "chapitre_3": true}, "duree": 1500.0}, "archives": {"schema_version": 1, "flags": %s, "duree": 1800.0, "notes": [{"id": "N34", "titre": "Note", "texte": "x"}], "bilan": {"duree": 1800.0, "aides": 2, "preuves": 3, "preuves_total": 4, "betises": 1, "betises_total": 4}}}}' % [en_cours, drapeaux]
+
+
+## Une partie où les trois premiers chapitres sont terminés, avec le joueur dans les archives.
+func _partie_archives_finie() -> void:
+	_partie_aile_finie()
+	Jeu.changer_chapitre(3)
+	for d in DRAPEAUX_ARCHIVES_FINIES.trim_prefix("{").trim_suffix("}").split(", "):
+		Jeu.poser(d.split(":")[0].strip_edges().trim_prefix("\"").trim_suffix("\""))
+	Jeu.duree_jeu = 1800.0
+	Jeu.figer_bilan()
+
+
+func _campagne_v31() -> void:
+	print("-- Campagne à quatre chapitres : migration, changements, écrans (v31) --")
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	ok(Jeu.CHAPITRES == 4 and Jeu.CLES_BLOC[4] == "sous_sol" and Jeu.FINS[4] == "chapitre_5" and Jeu.DEPARTS[4] == "sous_sol_entree" and Jeu.NOMS_CHAPITRE[4] == "le sous-sol" and not Jeu.CLES_BLOC.has(5), "Q401 quatre chapitres seulement : le sous-sol a sa clé, sa fin, son départ et son nom ; rien n'annonce un cinquième chapitre jouable")
+	# --- Migration des anciennes sauvegardes ---
+	_effacer_sauvegardes()
+	_ecrire(Jeu.CHEMIN_SAUVEGARDE, SAUVEGARDE_V20_FINIE)
+	var ex19 := Jeu.examiner_sauvegarde()
+	Jeu.appliquer_donnees(ex19["donnees"])
+	ok(ex19["statut"] == "ok" and Jeu.chapitre == 1 and Jeu.chapitre_ouvert == 2, "Q402 sauvegarde de la version 19/20 (chambre finie) : le chapitre 2 s'ouvre, pas plus")
+	var v24 := '{"schema_version": 1, "flags": {"porte_deverrouillee": true, "porte_ouverte": true, "chapitre_2": true}, "campagne": {"chapitre": 2, "ouvert": 2, "aile": {"schema_version": 1, "flags": {"module_1": true, "module_2": true, "module_3": true, "courant": true, "liaison": true, "grille_ouverte": true, "chapitre_3": true}}}}'
+	_ecrire(Jeu.CHEMIN_SAUVEGARDE, v24)
+	var ex24 := Jeu.examiner_sauvegarde()
+	Jeu.appliquer_donnees(ex24["donnees"])
+	ok(ex24["statut"] == "ok" and Jeu.chapitre == 2 and Jeu.chapitre_ouvert == 3, "Q403 sauvegarde de la version 24 (aile finie) : le chapitre 3 s'ouvre, pas le 4")
+	var texte30 := _sauvegarde_v30()
+	_ecrire(Jeu.CHEMIN_SAUVEGARDE, texte30)
+	var ex30 := Jeu.examiner_sauvegarde()
+	Jeu.appliquer_donnees(ex30["donnees"])
+	var fichier_intact := FileAccess.get_file_as_string(Jeu.CHEMIN_SAUVEGARDE) == texte30
+	var bilan30 := Jeu.bilan()
+	ok(ex30["statut"] == "ok" and Jeu.chapitre == 3 and Jeu.chapitre_ouvert == 4 and Jeu.a("chapitre_4") and Jeu.a_note("N34") and is_equal_approx(Jeu.duree_jeu, 1800.0) and int(bilan30["preuves"]) == 3 and fichier_intact, "Q404 sauvegarde des versions 29/30 (archives finies) : le chapitre 4 s'ouvre, on reste dans les archives, le rapport est intact et le fichier n'est pas réécrit à la lecture")
+	ok(Jeu.blocs[2]["flags"].has("chapitre_3") and Jeu.blocs[1]["flags"].has("chapitre_2") and is_equal_approx(float(Jeu.blocs[2]["duree"]), 1500.0) and not Jeu.blocs.has(4), "Q405 migration : les blocs de la chambre et de l'aile sont gardés tels quels ; aucun bloc du sous-sol n'est créé avant d'y aller")
+	_ecrire(Jeu.CHEMIN_SAUVEGARDE, _sauvegarde_v30(2))
+	Jeu.appliquer_donnees(Jeu.examiner_sauvegarde()["donnees"])
+	ok(Jeu.chapitre == 2 and Jeu.chapitre_ouvert == 4 and Jeu.blocs[3]["flags"].has("chapitre_4"), "Q406 sauvegarde v30 où le joueur était revenu dans l'aile : il y reste, le chapitre 4 est ouvert")
+	var cassees := 0
+	for retire in ['"a3_porte": true, ', '"a3_bande_lue": true, ', '"a3_catalogue": true, ']:
+		_ecrire(Jeu.CHEMIN_SAUVEGARDE, _sauvegarde_v30(3, DRAPEAUX_ARCHIVES_FINIES.replace(retire, "")))
+		var exc := Jeu.examiner_sauvegarde()
+		Jeu.appliquer_donnees(exc["donnees"])
+		if exc["statut"] == "ok" and Jeu.chapitre_ouvert == 3 and not Jeu.a("chapitre_4"):
+			cassees += 1
+	_ecrire(Jeu.CHEMIN_SAUVEGARDE, _sauvegarde_v30(3, '{"chapitre_4": true}'))
+	Jeu.appliquer_donnees(Jeu.examiner_sauvegarde()["donnees"])
+	ok(cassees == 3 and Jeu.chapitre_ouvert == 3 and not Jeu.a("chapitre_4"), "Q407 fin des archives sans toute sa chaîne (porte, bande, catalogue manquants, ou drapeau de fin seul) : le chapitre 4 reste fermé")
+	var refus := 0
+	for cas in ['"campagne": {"chapitre": 5, "ouvert": 5}', '"campagne": {"chapitre": 4, "ouvert": 3}', '"campagne": {"chapitre": 4, "ouvert": 4, "sous_sol": {"schema_version": 1, "flags": {"s4_cle": "oui"}}}', '"campagne": {"chapitre": 4, "ouvert": 4, "sous_sol": {"schema_version": 1, "flags": {}, "room_state": [1]}}', '"campagne": {"chapitre": 4, "ouvert": 4, "sous_sol": {"schema_version": 1, "flags": {}, "duree": -3}}']:
+		_ecrire(Jeu.CHEMIN_PRECEDENTE, '{"schema_version": 1, "flags": {"cle": true}}')
+		_ecrire(Jeu.CHEMIN_SAUVEGARDE, '{"schema_version": 1, "flags": {"porte_deverrouillee": true, "porte_ouverte": true, "chapitre_2": true}, %s}' % cas)
+		if Jeu.examiner_sauvegarde()["statut"] == "precedente":
+			refus += 1
+	_ecrire(Jeu.CHEMIN_PRECEDENTE, '{"schema_version": 1, "flags": {"cle": true}}')
+	_ecrire(Jeu.CHEMIN_SAUVEGARDE, '{"schema_version": 7, "flags": {}}')
+	var inconnue := Jeu.examiner_sauvegarde()
+	var garde := FileAccess.get_file_as_string(Jeu.CHEMIN_SAUVEGARDE) == '{"schema_version": 7, "flags": {}}'
+	ok(refus == 5 and inconnue["statut"] != "ok" and garde, "Q408 fichiers abîmés ou inconnus du chapitre 4 (chapitre 5, chapitre pas ouvert, drapeau mal typé, état ou durée invalides, version inconnue) : refusés, la copie précédente est proposée, rien n'est écrasé")
+	# --- Changements de chapitre ---
+	_partie_archives_finie()
+	ok(Jeu.chapitre == 3 and Jeu.chapitre_ouvert == 4, "Q409 finir les archives ouvre le chapitre 4")
+	var bilan_archives := Jeu.bilan()
+	ok(Jeu.changer_chapitre(4) and Jeu.chapitre == 4 and Jeu.drapeaux.is_empty() and Jeu.point_controle == "sous_sol_entree" and Jeu.blocs.has(1) and Jeu.blocs.has(2) and Jeu.blocs.has(3), "Q410 descendre au sous-sol : chapitre neuf, les trois autres sont gardés")
+	var d: Dictionary = Jeu.examiner_sauvegarde()["donnees"]
+	ok(int(d["campagne"]["chapitre"]) == 4 and int(d["campagne"]["ouvert"]) == 4 and d["campagne"]["sous_sol"]["checkpoint"] == "sous_sol_entree" and d["campagne"]["archives"]["flags"].has("chapitre_4") and d["campagne"]["aile"]["flags"].has("chapitre_3") and d["flags"].has("chapitre_2") and Jeu.donnees_valides(d), "Q411 fichier : le sous-sol sous « campagne.sous_sol », les trois autres chapitres à leur place")
+	Jeu.poser("essai_sous_sol")
+	Jeu.duree_jeu = 42.0
+	Jeu.sauvegarder()
+	var tour := Jeu.changer_chapitre(1) and Jeu.chapitre == 1 and Jeu.a("chapitre_2")
+	tour = tour and Jeu.changer_chapitre(2) and Jeu.a("chapitre_3")
+	tour = tour and Jeu.changer_chapitre(3) and Jeu.a("chapitre_4") and is_equal_approx(float(Jeu.bilan()["duree"]), float(bilan_archives["duree"]))
+	tour = tour and Jeu.changer_chapitre(4) and Jeu.a("essai_sous_sol") and is_equal_approx(Jeu.duree_jeu, 42.0)
+	tour = tour and Jeu.changer_chapitre(1) and Jeu.changer_chapitre(4) and Jeu.a("essai_sous_sol")
+	ok(tour and Jeu.chapitre_ouvert == 4, "Q412 tour 4 → 1 → 2 → 3 → 4 → 1 → 4 : chaque état et le rapport figé des archives sont conservés")
+	Jeu.fermer_session()
+	Jeu.appliquer_donnees(Jeu.examiner_sauvegarde()["donnees"])
+	ok(Jeu.chapitre == 4 and Jeu.a("essai_sous_sol") and Jeu.blocs[3]["flags"].has("chapitre_4") and Jeu.chapitre_ouvert == 4, "Q413 reprise au sous-sol après un redémarrage : son état et ceux des autres chapitres sont relus")
+	Jeu.changer_chapitre(3)
+	Jeu.engager(Jeu.candidat_recommencer())
+	ok(Jeu.chapitre == 3 and Jeu.drapeaux.is_empty() and Jeu.chapitre_ouvert == 4 and Jeu.blocs[4]["flags"].has("essai_sous_sol"), "Q414 rejouer les archives après avoir ouvert le sous-sol : il reste accessible et son état est gardé")
+	Jeu.changer_chapitre(4)
+	Jeu.engager(Jeu.candidat_recommencer())
+	ok(Jeu.chapitre == 4 and Jeu.drapeaux.is_empty() and Jeu.duree_jeu == 0.0 and Jeu.blocs[2]["flags"].has("chapitre_3") and Jeu.blocs.has(3) and Jeu.blocs[1]["flags"].has("chapitre_2") and Jeu.chapitre_ouvert == 4, "Q415 recommencer le sous-sol : il repart de zéro, les trois autres chapitres sont gardés")
+	# Écriture impossible : on reste où l'on est, rien ne bouge.
+	Jeu.changer_chapitre(3)
+	var m0 := _etat_memoire()
+	var f0 := FileAccess.get_file_as_string(Jeu.CHEMIN_SAUVEGARDE)
+	_bloquer_ecriture(Jeu.CHEMIN_PRECEDENTE)
+	var refuse := not Jeu.changer_chapitre(4)
+	_debloquer_ecriture(Jeu.CHEMIN_PRECEDENTE)
+	ok(refuse and _etat_memoire() == m0 and FileAccess.get_file_as_string(Jeu.CHEMIN_SAUVEGARDE) == f0, "Q416 descendre au sous-sol sans pouvoir écrire : refusé, la partie et le fichier sont intacts")
+	Jeu.engager(Jeu.candidat_nouvelle_partie())
+	ok(Jeu.chapitre == 1 and Jeu.chapitre_ouvert == 1 and Jeu.blocs.is_empty() and not Jeu.examiner_sauvegarde()["donnees"].has("campagne"), "Q417 nouvelle partie : plus rien de l'aile, des archives ni du sous-sol")
+	# --- Textes du chapitre 4 ---
+	_partie_archives_finie()
+	var objectif3 := Jeu.objectif()
+	Jeu.changer_chapitre(4)
+	ok(objectif3.contains("chapitre 4") and Jeu.objectif().contains("prochaine version") and Jeu.etape_courante() == "" and Jeu.aides_table().is_empty() and Jeu.preuves_de(4).is_empty() and Jeu.betises_de(4).is_empty() and Jeu.titre_bilan() == Jeu.TITRE_BILAN_SOUS_SOL, "Q418 objectifs : les archives finies renvoient au chapitre 4 ; le sous-sol dit que ses énigmes arrivent ; ni aides, ni preuves, ni bêtises pour l'instant")
+	Jeu.duree_jeu = 300.0
+	var lignes := Jeu.lignes_bilan()
+	ok(str(lignes[0]).begins_with("Durée") and str(lignes[-1]).contains("Avis de la sécurité") and Fin.entrees_rapport()[2]["texte"] == Fin.SUITE_4, "Q419 rapport du sous-sol : durée, aides et avis de la sécurité ; la suite annonce seulement le chapitre 5")
+	# --- Menu ---
+	var faux := FauxPrincipal.new()
+	add_child(faux)
+	var m := Menu.new(faux)
+	m.changer_page("partie")
+	var boutons := _textes_boutons(m.entrees())
+	_presser(m.entrees(), "Revenir aux archives")
+	_presser(m.entrees(), "Confirmer : quitter")
+	ok(boutons.has("Recommencer le sous-sol") and boutons.has("Revenir à la chambre 17") and boutons.has("Revenir à l'aile abandonnée") and boutons.has("Revenir aux archives (chapitre 3)") and faux.demandes == [3], "Q420 menu Partie au sous-sol : recommencer, revenir à chacun des trois autres chapitres (après confirmation)")
+	Jeu.changer_chapitre(1)
+	m.changer_page("partie")
+	boutons = _textes_boutons(m.entrees())
+	var aucun_cinq := true
+	for b in boutons:
+		aucun_cinq = aucun_cinq and not str(b).contains("chapitre 5")
+	ok(boutons.has("Aller au sous-sol (chapitre 4)") and boutons.has("Aller aux archives (chapitre 3)") and aucun_cinq, "Q421 menu Partie dans la chambre 17 : les trois autres chapitres ouverts sont proposés, aucun cinquième")
+	Jeu.changer_chapitre(4)
+	m.changer_page("aides")
+	var textes := ""
+	for en in m.entrees():
+		textes += str(en.get("texte", "")) + "\n"
+	ok(textes.contains("sous-sol arrivent"), "Q422 page Aides au sous-sol : elle dit que les énigmes arrivent dans la prochaine version")
+	faux.queue_free()
+	# --- La vraie scène principale : de l'écran de fin des archives vers le sous-sol ---
+	Jeu.changer_chapitre(3)
+	Jeu.reprise_directe = false
+	var p := _principal_essai(3)
+	var ecran: FauxEcran = p.interface
+	p._ecran_fin_archives()
+	var fin3: Array = ecran.noms()
+	ecran.appuyer("Continuer : chapitre 4")
+	var avertissement: bool = ecran.titre == Fin.TITRE_SOUS_SOL and ecran.texte.contains("se visite seulement") and ecran.texte.contains("gardés")
+	ecran.appuyer("Retour au rapport")
+	var revenu: bool = ecran.titre == Fin.TITRE_3
+	ecran.appuyer("Continuer : chapitre 4")
+	ecran.appuyer("Descendre au sous-sol")
+	ok(fin3.has(Fin.BOUTON_SOUS_SOL) and fin3.has("Rejouer les archives") and fin3.has("Revenir à l'aile abandonnée") and fin3.has("Revenir à la chambre 17") and avertissement and revenu and p.recharges == 1 and Jeu.chapitre == 4 and Jeu.reprise_directe, "Q423 écran de fin des archives : « Continuer : chapitre 4 » prévient que le sous-sol se visite seulement et que les archives sont gardées, puis y conduit")
+	Jeu.reprise_directe = false
+	p.queue_free()
+	var p4 := _principal_essai(4)
+	var ecran4: FauxEcran = p4.interface
+	p4._ecran_fin_sous_sol()
+	var fin4: Array = ecran4.noms()
+	ok(ecran4.titre == Fin.TITRE_4 and fin4.has("Rejouer le sous-sol") and fin4.has("Revenir aux archives") and fin4.has("Revenir à l'aile abandonnée") and fin4.has("Revenir à la chambre 17") and fin4.has("Quitter") and not str(fin4).contains("chapitre 5"), "Q424 écran « Chapitre 4 terminé » (prêt pour la v32) : rejouer, revenir aux chapitres ouverts, quitter ; pas de chapitre 5")
+	p4.queue_free()
+	# Le directeur n'est jamais nommé avant le chapitre 5.
+	var tout := Fin.TITRE_SOUS_SOL + Fin.TEXTE_SOUS_SOL + Fin.INTRO_SOUS_SOL + Fin.SUITE_3 + Fin.SUITE_4 + Fin.TEXTE_4 + SousSol.ANNONCE + Jeu.objectif() + Jeu.TITRE_BILAN_SOUS_SOL
+	var source := FileAccess.get_file_as_string("res://scripts/sous_sol.gd")
+	ok(not tout.to_lower().contains("directeur") and not source.to_lower().contains("directeur"), "Q425 aucun texte du chapitre 4 ne nomme le directeur")
+	_effacer_sauvegardes()
+	Jeu.en_vr = vr_avant
+	await get_tree().process_frame
+
+
+func _nouveau_sous_sol() -> SousSol:
+	var s := SousSol.new()
+	add_child(s)
+	Jeu.niveau = s
+	await get_tree().process_frame
+	await _images_physiques(2)
+	return s
+
+
+func _sous_sol_v31() -> void:
+	print("-- Le sous-sol : les lieux (v31) --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	_partie_archives_finie()
+	Jeu.changer_chapitre(4)
+	Jeu.reprise_directe = false
+	var s := await _nouveau_sous_sol()
+	var zones_ok := SousSol.ZONES.size() == 10
+	for z in SousSol.ZONES:
+		var c: Vector2 = (SousSol.ZONES[z] as Rect2).get_center()
+		var centre := Vector3(c.x, 0, c.y)
+		zones_ok = zones_ok and SousSol.nom_zone(centre) == z and s.dans_limites(centre + Vector3(0, 1, 0)) and s.lampes.has(z)
+		zones_ok = zones_ok and (s.lampes[z][0] as OmniLight3D).light_cull_mask == (int(SousSol.COUCHES[z]) | 3)
+	ok(zones_ok and s.get_node_or_null("Decor_couloir_sur_0") != null and Jeu.objets.is_empty(), "SS01 dix lieux construits, chacun avec sa lumière qui n'éclaire que lui ; aucun objet à prendre en v31")
+	ok(SousSol.nom_zone(SousSol.DEPART) == "entree" and SousSol.zone_sure(SousSol.DEPART) and is_equal_approx(SousSol.CAP_DEPART, -PI / 2) and SousSol.H == 3.0 and SousSol.L_PORTE == 1.2, "SS02 départ (2 ; 0 ; 6) dans l'entrée, zone sûre, regard vers l'est ; plafond à 3 m, portes de 1,20 m")
+	ok(SousSol.zone_sure(Vector3(7, 0, 2)) and SousSol.zone_sure(Vector3(13, 0, 10)) and not SousSol.zone_sure(Vector3(19, 0, 2)) and not SousSol.zone_sure(Vector3(19, 0, 6)) and not SousSol.zone_sure(Vector3(19, 0, 10)), "SS03 zones sûres : entrée, couloir sûr, maintenance, chaufferie, réserve, pompes ; le confinement, son couloir et le monte-charge ne le sont pas")
+	var permis := true
+	for z in SousSol.ZONES:
+		if z == "sas_labo":
+			continue
+		var r: Rect2 = SousSol.ZONES[z]
+		permis = permis and s.destination_permise(Vector3(r.position.x + 0.4, 0, r.position.y + 0.4)) and s.destination_permise(Vector3(r.end.x - 0.4, 0, r.end.y - 0.4))
+	for nom in SousSol.PORTES:
+		if nom != "sas":
+			permis = permis and s.destination_permise(SousSol.PORTES[nom]["centre"])
+	var sas: Vector2 = (SousSol.ZONES["sas_labo"] as Rect2).get_center()
+	var refuse := not s.destination_permise(Vector3(sas.x, 0, sas.y)) and not s.destination_permise(SousSol.PORTES["sas"]["centre"]) and not s.destination_permise(Vector3(-0.7, 0, 6.0)) and not s.destination_permise(Vector3(10.0, 0, 2.0)) and not s.destination_permise(Vector3(13.0, 0, 13.5))
+	ok(permis and refuse and not s.dans_limites(Vector3(-0.7, 1.0, 6.0)) and not s.dans_limites(Vector3(28.0, 1.0, 6.0)), "SS04 téléportation : partout dans les neuf lieux ouverts et sur leurs seuils ; jamais dans le sas fermé, sur sa porte, dans l'ascenseur, dans un mur ni dehors")
+	# Marche réelle.
+	var corps := _corps_test(SousSol.DEPART)
+	await _images_physiques(2)
+	var p1: Vector3 = await _marcher(corps, Vector3(2.5, 0, 0), 150)
+	corps.global_position = Vector3(7.0, 0, 5.2)
+	await _images_physiques(2)
+	var p2: Vector3 = await _marcher(corps, Vector3(0, 0, -2.0), 120)
+	corps.global_position = Vector3(13.0, 0, 6.8)
+	await _images_physiques(2)
+	var p3: Vector3 = await _marcher(corps, Vector3(0, 0, 2.0), 120)
+	ok(p1.x > 6.0 and SousSol.nom_zone(p1) == "couloir_sur" and SousSol.nom_zone(p2) == "maintenance" and SousSol.nom_zone(p3) == "pompes", "SS05 en marchant : de l'entrée au couloir sûr par la porte du secteur (X = %.1f), dans la maintenance (Z = %.1f) et dans la salle des pompes (Z = %.1f)" % [p1.x, p2.z, p3.z])
+	corps.global_position = Vector3(14.5, 0, 6.0)
+	await _images_physiques(2)
+	var p4: Vector3 = await _marcher(corps, Vector3(2.5, 0, 0), 300)
+	corps.global_position = Vector3(19.0, 0, 5.0)
+	await _images_physiques(2)
+	await _marcher(corps, Vector3(0, 0, -2.0), 60)
+	await _marcher(corps, Vector3(2.0, 0, 0), 30)
+	var p5: Vector3 = await _marcher(corps, Vector3(0, 0, -2.0), 150)
+	ok(p4.x > 21.0 and p4.x < 22.0 - 0.09 and SousSol.nom_zone(p4) == "couloir_confinement" and SousSol.REFUGE.has_point(Vector2(p5.x, p5.z)), "SS06 la barrière du secteur laisse passer (pas de porte dans v31), le sas reste fermé (X = %.2f) ; on entre dans le refuge du confinement (Z = %.2f)" % [p4.x, p5.z])
+	corps.global_position = SousSol.DEPART
+	await _images_physiques(2)
+	var p6: Vector3 = await _marcher(corps, Vector3(-2.5, 0, 0), 90)
+	corps.global_position = Vector3(7.0, 0, 6.0)
+	await _images_physiques(2)
+	var p7: Vector3 = await _marcher(corps, Vector3(3.0, 0, -3.0), 120)
+	ok(p6.x > 0.09 and p7.z > 4.0, "SS07 on ne rentre pas dans l'ascenseur (X = %.2f), on ne traverse pas un mur (Z = %.2f)" % [p6.x, p7.z])
+	# Renfoncement protégé : accessible dès le seuil du monte-charge.
+	corps.global_position = Vector3(19.0, 0, 8.5)
+	await _images_physiques(2)
+	await _marcher(corps, Vector3(0, 0, 1.5), 20)
+	var p8: Vector3 = await _marcher(corps, Vector3(2.0, 0, 0), 150)
+	var vantail_mc: Node3D = s.vantaux["monte_charge"]
+	ok(SousSol.RENFONCEMENT.has_point(Vector2(p8.x, p8.z)) and vantail_mc.global_position.x < 19.0 and (vantail_mc.global_transform * Vector3(-0.6, 1.0, 0)).x < 19.0, "SS08 du seuil du monte-charge, on entre à pied dans le renfoncement protégé (%.2f ; %.2f) ; le vantail ouvert se range à l'ouest, hors du chemin" % [p8.x, p8.z])
+	# Le seuil du sas : il ne se déclenche pas tant que la porte est fermée, même posé dedans.
+	var fins := [0]
+	s.fin_chapitre.connect(func(): fins[0] += 1)
+	corps.global_position = Vector3(sas.x, 0, sas.y)
+	await _images_physiques(4)
+	s.franchir_seuil()
+	ok(fins[0] == 0 and not s.chapitre_fini and not Jeu.a("chapitre_5") and Jeu.chapitre_ouvert == 4, "SS09 le sas du laboratoire ne termine rien en v31 : la porte est fermée et aucune énigme n'autorise le passage")
+	corps.queue_free()
+	# Portes : passage libre de 1,20 m quand elles sont ouvertes, bloc quand elles sont fermées.
+	var libre := true
+	var espace := s.get_world_3d().direct_space_state
+	for nom in SousSol.PORTES:
+		var r := SousSol.repere_porte(nom)
+		for dx in [-0.5, 0.0, 0.5]:
+			var q := PhysicsPointQueryParameters3D.new()
+			q.position = r * Vector3(dx, 1.0, 0)
+			q.collision_mask = Interaction.MASQUE_MONDE
+			var vide := espace.intersect_point(q, 1).is_empty()
+			libre = libre and (vide == (nom != "sas"))
+	ok(libre and s.porte_ouverte("barriere") and not s.porte_ouverte("sas"), "SS10 les huit portes ouvertes sont dégagées sur 1,20 m ; celle du sas est bloquée sur toute sa largeur")
+	_dernier_message = ""
+	Interaction.utiliser_sur(s.vantaux["sas"], null)
+	var msg_porte := _dernier_message
+	_dernier_message = ""
+	Interaction.utiliser_sur(s.get_node("AscenseurRetour"), null)
+	ok(msg_porte.contains("Verrouillé") and _dernier_message.contains("menu") and s.get_node("EcriteauRetour").text.contains("RETOUR PAR LE MENU"), "SS11 la porte du sas est verrouillée ; l'ascenseur renvoie au menu pour remonter au chapitre 3")
+	# Refuge : ouvert, commande à hauteur assise.
+	var q2 := PhysicsPointQueryParameters3D.new()
+	q2.position = Vector3(SousSol.REFUGE.get_center().x, 1.0, SousSol.REFUGE.end.y + 0.1)
+	q2.collision_mask = Interaction.MASQUE_MONDE
+	ok(espace.intersect_point(q2, 1).is_empty() and s.destination_permise(Vector3(SousSol.REFUGE.get_center().x, 0, SousSol.REFUGE.get_center().y)), "SS12 le refuge de contrôle est ouvert côté sud et l'on peut s'y téléporter")
+	# Ascenseur : il se referme à l'arrivée, sans jamais laisser passer.
+	s.ouvrir_ascenseur(false)
+	var ouvert_avant: bool = s.ascenseur_ouvert
+	s.ouvrir_ascenseur(true)
+	await get_tree().create_timer(SousSol.DUREE_ASCENSEUR + 0.2).timeout
+	var ferme: bool = not s.ascenseur_ouvert and absf((s.battants[0] as Node3D).position.z - 5.675) < 0.01
+	ok(ouvert_avant and ferme and not (s.bloqueurs["ascenseur"] as CollisionShape3D).disabled, "SS13 les portes de l'ascenseur se referment derrière le joueur ; le passage reste bloqué")
+	# Sauvegarde et reprise.
+	ok(Jeu.sauvegarder() and SousSol.pieces_valides(s.etat_pieces()) and not SousSol.pieces_valides([1]) and Jeu.examiner_sauvegarde()["statut"] == "ok" and not s.dans_meuble_ferme(Vector3(3.2, 0.6, 4.45)), "SS14 la partie se sauvegarde au sous-sol")
+	s.queue_free()
+	await get_tree().process_frame
+	Jeu.nouvelle_partie()
+	Jeu.appliquer_donnees(Jeu.examiner_sauvegarde()["donnees"])
+	s = await _nouveau_sous_sol()
+	s.restaurer_etat()
+	ok(Jeu.chapitre == 4 and not s.chapitre_fini and not s.ascenseur_ouvert and Jeu.chapitre_ouvert == 4, "SS15 reprise au sous-sol : décor neuf, ascenseur fermé, chapitre en cours")
+	# Mesures et objets : le sous-sol se décrit lui-même.
+	var o := Objet.new()
+	add_child(o)
+	var dedans := o.dans_limites(Vector3(13, 1, 6))
+	var dehors := o.dans_limites(Vector3(-0.7, 1, 6))
+	o.queue_free()
+	ok(dedans and not dehors, "SS16 les objets savent quand ils sortent du sous-sol (méthode du niveau, plus de liste de décors)")
+	s.queue_free()
+	Jeu.niveau = null
+	_effacer_sauvegardes()
+	Jeu.en_vr = vr_avant
+	await get_tree().process_frame

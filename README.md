@@ -120,6 +120,12 @@ L'artefact `asile-2-pc-vr-et-outils` contient aussi les fichiers `.bat` de test 
   - Fichiers : un document ne peut plus être « pris » avant d'exister (dossiers avant le catalogue, rapport, trace, badge) ; la cassette n'est dans le lecteur que si elle a été prise.
   - Sons des gags : seuls les jetons des sons en cours sont gardés. Les « 4 ObjectDB instances leaked » de la CI venaient de deux `FauxPrincipal` des tests jamais libérés (corrigé dans `tests.gd`).
   - Images de contrôle z01 à z06 (`--chapitre=3 --audit7`) et z07, z08 (`--chapitre=2 --audit7`). Tests : groupe `audit7` (X01–X35, dont 20 tours chambre 17 → aile → archives avec relevé des objets, nœuds et ressources).
+- Chapitre 4, le sous-sol (v31 : les lieux se visitent, sans énigmes ni rencontres). Le jeu passe à quatre chapitres (`Jeu.CHAPITRES = 4`, bloc « sous_sol » sous « campagne », fin `chapitre_5`, départ `sous_sol_entree`). Aucun chapitre au-delà du 4 n'est annoncé ni proposé.
+  - Anciennes sauvegardes : des archives terminées avec toute leur chaîne (`Jeu.CHAINE_FIN_ARCHIVES`, du catalogue à `chapitre_4`) ouvrent le chapitre 4 à la lecture ; le joueur reste dans le chapitre où il était, les autres blocs ne changent pas et le fichier n'est pas réécrit avant la prochaine sauvegarde. Le bloc du sous-sol n'est créé qu'au premier passage (`Jeu.changer_chapitre(4)`, transactionnel comme avant).
+  - Entrée : bouton « Continuer : chapitre 4, le sous-sol » sur l'écran de fin des archives, avec un écran qui prévient que le sous-sol se visite seulement ; menu Partie (« Aller au sous-sol (chapitre 4) »). Retour par le menu ; l'ascenseur de l'entrée le rappelle.
+  - `scripts/sous_sol.gd` (classe `SousSol`), même contrat que `Archives`. Repère propre : X 0–26, Z 0–13, plafond à 3 m, murs de 18 cm, portes de 1,20 m (modèles de 1,10 m élargis). Dix lieux (`ZONES`, `COUCHES`, `ZONES_SURES`), neuf portes (`PORTES`) dont huit ouvertes ; le sas du laboratoire (X = 22) est verrouillé, son seuil ne termine rien tant que `s4_sas` n'existe pas. Refuge de contrôle (`REFUGE`, X 19–21, Z 0,5–2, ouvert au sud, commande à hauteur assise) et renfoncement protégé du monte-charge (`RENFONCEMENT`, accessible à pied dès le seuil). Repères pour la v32 : tiroir de service, banc, mannequin, pupitres, boîtier du confinement, lecteur du sas.
+  - Joueur VR, objets, mains et mesures demandent au décor (`destination_permise`, `dans_limites`, `dans_meuble_ferme`) au lieu de tester `is Aile` ou `is Archives` ; les mains VR appliquent maintenant aussi la règle des meubles fermés dans les archives.
+  - Images de contrôle : `-- --ecran --captures=dossier --chapitre=4` (s01 à s15, puis le plan vu de dessus s16). Tests : groupes `campagne4` (Q401–Q425) et `sous_sol` (SS01–SS16).
 - Crédits et licences (v11) : `licences/CREDITS.txt`, `licences/GODOT_COPYRIGHT.txt` (licence MIT de Godot et composants tiers du moteur, tirée du moteur par `outils/licences/extraire.gd`) et `licences/AUTRES_LICENCES.txt` (greffon OpenXR, chargeurs OpenXR, voix, polices). Ils sont copiés à côté des jeux PC, dans les installateurs et à côté de l'APK. Dans le jeu : menu, onglet « Partie », boutons « Crédits » et « Licences ».
 
 ## Organisation
@@ -136,6 +142,8 @@ scripts/
   aile.gd                chapitre 2 : construction de l'aile abandonnée (les lieux, les portes, la grille, la fin)
   aile_enigmes.gd        chapitre 2 : énigmes E09 à E16 (v22)
   aile_extras.gd         chapitre 2 : preuves, gags et décor facultatifs (v23)
+  archives.gd            chapitre 3 : les archives interdites (archives_enigmes.gd, archives_extras.gd)
+  sous_sol.gd            chapitre 4 : le sous-sol, les lieux (v31)
   jeu.gd                 état de la partie, campagne (chapitres), sauvegarde, aides graduées, réglages, bêtises et rapport de sortie
   sons.gd                sons 3D et ambiances
   joueur_vr.gd           joueur VR (déplacement, téléportation, rotation, mode assis)
@@ -176,6 +184,7 @@ godot --headless --path . -- --test              # tests automatiques
 godot --headless --path . -- --test --groupes=audit4,manette  # seulement certains groupes de tests
 godot --path . --xr-mode off -- --captures=caps  # 22 captures
 godot --path . --xr-mode off -- --ecran --captures=caps_aile --chapitre=2  # 15 captures de l'aile abandonnée
+godot --path . --xr-mode off -- --ecran --captures=caps_sous_sol --chapitre=4  # 16 captures du sous-sol
 godot --path . --xr-mode off -- --ecran --mesures  # jouer en écrivant les mesures CSV
 godot --path . --xr-mode off -- --ecran --captures=textures --photos  # refaire les deux images de la photographie
 ```

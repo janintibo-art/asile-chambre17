@@ -33,7 +33,16 @@ const ANNONCE_NIVEAU := "Haut-parleur : « Accès au niveau inférieur autorisé
 const NOTE_VESTIBULE := "Sur la porte du fond, quelqu'un a écrit : « Si tu veux savoir qui tu es, ne crois aucun de ces trois dossiers. »"
 const TITRE_3 := "Chapitre 3 terminé"
 const TEXTE_3 := "Le niveau inférieur est ouvert. Les originaux ne sont pas conservés ici."
-const SUITE_3 := "Chapitre 4 : à venir dans une prochaine version."
+const SUITE_3 := "La suite t'attend derrière la porte du vestibule : le chapitre 4, le sous-sol."
+## Passage au chapitre 4 (v31 : les lieux, sans énigmes ni rencontres).
+const BOUTON_SOUS_SOL := "Continuer : chapitre 4, le sous-sol"
+const TITRE_SOUS_SOL := "Chapitre 4 : le sous-sol (en construction)"
+const TEXTE_SOUS_SOL := "Derrière la porte du vestibule, un ascenseur de service descend au niveau -1. Pour l'instant, le sous-sol se visite seulement : ses énigmes arrivent dans une prochaine version. Ta consultation des archives et son rapport sont gardés : tu pourras y revenir par le menu Partie."
+const INTRO_SOUS_SOL := "[Les portes de l'ascenseur s'ouvrent sur le niveau -1]"
+# Fin du chapitre 4 (pas encore jouable en v31)
+const TITRE_4 := "Chapitre 4 terminé"
+const TEXTE_4 := "Le laboratoire L-04 est ouvert."
+const SUITE_4 := "Chapitre 5 : à venir dans une prochaine version."
 const ANNONCE_ARCHIVES := "Haut-parleur : « Accès autorisé. Dossier du patient 17… en cours de recherche. »"
 const IMPRIMANTE := "[Derrière la grille, une imprimante se met en route]"
 ## La sirène part d'abord, la voix un instant après.
@@ -157,5 +166,5 @@ static func entrees_rapport() -> Array:
 	return [
 		{"type": "titre", "texte": Jeu.titre_bilan()},
 		{"type": "texte", "texte": "\n".join(Jeu.lignes_bilan())},
-		{"type": "texte", "texte": [SUITE, SUITE_2, SUITE_3][Jeu.chapitre - 1], "espace": true},
+		{"type": "texte", "texte": [SUITE, SUITE_2, SUITE_3, SUITE_4][clampi(Jeu.chapitre, 1, Jeu.CHAPITRES) - 1], "espace": true},
 	]

@@ -10,7 +10,9 @@ var chambre: Chambre
 var aile: Aile
 ## Chapitre 3 : les archives interdites (null ailleurs).
 var archives: Archives
-## Chapitre dont le décor est construit : 1 ou 2.
+## Chapitre 4 : le sous-sol (null ailleurs).
+var sous_sol: SousSol
+## Chapitre dont le décor est construit : 1 à 4.
 var chapitre_construit := 1
 var joueur: Node3D
 var interface: Node
@@ -31,6 +33,7 @@ var _intro_etape := 0
 ## Fin de l'introduction de l'aile : un peu après la fin de la voix du haut-parleur.
 var _intro_fin_aile := 20.0
 var _intro_fin_archives := 20.0
+var _intro_fin_sous_sol := 20.0
 var _fin := false
 
 
@@ -213,7 +216,17 @@ func _construire() -> void:
 	haut_parleur.bus = "Voix"
 	haut_parleur.unit_size = 8.0
 	haut_parleur.max_distance = 30.0
-	if chapitre_construit == 3:
+	if chapitre_construit == 4:
+		sous_sol = SousSol.new()
+		sous_sol.name = "SousSol"
+		add_child(sous_sol)
+		Jeu.niveau = sous_sol
+		depart = SousSol.DEPART
+		cap = SousSol.CAP_DEPART
+		sous_sol.fin_chapitre.connect(_fin_sous_sol)
+		add_child(haut_parleur)
+		haut_parleur.position = SousSol.HAUT_PARLEUR
+	elif chapitre_construit == 3:
 		archives = Archives.new()
 		archives.name = "ArchivesInterdites"
 		add_child(archives)
@@ -264,7 +277,7 @@ func _construire() -> void:
 		joueur = jp
 		interface = ipc
 	if chapitre_construit >= 2:
-		# L'aile abandonnée et les archives : ni alerte de fin de chambre, ni malaises.
+		# L'aile abandonnée, les archives et le sous-sol : ni alerte de fin de chambre, ni malaises.
 		return
 	# Fin du chapitre (v19) : alerte dans le couloir, verrouillage des issues, puis rapport de sortie.
 	fin = Fin.new(chambre, interface, _bloquer, haut_parleur, joueur)
@@ -359,7 +372,9 @@ func _engager_depart(candidat: Dictionary, sans_ecrire := false) -> void:
 		return
 	Jeu.chrono_actif = true
 	_bloquer(false)
-	if chapitre_construit == 3:
+	if chapitre_construit == 4:
+		_lancer_intro_sous_sol()
+	elif chapitre_construit == 3:
 		_lancer_intro_archives()
 	elif chapitre_construit == 2:
 		_lancer_intro_aile()
@@ -385,6 +400,8 @@ func _echec_depart(candidat: Dictionary) -> void:
 func _revenir() -> void:
 	if not Jeu.session_ouverte:
 		_demarrer()
+	elif _fin and chapitre_construit == 4 and Jeu.a("chapitre_5"):
+		_ecran_fin_sous_sol()
 	elif _fin and chapitre_construit == 3 and Jeu.a("chapitre_4"):
 		_ecran_fin_archives()
 	elif _fin and chapitre_construit == 2 and Jeu.a("chapitre_3"):
@@ -425,6 +442,21 @@ func _fermer_jeu() -> void:
 ## La partie en mémoire (Jeu) reprend dans le décor construit.
 func _reprendre() -> void:
 	interface.fermer_ecran()
+	if chapitre_construit == 4:
+		sous_sol.restaurer_etat()
+		Jeu.chrono_actif = true
+		_bloquer(false)
+		if Jeu.a("chapitre_5"):
+			_fin = true
+			interface.regler_fondu(1.0)
+			_ecran_fin_sous_sol()
+			return
+		if Jeu.intro_terminee:
+			interface.fondre(1.0, 0.0, 2.0)
+			Jeu.dire(Jeu.objectif(), 4.0)
+		else:
+			_lancer_intro_sous_sol()
+		return
 	if chapitre_construit == 3:
 		archives.restaurer_etat()
 		Jeu.chrono_actif = true
@@ -498,6 +530,40 @@ func _lancer_intro_archives() -> void:
 	interface.fondre(1.0, 0.0, 4.0)
 
 
+## Arrivée au sous-sol : les portes de l'ascenseur s'ouvrent, puis l'interphone de l'entrée.
+## Pas de déplacement forcé : le joueur est déjà sur le palier, l'image revient doucement.
+func _lancer_intro_sous_sol() -> void:
+	_intro_active = true
+	_intro_t0 = Jeu.temps()
+	_intro_etape = 0
+	interface.fondre(1.0, 0.0, 4.0)
+	if sous_sol != null:
+		sous_sol.ouvrir_ascenseur(false)
+
+
+func _intro_sous_sol(t: float) -> void:
+	match _intro_etape:
+		0:
+			if t > 2.5:
+				if sous_sol != null:
+					sous_sol.ouvrir_ascenseur(true)
+				Jeu.afficher_sous_titre(Fin.INTRO_SOUS_SOL, 3.5)
+				_intro_etape = 1
+		1:
+			if t > 7.0:
+				# L'interphone de l'entrée (V41) : sous-titre seul en v31, la voix viendra en v34.
+				Sons.jouer("sfx_gresillement", haut_parleur.global_position, -10.0)
+				Jeu.afficher_sous_titre(SousSol.ANNONCE, 7.0)
+				_intro_fin_sous_sol = t + 7.5
+				_intro_etape = 2
+		2:
+			if t > _intro_fin_sous_sol:
+				Jeu.dire(Jeu.objectif(), 5.0)
+				_intro_active = false
+				Jeu.intro_terminee = true
+				Jeu.demander_sauvegarde()
+
+
 func _intro_archives(t: float) -> void:
 	match _intro_etape:
 		0:
@@ -555,6 +621,9 @@ func _process(_delta: float) -> void:
 	if not _intro_active:
 		return
 	var t := Jeu.temps() - _intro_t0
+	if chapitre_construit == 4:
+		_intro_sous_sol(t)
+		return
 	if chapitre_construit == 3:
 		_intro_archives(t)
 		return
@@ -693,8 +762,42 @@ func _ecran_fin_archives() -> void:
 	_bloquer(true)
 	interface.regler_fondu(1.0)
 	interface.ouvrir_ecran(Fin.TITRE_3, Fin.TEXTE_3,
-		[["Rejouer les archives", func(): recommencer()], ["Revenir à l'aile abandonnée", func(): aller_au_chapitre(2)], ["Revenir à la chambre 17", func(): aller_au_chapitre(1)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
+		[["Rejouer les archives", func(): recommencer()], [Fin.BOUTON_SOUS_SOL, func(): _proposer_sous_sol()], ["Revenir à l'aile abandonnée", func(): aller_au_chapitre(2)], ["Revenir à la chambre 17", func(): aller_au_chapitre(1)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
 	interface.fondre(1.0, 0.82, 2.0)
+
+
+## Fin du chapitre 4 : le joueur a franchi le sas du laboratoire (pas encore possible en v31 :
+## la porte du sas reste fermée tant que les énigmes n'existent pas).
+func _fin_sous_sol() -> void:
+	if _fin:
+		return
+	_fin = true
+	if _intro_active:
+		_intro_active = false
+		Jeu.intro_terminee = true
+	haut_parleur.stop()
+	var tw := create_tween()
+	tw.tween_interval(0.8)
+	tw.tween_callback(func():
+		_bloquer(true)
+		interface.fondre(0.0, 1.0, Fin.DUREE_FONDU))
+	tw.tween_interval(Fin.DUREE_FONDU + 0.3)
+	tw.tween_callback(_ecran_fin_sous_sol)
+
+
+## Écran « Chapitre 4 terminé » : rejouer, revenir aux chapitres ouverts, quitter.
+func _ecran_fin_sous_sol() -> void:
+	_bloquer(true)
+	interface.regler_fondu(1.0)
+	interface.ouvrir_ecran(Fin.TITRE_4, Fin.TEXTE_4,
+		[["Rejouer le sous-sol", func(): recommencer()], ["Revenir aux archives", func(): aller_au_chapitre(3)], ["Revenir à l'aile abandonnée", func(): aller_au_chapitre(2)], ["Revenir à la chambre 17", func(): aller_au_chapitre(1)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
+	interface.fondre(1.0, 0.82, 2.0)
+
+
+## Avant le chapitre 4 : il se visite seulement en v31 ; les archives sont gardées.
+func _proposer_sous_sol() -> void:
+	interface.ouvrir_ecran(Fin.TITRE_SOUS_SOL, Fin.TEXTE_SOUS_SOL,
+		[["Descendre au sous-sol", func(): aller_au_chapitre(4)], ["Retour au rapport de consultation", func(): _ecran_fin_archives()]])
 
 
 ## Le chapitre 2 n'est pas fini : on y entre seulement après avoir lu cet avertissement.

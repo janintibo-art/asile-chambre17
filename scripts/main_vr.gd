@@ -600,9 +600,10 @@ func _atteignable(o: Objet) -> bool:
 	var chambre := get_tree().get_first_node_in_group("chambre")
 	if chambre != null and chambre.has_method("dans_meuble_ferme") and chambre.dans_meuble_ferme(o.global_position):
 		return false
-	# Même règle dans l'aile abandonnée (tiroir, casier, boîte de maintenance), v24.
+	# Même règle dans les autres décors (aile v24 ; archives et sous-sol v31) : chacun dit quels
+	# meubles sont encore fermés.
 	var niveau = Jeu.niveau
-	if niveau is Aile and is_instance_valid(niveau) and (niveau as Aile).dans_meuble_ferme(o.global_position):
+	if is_instance_valid(niveau) and niveau != chambre and niveau.has_method("dans_meuble_ferme") and niveau.dans_meuble_ferme(o.global_position):
 		return false
 	var espace := get_world_3d().direct_space_state
 	var autour: Array[RID] = []
