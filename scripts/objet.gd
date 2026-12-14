@@ -132,6 +132,9 @@ func saisir(nouveau_porteur: Node3D, garder_pose := false) -> void:
 		if porteur != null and is_instance_valid(porteur) and porteur.has_method("relacher_objet"):
 			porteur.relacher_objet(self)
 		tenu = false
+	# Un objet tenu est forcément visible et utilisable.
+	if not actif:
+		activer_objet(true)
 	tenu = true
 	deplace = true
 	porteur = nouveau_porteur

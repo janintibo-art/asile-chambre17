@@ -13,22 +13,51 @@ const ZONE_MORTE := 0.2
 const VITESSE_REGARD := 2.6
 ## Seuil de la gâchette droite pour compter un appui.
 const SEUIL_GACHETTE := 0.6
+## Il faut la relâcher nettement (sous ce seuil) avant qu'un nouvel appui compte (v20).
+const SEUIL_RELACHE := 0.4
+
+## Manette utilisée en dernier (v20), -1 tant qu'aucune n'a servi. Une seule manette pilote le
+## jeu à la fois : deux manettes branchées ne mélangent plus leurs sticks.
+static var active := -1
 
 const AIDE := "Stick gauche : marcher   •   Stick droit : regarder\nA ou RT : prendre / utiliser   •   X : utiliser l'objet tenu\nY : lire   •   B : lâcher   •   LB maintenu : tourner l'objet\nSelect : carnet   •   Start : menu"
 
 
-## Valeur d'un axe, la plus forte des manettes branchées (la 0 comprise), sans zone morte.
+## Retient la manette qui vient de servir (un bouton, ou un stick vraiment poussé).
+static func noter(e: InputEvent) -> void:
+	if vient_de_la_manette(e):
+		active = e.device
+
+
+## La manette qui pilote le jeu parmi celles qui sont branchées : la dernière utilisée si elle
+## l'est encore, sinon la première branchée (débrancher la manette active passe à la suivante).
+## Aucune manette branchée : la dernière utilisée, ou la manette 0.
+static func choisir(derniere: int, branchees: Array) -> int:
+	if branchees.is_empty():
+		return maxi(derniere, 0)
+	if derniere < 0 or not branchees.has(derniere):
+		return int(branchees[0])
+	return derniere
+
+
+static func appareil() -> int:
+	return choisir(active, Input.get_connected_joypads())
+
+
+## Valeur d'un axe de la manette active, sans zone morte.
 static func axe(a: JoyAxis) -> float:
-	var v := 0.0
-	var appareils: Array = [0]
-	for d in Input.get_connected_joypads():
-		if not appareils.has(d):
-			appareils.append(d)
-	for d in appareils:
-		var x := Input.get_joy_axis(d, a)
-		if absf(x) > absf(v):
-			v = x
-	return v
+	return Input.get_joy_axis(appareil(), a)
+
+
+## Bouton de la manette active enfoncé ?
+static func bouton(b: JoyButton) -> bool:
+	return Input.is_joy_button_pressed(appareil(), b)
+
+
+## Gâchette droite enfoncée ? « etait » est son état à l'image d'avant : une gâchette enfoncée
+## le reste tant qu'elle n'est pas nettement relâchée (pas d'appui en double près du seuil).
+static func gachette_droite(etait: bool) -> bool:
+	return axe(JOY_AXIS_TRIGGER_RIGHT) > (SEUIL_RELACHE if etait else SEUIL_GACHETTE)
 
 
 ## Stick (gauche ou droit) avec une zone morte ronde, remis à l'échelle de 0 à 1.

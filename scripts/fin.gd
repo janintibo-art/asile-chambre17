@@ -110,6 +110,12 @@ func _verrouiller() -> void:
 	_vibrer(0.8, 0.3)
 	if bloquer.is_valid():
 		bloquer.call(true)
+	# Un carnet ou une lecture encore ouverts se ferment (v20) : rien ne cache la fin.
+	if interface != null and interface.has_method("fermer_menu") and interface.has_method("fermer_lecture"):
+		if interface.lecture_ouverte():
+			interface.fermer_lecture()
+		if interface.menu_ouvert():
+			interface.fermer_menu()
 	if interface != null and interface.has_method("fondre"):
 		interface.fondre(0.0, 1.0, DUREE_FONDU)
 

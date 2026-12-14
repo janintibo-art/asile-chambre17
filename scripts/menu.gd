@@ -130,6 +130,18 @@ func _aides() -> Array:
 
 # --- Réglages ----------------------------------------------------------------
 
+## Valeurs proposées par les boutons à choix ; Jeu.BORNES en reprend le minimum et le maximum.
+const VALEURS := {
+	"sensibilite": [0.6, 1.0, 1.5, 2.0],
+	"vitesse": [1.0, 1.6, 2.2],
+	"angle_cran": [15.0, 30.0, 45.0],
+	"vitesse_rotation": [60.0, 90.0, 140.0],
+	"taille_texte": [1.0, 1.3, 1.6],
+	"luminosite": [0.8, 1.0, 1.25, 1.5],
+	"volume": [0.0, 0.25, 0.5, 0.75, 1.0],
+}
+
+
 func _cycle(cle: String, valeurs: Array, libelles: Array, titre: String) -> Dictionary:
 	var v = Jeu.reglages[cle]
 	var i := 0
@@ -152,22 +164,29 @@ func _oui_non(cle: String, titre: String) -> Dictionary:
 	return _cycle(cle, [false, true], ["non", "oui"], titre)
 
 
+## Confort (v20) : les gags restent, mais le malaise est plus léger (voile clair, pas de vue
+## qui penche sur écran, vibrations faibles, étourdissement plus court).
+const LIBELLE_MALAISE_DOUX := "Malaises adoucis (gags plus légers)"
+
+
 func _confort() -> Array:
 	var r := []
 	r.append(_titre("Confort"))
 	if not Jeu.en_vr:
 		r.append(_texte("ZQSD ou WASD (ou les flèches) pour marcher, souris pour regarder. F11 : plein écran."))
 		r.append(_texte("Manette : stick gauche pour marcher, stick droit pour regarder, A ou RT : prendre / utiliser, X : utiliser l'objet tenu, Y : lire, B : lâcher, LB maintenu : tourner l'objet, Select : carnet, Start : menu. Sur PlayStation : A = croix, B = rond, X = carré, Y = triangle."))
-		r.append(_cycle("sensibilite", [0.6, 1.0, 1.5, 2.0], ["basse", "normale", "haute", "très haute"], "Sensibilité de la souris et de la manette"))
+		r.append(_cycle("sensibilite", VALEURS["sensibilite"], ["basse", "normale", "haute", "très haute"], "Sensibilité de la souris et de la manette"))
 		r.append(_oui_non("manette_inverser", "Manette : inverser haut / bas"))
-		r.append(_cycle("vitesse", [1.0, 1.6, 2.2], ["lent", "normal", "rapide"], "Vitesse de marche"))
+		r.append(_cycle("vitesse", VALEURS["vitesse"], ["lent", "normal", "rapide"], "Vitesse de marche"))
+		r.append(_oui_non("malaise_doux", LIBELLE_MALAISE_DOUX))
 		return r
-	r.append(_cycle("deplacement", ["continu", "teleportation"], ["continu", "téléportation"], "Déplacement"))
-	r.append(_cycle("vitesse", [1.0, 1.6, 2.2], ["lent", "normal", "rapide"], "Vitesse"))
-	r.append(_cycle("rotation", ["crans", "fluide"], ["par crans", "fluide"], "Rotation"))
-	r.append(_cycle("angle_cran", [15.0, 30.0, 45.0], ["15°", "30°", "45°"], "Angle des crans"))
-	r.append(_cycle("vitesse_rotation", [60.0, 90.0, 140.0], ["lente", "normale", "rapide"], "Rotation fluide"))
+	r.append(_cycle("deplacement", Jeu.CHOIX["deplacement"], ["continu", "téléportation"], "Déplacement"))
+	r.append(_cycle("vitesse", VALEURS["vitesse"], ["lent", "normal", "rapide"], "Vitesse"))
+	r.append(_cycle("rotation", Jeu.CHOIX["rotation"], ["par crans", "fluide"], "Rotation"))
+	r.append(_cycle("angle_cran", VALEURS["angle_cran"], ["15°", "30°", "45°"], "Angle des crans"))
+	r.append(_cycle("vitesse_rotation", VALEURS["vitesse_rotation"], ["lente", "normale", "rapide"], "Rotation fluide"))
 	r.append(_oui_non("vignette", "Vignette pendant les déplacements"))
+	r.append(_oui_non("malaise_doux", LIBELLE_MALAISE_DOUX))
 	r.append(_cycle("assis", [false, true], ["debout", "assis"], "Position"))
 	r.append(_oui_non("indications", "Indications près du rayon (VR)"))
 	r.append(_bouton("Régler les mains (position, taille, doigts)", func(): changer_page("mains")))
@@ -234,12 +253,12 @@ func _affichage() -> Array:
 	if not Jeu.en_vr:
 		r.append(_oui_non("plein_ecran", "Plein écran"))
 	r.append(_oui_non("sous_titres", "Sous-titres"))
-	r.append(_cycle("taille_texte", [1.0, 1.3, 1.6], ["normale", "grande", "très grande"], "Taille du texte"))
+	r.append(_cycle("taille_texte", VALEURS["taille_texte"], ["normale", "grande", "très grande"], "Taille du texte"))
 	r.append(_oui_non("sans_clignotement", "Mode sans clignotement"))
-	r.append(_cycle("luminosite", [0.8, 1.0, 1.25, 1.5], ["sombre", "normale", "claire", "très claire"], "Luminosité"))
+	r.append(_cycle("luminosite", VALEURS["luminosite"], ["sombre", "normale", "claire", "très claire"], "Luminosité"))
 	r.append(_oui_non("contraste_indices", "Contraste renforcé des indices"))
 	r.append(_oui_non("aides_immediates", "Aides immédiates"))
-	var niveaux := [0.0, 0.25, 0.5, 0.75, 1.0]
+	var niveaux: Array = VALEURS["volume"]
 	var lib := ["coupé", "25 %", "50 %", "75 %", "100 %"]
 	r.append(_cycle("vol_general", niveaux, lib, "Volume général"))
 	r.append(_cycle("vol_voix", niveaux, lib, "Volume des voix"))

@@ -46,6 +46,10 @@ func _lancer() -> void:
 	cam.current = true
 	cam.near = 0.02
 	await get_tree().create_timer(1.0).timeout
+	if OS.get_cmdline_user_args().has("--photos"):
+		await _photos()
+		get_tree().quit()
+		return
 	vue(Vector3(1.95, 1.62, 2.0), Vector3(1.95, 1.3, 4.8))
 	await capturer("01_depart_vers_la_porte", 40)
 	vue(Vector3(4.2, 1.62, 3.9), Vector3(1.2, 0.85, 0.8))
@@ -171,3 +175,110 @@ func _lancer() -> void:
 	await capturer("22_ecran_de_fin_rapport")
 	print("captures terminées")
 	get_tree().quit()
+
+
+# =========================================================================
+# Photographie N04 (v20)
+# =========================================================================
+
+## Taille des deux images de la photographie (même format que le tirage : 136 × 86 mm).
+const PHOTO_TAILLE := Vector2i(544, 344)
+
+
+## Fabrique les deux images de la photographie « 17 — avant » à partir de la vraie chambre :
+## rangée, repeinte, éclairée par le jour. La seconde image ne diffère que par la toile du
+## tableau, devenue noire (le détail qui change après la lecture du miroir). Rien de ce qui sert
+## aux énigmes n'est dans le cadre (ni horloge, ni digicode, ni objet à trouver).
+##   godot --path . --xr-mode off -- --ecran --captures=textures --photos
+## écrit textures/photo_avant.png et textures/photo_avant_b.png, que photo.gd charge.
+func _photos() -> void:
+	var ch: Chambre = principal.chambre
+	var env: Environment = principal.env.environment
+	# Plus rien ne bouge (néon, eau, poussière).
+	ch.set_process(false)
+	(ch.get_node("Poussiere") as Node3D).visible = false
+	# Le jour : ciel clair derrière la fenêtre, soleil qui entre, pièce bien éclairée.
+	var ciel := StandardMaterial3D.new()
+	ciel.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ciel.albedo_color = Color("#e9eef0")
+	(ch.get_node("Dehors") as MeshInstance3D).material_override = ciel
+	(ch.get_node("Vitre") as Node3D).visible = false
+	ch.fenetre_lumiere.light_color = Color("#fff0d0")
+	ch.fenetre_lumiere.light_energy = 7.0
+	ch.fenetre_lumiere.spot_angle = 42.0
+	ch.fenetre_lumiere.spot_range = 9.0
+	ch.neon_spot.light_energy = 1.6
+	ch.neon_fill.light_energy = 0.9
+	env.ambient_light_color = Color("#d8d2c2")
+	env.ambient_light_energy = 0.85
+	env.tonemap_exposure = 1.25
+	# La chambre d'avant : peinture neuve (ni écailles, ni rouille, ni coulures), sol sec et propre.
+	for m in Fab._cache_mat.values():
+		if m is ShaderMaterial and (m as ShaderMaterial).shader == Fab._shader_usure:
+			var sm := m as ShaderMaterial
+			sm.set_shader_parameter("ecaillage", 0.0)
+			sm.set_shader_parameter("rouille", 0.0)
+			sm.set_shader_parameter("coulures", 0.0)
+			sm.set_shader_parameter("salete", 0.06)
+	var sol := (ch.get_node("Sol") as MeshInstance3D).material_override as ShaderMaterial
+	sol.set_shader_parameter("humidite", 0.0)
+	sol.set_shader_parameter("sale", Color(0.5, 0.48, 0.42))
+	# Rangée : aucun objet qui traîne, pas de grosse boîte sur l'armoire.
+	for o in ch.objets_noeud.get_children():
+		(o as Node3D).visible = false
+	ch.carton_lourd.visible = false
+	# Vue depuis le lavabo : le tableau, le lit, la table de nuit, la fenêtre (le bureau et son
+	# plateau restent hors du cadre, à gauche).
+	vue(Vector3(4.6, 1.6, 3.2), Vector3(1.38, 0.95, 0.82), 55.0)
+	var avant := await _image_photo()
+	# Le détail qui change : la toile du tableau devient noire.
+	var toile: MeshInstance3D = null
+	for n in ch.tableau.get_children():
+		if n is MeshInstance3D and (n as MeshInstance3D).mesh is QuadMesh:
+			toile = n
+	var noir := StandardMaterial3D.new()
+	noir.albedo_color = Color("#0c0b0a")
+	noir.roughness = 0.9
+	toile.material_override = noir
+	var apres_brut := await _image_photo()
+	# Seule la zone de la toile est reprise de la seconde vue : tout le reste est identique.
+	var demi := (toile.mesh as QuadMesh).size / 2.0
+	var zone := Rect2(cam.unproject_position(toile.global_position), Vector2.ZERO)
+	for coin in [Vector3(-demi.x, -demi.y, 0), Vector3(demi.x, -demi.y, 0), Vector3(-demi.x, demi.y, 0), Vector3(demi.x, demi.y, 0)]:
+		zone = zone.expand(cam.unproject_position(toile.to_global(coin)))
+	var zone_i := Rect2i(zone.grow(3.0)).intersection(Rect2i(Vector2i.ZERO, avant.get_size()))
+	var apres := avant.duplicate() as Image
+	apres.blit_rect(apres_brut, zone_i, zone_i.position)
+	_tirage(avant).save_png(dossier.path_join("photo_avant.png"))
+	_tirage(apres).save_png(dossier.path_join("photo_avant_b.png"))
+	print("photographies écrites dans : ", dossier)
+
+
+func _image_photo() -> Image:
+	for i in 30:
+		await get_tree().process_frame
+	var img := get_viewport().get_texture().get_image()
+	img.convert(Image.FORMAT_RGB8)
+	return img
+
+
+## Le tirage : recadrage au format de la photo, réduction, ton sépia un peu passé, coins
+## assombris et grain (le même pour les deux images).
+func _tirage(img: Image) -> Image:
+	var h := img.get_height()
+	var w := mini(img.get_width(), int(round(h * float(PHOTO_TAILLE.x) / PHOTO_TAILLE.y)))
+	var r := img.get_region(Rect2i((img.get_width() - w) / 2, 0, w, h))
+	r.resize(PHOTO_TAILLE.x, PHOTO_TAILLE.y, Image.INTERPOLATE_LANCZOS)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 17
+	for y in PHOTO_TAILLE.y:
+		for x in PHOTO_TAILLE.x:
+			var c := r.get_pixel(x, y)
+			var gris := c.r * 0.30 + c.g * 0.59 + c.b * 0.11
+			var sepia := Color(gris * 1.04 + 0.05, gris * 0.95 + 0.04, gris * 0.78 + 0.03)
+			c = c.lerp(sepia, 0.72)
+			var d := Vector2((x + 0.5) / PHOTO_TAILLE.x - 0.5, (y + 0.5) / PHOTO_TAILLE.y - 0.5).length()
+			c = c.darkened(clampf((d - 0.38) * 0.9, 0.0, 0.3))
+			c = c.darkened(rng.randf_range(0.0, 0.07))
+			r.set_pixel(x, y, Color(c.r, c.g, c.b))
+	return r

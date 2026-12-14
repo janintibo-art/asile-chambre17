@@ -201,6 +201,7 @@ func _construire() -> void:
 		add_child(jp)
 		jp.placer(Chambre.DEPART, PI)
 		var ipc := InterfacePC.new(jp, menu, self)
+		jp.interface = ipc
 		add_child(ipc)
 		joueur = jp
 		interface = ipc
@@ -343,6 +344,13 @@ func _fin_chapitre() -> void:
 	if _fin:
 		return
 	_fin = true
+	# Sortie très rapide, avant la fin de l'introduction : elle s'arrête là, pour que sa voix
+	# et ses sous-titres ne passent pas par-dessus l'annonce de l'alerte (v20).
+	if _intro_active:
+		_intro_active = false
+		Jeu.intro_terminee = true
+		if haut_parleur != null:
+			haut_parleur.stop()
 	fin.lancer()
 
 

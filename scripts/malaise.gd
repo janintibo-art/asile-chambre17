@@ -7,6 +7,9 @@ extends Node
 
 const DUREE_SONNE := 5.0
 const DUREE_NAUSEE := 2.6
+## Réglage « Malaises adoucis » (v20) : étourdissement plus court, voile plus léger.
+const DUREE_SONNE_DOUX := 2.5
+const VOILE_DOUX := 0.25
 const VERT := Color(0.22, 0.34, 0.05)
 ## Voile noir quand on est sonné : [opacité, part de la durée]. Les yeux papillonnent,
 ## de moins en moins (fondus lents, jamais d'éclair).
@@ -33,6 +36,12 @@ func occupe() -> bool:
 	return sonne or nauseeux
 
 
+## Réglage de confort : les gags restent (et comptent toujours comme bêtises), mais le voile
+## est léger et sans papillonnement, la vue ne penche pas sur écran, les vibrations sont faibles.
+static func doux() -> bool:
+	return bool(Jeu.reglages.get("malaise_doux", false))
+
+
 # --- Le ragoût -----------------------------------------------------------------------------
 
 func vomir() -> void:
@@ -42,14 +51,17 @@ func vomir() -> void:
 	_bloquer(true)
 	Sons.jouer_ui("sfx_vomi", -3.0)
 	Jeu.afficher_sous_titre("[Haut-le-cœur… Vous vomissez]", 3.0)
-	_vibrer(0.6, 0.35)
+	var leger := doux()
+	_vibrer(0.2 if leger else 0.6, 0.35)
 	_arreter()
+	var fort := VOILE_DOUX if leger else 0.5
 	_tween = create_tween()
-	_tween.tween_method(_voile.bind(VERT), 0.0, 0.5, 0.5)
+	_tween.tween_method(_voile.bind(VERT), 0.0, fort, 0.5)
 	_tween.tween_interval(0.9)
-	_tween.tween_method(_voile.bind(VERT), 0.5, 0.0, 1.1)
-	# Sur écran : on se penche en avant, puis on se redresse.
-	_bouger_vue("rotation:x", -0.55, 0.45, DUREE_NAUSEE - 0.45)
+	_tween.tween_method(_voile.bind(VERT), fort, 0.0, 1.1)
+	# Sur écran : on se penche en avant, puis on se redresse (pas en mode adouci).
+	if not leger:
+		_bouger_vue("rotation:x", -0.55, 0.45, DUREE_NAUSEE - 0.45)
 	get_tree().create_timer(DUREE_NAUSEE).timeout.connect(_fin_nausee)
 
 
@@ -69,9 +81,12 @@ func sonner(duree := DUREE_SONNE) -> void:
 		return
 	nauseeux = false
 	sonne = true
+	var leger := doux()
+	if leger:
+		duree = minf(duree, DUREE_SONNE_DOUX)
 	_bloquer(true)
-	_vibrer(1.0, 0.25)
-	Sons.jouer_ui("sfx_acouphene", -10.0, "Master")
+	_vibrer(0.3 if leger else 1.0, 0.25)
+	Sons.jouer_ui("sfx_acouphene", -18.0 if leger else -10.0, "Master")
 	if Sons.has_method("etourdir"):
 		Sons.etourdir(duree)
 	if interface != null and interface.has_method("etoiles"):
@@ -80,15 +95,18 @@ func sonner(duree := DUREE_SONNE) -> void:
 	Jeu.dire("Vous êtes sonné… La boîte disait pourtant de ne pas tirer.", 4.0)
 	_arreter()
 	_tween = create_tween()
-	if Jeu.reglages["sans_clignotement"]:
+	if leger:
+		_tween.tween_method(_voile.bind(Color.BLACK), VOILE_DOUX * 1.6, 0.0, duree)
+	elif Jeu.reglages["sans_clignotement"]:
 		_tween.tween_method(_voile.bind(Color.BLACK), 0.85, 0.0, duree)
 	else:
 		for k in range(1, PAPILLONS.size()):
 			var a: Array = PAPILLONS[k - 1]
 			var b: Array = PAPILLONS[k]
 			_tween.tween_method(_voile.bind(Color.BLACK), a[0], b[0], (b[1] - a[1]) * duree).set_trans(Tween.TRANS_SINE)
-	# Sur écran : la tête penche sur le côté, puis revient doucement.
-	_bouger_vue("rotation:z", 0.16, 0.3, duree - 0.3)
+	# Sur écran : la tête penche sur le côté, puis revient doucement (pas en mode adouci).
+	if not leger:
+		_bouger_vue("rotation:z", 0.16, 0.3, duree - 0.3)
 	get_tree().create_timer(duree).timeout.connect(_fin_sonne)
 
 

@@ -13,6 +13,9 @@ var prise: PointPrise
 var tenu: Objet = null
 var cible: Node = null
 var actif := true
+## L'interface à l'écran (donnée par la scène principale) : un menu, une lecture ou un écran
+## ouvert arrête le joueur (v20).
+var interface: Node = null
 var _tangage := 0.0
 var _rotation_objet := false
 var _pas := 0.0
@@ -52,8 +55,9 @@ func placer(pos: Vector3, cap: float) -> void:
 	camera.rotation = Vector3.ZERO
 
 
+## Le joueur peut-il marcher, regarder et agir ? Même règle que les mains en VR.
 func peut_agir() -> bool:
-	return actif and not Jeu.en_pause
+	return Interaction.monde_actif(self, interface)
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -78,8 +82,6 @@ func _unhandled_input(e: InputEvent) -> void:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 				return
 			interagir()
-		elif b2.button_index == MOUSE_BUTTON_RIGHT:
-			_rotation_objet = b2.pressed
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match (e as InputEventKey).physical_keycode:
 			KEY_E:
@@ -92,9 +94,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				lire_tenu()
 	elif e is InputEventJoypadButton:
 		var jb := e as InputEventJoypadButton
-		if jb.button_index == JOY_BUTTON_LEFT_SHOULDER:
-			_rotation_manette = jb.pressed
-		elif jb.pressed:
+		if jb.pressed:
 			match jb.button_index:
 				JOY_BUTTON_A:
 					interagir()
@@ -104,11 +104,20 @@ func _unhandled_input(e: InputEvent) -> void:
 					lire_tenu()
 				JOY_BUTTON_B:
 					lacher()
-	elif e is InputEventJoypadMotion and (e as InputEventJoypadMotion).axis == JOY_AXIS_TRIGGER_RIGHT:
-		var appuyee := (e as InputEventJoypadMotion).axis_value > Manette.SEUIL_GACHETTE
-		if appuyee and not _gachette_appuyee:
-			interagir()
-		_gachette_appuyee = appuyee
+
+
+## Boutons maintenus (clic droit, LB) et gâchette droite : leur état est relu à chaque image (v20)
+## au lieu d'être déduit des évènements, que le joueur ne reçoit pas pendant un menu. Un bouton
+## relâché pendant le menu n'est donc jamais « resté enfoncé » à la reprise, et une gâchette
+## gardée enfoncée pendant le menu n'agit pas quand on revient au jeu.
+func _suivre_boutons() -> void:
+	var libre := peut_agir()
+	_rotation_objet = libre and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	_rotation_manette = libre and Manette.bouton(JOY_BUTTON_LEFT_SHOULDER)
+	var appuyee := Manette.gachette_droite(_gachette_appuyee)
+	if appuyee and not _gachette_appuyee and libre:
+		interagir()
+	_gachette_appuyee = appuyee
 
 
 func _physics_process(delta: float) -> void:
@@ -146,6 +155,7 @@ func _physics_process(delta: float) -> void:
 
 ## Stick droit : regarder (ou tourner l'objet tenu avec LB maintenu).
 func _process(delta: float) -> void:
+	_suivre_boutons()
 	if not peut_agir():
 		return
 	var r := Manette.stick(true)

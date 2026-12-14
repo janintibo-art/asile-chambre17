@@ -28,6 +28,8 @@ var _rafraichir_menu_a := 0.0
 var _a_placer: Node3D = null
 var _origine_menu := Vector3.ZERO
 var _avant_menu := Vector3(0, 0, -1)
+## Distance de l'écran d'accueil ou de fin ouvert (il recule quand il est haut).
+var _distance_ecran := 0.8
 
 
 func _init(j: JoueurVR, m: Menu, p: Node) -> void:
@@ -113,7 +115,9 @@ func _appliquer_reglages() -> void:
 
 func _process(delta: float) -> void:
 	var t := Jeu.temps()
-	if sous_titres.visible and t > _fin_sous_titre:
+	# Les sous-titres suivent une voix qui ne s'arrête pas quand le carnet est ouvert :
+	# ils s'effacent d'après le temps réel (v20). Les messages du jeu attendent, eux.
+	if sous_titres.visible and Jeu.temps_reel() > _fin_sous_titre:
 		sous_titres.visible = false
 	if message.visible and t > _fin_message:
 		message.visible = false
@@ -123,7 +127,7 @@ func _process(delta: float) -> void:
 	_mat_vignette.set_shader_parameter("force", force)
 	vignette.visible = force > 0.01
 	if _a_placer != null and is_instance_valid(_a_placer) and joueur.est_place():
-		_placer_devant(_a_placer, 0.8)
+		_placer_devant(_a_placer, _distance_ecran)
 		_a_placer = null
 	if panneau != null and menu.page == "aides":
 		_rafraichir_menu_a -= delta
@@ -137,7 +141,13 @@ func _sur_sous_titre(texte: String, duree: float) -> void:
 		return
 	sous_titres.text = texte
 	sous_titres.visible = true
-	_fin_sous_titre = Jeu.temps() + duree
+	_fin_sous_titre = Jeu.temps_reel() + duree
+
+
+## Efface le sous-titre et le message en cours (à l'ouverture d'un écran d'accueil ou de fin).
+func effacer_textes() -> void:
+	sous_titres.visible = false
+	message.visible = false
 
 
 func _sur_message(texte: String, duree: float) -> void:
@@ -296,6 +306,12 @@ func _remplir_menu() -> void:
 ## un peu pour rester dans le champ de vision : environ 50° de haut au maximum.
 static func distance_menu(hauteur: float) -> float:
 	return clampf(hauteur * 1.07, 0.75, 1.4)
+
+
+## Même règle pour les écrans d'accueil et de fin (v20) : à 0,8 m d'habitude, plus loin quand
+## l'écran est haut (rapport de sortie en très grand texte).
+static func distance_ecran(hauteur: float) -> float:
+	return maxf(0.8, distance_menu(hauteur))
 
 
 func _poser_entrees(parent: Node3D, entrees: Array, y: float, apres: Callable) -> float:
@@ -563,10 +579,10 @@ func ouvrir_ecran(titre: String, texte: String, boutons: Array, _avec_logo := fa
 	fermer_ecran()
 	fermer_lecture()
 	fermer_menu()
+	effacer_textes()
 	ecran = Node3D.new()
 	ecran.name = "Ecran"
 	get_tree().current_scene.add_child(ecran)
-	_placer_devant(ecran, 0.8)
 	var entrees := [{"type": "titre", "texte": titre}]
 	if texte != "":
 		entrees.append({"type": "texte", "texte": texte})
@@ -575,6 +591,9 @@ func ouvrir_ecran(titre: String, texte: String, boutons: Array, _avec_logo := fa
 		entrees.append({"type": "bouton", "texte": b[0], "action": b[1]})
 	var y := _poser_entrees(ecran, entrees, 0.0, Callable())
 	_fond(ecran, y, true)
+	# Hauteur du cadre (voir _fond) : un écran haut recule pour rester dans le champ de vision.
+	_distance_ecran = distance_ecran(0.045 - y)
+	_placer_devant(ecran, _distance_ecran)
 	if not joueur.est_place():
 		_a_placer = ecran
 

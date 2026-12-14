@@ -269,15 +269,14 @@ func _marques() -> void:
 
 ## Le monde ne réagit pas aux gestes quand un menu, une lecture ou un écran est ouvert.
 static func monde_libre(interface) -> bool:
-	if Jeu.en_pause:
-		return false
-	if interface == null:
-		return true
-	return not (interface.menu_ouvert() or interface.lecture_ouverte() or interface.ecran_bloquant())
+	return Interaction.monde_actif(null, interface)
 
 
+## Ni quand le joueur est arrêté : sonné par la grosse boîte, ou issues verrouillées (v20).
 func peut_interagir_monde() -> bool:
-	return monde_libre(joueur.interface if joueur != null else null)
+	if joueur == null:
+		return Interaction.monde_actif(null, null)
+	return Interaction.monde_actif(joueur, joueur.get("interface"))
 
 
 func _physics_process(_delta: float) -> void:
@@ -285,8 +284,7 @@ func _physics_process(_delta: float) -> void:
 	_pose_du_gant()
 	_placer_marques()
 	if not peut_interagir_monde():
-		if geste_tenu != null:
-			lacher_geste()
+		_suspendre()
 		return
 	if geste_tenu != null:
 		_suivre_geste()
@@ -309,6 +307,9 @@ func _viser() -> void:
 		masque = Interaction.MASQUE_UI
 	var r := Interaction.viser(get_world_3d().direct_space_state, depuis, depuis + dir * PORTEE, masque)
 	var nouvelle: Node = r.cible
+	# Joueur arrêté sans menu (sonné, issues verrouillées) : la main ne vise rien, ne propose rien.
+	if not menu and not peut_interagir_monde():
+		nouvelle = null
 	if nouvelle != null or not menu:
 		point_impact = r.position
 	if _survol != nouvelle:
@@ -382,6 +383,25 @@ func lacher_geste() -> void:
 	if geste_tenu != null and geste_tenu.main == self:
 		geste_tenu.finir()
 	geste_tenu = null
+
+
+## Le geste est interrompu : la pièce revient comme elle était quand la main l'a prise.
+func annuler_geste() -> void:
+	if geste_tenu != null and geste_tenu.main == self:
+		geste_tenu.annuler()
+	geste_tenu = null
+
+
+## Le monde ne répond plus (menu, lecture, écran, joueur sonné ou arrêté) : la pièce tenue
+## revient à sa place sans rien déclencher, le tournevis oublie la vis, et un doigt resté posé
+## sur une touche ne tapera rien à la reprise. L'objet tenu reste dans la main (v20).
+func _suspendre() -> void:
+	if geste_tenu != null:
+		annuler_geste()
+	_devissage.oublier()
+	_poignee_proche = null
+	if is_inside_tree():
+		_appui_doigt.mettre_a_jour(bout_du_doigt(), get_tree().get_nodes_in_group("touches"))
 
 
 ## Tournevis en main : la pointe dans une vis, on tourne le poignet pour dévisser.
@@ -482,6 +502,10 @@ func _saisir() -> void:
 	if tenu != null or geste_tenu != null:
 		return
 	var o := _objet_proche()
+	# L'objet que tient l'autre main, si elle est tout près : il passe d'une main à l'autre (v20).
+	var passe := _objet_autre_main()
+	if passe != null and (o == null or passe.global_position.distance_to(prise.global_position) < o.global_position.distance_to(prise.global_position)):
+		o = passe
 	# Une poignée plus proche que l'objet : on prend la pièce (tiroir, porte, cadre...).
 	var p := point_geste()
 	var g := Geste.a_portee(get_tree(), p)
@@ -528,10 +552,44 @@ func _objet_proche() -> Objet:
 		var c = r.collider
 		if c is Objet and (c as Objet).peut_etre_saisi():
 			var d := (c as Objet).global_position.distance_to(prise.global_position)
-			if d < dmin:
+			if d < dmin and _atteignable(c):
 				dmin = d
 				meilleur = c
 	return meilleur
+
+
+## La main peut-elle prendre cet objet ? Pas à travers un mur, une porte ou un tiroir fermé (v20) :
+## il faut un chemin libre depuis la main, ou depuis les yeux du joueur (la main dépasse un peu
+## derrière un rebord, mais on voit l'objet). Ce qui entoure l'objet lui-même (la niche, le dos
+## de l'horloge où il est logé) ne le cache pas.
+func _atteignable(o: Objet) -> bool:
+	var chambre := get_tree().get_first_node_in_group("chambre")
+	if chambre != null and chambre.has_method("dans_meuble_ferme") and chambre.dans_meuble_ferme(o.global_position):
+		return false
+	var espace := get_world_3d().direct_space_state
+	var autour: Array[RID] = []
+	var qp := PhysicsPointQueryParameters3D.new()
+	qp.position = o.global_position
+	qp.collision_mask = Interaction.MASQUE_MONDE | Interaction.MASQUE_INTERACTIFS
+	for h in espace.intersect_point(qp, 8):
+		autour.append(h.rid)
+	if Interaction.visible_depuis(espace, prise.global_position, o, autour):
+		return true
+	var tete = joueur.get("camera") if joueur != null else null
+	return tete is Node3D and Interaction.visible_depuis(espace, (tete as Node3D).global_position, o, autour)
+
+
+## L'objet tenu par l'autre main, si elle est à portée de celle-ci : on peut se le passer.
+func _objet_autre_main() -> Objet:
+	if joueur == null or not joueur.has_method("autre_main"):
+		return null
+	var autre = joueur.autre_main(self)
+	if autre == null or autre == self or autre.tenu == null:
+		return null
+	var o: Objet = autre.tenu
+	if o.global_position.distance_to(prise.global_position) < rayon_prise():
+		return o
+	return null
 
 
 func _gachette() -> void:
@@ -547,7 +605,7 @@ func _gachette() -> void:
 			cible.activer(null)
 			vibrer(0.3, 0.03)
 		return
-	if Jeu.en_pause:
+	if not peut_interagir_monde():
 		return
 	if tenu != null and tenu.a_usage():
 		if cible != null and Interaction.peut_recevoir(cible, tenu):

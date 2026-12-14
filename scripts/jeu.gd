@@ -80,6 +80,8 @@ var reglages := {
 	"plein_ecran": true,
 	"manette_inverser": false,
 	"mesures": false,
+	# Malaises adoucis (v20) : voile plus léger, pas de vue qui penche, vibrations réduites.
+	"malaise_doux": false,
 	# Mains VR (v17) : réglées dans le casque, menu Confort, « Régler les mains ».
 	"main_avant": 0.0,
 	"main_haut": 0.0,
@@ -109,8 +111,41 @@ const MAINS_DEFAUT := {
 	"montrer_prise": false,
 }
 
+## Valeurs permises des réglages chiffrés : [minimum, maximum], les mêmes que dans les menus.
+## Un fichier de réglages abîmé ou modifié à la main ne peut pas en sortir (v20).
+const BORNES := {
+	"vitesse": [1.0, 2.2],
+	"angle_cran": [15.0, 45.0],
+	"vitesse_rotation": [60.0, 140.0],
+	"taille_texte": [1.0, 1.6],
+	"luminosite": [0.8, 1.5],
+	"vol_general": [0.0, 1.0],
+	"vol_voix": [0.0, 1.0],
+	"vol_ambiance": [0.0, 1.0],
+	"vol_effets": [0.0, 1.0],
+	"sensibilite": [0.6, 2.0],
+	"main_avant": [-8.0, 8.0],
+	"main_haut": [-8.0, 8.0],
+	"main_ecart": [-5.0, 5.0],
+	"main_inclinaison": [-60.0, 60.0],
+	"main_rotation": [-45.0, 45.0],
+	"main_taille": [70.0, 130.0],
+	"doigts_repos": [0.0, 60.0],
+	"doigts_serres": [40.0, 110.0],
+	"distance_prise": [5.0, 20.0],
+}
+## Réglages à choix : les seules valeurs connues.
+const CHOIX := {
+	"deplacement": ["continu", "teleportation"],
+	"rotation": ["crans", "fluide"],
+}
+## Valeurs de départ de tous les réglages (copie faite au lancement, avant de lire le fichier).
+var _defauts: Dictionary = {}
+
 var _sauvegarde_demandee := false
 var _temps := 0.0
+## Temps écoulé depuis le lancement, menus compris (les sous-titres s'effacent même en pause).
+var _temps_reel := 0.0
 var _fin_message := 0.0
 var _annonce_betise := -1.0
 
@@ -118,6 +153,7 @@ var _annonce_betise := -1.0
 func _ready() -> void:
 	mobile = OS.has_feature("android") or OS.has_feature("mobile")
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_defauts = reglages.duplicate(true)
 	if mode_essai(OS.get_cmdline_args() + OS.get_cmdline_user_args()):
 		# Les tests et les captures n'écrasent jamais la vraie sauvegarde ni les réglages.
 		CHEMIN_SAUVEGARDE = "user://test_sauvegarde.json"
@@ -129,6 +165,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_temps_reel += delta
 	if not en_pause:
 		_temps += delta
 		if chrono_actif and duree_jeu >= 0.0 and not a("chapitre_2"):
@@ -143,8 +180,16 @@ func _process(delta: float) -> void:
 		sauvegarder()
 
 
+## Temps de jeu : il s'arrête quand le carnet ou un menu est ouvert (et sur les écrans d'accueil
+## et de fin). Lire un papier ne l'arrête pas : le temps de lecture compte dans la durée du séjour.
 func temps() -> float:
 	return _temps
+
+
+## Temps réel : il continue pendant les menus (v20). Les sous-titres s'effacent d'après lui,
+## car la voix qu'ils accompagnent ne s'arrête pas quand on ouvre le carnet.
+func temps_reel() -> float:
+	return _temps_reel
 
 
 # --- Drapeaux -------------------------------------------------------------
@@ -180,7 +225,8 @@ func ajouter_note(id: String, titre: String, texte: String) -> void:
 		if n["id"] == id:
 			return
 	notes.append({"id": id, "titre": titre, "texte": texte})
-	if id in PREUVES and not preuves.has(id):
+	# Seuil passé : la note reste lisible, mais le rapport de sortie ne change plus.
+	if id in PREUVES and not preuves.has(id) and bilan_fige.is_empty():
 		preuves.append(id)
 	carnet_change.emit()
 	demander_sauvegarde()
@@ -214,6 +260,9 @@ func lire(titre: String, texte: String) -> void:
 func noter_betise(id: String, delai_annonce := 10.0) -> bool:
 	if not BETISES.has(id) or betises.has(id):
 		return false
+	# Seuil passé : le rapport de sortie est figé, plus rien ne s'y ajoute.
+	if not bilan_fige.is_empty():
+		return false
 	betises.append(id)
 	carnet_change.emit()
 	if delai_annonce >= 0.0:
@@ -231,8 +280,24 @@ func betises_trouvees() -> Array:
 	return r
 
 
+## Rapport de sortie figé quand le joueur passe le seuil (v20). Vide tant qu'il est dans la chambre.
+## Ce qu'il fait ensuite dans le couloir ne le change plus, et la partie reprise affiche le même.
+var bilan_fige: Dictionary = {}
+
+
+func figer_bilan() -> void:
+	if bilan_fige.is_empty():
+		bilan_fige = _calculer_bilan()
+
+
 ## Ce que le joueur a fait dans la chambre, pour l'écran de fin du chapitre.
 func bilan() -> Dictionary:
+	if not bilan_fige.is_empty():
+		return bilan_fige.duplicate()
+	return _calculer_bilan()
+
+
+func _calculer_bilan() -> Dictionary:
 	var aides := 0
 	for k in niveau_aide:
 		aides += clampi(int(niveau_aide[k]), 0, 3)
@@ -428,9 +493,32 @@ func aides_vues() -> Array:
 # --- Réglages -------------------------------------------------------------
 
 func regler(cle: String, valeur) -> void:
-	reglages[cle] = valeur
+	reglages[cle] = reglage_sur(cle, valeur)
 	sauver_reglages()
 	reglages_changes.emit()
+
+
+## Valeur sûre pour un réglage (v20) : du bon type, un nombre fini ramené dans ses bornes,
+## un choix connu. Sinon la valeur de départ du jeu.
+func reglage_sur(cle: String, valeur):
+	if not _defauts.has(cle):
+		return valeur
+	var defaut = _defauts[cle]
+	match typeof(defaut):
+		TYPE_BOOL:
+			return valeur if typeof(valeur) == TYPE_BOOL else defaut
+		TYPE_FLOAT:
+			if not _nombre_fini(valeur):
+				return defaut
+			var f := float(valeur)
+			if BORNES.has(cle):
+				f = clampf(f, float(BORNES[cle][0]), float(BORNES[cle][1]))
+			return f
+		TYPE_STRING:
+			if typeof(valeur) != TYPE_STRING or (CHOIX.has(cle) and not (CHOIX[cle] as Array).has(valeur)):
+				return defaut
+			return valeur
+	return valeur if typeof(valeur) == typeof(defaut) else defaut
 
 
 ## Remet tous les réglages des mains à leur valeur de départ (une seule sauvegarde).
@@ -473,9 +561,7 @@ func charger_reglages() -> void:
 		return
 	for k in reglages:
 		if cf.has_section_key("reglages", k):
-			var v = cf.get_value("reglages", k)
-			if typeof(v) == typeof(reglages[k]) or (typeof(reglages[k]) == TYPE_FLOAT and typeof(v) == TYPE_INT):
-				reglages[k] = v
+			reglages[k] = reglage_sur(k, cf.get_value("reglages", k))
 
 
 ## Vrai pour les tests (--test) et les captures (--captures=dossier) :
@@ -510,6 +596,8 @@ func sauvegarder() -> bool:
 	}
 	if duree_jeu >= 0.0:
 		donnees["duree"] = snappedf(duree_jeu, 0.1)
+	if not bilan_fige.is_empty():
+		donnees["bilan"] = bilan_fige
 	var texte := JSON.stringify(donnees, "\t")
 	var f := FileAccess.open(CHEMIN_TEMP, FileAccess.WRITE)
 	if f == null:
@@ -626,7 +714,8 @@ static func donnees_valides(d) -> bool:
 	for k in aides:
 		if not _nombre_fini(aides[k]) or int(aides[k]) < 0 or int(aides[k]) > 3:
 			return false
-	if typeof(d.get("room_state", {})) != TYPE_DICTIONARY:
+	# État des éléments de la chambre : chaque valeur est vérifiée (v20).
+	if not Chambre.pieces_valides(d.get("room_state", {})):
 		return false
 	# Ajouts de la version 19 : absents des sauvegardes plus anciennes.
 	var liste_betises = d.get("betises", [])
@@ -637,7 +726,34 @@ static func donnees_valides(d) -> bool:
 			return false
 	if d.has("duree") and (not _nombre_fini(d["duree"]) or float(d["duree"]) < 0.0):
 		return false
+	# Ajout de la version 20 : le rapport de sortie figé (parties terminées).
+	if d.has("bilan") and not bilan_valide(d["bilan"]):
+		return false
 	return true
+
+
+## Le rapport de sortie sauvegardé : des nombres finis, dans des plages possibles.
+static func bilan_valide(b) -> bool:
+	if typeof(b) != TYPE_DICTIONARY:
+		return false
+	if not _nombre_fini(b.get("duree")) or float(b["duree"]) < -1.0:
+		return false
+	for cle in ["aides", "preuves", "betises"]:
+		if not _nombre_fini(b.get(cle)) or float(b[cle]) < 0.0 or float(b[cle]) > 100.0:
+			return false
+	return true
+
+
+## Remet le rapport relu dans sa forme exacte (nombres entiers, totaux du jeu).
+static func bilan_propre(b: Dictionary) -> Dictionary:
+	return {
+		"duree": float(b["duree"]),
+		"aides": int(b["aides"]),
+		"preuves": mini(int(b["preuves"]), PREUVES.size()),
+		"preuves_total": PREUVES.size(),
+		"betises": mini(int(b["betises"]), BETISES.size()),
+		"betises_total": BETISES.size(),
+	}
 
 
 func _lire_fichier(chemin: String) -> Dictionary:
@@ -705,10 +821,17 @@ func appliquer_donnees(d: Dictionary) -> void:
 	drapeaux = {}
 	for k in d.get("flags", {}):
 		drapeaux[str(k)] = bool(d["flags"][k])
+	# Drapeaux qui se contredisent (fichier modifié ou abîmé) : on garde l'état le plus prudent.
+	# Une porte ne peut pas être ouverte sans avoir été déverrouillée, ni le chapitre terminé
+	# sans que la porte ait été ouverte (v20).
+	if a("porte_ouverte") and not a("porte_deverrouillee"):
+		drapeaux.erase("porte_ouverte")
+	if a("chapitre_2") and not a("porte_ouverte"):
+		drapeaux.erase("chapitre_2")
 	notes = d.get("notes", [])
 	preuves = d.get("optional_evidence", [])
 	intro_terminee = bool(d.get("intro_finished", false))
-	point_controle = str(d.get("checkpoint", "chambre17"))
+	point_controle = str(d.get("checkpoint", "chambre17")) if a("chapitre_2") else "chambre17"
 	etats_objets = d.get("essential_object_locations", {})
 	niveau_aide = {}
 	var aides: Dictionary = d.get("aides", {})
@@ -720,7 +843,12 @@ func appliquer_donnees(d: Dictionary) -> void:
 		if BETISES.has(x) and not betises.has(x):
 			betises.append(x)
 	# Partie commencée avant la version 19 : la durée n'a pas été mesurée.
-	duree_jeu = float(d["duree"]) if d.has("duree") else -1.0
+	duree_jeu = float(d["duree"]) if d.has("duree") and _nombre_fini(d["duree"]) else -1.0
+	# Partie terminée : le rapport de sortie tel qu'il a été figé au passage du seuil.
+	# (Sauvegarde d'avant la version 20 : la chambre le fige après avoir tout remis en place.)
+	bilan_fige = {}
+	if a("chapitre_2") and d.has("bilan") and bilan_valide(d["bilan"]):
+		bilan_fige = bilan_propre(d["bilan"])
 	_annonce_betise = -1.0
 	dernier_progres = _temps
 	donnees_chargees = d
@@ -736,6 +864,7 @@ func nouvelle_partie() -> void:
 	etats_pieces = {}
 	niveau_aide = {}
 	betises = []
+	bilan_fige = {}
 	duree_jeu = 0.0
 	_annonce_betise = -1.0
 	dernier_progres = _temps

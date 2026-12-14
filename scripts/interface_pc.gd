@@ -53,6 +53,7 @@ func _ready() -> void:
 	layer = 10
 	# Une manette branchée au démarrage : aides de la manette tout de suite.
 	_manette_au_demarrage.call_deferred()
+	Input.joy_connection_changed.connect(_sur_manette_branchee)
 	racine = Control.new()
 	racine.set_anchors_preset(Control.PRESET_FULL_RECT)
 	racine.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -276,7 +277,9 @@ func _process(delta: float) -> void:
 			v = v2
 		if v != 0.0:
 			lecture_defil.scroll_vertical += int(v * 900.0 * delta)
-	if boite_sous_titres.visible and t > _fin_sous_titre:
+	# Les sous-titres suivent une voix qui ne s'arrête pas quand le carnet est ouvert :
+	# ils s'effacent d'après le temps réel (v20). Les messages du jeu attendent, eux.
+	if boite_sous_titres.visible and Jeu.temps_reel() > _fin_sous_titre:
 		boite_sous_titres.visible = false
 	if message.visible and t > _fin_message:
 		message.visible = false
@@ -309,9 +312,16 @@ func _process(delta: float) -> void:
 
 ## Repère si l'on joue au clavier et à la souris, ou à la manette (sans rien consommer).
 func _input(e: InputEvent) -> void:
+	Manette.noter(e)
 	if not manette and Manette.vient_de_la_manette(e):
 		passer_manette(true)
 	elif manette and Manette.vient_du_clavier(e):
+		passer_manette(false)
+
+
+## Manette débranchée (v20) : s'il n'en reste aucune, les aides repassent au clavier.
+func _sur_manette_branchee(_appareil: int, branchee: bool) -> void:
+	if not branchee and manette and Input.get_connected_joypads().is_empty():
 		passer_manette(false)
 
 
@@ -440,7 +450,13 @@ func _sur_sous_titre(texte: String, duree: float) -> void:
 		return
 	sous_titres.text = texte
 	boite_sous_titres.visible = true
-	_fin_sous_titre = Jeu.temps() + duree
+	_fin_sous_titre = Jeu.temps_reel() + duree
+
+
+## Efface le sous-titre et le message en cours (à l'ouverture d'un écran d'accueil ou de fin).
+func effacer_textes() -> void:
+	boite_sous_titres.visible = false
+	message.visible = false
 
 
 func _sur_message(texte: String, duree: float) -> void:
@@ -593,6 +609,7 @@ func _poser(parent: VBoxContainer, entrees: Array, apres: Callable, largeur := 8
 func ouvrir_ecran(titre: String, texte: String, boutons: Array, avec_logo := false, suite: Array = []) -> void:
 	fermer_lecture()
 	fermer_menu()
+	effacer_textes()
 	for c in ecran_contenu.get_children():
 		c.queue_free()
 	logo.visible = avec_logo

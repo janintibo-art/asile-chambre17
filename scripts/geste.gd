@@ -217,6 +217,25 @@ func finir() -> void:
 	tw.tween_callback(_terminer.bind(vers_ouvert))
 
 
+## Le geste est interrompu (menu ouvert, joueur sonné, fin du chapitre) : la pièce revient à
+## l'état qu'elle avait quand la main l'a prise. Rien n'est déclenché : une porte entrouverte
+## ne s'ouvre pas, la grosse boîte à moitié tirée ne tombe pas (v20).
+func annuler() -> void:
+	if not tenue:
+		return
+	tenue = false
+	main = null
+	var but := ouvert if _etait_ouvert else ferme
+	var reste := absf(but - valeur()) / maxf(absf(ouvert - ferme), 1e-6)
+	if reste < 0.001:
+		regler(but)
+		_terminer(_etait_ouvert)
+		return
+	var tw := animation(piece)
+	tw.tween_property(piece, propriete, but, 0.08 + duree_max * reste).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(_terminer.bind(_etait_ouvert))
+
+
 func _terminer(vers_ouvert: bool) -> void:
 	# L'animation de fin est terminée : la suite (sons, énigme) peut lancer la sienne.
 	if piece.has_meta("animation_geste"):
@@ -241,6 +260,14 @@ static func animation(n: Node) -> Tween:
 	var tw := n.create_tween()
 	n.set_meta("animation_geste", tw)
 	return tw
+
+
+## Une animation lancée par animation(n) est-elle encore en train de jouer ?
+static func animation_en_cours(n: Node) -> bool:
+	if not n.has_meta("animation_geste"):
+		return false
+	var tw = n.get_meta("animation_geste")
+	return tw is Tween and (tw as Tween).is_valid()
 
 
 static func arreter_animation(n: Node) -> void:

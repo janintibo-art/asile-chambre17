@@ -48,6 +48,18 @@ L'artefact `asile-2-pc-vr-et-outils` contient aussi les fichiers `.bat` de test 
 - Gags (v16) : une sonnette « APPEL INFIRMIÈRE » près du lit. Les trois premiers appels ont une réponse de plus en plus agacée à l'interphone, le quatrième casse la sonnette (elle ne marche plus, gardé dans la sauvegarde). Avant la fin de l'introduction, personne ne répond et l'appel ne compte pas. Le robinet du lavabo : la première fois, les tuyaux cognent, l'eau crachote et sort brune, puis devient presque claire. Un poulet en caoutchouc sur le radiateur : on le presse (F sur PC, A / X ou gâchette en VR) et il couine, il couine aussi quand il tombe. Aucun de ces gags ne compte pour les énigmes.
 - Bêtises (v19) : chaque gag trouvé est une « bêtise » notée dans le dossier du patient (ragoût goûté, boîte tirée, sonnette cassée, eau rouillée, poulet pressé : 5 en tout). Un petit message l'annonce quelques secondes après le gag, sans couper le message du gag. Le carnet montre alors la rubrique « Bêtises : n sur 5 » avec la liste. Les bêtises sont gardées dans la sauvegarde (clé `betises`) ; pour une partie commencée avant la v19, elles sont retrouvées d'après l'état de la chambre (sauf le poulet).
 - Fin du chapitre (v19) : au fond du couloir, une sortie de secours (porte double, enseigne verte « SORTIE »). Quand le joueur passe le seuil de la chambre, la sirène part, la lumière rouge du couloir bat lentement (une fois toutes les 1,6 s, jamais d'éclair ; fixe en mode sans clignotement) et le haut-parleur annonce : « Attention. Le patient numéro 17 a quitté sa chambre. Fermeture de toutes les issues. » Le joueur peut encore marcher. À la fin de l'annonce, un lourd verrou claque, l'enseigne passe au rouge « CONDAMNÉE », le joueur est arrêté et l'écran passe au noir (les sous-titres restent lisibles). Puis l'écran « Chapitre 1 terminé » affiche le rapport de sortie du patient 17 : durée du séjour (le temps passé dans les menus n'est pas compté ; clé `duree` de la sauvegarde), aides demandées, preuves trouvées sur 4, bêtises sur 5 et l'avis du personnel, qui change selon les bêtises et les preuves. En VR, le panneau des écrans d'accueil et de fin a la même marge au-dessus du titre et sous le dernier bouton, et l'annonce de la suite est détachée du rapport. Tout est dans `fin.gd` (le déroulement), `chambre.gd` (couloir, sirène, sortie) et `jeu.gd` (bêtises, durée, rapport).
+- Corrections de l'audit n°4 (v20) :
+  - Porte et fin du chapitre : le passage ne se libère que lorsque le vantail a assez tourné (80° sur 95°, voir `Chambre.passage_libre`) ; avant, on ne traverse pas la porte et le couloir n'est pas une destination de téléportation. La fin se déclenche partout dans le couloir, donc aussi après une téléportation au fond. La téléportation revérifie sa destination au moment où le stick est relâché.
+  - Une seule règle dit si le monde répond au joueur (`Interaction.monde_actif`) : rien pendant un menu, une lecture, un écran, ni quand le joueur est arrêté (sonné par la grosse boîte, issues verrouillées). Elle sert aux mains VR, au clavier, à la souris et à la manette. Un geste interrompu remet la pièce comme elle était, sans rien déclencher.
+  - En VR, la main ne prend plus rien à travers un mur, une porte ou un tiroir fermé (il faut un chemin libre depuis la main ou depuis les yeux), et un objet peut passer d'une main à l'autre.
+  - Sauvegarde : chaque valeur est vérifiée (types, nombres finis, positions dans la chambre) et un fichier abîmé est refusé au profit de la copie précédente ; des drapeaux qui se contredisent sont ramenés à l'état le plus prudent ; un objet essentiel ne peut ni se perdre ni exister en double. Les réglages sont ramenés dans leurs bornes (`Jeu.BORNES`, les mêmes que dans les menus). Les anciennes sauvegardes restent lisibles.
+  - Le rapport de sortie est figé quand le joueur passe le seuil (clé `bilan` de la sauvegarde) : ce qui se passe ensuite dans le couloir ne le change plus, et la partie reprise affiche le même.
+  - Les vis à moitié dévissées (clé `progres_vis`), les gags interrompus (la flaque et la boîte sont retenues dès le début du gag) et le nombre de pressions sur le poulet (clé `couics`) sont gardés dans la sauvegarde.
+  - Les sous-titres s'effacent d'après le temps réel (la voix ne s'arrête pas pendant un menu). La durée du séjour compte le temps passé à lire un papier, pas le temps passé dans le carnet ou les menus. Au verrouillage des issues, le carnet ou la lecture ouverts se ferment.
+  - Manette : les boutons maintenus et la gâchette droite sont relus à chaque image (plus de bouton « resté enfoncé » après un menu), la gâchette doit être nettement relâchée avant de compter à nouveau, et une seule manette pilote le jeu à la fois (la dernière utilisée).
+  - Mesures : les images par seconde sont le nombre d'images divisé par la durée réelle de la fenêtre, « N/A » veut dire « non mesuré », et trois colonnes sont ajoutées à la fin du fichier (`image_p99_ms`, `images_lentes`, `fenetre_s`). Ce sont les chiffres du jeu : les images vraiment montrées par le casque se lisent dans les outils du casque.
+  - Confort : réglage « Malaises adoucis » (voile léger, pas de vue qui penche sur écran, vibrations faibles, étourdissement plus court). Les gags restent et comptent toujours comme bêtises.
+- Photographie (v20) : la photo « 17 — avant » montre la vraie chambre, rangée, repeinte et éclairée par le jour, avec un ton sépia. Les deux images (`textures/photo_avant.png` et `textures/photo_avant_b.png`) sont fabriquées par `captures.gd` (option `--photos`) ; la seconde ne diffère que par la toile du tableau, devenue noire. Rien de ce qui sert aux énigmes n'est dans le cadre. Sans ces fichiers, `photo.gd` dessine une image simple, comme avant.
 - Crédits et licences (v11) : `licences/CREDITS.txt`, `licences/GODOT_COPYRIGHT.txt` (licence MIT de Godot et composants tiers du moteur, tirée du moteur par `outils/licences/extraire.gd`) et `licences/AUTRES_LICENCES.txt` (greffon OpenXR, chargeurs OpenXR, voix, polices). Ils sont copiés à côté des jeux PC, dans les installateurs et à côté de l'APK. Dans le jeu : menu, onglet « Partie », boutons « Crédits » et « Licences ».
 
 ## Organisation
@@ -56,6 +68,7 @@ L'artefact `asile-2-pc-vr-et-outils` contient aussi les fichiers `.bat` de test 
 project.godot            réglages du projet (OpenXR activé)
 export_presets.cfg       exports « PC VR », « PC Ecran » et « Quest »
 images/                  logo, icône (.png et .ico), écran de démarrage, icônes du Quest
+textures/                les deux images de la photographie (v20, fabriquées par captures.gd --photos)
 scenes/main.tscn         scène de départ
 scripts/
   principal.gd           démarrage, VR ou écran, introduction, fin du chapitre
@@ -76,8 +89,8 @@ scripts/
   menu.gd                contenu des menus (carnet, aides, confort, affichage, partie)
   objet.gd, lampe_uv.gd, photo.gd, interactif.gd, bouton.gd...  objets et éléments interactifs
   fab.gd                 matériaux procéduraux et regroupement des maillages
-  tests.gd               tests automatiques (lancer avec -- --test)
-  captures.gd            captures d'écran automatiques (-- --captures=dossier)
+  tests.gd               tests automatiques (lancer avec -- --test ; un seul groupe avec --groupes=nom)
+  captures.gd            captures d'écran automatiques (-- --captures=dossier) et images de la photographie (--photos)
   mesures.gd             mesures de performance en fichier CSV (réglage ou -- --mesures)
 shaders/                 peinture usée, carrelage, pluie, vitre, fondu, vignette
 audio/                   sons et ambiances (.ogg)
@@ -97,6 +110,8 @@ modeles/                 meubles.glb : les meubles et le décor en 3D
 ```
 godot --path . --xr-mode off -- --ecran          # jouer sur l'écran
 godot --headless --path . -- --test              # tests automatiques
+godot --headless --path . -- --test --groupes=audit4,manette  # seulement certains groupes de tests
 godot --path . --xr-mode off -- --captures=caps  # 22 captures
 godot --path . --xr-mode off -- --ecran --mesures  # jouer en écrivant les mesures CSV
+godot --path . --xr-mode off -- --ecran --captures=textures --photos  # refaire les deux images de la photographie
 ```

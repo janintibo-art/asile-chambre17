@@ -5,7 +5,14 @@ extends Node
 ##   PC  : dossier « mesures » des données du jeu (%APPDATA%\Godot\app_userdata\Asile - Chambre 17\mesures)
 ##   Quest : /sdcard/Android/data/com.asile.chambre17/files/mesures (sinon dans les données internes)
 
-const ENTETE := "heure;temps_s;profil;zone;etape;menu;images;fps;image_p50_ms;image_p95_ms;image_max_ms;cpu_jeu_ms;cpu_physique_ms;cpu_rendu_ms;gpu_ms;appels_dessin;primitives;objets_affiches;memoire_mo;video_mo;xr_hz;resolution_oeil;adaptateur"
+## v20 : « fps » est le nombre d'images divisé par la durée réelle de la fenêtre (horloge
+## monotone), les durées d'image sont des durées réelles, « N/A » veut dire « non mesuré »
+## (ce n'est pas 0), et trois colonnes sont ajoutées à la fin : image_p99_ms, images_lentes
+## (images de plus d'une fois et demie la période de l'écran ou du casque) et fenetre_s.
+## Ces chiffres sont ceux du jeu : les images réellement montrées par le casque (reprojection)
+## se lisent dans les outils du casque ou du logiciel VR.
+
+const ENTETE := "heure;temps_s;profil;zone;etape;menu;images;fps;image_p50_ms;image_p95_ms;image_max_ms;cpu_jeu_ms;cpu_physique_ms;cpu_rendu_ms;gpu_ms;appels_dessin;primitives;objets_affiches;memoire_mo;video_mo;xr_hz;resolution_oeil;adaptateur;image_p99_ms;images_lentes;fenetre_s"
 
 var actif := false
 var force := false
@@ -13,7 +20,9 @@ var dossier := ""
 var chemin := ""
 var _fichier: FileAccess = null
 var _debut := 0.0
-var _cumul := 0.0
+## Horloge monotone (microsecondes) : début de la fenêtre en cours et image précédente.
+var _t_fenetre := 0
+var _t_image := 0
 var _durees: Array = []
 var _gpu: Array = []
 var _cpu_rendu: Array = []
@@ -51,7 +60,7 @@ func _demarrer() -> void:
 	_fichier.flush()
 	actif = true
 	_debut = Time.get_ticks_msec() / 1000.0
-	_cumul = 0.0
+	_t_image = 0
 	_durees.clear()
 	_gpu.clear()
 	_cpu_rendu.clear()
@@ -79,20 +88,58 @@ func _dossier_mesures() -> String:
 	return interne
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if not actif:
 		return
 	var vp := get_viewport()
 	if not _mesure_viewport:
 		RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true)
 		_mesure_viewport = true
-	_durees.append(delta * 1000.0)
+	# Durée réelle de chaque image (v20), pas le pas de temps que le moteur donne au jeu.
+	var maintenant := Time.get_ticks_usec()
+	if _t_image == 0:
+		_t_image = maintenant
+		_t_fenetre = maintenant
+		return
+	_durees.append((maintenant - _t_image) / 1000.0)
+	_t_image = maintenant
 	_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid()))
 	_cpu_rendu.append(RenderingServer.viewport_get_measured_render_time_cpu(vp.get_viewport_rid()))
-	_cumul += delta
-	if _cumul >= 1.0:
-		_cumul = 0.0
-		_ecrire_ligne()
+	if maintenant - _t_fenetre >= 1000000:
+		_ecrire_ligne((maintenant - _t_fenetre) / 1000000.0)
+		_t_fenetre = maintenant
+
+
+## Images par seconde d'une fenêtre : le nombre d'images divisé par sa durée réelle.
+static func images_par_seconde(images: int, duree_s: float) -> float:
+	return float(images) / duree_s if duree_s > 0.0 else 0.0
+
+
+## Temps GPU médian, ou -1 quand la carte ou le pilote ne le donne pas (que des zéros) :
+## « non mesuré » n'est pas « 0 ms ».
+static func gpu_median(valeurs: Array) -> float:
+	for v in valeurs:
+		if float(v) > 0.0:
+			return percentile(valeurs, 0.5)
+	return -1.0
+
+
+## Images nettement trop longues (plus d'une fois et demie la période de l'écran ou du casque) ;
+## -1 si la fréquence n'est pas connue.
+static func images_lentes(durees_ms: Array, hz: float) -> int:
+	if hz <= 0.0:
+		return -1
+	var limite := 1500.0 / hz
+	var n := 0
+	for d in durees_ms:
+		if float(d) > limite:
+			n += 1
+	return n
+
+
+## Une valeur mesurée, ou « N/A » si elle ne l'a pas été (valeur négative).
+static func texte_mesure(v: float, decimales := 2) -> String:
+	return "N/A" if v < 0.0 else _n(v, decimales)
 
 
 static func percentile(valeurs: Array, p: float) -> float:
@@ -123,7 +170,18 @@ func _zone() -> String:
 	return "couloir" if cam.global_position.z > 4.85 else "chambre"
 
 
-func _ecrire_ligne() -> void:
+func _ecrire_ligne(duree_fenetre: float) -> void:
+	var champs := champs_ligne(duree_fenetre)
+	if _fichier != null:
+		_fichier.store_line(";".join(champs))
+		_fichier.flush()
+	_durees.clear()
+	_gpu.clear()
+	_cpu_rendu.clear()
+
+
+## Les champs d'une ligne du CSV pour la fenêtre qui vient de finir (dans l'ordre de ENTETE).
+func champs_ligne(duree_fenetre: float) -> Array:
 	var images := _durees.size()
 	var hz := 0.0
 	var res := ""
@@ -132,14 +190,17 @@ func _ecrire_ligne() -> void:
 		hz = float(xr.get("display_refresh_rate"))
 		var taille: Vector2 = xr.get_render_target_size()
 		res = "%dx%d" % [int(taille.x), int(taille.y)]
+	# Période attendue d'une image : celle du casque, sinon celle de l'écran si elle est connue.
+	var hz_attendu := hz if hz > 0.0 else DisplayServer.screen_get_refresh_rate()
+	var lentes := images_lentes(_durees, hz_attendu)
 	_dernier = {
-		"fps": images,
+		"fps": images_par_seconde(images, duree_fenetre),
 		"p50": percentile(_durees, 0.5),
 		"p95": percentile(_durees, 0.95),
-		"gpu": percentile(_gpu, 0.5),
+		"gpu": gpu_median(_gpu),
 		"appels": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 	}
-	var champs := [
+	return [
 		Time.get_time_string_from_system(),
 		_n(Time.get_ticks_msec() / 1000.0 - _debut, 1),
 		_profil(),
@@ -147,14 +208,14 @@ func _ecrire_ligne() -> void:
 		Jeu.etape_courante(),
 		"oui" if Jeu.en_pause else "non",
 		str(images),
-		_n(Performance.get_monitor(Performance.TIME_FPS), 1),
+		_n(_dernier["fps"], 1),
 		_n(_dernier["p50"]),
 		_n(_dernier["p95"]),
 		_n(percentile(_durees, 1.0)),
 		_n(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0),
 		_n(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0),
 		_n(percentile(_cpu_rendu, 0.5)),
-		_n(_dernier["gpu"]),
+		texte_mesure(_dernier["gpu"]),
 		str(int(_dernier["appels"])),
 		str(int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))),
 		str(int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))),
@@ -163,12 +224,10 @@ func _ecrire_ligne() -> void:
 		_n(hz, 1),
 		res,
 		RenderingServer.get_video_adapter_name().replace(";", ","),
+		_n(percentile(_durees, 0.99)),
+		"N/A" if lentes < 0 else str(lentes),
+		_n(duree_fenetre, 3),
 	]
-	_fichier.store_line(";".join(champs))
-	_fichier.flush()
-	_durees.clear()
-	_gpu.clear()
-	_cpu_rendu.clear()
 
 
 ## Une ligne lisible pour les menus.
@@ -177,8 +236,9 @@ func resume() -> String:
 		return "Mesures arrêtées."
 	if _dernier.is_empty():
 		return "Mesures en cours. Fichier : " + chemin
-	return "%d images/s, image %s ms (p95 %s ms), GPU %s ms, %d appels de dessin.\nFichier : %s" % [
-		int(_dernier["fps"]), _n(_dernier["p50"], 1), _n(_dernier["p95"], 1), _n(_dernier["gpu"], 1), int(_dernier["appels"]), chemin]
+	var gpu := "GPU %s ms" % _n(_dernier["gpu"], 1) if _dernier["gpu"] >= 0.0 else "GPU non mesuré"
+	return "%d images/s, image %s ms (p95 %s ms), %s, %d appels de dessin.\nFichier : %s" % [
+		int(round(_dernier["fps"])), _n(_dernier["p50"], 1), _n(_dernier["p95"], 1), gpu, int(_dernier["appels"]), chemin]
 
 
 func _exit_tree() -> void:

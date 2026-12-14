@@ -189,10 +189,33 @@ func _teleportation(droite: Vector2) -> void:
 	elif _visee_teleport and droite.length() < 0.3:
 		_visee_teleport = false
 		marqueur.visible = false
-		if _teleport_valide:
-			interface.clignement()
-			placer(_cible_teleport, cap_actuel())
-			Sons.jouer("sfx_pas", _cible_teleport, -14.0)
+		confirmer_teleport()
+
+
+## Le stick est relâché : la destination est vérifiée une dernière fois (v20), au cas où
+## quelque chose aurait changé depuis la visée. Renvoie vrai si le joueur a été déplacé.
+func confirmer_teleport() -> bool:
+	var valide := _teleport_valide and destination_valide(_cible_teleport)
+	_teleport_valide = false
+	if not valide:
+		return false
+	interface.clignement()
+	placer(_cible_teleport, cap_actuel())
+	Sons.jouer("sfx_pas", _cible_teleport, -14.0)
+	return true
+
+
+## Peut-on se tenir debout en p ? Assez de place pour le corps, et un endroit permis
+## (le couloir seulement une fois la porte assez ouverte).
+func destination_valide(p: Vector3) -> bool:
+	var forme := CapsuleShape3D.new()
+	forme.radius = 0.2
+	forme.height = 1.3
+	var qs := PhysicsShapeQueryParameters3D.new()
+	qs.shape = forme
+	qs.transform = Transform3D(Basis(), p + Vector3(0, 0.75, 0))
+	qs.collision_mask = Interaction.MASQUE_MONDE
+	return get_world_3d().direct_space_state.intersect_shape(qs, 1).is_empty() and Chambre.destination_permise(p)
 
 
 func annuler_visee() -> void:
@@ -216,16 +239,7 @@ func _calculer_teleport() -> void:
 		if not r.is_empty():
 			marqueur.visible = true
 			marqueur.global_position = r.position + Vector3(0, 0.01, 0)
-			var sol: bool = r.normal.y > 0.7 and r.position.y < 0.1
-			if sol:
-				var forme := CapsuleShape3D.new()
-				forme.radius = 0.2
-				forme.height = 1.3
-				var qs := PhysicsShapeQueryParameters3D.new()
-				qs.shape = forme
-				qs.transform = Transform3D(Basis(), r.position + Vector3(0, 0.75, 0))
-				qs.collision_mask = Interaction.MASQUE_MONDE
-				sol = espace.intersect_shape(qs, 1).is_empty() and Chambre.destination_permise(r.position)
+			var sol: bool = r.normal.y > 0.7 and r.position.y < 0.1 and destination_valide(r.position)
 			_teleport_valide = sol
 			_cible_teleport = r.position
 			marqueur.material_override = _mat_ok if sol else _mat_ko

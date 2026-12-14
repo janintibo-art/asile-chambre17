@@ -77,6 +77,13 @@ var voyant_digicode: MeshInstance3D
 var _message_ecran_jusqua := 0.0
 var porte: Bouton
 var porte_ouverte := false
+## Vrai quand le vantail est assez ouvert pour passer (v20) : le bloc invisible est retiré,
+## le couloir devient une destination permise et le seuil peut être franchi.
+var passage_libre := false
+## Angle du vantail à partir duquel on peut passer (il s'ouvre jusqu'à 95°).
+const ANGLE_PASSAGE := 80.0
+## Durée de l'ouverture de la porte, en secondes (le passage se libère vers 1,9 s).
+const DUREE_PORTE := 2.6
 var bloqueur_porte: CollisionShape3D
 var zone_assemblage: Bouton
 var fragments_visuels: Dictionary = {}
@@ -87,6 +94,8 @@ var poubelle: Bouton
 var poubelle_fouillee := false
 var radiateur: Bouton
 var lampe_uv: LampeUV
+## Carte I02, rangée avec la lampe dans le tiroir du haut.
+var carte_lampe: Objet
 var photo: Photo
 var miroir_texte: Label3D
 var miroir_centre := Vector3(L - 0.012, 1.375, 2.775)
@@ -120,6 +129,10 @@ var flaque: MeshInstance3D
 var _mouches: AudioStreamPlayer3D
 var carton_lourd: Bouton
 var carton_tombe := false
+## Où la grosse boîte finit au sol [x, z, angle], décidé dès qu'elle commence à tomber.
+var _carton_final: Array = []
+## Où la flaque arrive [x, z, angle], décidé dès la première bouchée.
+var _flaque_prevue: Array = []
 const CARTON_X := 5.01
 const CARTON_Y := 2.09
 const CARTON_Z := 1.1
@@ -161,6 +174,7 @@ const REPONSES_APPEL := [
 func _ready() -> void:
 	Jeu.objets.clear()
 	Fab.init()
+	add_to_group("chambre")
 	monde = StaticBody3D.new()
 	monde.name = "Monde"
 	monde.collision_layer = 1
@@ -212,8 +226,16 @@ func _process(delta: float) -> void:
 	_gresillement_neon(delta)
 	_evenements(delta)
 	_surveiller_carton()
+	_surveiller_porte()
 	_animer_eau()
 	_animer_alerte(delta)
+
+
+## Le joueur est-il dans le couloir ? Vérifié à chaque image physique, en plus de l'entrée dans
+## la zone : une téléportation directe au fond du couloir déclenche aussi la fin (v20).
+func _physics_process(_delta: float) -> void:
+	if not chapitre_fini and passage_libre and sortie != null and sortie.has_overlapping_bodies():
+		franchir_seuil()
 
 
 # =========================================================================
@@ -442,6 +464,10 @@ func _table_de_nuit() -> void:
 	carte.position = Vector3(0.12, -0.054, -0.2)
 	carte.rotation_degrees = Vector3(0, -8, 0)
 	carte.ancre_secours = Fab.t_pos(Vector3(1.88, 0.785, 0.95))
+	carte_lampe = carte
+	# Tant que le tiroir est fermé à clé, on ne peut rien y prendre, même en passant la main
+	# à travers le meuble en VR (v20).
+	_contenu_tiroir_haut(false)
 	# Tiroir du bas : objets sans utilité
 	var boite := _objet("D09a", "Petite boîte en carton", Vector3(0.12, 0.06, 0.09), Fab.simple("carton", Color("#8a6f4d"), 0.95), Vector3.ZERO, Vector3.ZERO, tiroir_bas)
 	boite.position = Vector3(-0.1, -0.025, -0.2)
@@ -489,11 +515,37 @@ func _activer_tiroir_haut() -> void:
 	_animer_tiroir(tiroir_haut, tiroir_haut_ouvert, 0.875 + 0.275)
 
 
+## La lampe et la carte du tiroir du haut : accessibles seulement une fois le tiroir déverrouillé.
+## Un objet déjà sorti du tiroir (partie d'une version précédente) n'est pas touché.
+func _contenu_tiroir_haut(accessible: bool) -> void:
+	for o in [lampe_uv, carte_lampe]:
+		if o == null or o.consomme or o.tenu or o.deplace:
+			continue
+		if o.actif != accessible:
+			o.activer_objet(accessible)
+
+
+## Ce point est-il dans un meuble fermé (tiroir poussé, armoire aux deux portes fermées) ?
+## En VR, la main ne peut rien y prendre tant que le meuble n'est pas ouvert (v20).
+func dans_meuble_ferme(p: Vector3) -> bool:
+	for t in [tiroir_haut, tiroir_bas]:
+		if t == null or (t as Node3D).position.z - _z_tiroir_bas > 0.06:
+			continue
+		var l: Vector3 = (t as Node3D).to_local(p)
+		if absf(l.x) < 0.25 and l.y > -0.07 and l.y < 0.10 and l.z > -0.49 and l.z < 0.0:
+			return true
+	if armoire_portes.size() == 2 and absf((armoire_portes[0] as Node3D).rotation_degrees.y) < 20.0 and absf((armoire_portes[1] as Node3D).rotation_degrees.y) < 20.0:
+		if p.x > 4.85 and p.x < 5.45 and p.z > 0.55 and p.z < 1.65 and p.y < 1.95:
+			return true
+	return false
+
+
 func _deverrouiller_tiroir(o: Objet, avec_animation: bool) -> void:
 	if o != null:
 		o.consommer()
 	tiroir_haut.accepte = []
 	cle_dans_serrure.visible = true
+	_contenu_tiroir_haut(true)
 	Jeu.poser("tiroir_ouvert")
 	if avec_animation:
 		Sons.jouer("sfx_cle", tiroir_haut.global_position)
@@ -1216,6 +1268,8 @@ func tourner_vis(k: int, degres: float) -> void:
 	v.position.z = 0.016 + 0.006 * apres / Devissage.TOUR
 	if int(avant / 90.0) != int(apres / 90.0):
 		Sons.jouer("sfx_clic", v.global_position, -14.0, 1.7)
+		# Chaque quart de tour est retenu : une partie quittée ici reprend la vis où elle en était.
+		Jeu.demander_sauvegarde()
 	if apres >= Devissage.TOUR:
 		retirer_vis(k, true)
 
@@ -1226,11 +1280,14 @@ func retirer_vis(k: int, avec_animation: bool) -> void:
 	vis_retirees[k] = true
 	var v: Bouton = vis[k]
 	v.desactive = true
+	progres_vis[k] = Devissage.TOUR
 	if avec_animation:
 		Sons.jouer("sfx_fixation", v.global_position)
 		var tw := create_tween().set_parallel(true)
 		tw.tween_property(v, "rotation_degrees:z", 720.0, 0.8)
 		tw.tween_property(v, "position:z", 0.026, 0.8)
+		# Une vis retirée est sauvegardée tout de suite, même si l'autre tient encore (v20).
+		Jeu.demander_sauvegarde()
 	else:
 		v.position.z = 0.026
 	if vis_retirees[0] and vis_retirees[1]:
@@ -1364,17 +1421,41 @@ func _activer_porte() -> void:
 	ouvrir_porte(true)
 
 
+## Ouvre la porte. Avec animation, le passage ne se libère que lorsque le vantail a assez
+## tourné (v20, voir _surveiller_porte) : on ne traverse plus une porte encore fermée à l'écran,
+## et tant qu'elle n'est pas ouverte la partie ne retient que « porte déverrouillée ».
 func ouvrir_porte(avec_animation: bool) -> void:
 	porte_ouverte = true
-	bloqueur_porte.set_deferred("disabled", true)
 	if avec_animation:
 		Sons.jouer("sfx_porte", porte.global_position + Vector3(0.5, 1.0, 0), 6.0)
-		Geste.animation(porte).tween_property(porte, "rotation_degrees:y", 95.0, 2.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		Geste.animation(porte).tween_property(porte, "rotation_degrees:y", 95.0, DUREE_PORTE).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		Sons.etouffer_couloir(false, 2.0)
 	else:
 		porte.rotation_degrees.y = 95.0
 		Sons.etouffer_couloir(false)
+		_liberer_passage()
+
+
+## Le vantail est assez ouvert : le bloc invisible est retiré, le couloir est accessible.
+func _liberer_passage() -> void:
+	if passage_libre:
+		return
+	passage_libre = true
+	porte_ouverte = true
+	bloqueur_porte.set_deferred("disabled", true)
 	Jeu.poser("porte_ouverte")
+
+
+## Pendant que la porte s'ouvre : le passage se libère quand le vantail a assez tourné.
+func _surveiller_porte() -> void:
+	if not porte_ouverte or passage_libre:
+		return
+	if porte.rotation_degrees.y >= ANGLE_PASSAGE:
+		_liberer_passage()
+	elif not Geste.animation_en_cours(porte):
+		# Ouverture interrompue : elle reprend d'où elle en est (jamais de porte coincée).
+		var reste: float = clampf((95.0 - porte.rotation_degrees.y) / 95.0, 0.0, 1.0)
+		Geste.animation(porte).tween_property(porte, "rotation_degrees:y", 95.0, maxf(0.2, DUREE_PORTE * reste)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 # =========================================================================
@@ -1439,7 +1520,8 @@ func _couloir() -> void:
 	_son_alarme.position = Vector3(2.8, 2.3, 8.3)
 	Sons.ambiance(self, "amb_couloir", Vector3(2.8, 1.5, 7.0), -6.0, 3.0, "Couloir")
 	Sons.etouffer_couloir(true)
-	# Déclencheur de fin de chapitre
+	# Déclencheur de fin de chapitre : tout le couloir (v20), et plus seulement une bande
+	# derrière la porte, qu'une téléportation au fond du couloir enjambait.
 	sortie = Area3D.new()
 	sortie.name = "Sortie"
 	sortie.collision_layer = 0
@@ -1447,18 +1529,21 @@ func _couloir() -> void:
 	sortie.monitoring = true
 	var cs := CollisionShape3D.new()
 	var b := BoxShape3D.new()
-	b.size = Vector3(x1 - x0, 2.0, 0.6)
+	var z_debut := 5.3
+	b.size = Vector3(x1 - x0, 2.0, z1 - z_debut)
 	cs.shape = b
 	sortie.add_child(cs)
-	sortie.position = Vector3((x0 + x1) / 2, 1.0, 5.6)
+	sortie.position = Vector3((x0 + x1) / 2, 1.0, (z_debut + z1) / 2)
 	add_child(sortie)
 	sortie.body_entered.connect(func(_b): franchir_seuil())
 
 
 func franchir_seuil() -> void:
-	if chapitre_fini or not Jeu.a("porte_deverrouillee") or not porte_ouverte:
+	if chapitre_fini or not Jeu.a("porte_deverrouillee") or not passage_libre:
 		return
 	chapitre_fini = true
+	# Le rapport de sortie est figé ici : ce qui se passe ensuite dans le couloir ne le change plus.
+	Jeu.figer_bilan()
 	Jeu.poser("chapitre_2")
 	Jeu.point_controle = "chapitre_2"
 	Jeu.sauvegarder()
@@ -1952,11 +2037,16 @@ func manger_repas(avec_effet := true) -> void:
 	if not avec_effet:
 		return
 	Sons.jouer("sfx_clic", repas.global_position, -14.0, 0.7)
+	# L'endroit de la flaque est retenu dès maintenant (v20) : si la partie est quittée avant
+	# qu'elle arrive, elle sera là à la reprise.
+	var prevu := _point_de_flaque()
+	var angle := randf_range(0.0, 360.0)
+	_flaque_prevue = [prevu.x, prevu.z, angle]
 	vomissement.emit()
 	# La flaque arrive avec le bruit d'éclaboussure, devant le joueur.
 	get_tree().create_timer(1.5).timeout.connect(func():
 		if is_inside_tree():
-			placer_flaque(_point_de_flaque(), randf_range(0.0, 360.0)))
+			placer_flaque(_point_de_flaque(), angle))
 
 
 ## Endroit du sol devant le joueur (jamais dans un meuble : on se rapproche de ses pieds si besoin).
@@ -1990,6 +2080,7 @@ func placer_flaque(p: Vector3, angle: float) -> void:
 	flaque.position = Vector3(p.x, 0.002, p.z)
 	flaque.rotation_degrees = Vector3(0, angle, 0)
 	flaque.visible = true
+	_flaque_prevue = [p.x, p.z, angle]
 	# Les mouches ont trouvé mieux que le plateau.
 	if _mouches != null:
 		_mouches.position = flaque.position + Vector3(0, 0.15, 0)
@@ -2042,6 +2133,9 @@ func faire_tomber_carton() -> void:
 		sur_tete = Vector2(tete_pos.x - depart.x, tete_pos.z - depart.z).length() < PORTEE_CHUTE
 	var sol := _point_de_chute(tete_pos if sur_tete else Vector3.INF)
 	var angle_final := randf_range(-30.0, 30.0)
+	# L'endroit où elle finira est retenu dès maintenant (v20) : une partie quittée pendant
+	# la chute retrouve la boîte au sol, jamais en l'air ni dans l'armoire.
+	_carton_final = [sol.x, sol.z, angle_final]
 	var tw := Geste.animation(carton_lourd)
 	# Elle glisse et bascule par-dessus le bord de l'armoire...
 	var bord := Vector3(4.86, CARTON_Y - 0.03, depart.z)
@@ -2097,6 +2191,7 @@ func _point_de_chute(tete_pos: Vector3) -> Vector3:
 ## La boîte est au sol : on ne la traverse plus (elle bloque comme un meuble).
 func poser_carton_au_sol(p: Vector3, angle: float) -> void:
 	carton_tombe = true
+	_carton_final = [p.x, p.z, angle]
 	carton_lourd.position = Vector3(p.x, DEMI_HAUTEUR_CARTON, p.z)
 	carton_lourd.rotation_degrees = Vector3(0, angle, 0)
 	carton_lourd.collision_layer = Interactif.COUCHE | Interaction.MASQUE_MONDE
@@ -2480,11 +2575,9 @@ func _gestes() -> void:
 
 ## Porte tirée à la main au-delà du premier quart : elle s'ouvre pour de bon.
 func _porte_ouverte_a_la_main() -> void:
-	porte_ouverte = true
-	bloqueur_porte.set_deferred("disabled", true)
 	porte.rotation_degrees.y = 95.0
 	Sons.etouffer_couloir(false, 1.5)
-	Jeu.poser("porte_ouverte")
+	_liberer_passage()
 
 
 # =========================================================================
@@ -2495,6 +2588,7 @@ func restaurer_etat() -> void:
 	for id in Jeu.etats_objets:
 		if Jeu.objets.has(id):
 			(Jeu.objets[id] as Objet).restaurer(Jeu.etats_objets[id])
+	_reparer_objets()
 	if Jeu.a("matelas_souleve"):
 		soulever_matelas(false)
 	if Jeu.a("tiroir_ouvert"):
@@ -2536,6 +2630,39 @@ func restaurer_etat() -> void:
 		ouvrir_porte(false)
 	appliquer_pieces(Jeu.etats_pieces)
 	_rafraichir_ecran()
+	# Partie terminée avant la version 20 : son rapport de sortie est figé maintenant.
+	if Jeu.a("chapitre_2"):
+		Jeu.figer_bilan()
+
+
+## Objets utilisés par une énigme, et le drapeau posé au moment où ils l'ont été.
+const OBJETS_UTILISES := {"K01": "tiroir_ouvert", "B01": "uv_alimentee", "F01": "fusible_installe", "D01": "frag_d01", "D02": "frag_d02", "D03": "frag_d03"}
+
+
+## Sauvegarde qui se contredit (v20) : un objet déjà utilisé ne réapparaît pas en double, et un
+## objet noté « utilisé » sans que son énigme soit faite est rendu au joueur, à son point de
+## récupération (sinon la partie ne pourrait plus se finir).
+func _reparer_objets() -> void:
+	for id in OBJETS_UTILISES:
+		var o: Objet = Jeu.objets.get(id)
+		if o == null:
+			continue
+		var utilise: bool = Jeu.a(OBJETS_UTILISES[id])
+		if utilise and not o.consomme:
+			o.consommer()
+		elif not utilise and o.consomme:
+			_rendre_objet(o)
+	# L'outil et la lampe servent plusieurs fois : ils ne disparaissent jamais.
+	for id in ["T01", "UV01"]:
+		var o2: Objet = Jeu.objets.get(id)
+		if o2 != null and o2.consomme:
+			_rendre_objet(o2)
+
+
+func _rendre_objet(o: Objet) -> void:
+	o.consomme = false
+	o.activer_objet(true)
+	o.recuperer()
 
 
 ## État des éléments que les drapeaux ne décrivent pas (sauvegardé avec la partie).
@@ -2549,12 +2676,76 @@ func etat_pieces() -> Dictionary:
 		"cache_ouvert": cache_ouvert,
 		"chevet": chevet_allumee,
 		"repas_mange": repas_mange,
-		"flaque": [flaque.position.x, flaque.position.z, flaque.rotation_degrees.y] if flaque.visible else [],
+		# Flaque et boîte : l'endroit où elles finissent, même si la sauvegarde tombe pendant le gag.
+		"flaque": _flaque_prevue.duplicate() if repas_mange else [],
 		"carton_tombe": carton_tombe,
-		"carton": [carton_lourd.position.x, carton_lourd.position.z, carton_lourd.rotation_degrees.y] if carton_tombe else [],
+		"carton": _carton_final.duplicate() if carton_tombe else [],
 		"appels": appels,
 		"robinet": [robinet_ouvert, eau_claire, robinet_utilise],
+		# Vis à moitié dévissées (v20), en degrés.
+		"progres_vis": [snappedf(float(progres_vis[0]), 0.1), snappedf(float(progres_vis[1]), 0.1)],
+		# Nombre de pressions sur le poulet (v20) : ses petites phrases ne se répètent pas à la reprise.
+		"couics": couics,
 	}
+
+
+## Vérifie l'état sauvegardé des éléments de la chambre (v20) : types exacts, nombres finis,
+## positions dans la chambre. Une clé absente (sauvegarde plus ancienne) ou inconnue
+## (version plus récente) est acceptée. Faux : le fichier est refusé, la copie précédente sert.
+static func pieces_valides(d) -> bool:
+	if typeof(d) != TYPE_DICTIONARY:
+		return false
+	for cle in ["horloge_decrochee", "tiroir_haut", "tiroir_bas", "cache_ouvert", "chevet", "repas_mange", "carton_tombe"]:
+		if d.has(cle) and typeof(d[cle]) != TYPE_BOOL:
+			return false
+	for cle in ["vis", "armoire"]:
+		if d.has(cle):
+			var paire = d[cle]
+			if typeof(paire) != TYPE_ARRAY or paire.size() != 2 or typeof(paire[0]) != TYPE_BOOL or typeof(paire[1]) != TYPE_BOOL:
+				return false
+	for cle in ["flaque", "carton"]:
+		if d.has(cle) and not _position_sol_valide(d[cle]):
+			return false
+	if d.has("appels") and (not Jeu._nombre_fini(d["appels"]) or float(d["appels"]) < 0.0 or float(d["appels"]) > 4.0):
+		return false
+	if d.has("robinet"):
+		var rb = d["robinet"]
+		if typeof(rb) != TYPE_ARRAY or rb.size() != 3 or typeof(rb[0]) != TYPE_BOOL or typeof(rb[1]) != TYPE_BOOL:
+			return false
+		if not Jeu._nombre_fini(rb[2]) or float(rb[2]) < 0.0 or float(rb[2]) > 1.0:
+			return false
+	if d.has("progres_vis"):
+		var pv = d["progres_vis"]
+		if typeof(pv) != TYPE_ARRAY or pv.size() != 2:
+			return false
+		for x in pv:
+			if not Jeu._nombre_fini(x) or float(x) < 0.0 or float(x) > 360.0:
+				return false
+	if d.has("couics") and (not Jeu._nombre_fini(d["couics"]) or float(d["couics"]) < 0.0):
+		return false
+	return true
+
+
+## [] (rien au sol) ou [x, z, angle] : des nombres finis, dans la chambre (à un mètre près :
+## une valeur un peu trop loin est ramenée dans la chambre à la reprise), angle raisonnable.
+static func _position_sol_valide(v) -> bool:
+	if typeof(v) != TYPE_ARRAY:
+		return false
+	if v.is_empty():
+		return true
+	if v.size() != 3:
+		return false
+	for x in v:
+		if not Jeu._nombre_fini(x):
+			return false
+	return float(v[0]) >= -1.0 and float(v[0]) <= L + 1.0 and float(v[1]) >= -1.0 and float(v[1]) <= P + 1.0 and absf(float(v[2])) <= 3600.0
+
+
+## Un point du sol tiré d'une sauvegarde, ramené dans la chambre ; INF si la valeur est inutilisable.
+static func _point_sol(v, marge: float) -> Vector3:
+	if typeof(v) != TYPE_ARRAY or v.size() != 3 or not _position_sol_valide(v):
+		return Vector3.INF
+	return Vector3(clampf(float(v[0]), marge, L - marge), 0.0, clampf(float(v[1]), marge, P - marge))
 
 
 ## Reprise : remet ces éléments en place, sans son, sans animation et sans sauvegarde intermédiaire.
@@ -2568,6 +2759,16 @@ func appliquer_pieces(d: Dictionary) -> void:
 		for k in mini(v.size(), 2):
 			if v[k] == true:
 				retirer_vis(k, false)
+	# Vis à moitié dévissée (v20) : elle reprend son angle et sa profondeur.
+	var pv = d.get("progres_vis", [])
+	if typeof(pv) == TYPE_ARRAY:
+		for k in mini(pv.size(), 2):
+			if vis_retirees[k] or not Jeu._nombre_fini(pv[k]):
+				continue
+			var degres := clampf(float(pv[k]), 0.0, Devissage.TOUR - 1.0)
+			progres_vis[k] = degres
+			(vis[k] as Node3D).rotation_degrees.z = degres
+			(vis[k] as Node3D).position.z = 0.016 + 0.006 * degres / Devissage.TOUR
 	var arm = d.get("armoire", [])
 	if typeof(arm) == TYPE_ARRAY:
 		for i in mini(arm.size(), armoire_portes.size()):
@@ -2586,18 +2787,23 @@ func appliquer_pieces(d: Dictionary) -> void:
 		regler_chevet(d["chevet"])
 	if d.get("repas_mange", false) == true:
 		manger_repas(false)
-		var f = d.get("flaque", [])
-		if typeof(f) == TYPE_ARRAY and f.size() == 3:
-			placer_flaque(Vector3(float(f[0]), 0.0, float(f[1])), float(f[2]))
+		# Le malaise ne rejoue jamais ; la flaque est là, même si la partie avait été quittée
+		# avant qu'elle arrive (v20 : sans position, elle est mise devant le bureau).
+		var pf := _point_sol(d.get("flaque", []), 0.25)
+		if pf == Vector3.INF:
+			placer_flaque(Vector3(1.3, 0.0, 3.3), 0.0)
+		else:
+			placer_flaque(pf, float(d["flaque"][2]))
 	if d.get("carton_tombe", false) == true:
 		Jeu.noter_betise("boite", -1.0)
-		var c = d.get("carton", [])
-		if typeof(c) == TYPE_ARRAY and c.size() == 3:
-			poser_carton_au_sol(Vector3(float(c[0]), 0.0, float(c[1])), float(c[2]))
-		else:
+		# La boîte est au sol, jamais en l'air ni dans l'armoire (partie quittée pendant sa chute).
+		var pc := _point_sol(d.get("carton", []), 0.3)
+		if pc == Vector3.INF or (pc.x > 4.84 and pc.z > 0.5 and pc.z < 1.7):
 			poser_carton_au_sol(Vector3(4.5, 0.0, CARTON_Z), 0.0)
+		else:
+			poser_carton_au_sol(pc, float(d["carton"][2]))
 	var na = d.get("appels", 0)
-	if typeof(na) in [TYPE_INT, TYPE_FLOAT]:
+	if Jeu._nombre_fini(na):
 		appels = clampi(int(na), 0, 4)
 		if appels >= 4:
 			Jeu.noter_betise("sonnette", -1.0)
@@ -2607,7 +2813,13 @@ func appliquer_pieces(d: Dictionary) -> void:
 		if eau_claire:
 			Jeu.noter_betise("robinet", -1.0)
 		if rb[0] == true:
-			ouvrir_robinet(true, clampi(int(rb[2]), 0, 1), false)
+			ouvrir_robinet(true, clampi(int(rb[2]), 0, 1) if Jeu._nombre_fini(rb[2]) else 1, false)
+	# Le poulet : le compte de ses pressions reprend (v20). Sauvegarde plus ancienne : s'il a
+	# déjà couiné, il ne redit pas « Couic. » comme la première fois.
+	var nc = d.get("couics", 0)
+	couics = clampi(int(nc), 0, 1000000) if Jeu._nombre_fini(nc) else 0
+	if couics == 0 and Jeu.betises.has("poulet"):
+		couics = 1
 
 
 func regler_chevet(allumee: bool) -> void:

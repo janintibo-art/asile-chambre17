@@ -58,14 +58,44 @@ func obj(id: String) -> Objet:
 	return Jeu.objets.get(id)
 
 
+## Les groupes de tests, dans l'ordre où ils sont lancés.
+func _groupes() -> Array:
+	return [
+		["nominal", _nominal], ["desordre", _desordre], ["sauvegarde", _sauvegarde],
+		["recuperation", _recuperation], ["fichiers", _fichiers],
+		["sortie", _audit_sortie], ["digicode", _audit_digicode], ["objets", _audit_objets],
+		["interfaces", _audit_interfaces], ["audit_fichiers", _audit_fichiers],
+		["reprise", _audit_reprise], ["aides", _audit_aides], ["uv", _audit_uv], ["neon", _audit_neon],
+		["meubles", _meubles_3d], ["lumiere", _lumiere_et_sons], ["gestes", _gestes_vr],
+		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
+		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
+		["audit4", _audit_v20],
+	]
+
+
+## Groupes demandés par « --groupes=fin,audit4 » (après « -- --test ») ; vide : tous.
+func _groupes_demandes() -> Array:
+	var r := []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--groupes="):
+			for nom in a.trim_prefix("--groupes=").split(",", false):
+				r.append(nom.strip_edges())
+	return r
+
+
 func _lancer() -> void:
 	print("=== Tests chambre 17 ===")
-	await _nominal()
-	await _desordre()
-	await _sauvegarde()
-	await _recuperation()
-	await _fichiers()
-	await _audit()
+	var choisis := _groupes_demandes()
+	var inconnus := choisis.duplicate()
+	for g in _groupes():
+		inconnus.erase(g[0])
+		if choisis.is_empty() or choisis.has(g[0]):
+			await (g[1] as Callable).call()
+	# Un nom mal écrit ne doit jamais donner un faux « 0 échoués ».
+	for nom in inconnus:
+		ok(false, "groupe de tests inconnu : « %s »" % nom)
+	if not choisis.is_empty():
+		print("(groupes lancés : %s)" % ", ".join(PackedStringArray(choisis)))
 	print("=== %d réussis, %d échoués ===" % [reussites, echecs])
 	# On range avant de quitter : aucun son ne doit rester en cours à la sortie.
 	if ch != null:
@@ -364,30 +394,6 @@ class FausseInterface:
 		return lecture
 	func ecran_bloquant() -> bool:
 		return ecran
-
-
-func _audit() -> void:
-	print("-- Audit : défauts corrigés (A01 à A12) --")
-	await _audit_sortie()
-	_audit_digicode()
-	await _audit_objets()
-	_audit_interfaces()
-	_audit_fichiers()
-	await _audit_reprise()
-	_audit_aides()
-	await _audit_uv()
-	await _audit_neon()
-	await _meubles_3d()
-	await _lumiere_et_sons()
-	await _gestes_vr()
-	_credits_et_voix()
-	await _gags()
-	await _chocs()
-	await _gags_v16()
-	await _mains_vr()
-	await _aide_visee()
-	await _manette_pc()
-	await _fin_du_chapitre()
 
 
 # Crédits, licences et voix de l'interphone (v11)
@@ -940,6 +946,7 @@ func _meubles_3d() -> void:
 
 # A01 : pas de sortie ni de téléportation dans le couloir tant que la porte est fermée
 func _audit_sortie() -> void:
+	print("-- Audit : défauts corrigés (A01 à A12) --")
 	await nouvelle_chambre()
 	_fins = 0
 	var dans_couloir := Vector3(2.8, 0.0, 6.5)
@@ -950,7 +957,9 @@ func _audit_sortie() -> void:
 	ch.franchir_seuil()
 	ok(_fins == 0 and not Jeu.a("chapitre_2"), "A01 porte déverrouillée mais fermée : pas de fin du chapitre")
 	Interaction.utiliser_sur(ch.porte, null)
-	await attendre(0.2)
+	# Depuis la v20, le couloir ne s'ouvre que lorsque le vantail a assez tourné (audit n°4, N02 :
+	# ce test n'attendait que 0,2 s ; « refusé pendant l'ouverture » est vérifié par N02b et N02c).
+	await attendre(2.8)
 	ok(ch.call("destination_permise", dans_couloir) == true, "A01 couloir accessible une fois la porte ouverte")
 	ch.franchir_seuil()
 	ch.franchir_seuil()
@@ -1448,13 +1457,16 @@ func _manette_pc() -> void:
 	g.freeze = true
 	g.global_position = Vector3(2.0, 1.62, 1.6)
 	await attendre(0.15)
-	var rt := InputEventJoypadMotion.new()
-	rt.axis = JOY_AXIS_TRIGGER_RIGHT
-	rt.axis_value = 1.0
-	jp._unhandled_input(rt)
+	# Depuis la v20 la gâchette est relue à chaque image (audit n°4, N10) : le test l'enfonce
+	# comme le ferait une vraie manette, au lieu de donner l'évènement au joueur.
+	_envoyer(_gachette_test(1.0), jp)
+	await attendre(0.15)
 	var pris_rt := jp.tenu == g
-	jp._unhandled_input(rt)
+	_envoyer(_gachette_test(0.95), jp)
+	await attendre(0.1)
 	ok(pris_rt and jp.tenu == g, "J06 gâchette droite : prendre, un seul appui tant qu'elle reste enfoncée")
+	_envoyer(_gachette_test(0.0), jp)
+	await attendre(0.1)
 	jp.lacher()
 	# Menus à la manette
 	var ipc := InterfacePC.new(jp, Menu.new(null), null)
@@ -1741,3 +1753,1245 @@ func _fin_du_chapitre() -> void:
 	Jeu.nouvelle_partie()
 	_effacer_sauvegardes()
 	await get_tree().process_frame
+
+
+# --- Audit n°4 (v20) : constats N01 à N12 ------------------------------------------------
+# Chaque test porte le nom du constat ; l'essai de recette de l'audit est noté (V20-xx).
+
+## Interface sans écran pour un vrai joueur : le test ouvre ou ferme menu, lecture et écran.
+class FausseInterfaceJeu:
+	extends Node
+	var menu := false
+	var lecture := false
+	var ecran := false
+	var clignements := 0
+	func menu_ouvert() -> bool:
+		return menu
+	func lecture_ouverte() -> bool:
+		return lecture
+	func ecran_bloquant() -> bool:
+		return ecran
+	func clignement() -> void:
+		clignements += 1
+	func basculer_menu() -> void:
+		menu = not menu
+	func fermer_lecture() -> void:
+		lecture = false
+
+
+## Faux joueur VR pour les mains : arrêté ou non, une interface, une tête, deux mains.
+class FauxJoueurVR:
+	extends Node3D
+	var actif := true
+	var interface: Node
+	var camera: Node3D
+	var main_g: Node3D
+	var main_d: Node3D
+	func autre_main(m):
+		return main_d if m == main_g else main_g
+
+
+## Appelle une fonction ajoutée par une version récente ; null si le jeu testé ne l'a pas.
+func _appel(o: Object, methode: String, args: Array = []):
+	if o == null or not o.has_method(methode):
+		return null
+	return o.callv(methode, args)
+
+
+func _images_physiques(n: int) -> void:
+	for k in n:
+		await get_tree().physics_frame
+
+
+## Un corps de joueur (couche « joueur »), pour les zones qui le détectent.
+func _corps_test(p: Vector3) -> CharacterBody3D:
+	var c := CharacterBody3D.new()
+	c.collision_layer = Interaction.MASQUE_JOUEUR
+	c.collision_mask = Interaction.MASQUE_MONDE
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.2
+	cap.height = 1.3
+	cs.shape = cap
+	cs.position.y = 0.75
+	c.add_child(cs)
+	add_child(c)
+	c.global_position = p
+	return c
+
+
+## Deux vraies mains VR tenues par un faux joueur (tête au milieu de la chambre).
+func _joueur_vr_test() -> FauxJoueurVR:
+	var j := FauxJoueurVR.new()
+	add_child(j)
+	j.interface = FausseInterfaceJeu.new()
+	j.add_child(j.interface)
+	j.camera = Node3D.new()
+	j.add_child(j.camera)
+	j.camera.global_position = Vector3(2.5, 1.6, 2.5)
+	j.main_d = _main_test(false)
+	j.main_g = _main_test(true)
+	j.main_d.joueur = j
+	j.main_g.joueur = j
+	j.main_g.global_position = Vector3(2.2, 1.2, 2.5)
+	return j
+
+
+func _ranger_joueur_vr(j: FauxJoueurVR) -> void:
+	for m in [j.main_d, j.main_g]:
+		if m.tenu != null:
+			m.tenu.lacher(false)
+		m.queue_free()
+	j.queue_free()
+
+
+## Amène le point de prise des objets (ou celui des poignées) de la main à l'endroit voulu.
+func _main_vers(m: Node3D, p: Vector3, poignee := false) -> void:
+	var depuis: Vector3 = m.point_geste() if poignee else m.prise.global_position
+	m.global_position += p - depuis
+
+
+func _audit_v20() -> void:
+	print("-- Audit n°4 : constats N01 à N12 --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	_effacer_sauvegardes()
+	await _n01_n02()
+	await _n03()
+	await _n09()
+	await _n04()
+	await _n05()
+	await _n06()
+	await _n07_n08()
+	await _n10()
+	await _n11_n12()
+	await _n12_photo()
+	Jeu.en_pause = false
+	Jeu.nouvelle_partie()
+	_effacer_sauvegardes()
+	await get_tree().process_frame
+
+
+# N01 : la fin se déclenche partout dans le couloir. N02 : la porte ne se traverse qu'ouverte.
+func _n01_n02() -> void:
+	await nouvelle_chambre()
+	_fins = 0
+	var fond := Vector3(2.8, 0.0, 7.5)
+	var couloir := Vector3(2.8, 0.0, 6.5)
+	# V20-01 : porte fermée, rien ne se passe
+	var corps := _corps_test(fond)
+	await _images_physiques(6)
+	ok(_fins == 0 and not Jeu.a("chapitre_2") and not ch.chapitre_fini, "N01a porte fermée : un corps au fond du couloir ne termine rien")
+	corps.global_position = Vector3(2.0, 0.0, 2.0)
+	await _images_physiques(3)
+	# V20-02 : porte ouverte, téléportation directe au fond du couloir
+	Jeu.poser("porte_deverrouillee")
+	ch.ouvrir_porte(false)
+	await _images_physiques(3)
+	var avant := _fins
+	corps.global_position = fond
+	await _images_physiques(6)
+	ok(avant == 0 and _fins == 1 and Jeu.a("chapitre_2"), "N01b téléportation directe au fond du couloir : la fin du chapitre se déclenche (%d fois)" % _fins)
+	# V20-03 : allers-retours
+	for p in [Vector3(2.0, 0.0, 2.0), Vector3(2.8, 0.0, 5.6), Vector3(2.0, 0.0, 2.0), fond]:
+		corps.global_position = p
+		await _images_physiques(4)
+	ok(_fins == 1, "N01c allers-retours entre la chambre et le couloir : une seule fin (%d)" % _fins)
+	corps.queue_free()
+	# Le vrai joueur VR, déplacé par sa propre fonction de téléportation
+	await nouvelle_chambre()
+	_fins = 0
+	var itf := FausseInterfaceJeu.new()
+	add_child(itf)
+	var jv := JoueurVR.new()
+	jv.interface = itf
+	jv.position_depart = Vector3(2.8, 0.0, 3.5)
+	add_child(jv)
+	var n := 0
+	while not jv.est_place() and n < 90:
+		await get_tree().physics_frame
+		n += 1
+	Jeu.poser("porte_deverrouillee")
+	# V20-05 : pendant que la porte s'ouvre, la téléportation dans le couloir est refusée
+	Interaction.utiliser_sur(ch.porte, null)
+	await attendre(0.3)
+	var refus_visee: bool = _appel(jv, "destination_valide", [couloir]) == false
+	jv._cible_teleport = couloir
+	jv._teleport_valide = true
+	var refus_depart: bool = _appel(jv, "confirmer_teleport") == false
+	await _images_physiques(3)
+	ok(refus_visee and refus_depart and jv.corps.global_position.z < 4.6 and _fins == 0, "N02c porte en train de s'ouvrir : téléportation dans le couloir refusée, même si la visée était bonne juste avant")
+	await attendre(2.6)
+	var permis_apres: bool = _appel(jv, "destination_valide", [couloir]) == true and _fins == 0
+	jv.placer(fond, 0.0)
+	await _images_physiques(6)
+	ok(jv.est_place() and permis_apres and _fins == 1, "N01d joueur VR téléporté au fond du couloir, porte ouverte : fin déclenchée une fois (%d)" % _fins)
+	jv.queue_free()
+	itf.queue_free()
+	# V20-04 : sur écran, on ne traverse pas la porte pendant qu'elle s'ouvre
+	await nouvelle_chambre()
+	_fins = 0
+	Jeu.poser("porte_deverrouillee")
+	var jp := JoueurPC.new()
+	add_child(jp)
+	jp.placer(Vector3(2.8, 0.0, 4.2), PI)
+	await _images_physiques(2)
+	Interaction.utiliser_sur(ch.porte, null)
+	await attendre(0.3)
+	ch.franchir_seuil()
+	ok(ch.porte_ouverte and ch.porte.rotation_degrees.y < 20.0 and not ch.bloqueur_porte.disabled and not Jeu.a("porte_ouverte") and ch.call("destination_permise", couloir) == false and _fins == 0, "N02b porte qui commence à s'ouvrir : passage encore fermé, couloir refusé, pas de fin")
+	_axe_test(JOY_AXIS_LEFT_Y, -1.0)
+	await attendre(0.9)
+	var z_pendant: float = jp.global_position.z
+	var angle_pendant: float = ch.porte.rotation_degrees.y
+	var fins_pendant := _fins
+	await attendre(2.0)
+	_axe_test(JOY_AXIS_LEFT_Y, 0.0)
+	ok(z_pendant < 4.62 and angle_pendant < 80.0 and fins_pendant == 0 and jp.global_position.z > 5.2 and _fins == 1 and absf(ch.porte.rotation_degrees.y - 95.0) < 0.5, "N02a joueur qui marche contre la porte : arrêté tant qu'elle s'ouvre (z %.2f, vantail à %d°), puis il passe et la fin se déclenche une fois" % [z_pendant, int(angle_pendant)])
+	jp.queue_free()
+	await attendre(0.15)
+	# Partie quittée pendant l'ouverture : à la reprise la porte est déverrouillée, fermée, à rouvrir
+	await nouvelle_chambre()
+	_fins = 0
+	Jeu.poser("digicode_alimente")
+	code(Jeu.CODE)
+	await attendre(0.2)
+	Interaction.utiliser_sur(ch.porte, null)
+	await attendre(0.4)
+	Jeu.sauvegarder()
+	await nouvelle_chambre()
+	_fins = 0
+	Jeu.charger()
+	ch.restaurer_etat()
+	await _images_physiques(2)
+	var fermee: bool = Jeu.a("porte_deverrouillee") and not ch.porte_ouverte and not ch.bloqueur_porte.disabled and absf(ch.porte.rotation_degrees.y) < 0.5
+	Interaction.utiliser_sur(ch.porte, null)
+	await attendre(2.8)
+	ok(fermee and ch.porte_ouverte and ch.bloqueur_porte.disabled and Jeu.a("porte_ouverte"), "N02d partie quittée pendant l'ouverture : porte déverrouillée et fermée à la reprise, elle se rouvre normalement")
+	_effacer_sauvegardes()
+
+
+# N03 : joueur arrêté, menu, lecture ou fin du chapitre : plus aucune action sur le monde.
+func _n03() -> void:
+	await nouvelle_chambre()
+	var j := _joueur_vr_test()
+	var md = j.main_d
+	var mg = j.main_g
+	var libre: bool = md.peut_interagir_monde()
+	j.actif = false
+	ok(libre and not md.peut_interagir_monde(), "N03a joueur arrêté (sonné, issues verrouillées) : les mains n'agissent plus sur le monde")
+	# V20-06 : pas de prise à la poignée de la manette
+	ch.soulever_matelas(false)
+	var k := obj("K01")
+	k.freeze = true
+	k.global_position = md.prise.global_position + Vector3(0, 0, -0.03)
+	await _images_physiques(3)
+	md._appui("grip_click")
+	var rien_pris: bool = md.tenu == null and not k.tenu
+	# Gâchette à distance sur une touche du digicode : aucun chiffre
+	ch._alimenter(false)
+	md.cible = ch.touches[2]
+	md._gachette()
+	var rien_tape: bool = ch.saisie == ""
+	j.actif = true
+	md._gachette()
+	md.cible = null
+	md._appui("grip_click")
+	ok(rien_pris and md.tenu == k, "N03b joueur arrêté : la main ne prend rien ; libéré, elle prend la clé")
+	ok(rien_tape and ch.saisie == "3", "N03c joueur arrêté : la gâchette ne tape aucun chiffre ; libéré, elle tape « 3 »")
+	# Objet tenu : il reste dans la main, et ouvrir la main le lâche
+	j.actif = false
+	md._physics_process(0.016)
+	var garde: bool = md.tenu == k and k.tenu
+	md._relache("grip_click")
+	ok(garde and md.tenu == null and not k.tenu, "N03e joueur arrêté : l'objet tenu reste dans la main, ouvrir la main le lâche")
+	k.freeze = true
+	j.actif = true
+	# Doigt sur une touche : rien pendant l'arrêt, rien non plus à la reprise si le doigt n'a pas bougé
+	ch.appuyer_touche("EFFACER", ch.touches[9])
+	var face: Vector3 = ch.touches[2].global_transform * Vector3(0, 0, 0.006)
+	var loin: Vector3 = face + Vector3(0, 0, -0.25)
+	for essai in ["arret", "menu"]:
+		md.global_position += loin - md.bout_du_doigt()
+		md._physics_process(0.016)
+		if essai == "arret":
+			j.actif = false
+		else:
+			j.interface.menu = true
+		md.global_position += face - md.bout_du_doigt()
+		for i in 3:
+			md._physics_process(0.016)
+		var pendant: String = ch.saisie
+		j.actif = true
+		j.interface.menu = false
+		for i in 3:
+			md._physics_process(0.016)
+		var reprise: String = ch.saisie
+		md.global_position += loin - md.bout_du_doigt()
+		md._physics_process(0.016)
+		md.global_position += face - md.bout_du_doigt()
+		md._physics_process(0.016)
+		ok(pendant == "" and reprise == "" and ch.saisie == "3", "N03d doigt posé sur la touche « 3 » pendant %s : rien pendant, rien à la reprise, puis un vrai appui tape « 3 » (obtenu « %s », « %s », « %s »)" % ["un arrêt" if essai == "arret" else "un menu", pendant, reprise, ch.saisie])
+		ch.appuyer_touche("EFFACER", ch.touches[9])
+	md.global_position = Vector3(2.5, 1.2, 2.5)
+	# V20-08 : porte tirée à la main, puis le menu s'ouvre : le geste est annulé
+	Jeu.poser("porte_deverrouillee")
+	var gp = ch.porte.get("geste")
+	var pp: Vector3 = gp.point_poignee()
+	_main_vers(md, pp, true)
+	md._appui("grip_click")
+	var tient_porte: bool = md.geste_tenu == gp
+	for i in 16:
+		_main_vers(md, _tourner_autour(pp, ch.porte.global_position, Vector3.UP, 40.0 * float(i + 1) / 16.0), true)
+		md._physics_process(0.016)
+	var angle_tire: float = ch.porte.rotation_degrees.y
+	j.interface.menu = true
+	md._physics_process(0.016)
+	await attendre(1.6)
+	j.interface.menu = false
+	ok(tient_porte and angle_tire > 30.0 and md.geste_tenu == null and not ch.porte_ouverte and absf(ch.porte.rotation_degrees.y) < 0.5 and not ch.bloqueur_porte.disabled and not Jeu.a("porte_ouverte"), "N03f porte tirée à %d° puis menu ouvert : le geste est annulé, la porte revient fermée" % int(angle_tire))
+	# La grosse boîte à moitié tirée ne tombe pas quand le joueur est arrêté
+	md.global_position = Vector3(2.5, 1.2, 2.5)
+	var gb = ch.carton_lourd.get("geste")
+	var pb: Vector3 = gb.point_poignee()
+	_main_vers(md, pb, true)
+	md._appui("grip_click")
+	var tient_boite: bool = md.geste_tenu == gb
+	for i in 8:
+		_main_vers(md, pb + Vector3(-0.11, 0, 0) * float(i + 1) / 8.0, true)
+		md._physics_process(0.016)
+	var tiree: float = Chambre.CARTON_X - ch.carton_lourd.position.x
+	j.actif = false
+	md._physics_process(0.016)
+	await attendre(0.8)
+	j.actif = true
+	ok(tient_boite and tiree > 0.09 and not ch.carton_tombe and absf(ch.carton_lourd.position.x - Chambre.CARTON_X) < 0.002 and not Jeu.betises.has("boite"), "N03g grosse boîte tirée de %d cm puis joueur arrêté : elle revient à sa place, elle ne tombe pas" % int(tiree * 100.0))
+	md.global_position = Vector3(2.5, 1.2, 2.5)
+	# V20-07 : la vraie scène de fin arrête les deux mains au verrouillage des issues
+	var vue := FausseVue.new()
+	add_child(vue)
+	var fin := Fin.new(ch, vue, func(oui: bool): j.actif = not oui, null, null)
+	add_child(fin)
+	fin.set_process(false)
+	fin.lancer()
+	fin.avancer(1.0)
+	var avant_verrou: bool = md.peut_interagir_monde() and mg.peut_interagir_monde()
+	fin.avancer(fin.instant_verrou)
+	k.global_position = md.prise.global_position + Vector3(0, 0, -0.03)
+	await _images_physiques(3)
+	md._appui("grip_click")
+	ok(avant_verrou and fin.etape == Fin.VERROUILLAGE and not md.peut_interagir_monde() and not mg.peut_interagir_monde() and md.tenu == null, "N03h fin du chapitre : dès que les issues se verrouillent, les deux mains n'agissent plus")
+	# V20-09 : un malaise qui se termine pendant le verrouillage ne libère pas le joueur
+	var pr := get_parent()
+	var jp := JoueurPC.new()
+	add_child(jp)
+	var libere_a_tort := true
+	var libere_sinon := false
+	if pr != null and pr.has_method("_bloquer_gag"):
+		pr.set("joueur", jp)
+		pr.set("fin", fin)
+		jp.actif = false
+		pr.call("_bloquer_gag", false)
+		libere_a_tort = jp.actif
+		pr.set("fin", null)
+		pr.call("_bloquer_gag", false)
+		libere_sinon = jp.actif
+		pr.set("joueur", null)
+	ok(not libere_a_tort and libere_sinon, "N03i malaise qui finit pendant le verrouillage des issues : le joueur reste arrêté")
+	fin.queue_free()
+	vue.queue_free()
+	# Sur écran : une lecture ouverte arrête le joueur (il ne marche plus derrière le texte)
+	var ipc := InterfacePC.new(jp, Menu.new(null), null)
+	jp.set("interface", ipc)
+	add_child(ipc)
+	jp.actif = true
+	jp.placer(Vector3(2.0, 0.0, 2.2), 0.0)
+	await _images_physiques(2)
+	ipc.ouvrir_lecture("Essai", "Un texte.")
+	var z0: float = jp.global_position.z
+	_axe_test(JOY_AXIS_LEFT_Y, -1.0)
+	await attendre(0.4)
+	var bouge_lecture: float = absf(jp.global_position.z - z0)
+	ipc.fermer_lecture()
+	await attendre(0.4)
+	_axe_test(JOY_AXIS_LEFT_Y, 0.0)
+	var bouge_ensuite: float = absf(jp.global_position.z - z0)
+	ok(bouge_lecture < 0.01 and bouge_ensuite > 0.3, "N03j PC : lecture ouverte, le stick fait défiler le texte sans faire marcher le joueur (%.2f m), puis il remarche (%.2f m)" % [bouge_lecture, bouge_ensuite])
+	ipc.queue_free()
+	jp.queue_free()
+	_ranger_joueur_vr(j)
+	await attendre(0.15)
+
+
+# N09 : on ne prend rien à travers un meuble ; passage d'un objet d'une main à l'autre.
+func _n09() -> void:
+	await nouvelle_chambre()
+	var j := _joueur_vr_test()
+	var md = j.main_d
+	var mg = j.main_g
+	var uv := obj("UV01")
+	var carte := obj("I02")
+	# Tiroir fermé à clé : ni la lampe ni la carte ne se prennent, même la main à travers le meuble
+	var verrouille: bool = not uv.peut_etre_saisi() and not carte.peut_etre_saisi()
+	_main_vers(md, uv.global_position + Vector3(0, 0.03, 0))
+	await _images_physiques(3)
+	var main_dans_meuble: bool = md._objet_proche() == null
+	ch.soulever_matelas(false)
+	var k := obj("K01")
+	k.saisir(prise)
+	Interaction.utiliser_sur(ch.tiroir_haut, k)
+	await attendre(1.0)
+	_main_vers(md, uv.global_position + Vector3(0, 0.04, 0))
+	await _images_physiques(3)
+	ok(verrouille and main_dans_meuble and uv.peut_etre_saisi() and carte.peut_etre_saisi() and md._objet_proche() == uv, "N09a tiroir fermé à clé : la lampe et la carte ne se prennent pas, même la main à travers le meuble ; tiroir ouvert, la main prend la lampe")
+	# V20-26 : meuble fermé, rien à prendre dedans ; ouvert, tout se prend
+	var dossier := obj("N02")
+	var boite := obj("D09a")
+	_main_vers(md, dossier.global_position + Vector3(-0.02, 0.04, 0))
+	_main_vers(mg, boite.global_position + Vector3(0, 0.04, 0))
+	await _images_physiques(3)
+	var fermes: bool = md._objet_proche() == null and mg._objet_proche() == null
+	Interaction.utiliser_sur(ch.armoire_portes[0], null)
+	Interaction.utiliser_sur(ch.armoire_portes[1], null)
+	Interaction.utiliser_sur(ch.tiroir_bas, null)
+	await attendre(0.9)
+	_main_vers(md, dossier.global_position + Vector3(-0.02, 0.04, 0))
+	_main_vers(mg, boite.global_position + Vector3(0, 0.04, 0))
+	await _images_physiques(3)
+	ok(fermes and md._objet_proche() == dossier and mg._objet_proche() == boite, "N09b armoire et tiroir fermés : la main passée à travers ne prend rien dedans ; ouverts, elle prend le dossier et la petite boîte")
+	# Une cloison entre la main et l'objet, qu'on ne voit pas non plus : pas de prise
+	md.global_position = Vector3(2.5, 1.2, 2.5)
+	var gob := obj("D06")
+	gob.freeze = true
+	gob.global_position = md.prise.global_position + Vector3(0, 0, -0.09)
+	var cloison := StaticBody3D.new()
+	cloison.collision_layer = Interaction.MASQUE_MONDE
+	cloison.collision_mask = 0
+	var forme_cloison := CollisionShape3D.new()
+	var boite_cloison := BoxShape3D.new()
+	boite_cloison.size = Vector3(0.8, 0.8, 0.01)
+	forme_cloison.shape = boite_cloison
+	cloison.add_child(forme_cloison)
+	add_child(cloison)
+	cloison.global_position = md.prise.global_position + Vector3(0, 0, -0.035)
+	j.camera.global_position = md.prise.global_position + Vector3(0, 0.3, 0.5)
+	await _images_physiques(3)
+	var derriere: bool = md._objet_proche() == null
+	j.camera.global_position = md.prise.global_position + Vector3(0, 0.3, -0.5)
+	var vu_de_la_tete: bool = md._objet_proche() == gob
+	j.camera.global_position = md.prise.global_position + Vector3(0, 0.3, 0.5)
+	cloison.queue_free()
+	await _images_physiques(3)
+	ok(derriere and vu_de_la_tete and md._objet_proche() == gob, "N09c objet derrière une cloison : pas de prise à travers ; elle redevient possible si le joueur voit l'objet, ou sans la cloison")
+	# Tout ce qui se prend dans la chambre reste prenable à la main (aucun objet caché par son support)
+	ch.decrocher_tableau(false)
+	ch.ouvrir_pochette(false)
+	ch.fouiller_poubelle(false)
+	ch.placer_horloge_decrochee()
+	await attendre(0.3)
+	var rates := []
+	var essayes := 0
+	for id in Jeu.objets:
+		var o: Objet = Jeu.objets[id]
+		if not is_instance_valid(o) or not o.peut_etre_saisi() or not o.is_visible_in_tree():
+			continue
+		essayes += 1
+		var vers_milieu := Vector3(2.8, 1.3, 2.4) - o.global_position
+		j.camera.global_position = o.global_position + vers_milieu.normalized() * minf(0.8, vers_milieu.length())
+		_main_vers(md, o.global_position + vers_milieu.normalized() * 0.05)
+		# Un objet posé dessus peut être plus près de la main : on l'écarte le temps de l'essai.
+		var ecartes := []
+		var pris: Objet = md._objet_proche()
+		while pris != null and pris != o and ecartes.size() < 3:
+			ecartes.append(pris)
+			pris.collision_layer = 0
+			await _images_physiques(2)
+			pris = md._objet_proche()
+		for e in ecartes:
+			e.collision_layer = Objet.COUCHE
+		if pris != o:
+			rates.append(id)
+	ok(essayes >= 25 and rates.is_empty(), "N09d les %d objets de la chambre se prennent tous à la main, à 5 cm %s" % [essayes, rates])
+	# V20-27 : passer un objet d'une main à l'autre
+	md.global_position = Vector3(2.5, 1.2, 2.5)
+	mg.global_position = Vector3(2.2, 1.2, 2.5)
+	j.camera.global_position = Vector3(2.5, 1.6, 2.9)
+	var t := obj("T01")
+	t.freeze = true
+	t.global_position = md.prise.global_position + Vector3(0, 0, -0.03)
+	await _images_physiques(3)
+	md._appui("grip_click")
+	var tenu_droite: bool = md.tenu == t
+	_main_vers(mg, t.global_position + Vector3(-0.03, 0, 0))
+	mg._appui("grip_click")
+	var passe: bool = mg.tenu == t and md.tenu == null and t.tenu and t.porteur == mg.prise
+	md._relache("grip_click")
+	await _images_physiques(2)
+	ok(tenu_droite and passe and mg.tenu == t and t.tenu and t.porteur == mg.prise, "N09e objet passé de la main droite à la main gauche : une seule main le tient, et ouvrir la main droite ne le fait pas tomber")
+	mg._relache("grip_click")
+	t.freeze = true
+	# V20-28 : deux mains sur la même poignée
+	md.global_position = Vector3(2.5, 1.2, 2.5)
+	mg.global_position = Vector3(2.2, 1.2, 2.5)
+	Interaction.utiliser_sur(ch.tiroir_bas, null)
+	await attendre(0.7)
+	var g = ch.tiroir_bas.get("geste")
+	var p0: Vector3 = g.point_poignee()
+	_main_vers(md, p0, true)
+	md._appui("grip_click")
+	_main_vers(mg, p0, true)
+	mg._appui("grip_click")
+	md._physics_process(0.016)
+	var une_main: bool = mg.geste_tenu == g and md.geste_tenu == null and g.main == mg
+	for i in 10:
+		_main_vers(mg, p0 + Vector3(0, 0, 0.20) * float(i + 1) / 10.0, true)
+		mg._physics_process(0.016)
+	md._relache("grip_click")
+	var suit: bool = g.tenue and absf(ch.tiroir_bas.position.z - g.ferme - 0.20) < 0.005
+	mg._relache("grip_click")
+	await attendre(0.7)
+	ok(une_main and suit and not g.tenue and ch.tiroir_bas_ouvert and Interaction.utiliser_sur(ch.tiroir_bas, null), "N09f deux mains sur la même poignée : la deuxième prend le relais, le tiroir suit, rien ne reste bloqué")
+	_ranger_joueur_vr(j)
+	await attendre(0.6)
+
+
+## Une sauvegarde minimale valide, avec l'état de la chambre voulu (null : sans cet état).
+func _sauvegarde_avec(pieces) -> Dictionary:
+	var d := {"schema_version": 1, "flags": {"cle": true}, "essential_object_locations": {}, "notes": [], "optional_evidence": [], "aides": {}}
+	if pieces != null:
+		d["room_state"] = pieces
+	return d
+
+
+# N04 : sauvegarde mal formée, états impossibles, réglages hors limites.
+func _n04() -> void:
+	_effacer_sauvegardes()
+	# V20-10, V20-11 : valeurs mal formées dans l'état de la chambre
+	var mauvais := {
+		"flaque en texte": {"repas_mange": true, "flaque": "ici"},
+		"flaque à deux nombres": {"repas_mange": true, "flaque": [1.0, 2.0]},
+		"flaque à 50 m": {"repas_mange": true, "flaque": [50.0, 2.0, 0.0]},
+		"flaque avec un tableau dedans": {"repas_mange": true, "flaque": [[1.0], 2.0, 0.0]},
+		"boîte à l'infini": {"carton_tombe": true, "carton": [INF, 2.0, 0.0]},
+		"boîte sans nombre": {"carton_tombe": true, "carton": [NAN, 2.0, 0.0]},
+		"boîte tournée d'un million de degrés": {"carton_tombe": true, "carton": [2.0, 2.0, 1.0e6]},
+		"robinet à deux valeurs": {"robinet": [true, false]},
+		"robinet en texte": {"robinet": ["oui", false, 1]},
+		"robinet n°7": {"robinet": [true, false, 7]},
+		"appels négatifs": {"appels": -3},
+		"appels en texte": {"appels": "2"},
+		"trois vis": {"vis": [true, false, true]},
+		"vis en nombres": {"vis": [1, 0]},
+		"armoire en texte": {"armoire": "ouverte"},
+		"repas en nombre": {"repas_mange": 1},
+		"horloge en texte": {"horloge_decrochee": "non"},
+		"vis tournée de 9000°": {"progres_vis": [9000.0, 0.0]},
+		"poulet pressé -4 fois": {"couics": -4},
+		"état en tableau": [1, 2],
+	}
+	var acceptes := []
+	for nom in mauvais:
+		if Jeu.donnees_valides(_sauvegarde_avec(mauvais[nom])):
+			acceptes.append(nom)
+	ok(acceptes.is_empty(), "N04a état de la chambre mal formé dans la sauvegarde : %d cas sur %d refusés %s" % [mauvais.size() - acceptes.size(), mauvais.size(), acceptes])
+	# V20-12, V20-14 : ce qui est correct, ancien ou inconnu reste accepté
+	var bons := {
+		"sans état de la chambre (premières versions)": null,
+		"état de la v12": {"horloge_decrochee": true, "vis": [true, false], "armoire": [false, true], "tiroir_haut": true, "tiroir_bas": false, "cache_ouvert": false, "chevet": true},
+		"état de la v19": {"horloge_decrochee": false, "vis": [false, false], "armoire": [false, false], "tiroir_haut": false, "tiroir_bas": false, "cache_ouvert": false, "chevet": true, "repas_mange": true, "flaque": [1.7, 2.8, 40.0], "carton_tombe": true, "carton": [4.5, 1.1, -12.5], "appels": 2, "robinet": [true, false, 1]},
+		"gags pas encore faits": {"repas_mange": false, "flaque": [], "carton_tombe": false, "carton": []},
+		"boîte sauvegardée pendant sa chute (v19)": {"carton_tombe": true, "carton": [4.93, 1.1, 12.0]},
+		"clé d'une version future": {"chevet": true, "nouveaute": [1, "deux"]},
+	}
+	var refuses := []
+	for nom in bons:
+		if not Jeu.donnees_valides(_sauvegarde_avec(bons[nom])):
+			refuses.append(nom)
+	ok(refuses.is_empty(), "N04b sauvegardes correctes, anciennes ou d'une version future : les %d sont acceptées %s" % [bons.size(), refuses])
+	# V20-10 : le fichier mal formé est écarté, la copie précédente sert, rien n'est effacé
+	Jeu.nouvelle_partie()
+	_ecrire(Jeu.CHEMIN_PRECEDENTE, JSON.stringify(_sauvegarde_avec({"chevet": true})))
+	_ecrire(Jeu.CHEMIN_SAUVEGARDE, '{"schema_version": 1, "flags": {"cle": true}, "room_state": {"repas_mange": true, "flaque": [50, 2, 0], "carton_tombe": true, "carton": ["a", "b", "c"]}}')
+	var ex: Dictionary = Jeu.examiner_sauvegarde()
+	ok(ex["statut"] == "precedente" and FileAccess.file_exists(Jeu.CHEMIN_SAUVEGARDE), "N04c fichier de sauvegarde à l'état de chambre mal formé : la copie précédente est proposée, rien n'est effacé")
+	_effacer_sauvegardes()
+	# Même si de telles valeurs arrivaient jusqu'à la chambre, elle se remet en place en entier
+	await nouvelle_chambre()
+	ch.appliquer_pieces({"repas_mange": true, "flaque": [[1.0], "a", null], "carton_tombe": true, "carton": [INF, -5.0, 0.0], "appels": "trois", "vis": "non", "armoire": 3, "progres_vis": [null, "x"], "couics": "beaucoup", "robinet": [true, true, []]})
+	await _images_physiques(2)
+	var fp: Vector3 = ch.flaque.position
+	var cp: Vector3 = ch.carton_lourd.position
+	var dans_la_chambre: bool = fp.x > 0.2 and fp.x < Chambre.L - 0.2 and fp.z > 0.2 and fp.z < Chambre.P - 0.2 and cp.x > 0.2 and cp.x < 4.84 and cp.z > 0.2 and cp.z < Chambre.P - 0.2
+	ok(ch.repas_mange and ch.flaque.visible and ch.carton_tombe and absf(cp.y - Chambre.DEMI_HAUTEUR_CARTON) < 0.001 and dans_la_chambre and ch.appels == 0 and ch.robinet_ouvert, "N04d valeurs inutilisables données à la chambre : elle se remet en place jusqu'au bout, flaque et boîte au sol dans la chambre")
+	# V20-13 : réglages hors limites (fichier modifié ou abîmé)
+	var reglages_avant: Dictionary = Jeu.reglages.duplicate(true)
+	var cf := ConfigFile.new()
+	for cle in reglages_avant:
+		cf.set_value("reglages", cle, reglages_avant[cle])
+	var abimes := {"main_taille": 0.0, "distance_prise": -5.0, "luminosite": 50.0, "taille_texte": 0.0, "vol_general": -3.0, "sensibilite": 1000.0, "vitesse": "vite", "deplacement": "vol", "vignette": "oui"}
+	for cle in abimes:
+		cf.set_value("reglages", cle, abimes[cle])
+	cf.save(Jeu.CHEMIN_REGLAGES)
+	Jeu.charger_reglages()
+	var r: Dictionary = Jeu.reglages
+	var bornes_ok: bool = is_equal_approx(float(r["main_taille"]), 70.0) and is_equal_approx(float(r["distance_prise"]), 5.0) and is_equal_approx(float(r["luminosite"]), 1.5) and is_equal_approx(float(r["taille_texte"]), 1.0) and is_equal_approx(float(r["vol_general"]), 0.0) and is_equal_approx(float(r["sensibilite"]), 2.0)
+	var types_ok: bool = typeof(r["vitesse"]) == TYPE_FLOAT and is_equal_approx(float(r["vitesse"]), 1.6) and typeof(r["deplacement"]) == TYPE_STRING and r["deplacement"] == "continu" and typeof(r["vignette"]) == TYPE_BOOL and r["vignette"] == true
+	ok(bornes_ok and types_ok, "N04e fichier de réglages hors limites : taille des mains %s %%, distance de prise %s cm, luminosité %s, texte %s ; les valeurs du mauvais type reprennent leur valeur de départ" % [str(r["main_taille"]), str(r["distance_prise"]), str(r["luminosite"]), str(r["taille_texte"])])
+	Jeu.regler("main_taille", 0.0)
+	Jeu.regler("distance_prise", 500.0)
+	var regle: bool = is_equal_approx(float(Jeu.reglages["main_taille"]), 70.0) and is_equal_approx(float(Jeu.reglages["distance_prise"]), 20.0)
+	var sur_nan = _appel(Jeu, "reglage_sur", ["doigts_serres", NAN])
+	var sur_inf = _appel(Jeu, "reglage_sur", ["main_avant", INF])
+	var bornes = Jeu.get("BORNES")
+	var valeurs = (load("res://scripts/menu.gd") as GDScript).get_script_constant_map().get("VALEURS")
+	var accord: bool = bornes is Dictionary and valeurs is Dictionary
+	if accord:
+		for d in Menu.REGLAGES_MAINS:
+			var b = bornes.get(d[0])
+			if not (b is Array) or not is_equal_approx(float(b[0]), float(d[3])) or not is_equal_approx(float(b[1]), float(d[4])):
+				accord = false
+		for cle in valeurs:
+			var liste: Array = valeurs[cle]
+			for c in (["vol_general", "vol_voix", "vol_ambiance", "vol_effets"] if cle == "volume" else [cle]):
+				var b2 = bornes.get(c)
+				if not (b2 is Array) or not is_equal_approx(float(b2[0]), float(liste.min())) or not is_equal_approx(float(b2[1]), float(liste.max())):
+					accord = false
+	ok(regle and sur_nan is float and is_equal_approx(sur_nan, 80.0) and sur_inf is float and is_equal_approx(sur_inf, 0.0) and accord, "N04f un réglage ne sort jamais de ses limites, qui sont exactement celles des menus (mains, texte, luminosité, volumes…)")
+	Jeu.reglages = reglages_avant
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Jeu.CHEMIN_REGLAGES))
+	Jeu.reglages_changes.emit()
+	# États impossibles : objet noté « utilisé » sans que son énigme soit faite, et l'inverse
+	await nouvelle_chambre()
+	var contradictoire := {"schema_version": 1, "flags": {"cle": true, "tiroir_ouvert": true, "tableau_retire": true, "fusible": true},
+		"essential_object_locations": {
+			"F01": {"pos": [0.9, 0.8, 4.2], "rot": [0.0, 0.0, 0.0, 1.0], "actif": true, "consomme": true, "deplace": true},
+			"K01": {"pos": [2.0, 0.9, 2.0], "rot": [0.0, 0.0, 0.0, 1.0], "actif": true, "consomme": false, "deplace": true},
+			"T01": {"pos": [5.2, 0.9, 3.0], "rot": [0.0, 0.0, 0.0, 1.0], "actif": true, "consomme": true, "deplace": true}},
+		"notes": [], "optional_evidence": [], "aides": {}}
+	var lisible: bool = Jeu.donnees_valides(contradictoire)
+	Jeu.appliquer_donnees(contradictoire)
+	ch.restaurer_etat()
+	await _images_physiques(4)
+	var f := obj("F01")
+	var k := obj("K01")
+	var t := obj("T01")
+	ok(lisible and not f.consomme and f.visible and f.peut_etre_saisi() and f.global_position.distance_to(f.ancre_secours.origin) < 0.05 and not t.consomme and t.peut_etre_saisi(), "N04g cartouche et tournevis notés « utilisés » alors que rien n'est installé : rendus au joueur à leur point de récupération (la partie peut se finir)")
+	ok(k.consomme and not k.visible and ch.cle_dans_serrure.visible and ch.tiroir_haut_ouvert, "N04h tiroir déjà ouvert mais clé encore notée dans la chambre : pas de deuxième clé")
+	# Drapeaux qui se contredisent : porte « ouverte » et chapitre « fini » sans code tapé
+	await nouvelle_chambre()
+	var triche := _sauvegarde_avec({"chevet": true})
+	triche["flags"] = {"porte_ouverte": true, "chapitre_2": true}
+	triche["checkpoint"] = "chapitre_2"
+	Jeu.appliquer_donnees(triche)
+	ch.restaurer_etat()
+	await _images_physiques(3)
+	ok(not Jeu.a("porte_ouverte") and not Jeu.a("chapitre_2") and Jeu.point_controle == "chambre17" and not ch.porte_ouverte and not ch.bloqueur_porte.disabled and ch.call("destination_permise", Vector3(2.8, 0.0, 6.5)) == false, "N04i porte « ouverte » et chapitre « terminé » alors que la porte n'a jamais été déverrouillée : ignorés, la porte reste fermée")
+	Jeu.nouvelle_partie()
+
+
+# N05 : le rapport de sortie est figé au passage du seuil.
+func _n05() -> void:
+	_effacer_sauvegardes()
+	await nouvelle_chambre()
+	_fins = 0
+	Jeu.duree_jeu = 754.0
+	Jeu.niveau_aide = {"E01": 2}
+	var p := obj("P20")
+	p.saisir(prise)
+	p.utiliser()
+	p.lacher(false)
+	p.freeze = true
+	var dossier := obj("N02")
+	dossier.saisir(prise)
+	dossier.lacher(false)
+	dossier.freeze = true
+	Jeu.poser("porte_deverrouillee")
+	ch.ouvrir_porte(false)
+	await _images_physiques(3)
+	var corps := _corps_test(Vector3(2.8, 0.0, 6.5))
+	await _images_physiques(6)
+	var rapport_seuil: Array = Jeu.lignes_bilan()
+	var carnet_seuil: Array = _titres_carnet()
+	# V20-15 : pendant l'alerte, le joueur revient dans la chambre : un gag de plus, une preuve de plus
+	ch.faire_tomber_carton()
+	Interaction.utiliser_sur(ch.radiateur, null)
+	await attendre(1.4)
+	var seuil_ok: bool = _fins == 1 and rapport_seuil.size() == 5 and rapport_seuil[0] == "Durée du séjour : 12 min 34 s" and rapport_seuil[1] == "Aides demandées : 2" and rapport_seuil[2] == "Preuves trouvées : 1 sur 4" and rapport_seuil[3] == "Bêtises : 1 sur 5"
+	ok(seuil_ok and ch.carton_tombe and Jeu.a_note("N03") and Jeu.lignes_bilan() == rapport_seuil and _titres_carnet() == carnet_seuil, "N05a seuil passé, puis un gag et une preuve de plus dans la chambre : le rapport de sortie et les bêtises du carnet ne changent plus")
+	# V20-16 : partie quittée pendant l'alerte, puis reprise
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var ecrite: bool = Jeu.sauvegarder()
+	var sauve: Dictionary = Jeu.examiner_sauvegarde()["donnees"]
+	corps.queue_free()
+	await nouvelle_chambre()
+	Jeu.charger()
+	ch.restaurer_etat()
+	await _images_physiques(3)
+	var reprise1: Array = Jeu.lignes_bilan()
+	# V20-17 : rapport déjà affiché ; encore un gag, une sauvegarde, une deuxième reprise
+	ch.manger_repas(true)
+	var ecran_fin: String = str(Fin.entrees_rapport()[1]["texte"])
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Jeu.sauvegarder()
+	await nouvelle_chambre()
+	Jeu.charger()
+	ch.restaurer_etat()
+	await _images_physiques(3)
+	ok(ecrite and sauve.has("bilan") and reprise1 == rapport_seuil and ecran_fin == "\n".join(PackedStringArray(rapport_seuil)) and Jeu.lignes_bilan() == rapport_seuil and Jeu.a("chapitre_2") and ch.carton_tombe and ch.repas_mange, "N05b partie quittée pendant l'alerte, ou après le rapport : à chaque reprise, le rapport de sortie est celui du passage du seuil")
+	# Partie terminée avec la v19 (sauvegarde sans rapport figé) : elle se lit, et son rapport se fige à la reprise
+	var ancienne: Dictionary = sauve.duplicate(true)
+	ancienne.erase("bilan")
+	await nouvelle_chambre()
+	var valide: bool = Jeu.donnees_valides(ancienne)
+	Jeu.appliquer_donnees(ancienne)
+	ch.restaurer_etat()
+	await _images_physiques(3)
+	var rapport_ancien: Array = Jeu.lignes_bilan()
+	var fige = Jeu.get("bilan_fige")
+	ch.manger_repas(true)
+	ok(valide and fige is Dictionary and not fige.is_empty() and rapport_ancien.size() == 5 and rapport_ancien[0] == "Durée du séjour : 12 min 34 s" and Jeu.lignes_bilan() == rapport_ancien, "N05c partie terminée avec la v19 : elle se relit, et son rapport de sortie ne change plus non plus")
+	# Rapport mal formé dans le fichier : refusé ; rapport dans une partie pas finie : ignoré
+	var refus := 0
+	for b in ["x", [1, 2], {"duree": 10.0}, {"duree": "long", "aides": 0, "preuves": 0, "betises": 0}, {"duree": 10.0, "aides": -2, "preuves": 0, "betises": 0}, {"duree": 10.0, "aides": 1, "preuves": INF, "betises": 0}]:
+		var d: Dictionary = sauve.duplicate(true)
+		d["bilan"] = b
+		if not Jeu.donnees_valides(d):
+			refus += 1
+	var pas_finie: Dictionary = sauve.duplicate(true)
+	(pas_finie["flags"] as Dictionary).erase("chapitre_2")
+	Jeu.appliquer_donnees(pas_finie)
+	var ignore = Jeu.get("bilan_fige")
+	ok(refus == 6 and Jeu.donnees_valides(sauve) and ignore is Dictionary and ignore.is_empty(), "N05d rapport de sortie mal formé dans la sauvegarde : refusé (%d cas sur 6) ; dans une partie pas finie, il est ignoré" % refus)
+	Jeu.nouvelle_partie()
+	_effacer_sauvegardes()
+
+
+# N06 : sous-titres quand le carnet est ouvert, carnet pendant l'alerte, introduction et alerte.
+func _n06() -> void:
+	await nouvelle_chambre()
+	var sous_titres_avant: bool = Jeu.reglages["sous_titres"]
+	Jeu.reglages["sous_titres"] = true
+	Jeu.en_pause = false
+	var bouton_fin := [["Quitter", func(): pass]]
+	# En VR : vrai joueur, vraie interface
+	var jv := JoueurVR.new()
+	jv.position_depart = Vector3(2.8, 0.0, 3.0)
+	add_child(jv)
+	var ivr := InterfaceVR.new(jv, Menu.new(null), null)
+	jv.interface = ivr
+	add_child(ivr)
+	var n := 0
+	while not jv.est_place() and n < 90:
+		await get_tree().physics_frame
+		n += 1
+	Jeu.afficher_sous_titre("Essai de sous-titre", 0.4)
+	var vr_affiche: bool = ivr.sous_titres.visible
+	ivr.ouvrir_menu("carnet")
+	await attendre(0.9)
+	var vr_efface: bool = not ivr.sous_titres.visible
+	ivr.fermer_menu()
+	Jeu.afficher_sous_titre("Essai de sous-titre", 30.0)
+	Jeu.dire("Essai de message", 30.0)
+	ivr.ouvrir_ecran(Fin.TITRE, Fin.TEXTE, bouton_fin, false, Fin.entrees_rapport())
+	var vr_net: bool = not ivr.sous_titres.visible and not ivr.message.visible
+	ivr.fermer_ecran()
+	ivr.queue_free()
+	jv.queue_free()
+	await get_tree().process_frame
+	# Sur écran
+	var jp := JoueurPC.new()
+	add_child(jp)
+	var ipc := InterfacePC.new(jp, Menu.new(null), null)
+	jp.set("interface", ipc)
+	add_child(ipc)
+	jp.placer(Vector3(2.0, 0.0, 2.2), 0.0)
+	await get_tree().process_frame
+	# V20-18 : le carnet est ouvert pendant qu'une voix parle
+	Jeu.afficher_sous_titre("Essai de sous-titre", 0.4)
+	Jeu.dire("Essai de message", 0.4)
+	var pc_affiche: bool = ipc.boite_sous_titres.visible and ipc.message.visible
+	ipc.ouvrir_menu("carnet")
+	await attendre(0.9)
+	var pc_efface: bool = not ipc.boite_sous_titres.visible
+	var message_attend: bool = ipc.message.visible
+	ipc.fermer_menu()
+	await attendre(0.7)
+	ok(pc_affiche and pc_efface and vr_affiche and vr_efface, "N06a carnet ouvert pendant une voix : son sous-titre s'efface à la fin de la voix, sans attendre qu'on ferme le carnet (PC : %s, VR : %s)" % ["effacé" if pc_efface else "resté affiché", "effacé" if vr_efface else "resté affiché"])
+	ok(message_attend and not ipc.message.visible, "N06b un message du jeu, lui, attend que le carnet soit fermé pour finir son temps d'affichage")
+	Jeu.afficher_sous_titre("Essai de sous-titre", 30.0)
+	Jeu.dire("Essai de message", 30.0)
+	ipc.ouvrir_ecran(Fin.TITRE, Fin.TEXTE, bouton_fin, false, Fin.entrees_rapport())
+	var pc_net: bool = not ipc.boite_sous_titres.visible and not ipc.message.visible
+	ipc.fermer_ecran()
+	ok(pc_net and vr_net, "N06c l'écran de fin efface le sous-titre et le message encore affichés (PC et VR)")
+	# V20-20 : le temps de lecture compte dans la durée du séjour, pas le temps passé dans le carnet
+	Jeu.chrono_actif = true
+	Jeu.duree_jeu = 100.0
+	ipc.ouvrir_lecture("Essai", "Un texte.")
+	await attendre(0.4)
+	var en_lecture: float = Jeu.duree_jeu - 100.0
+	ipc.fermer_lecture()
+	ipc.ouvrir_menu("carnet")
+	await get_tree().process_frame
+	var d0: float = Jeu.duree_jeu
+	await attendre(0.3)
+	var dans_carnet: float = Jeu.duree_jeu - d0
+	ipc.fermer_menu()
+	Jeu.chrono_actif = false
+	ok(en_lecture > 0.25 and en_lecture < 0.9 and is_zero_approx(dans_carnet), "N06d règle du temps de jeu : lire un papier compte (%.2f s), le carnet ouvert ne compte pas" % en_lecture)
+	# V20-18, V20-31 : carnet ouvert pendant l'alerte : la scène continue, puis le carnet se ferme au verrouillage
+	var bloque := [false]
+	var fin := Fin.new(ch, ipc, func(oui: bool): bloque[0] = oui, null, jp)
+	add_child(fin)
+	fin.set_process(false)
+	var vue_avant: Transform3D = jp.camera.global_transform
+	fin.lancer()
+	fin.avancer(1.0)
+	ipc.ouvrir_menu("carnet")
+	Jeu.lire("Essai", "Un texte.")
+	var ouverts: bool = ipc.menu_ouvert() and ipc.lecture_ouverte() and Jeu.en_pause
+	fin.avancer(2.0)
+	var continue_carnet_ouvert: bool = fin.temps > 2.9 and fin.etape == Fin.ALERTE and ipc.menu_ouvert()
+	fin.avancer(fin.instant_verrou)
+	ok(ouverts and continue_carnet_ouvert and fin.etape == Fin.VERROUILLAGE and bloque[0] and not ipc.menu_ouvert() and not ipc.lecture_ouverte() and not Jeu.en_pause and jp.camera.global_transform.is_equal_approx(vue_avant), "N06e carnet ouvert pendant l'alerte : l'alerte continue, et au verrouillage des issues le carnet et la lecture se ferment (carnet %s ; la vue du joueur n'est jamais déplacée)" % ("fermé" if not ipc.menu_ouvert() else "resté ouvert"))
+	fin.queue_free()
+	ipc.queue_free()
+	jp.queue_free()
+	Jeu.en_pause = false
+	# V20-19 : sortie très rapide, avant la fin de l'introduction
+	var pr := get_parent()
+	var intro_arretee := false
+	var annonce_gardee := false
+	if pr != null and pr.has_method("_fin_chapitre") and pr.get("_intro_active") != null:
+		var hp := AudioStreamPlayer3D.new()
+		add_child(hp)
+		hp.position = Chambre.HAUT_PARLEUR
+		var vue := FausseVue.new()
+		add_child(vue)
+		var fin2 := Fin.new(ch, vue, Callable(), hp, null)
+		add_child(fin2)
+		fin2.set_process(false)
+		var dernier := [""]
+		var noter := func(texte: String, _d: float): dernier[0] = texte
+		Jeu.sous_titre.connect(noter)
+		pr.set("haut_parleur", hp)
+		pr.set("fin", fin2)
+		pr.set("_fin", false)
+		pr.set("_intro_etape", 1)
+		pr.set("_intro_t0", Jeu.temps() - 10.4)
+		pr.set("_intro_active", true)
+		pr.call("_fin_chapitre")
+		intro_arretee = pr.get("_intro_active") == false
+		fin2.avancer(0.7)
+		var annonce: bool = dernier[0] == Fin.ANNONCE
+		# L'introduction aurait repris la parole ici (à 10,6 s) par-dessus l'annonce.
+		await attendre(0.5)
+		annonce_gardee = annonce and dernier[0] == Fin.ANNONCE and hp.stream == Sons.flux("voix_alerte")
+		pr.set("_intro_active", false)
+		pr.set("_fin", false)
+		pr.set("fin", null)
+		pr.set("haut_parleur", null)
+		Jeu.sous_titre.disconnect(noter)
+		hp.stop()
+		fin2.queue_free()
+		vue.queue_free()
+		hp.queue_free()
+	ok(intro_arretee and annonce_gardee, "N06f sortie pendant l'introduction : sa voix s'arrête, elle ne passe pas par-dessus l'annonce de l'alerte (introduction %s, annonce %s)" % ["arrêtée" if intro_arretee else "encore en cours", "gardée" if annonce_gardee else "remplacée par la voix de l'introduction"])
+	Jeu.reglages["sous_titres"] = sous_titres_avant
+	await attendre(0.15)
+
+
+# N07 : vis à moitié dévissée et première vis sauvegardées. N08 : gags coupés par une sauvegarde.
+func _n07_n08() -> void:
+	_effacer_sauvegardes()
+	await nouvelle_chambre()
+	ch.ouvrir_pochette(false)
+	var t := obj("T01")
+	t.saisir(prise)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_effacer_sauvegardes()
+	# V20-22 : la première vis retirée est écrite tout de suite
+	Interaction.utiliser_sur(ch.vis[0], t)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var ex: Dictionary = Jeu.examiner_sauvegarde()
+	var pieces: Dictionary = ex["donnees"].get("room_state", {}) if ex["statut"] == "ok" else {}
+	ok(ch.vis_retirees[0] and not ch.vis_retirees[1] and pieces.get("vis", []) == [true, false], "N07a première vis retirée : écrite tout de suite dans la sauvegarde, sans attendre la deuxième")
+	# V20-21 : la deuxième vis à 180°, partie quittée, reprise, puis on finit de dévisser
+	ch.tourner_vis(1, 180.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var ex2: Dictionary = Jeu.examiner_sauvegarde()
+	var progres = ex2["donnees"].get("room_state", {}).get("progres_vis", []) if ex2["statut"] == "ok" else []
+	var angle_avant: float = ch.vis[1].rotation_degrees.z
+	var z_avant: float = ch.vis[1].position.z
+	t.lacher(false)
+	await nouvelle_chambre()
+	Jeu.charger()
+	ch.restaurer_etat()
+	await _images_physiques(2)
+	var repris: bool = ch.vis_retirees[0] and not ch.vis_retirees[1] and is_equal_approx(float(ch.progres_vis[1]), 180.0) and absf(ch.vis[1].rotation_degrees.z - angle_avant) < 0.5 and absf(ch.vis[1].position.z - z_avant) < 0.0005
+	ch.tourner_vis(1, 100.0)
+	var pas_encore: bool = not ch.vis_retirees[1]
+	ch.tourner_vis(1, 80.0)
+	ok(progres is Array and progres.size() == 2 and is_equal_approx(float(progres[1]), 180.0) and angle_avant > 179.0 and repris and pas_encore and ch.vis_retirees[1] and Jeu.a("vis_retirees"), "N07b vis dévissée à moitié (180°) : sauvegardée, retrouvée au même angle à la reprise, et un demi-tour de plus la retire")
+	# V20-23 : la grosse boîte tombe, la partie est sauvegardée 0,2 s après, puis reprise
+	await nouvelle_chambre()
+	_effacer_sauvegardes()
+	var tete_boite := Transform3D(Basis(), Vector3(4.0, 1.62, 1.3))
+	var coups := [0]
+	ch.coup_sur_la_tete.connect(func(): coups[0] += 1)
+	ch.tete = func() -> Transform3D: return tete_boite
+	ch.faire_tomber_carton()
+	await attendre(0.2)
+	var ecrite: bool = Jeu.sauvegarder()
+	var pendant_chute: Dictionary = Jeu.examiner_sauvegarde()["donnees"]
+	var c = pendant_chute.get("room_state", {}).get("carton", [])
+	var en_l_air: bool = ch.carton_lourd.position.y > 1.0
+	await attendre(1.3)
+	var au_sol: Vector3 = ch.carton_lourd.position
+	var coups_chute: int = coups[0]
+	await nouvelle_chambre()
+	var coups2 := [0]
+	ch.coup_sur_la_tete.connect(func(): coups2[0] += 1)
+	ch.tete = func() -> Transform3D: return tete_boite
+	Jeu.appliquer_donnees(pendant_chute)
+	ch.restaurer_etat()
+	await attendre(0.5)
+	var cp: Vector3 = ch.carton_lourd.position
+	var note_au_bon_endroit: bool = c is Array and c.size() == 3 and Vector2(float(c[0]) - au_sol.x, float(c[1]) - au_sol.z).length() < 0.01
+	ok(ecrite and en_l_air and coups_chute == 1 and note_au_bon_endroit and ch.carton_tombe and cp.distance_to(au_sol) < 0.01 and absf(cp.y - Chambre.DEMI_HAUTEUR_CARTON) < 0.001 and (ch.carton_lourd.collision_layer & Interaction.MASQUE_MONDE) != 0 and coups2[0] == 0 and Jeu.betises.has("boite"), "N08a partie quittée pendant la chute de la boîte : à la reprise elle est au sol, là où elle allait tomber, sans nouveau coup sur la tête")
+	# V20-24 : le ragoût est mangé, la partie est sauvegardée 0,2 s après, puis reprise
+	await nouvelle_chambre()
+	_effacer_sauvegardes()
+	var tete_repas := Transform3D(Basis(), Vector3(2.0, 1.62, 2.6))
+	var vomis := [0]
+	ch.vomissement.connect(func(): vomis[0] += 1)
+	ch.tete = func() -> Transform3D: return tete_repas
+	ch.manger_repas(true)
+	await attendre(0.2)
+	var ecrite2: bool = Jeu.sauvegarder()
+	var pendant_nausee: Dictionary = Jeu.examiner_sauvegarde()["donnees"]
+	var fl = pendant_nausee.get("room_state", {}).get("flaque", [])
+	var pas_encore_la: bool = not ch.flaque.visible
+	await attendre(1.6)
+	var flaque_reelle: Vector3 = ch.flaque.position
+	var arrivee: bool = ch.flaque.visible
+	await nouvelle_chambre()
+	var vomis2 := [0]
+	ch.vomissement.connect(func(): vomis2[0] += 1)
+	Jeu.appliquer_donnees(pendant_nausee)
+	ch.restaurer_etat()
+	await attendre(0.3)
+	ok(ecrite2 and vomis[0] == 1 and pas_encore_la and arrivee and fl is Array and fl.size() == 3 and ch.repas_mange and not ch.ragout_visuel.visible and ch.flaque.visible and ch.flaque.position.distance_to(flaque_reelle) < 0.02 and vomis2[0] == 0 and Jeu.betises.has("ragout"), "N08b partie quittée juste après avoir mangé le ragoût : à la reprise le bol est vide et la flaque est là, sans revomir")
+	# V20-25 : le poulet après une reprise
+	await nouvelle_chambre()
+	_effacer_sauvegardes()
+	var p := obj("P20")
+	p.saisir(prise)
+	p.utiliser()
+	p.utiliser()
+	p.lacher(false)
+	p.freeze = true
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Jeu.sauvegarder()
+	await nouvelle_chambre()
+	Jeu.charger()
+	ch.restaurer_etat()
+	await _images_physiques(2)
+	_dernier_message = ""
+	ch.presser_poulet()
+	ok(Jeu.betises == ["poulet"] and ch.couics == 3 and _dernier_message == "", "N08c le poulet après une reprise : toujours une seule bêtise, et il ne redit pas « Couic. » comme la première fois")
+	# Sauvegarde de la v19 prise pendant un gag : boîte en l'air dans l'armoire, repas mangé sans flaque
+	await nouvelle_chambre()
+	ch.appliquer_pieces({"repas_mange": true, "flaque": [], "carton_tombe": true, "carton": [4.93, 1.1, 12.0]})
+	await _images_physiques(2)
+	ok(ch.flaque.visible and ch.flaque.position.distance_to(Vector3(1.3, 0.002, 3.3)) < 0.01 and ch.carton_lourd.position.distance_to(Vector3(4.5, Chambre.DEMI_HAUTEUR_CARTON, Chambre.CARTON_Z)) < 0.01, "N08d sauvegarde de la v19 prise pendant un gag : la flaque manquante est remise, la boîte restée dans l'armoire est posée devant")
+	Jeu.nouvelle_partie()
+	_effacer_sauvegardes()
+
+
+## Envoie un évènement comme le ferait le moteur (état des boutons, interface), et aussi
+## directement au joueur : avant la v20 il suivait les boutons d'après les évènements reçus.
+func _envoyer(e: InputEvent, joueur: Node) -> void:
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	joueur._unhandled_input(e)
+
+
+func _gachette_test(v: float, appareil := 0) -> InputEventJoypadMotion:
+	var ev := InputEventJoypadMotion.new()
+	ev.device = appareil
+	ev.axis = JOY_AXIS_TRIGGER_RIGHT
+	ev.axis_value = v
+	return ev
+
+
+func _axe_appareil(appareil: int, a: JoyAxis, v: float) -> InputEventJoypadMotion:
+	var ev := InputEventJoypadMotion.new()
+	ev.device = appareil
+	ev.axis = a
+	ev.axis_value = v
+	return ev
+
+
+func _clic_droit(appui: bool) -> InputEventMouseButton:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_RIGHT
+	ev.pressed = appui
+	return ev
+
+
+# N10 : boutons après un menu, gâchette, deux manettes, manette débranchée.
+func _n10() -> void:
+	await nouvelle_chambre()
+	var sm: GDScript = load("res://scripts/manette.gd")
+	var jp := JoueurPC.new()
+	add_child(jp)
+	var ipc := InterfacePC.new(jp, Menu.new(null), null)
+	jp.set("interface", ipc)
+	add_child(ipc)
+	jp.placer(Vector3(2.0, 0.0, 2.2), 0.0)
+	await attendre(0.15)
+	var g := obj("D06")
+	g.freeze = true
+	g.global_position = Vector3(2.0, 1.62, 1.6)
+	await attendre(0.15)
+	jp._unhandled_input(_bouton_test(JOY_BUTTON_A, true))
+	var tenu_au_depart: bool = jp.tenu == g
+	# V20-29 : LB enfoncé (l'objet tourne), le carnet s'ouvre, LB est relâché pendant le carnet
+	_envoyer(_bouton_test(JOY_BUTTON_LEFT_SHOULDER, true), jp)
+	await attendre(0.1)
+	ipc.ouvrir_menu("carnet")
+	_envoyer(_bouton_test(JOY_BUTTON_LEFT_SHOULDER, false), jp)
+	await attendre(0.1)
+	ipc.fermer_menu()
+	await attendre(0.1)
+	jp.placer(Vector3(2.0, 0.0, 2.2), 0.0)
+	var pose: Basis = g.decalage.basis
+	_axe_test(JOY_AXIS_RIGHT_X, 1.0)
+	await attendre(0.3)
+	_axe_test(JOY_AXIS_RIGHT_X, 0.0)
+	await attendre(0.1)
+	ok(tenu_au_depart and jp.rotation.y < -0.2 and g.decalage.basis.is_equal_approx(pose), "N10a LB relâché pendant que le carnet est ouvert : à la reprise le stick droit tourne la vue, il ne reste pas bloqué sur « tourner l'objet » (vue tournée de %d°, objet %s)" % [int(round(rad_to_deg(-jp.rotation.y))), "immobile" if g.decalage.basis.is_equal_approx(pose) else "tourné à la place"])
+	# Même chose avec le clic droit de la souris
+	_envoyer(_clic_droit(true), jp)
+	await attendre(0.1)
+	var tourne: bool = jp.get("_rotation_objet") == true
+	ipc.ouvrir_menu("carnet")
+	_envoyer(_clic_droit(false), jp)
+	await attendre(0.1)
+	ipc.fermer_menu()
+	await attendre(0.1)
+	ok(tourne and jp.get("_rotation_objet") == false, "N10b clic droit relâché pendant que le carnet est ouvert : la souris ne reste pas bloquée sur « tourner l'objet » (clic tenu : %s ; après le carnet : %s)" % ["l'objet tourne" if tourne else "rien", "bloquée" if jp.get("_rotation_objet") == true else "libre"])
+	# Gâchette droite gardée enfoncée pendant le carnet : elle n'agit pas toute seule à la reprise
+	jp.lacher()
+	g.freeze = true
+	g.global_position = Vector3(2.0, 1.62, 1.6)
+	jp.placer(Vector3(2.0, 0.0, 2.2), 0.0)
+	await attendre(0.15)
+	ipc.ouvrir_menu("carnet")
+	_envoyer(_gachette_test(1.0), jp)
+	await attendre(0.1)
+	ipc.fermer_menu()
+	await attendre(0.1)
+	# Une gâchette tenue tremble un peu : le jeu reçoit une nouvelle valeur.
+	_envoyer(_gachette_test(0.97), jp)
+	await attendre(0.15)
+	var rien_a_la_reprise: bool = jp.tenu == null
+	_envoyer(_gachette_test(0.0), jp)
+	await attendre(0.1)
+	_envoyer(_gachette_test(1.0), jp)
+	await attendre(0.15)
+	var pris_ensuite: bool = jp.tenu == g
+	# Près du seuil : enfoncée, elle le reste tant qu'elle n'est pas nettement relâchée
+	_envoyer(_gachette_test(0.5), jp)
+	var hysteresis: bool = sm.has_method("gachette_droite") and sm.call("gachette_droite", true) == true and sm.call("gachette_droite", false) == false
+	_envoyer(_gachette_test(0.0), jp)
+	await attendre(0.1)
+	ok(rien_a_la_reprise and pris_ensuite and hysteresis, "N10c gâchette droite gardée enfoncée pendant le carnet : rien ne part à la reprise ; relâchée puis rappuyée, elle prend l'objet (à la reprise : %s ; rappuyée : %s)" % ["rien" if rien_a_la_reprise else "l'objet est pris tout seul", "objet pris" if pris_ensuite else "rien"])
+	jp.lacher()
+	# Deux manettes : celle qui a servi en dernier pilote seule, leurs sticks ne se mélangent pas
+	var choix_ok: bool = sm.has_method("choisir") and sm.call("choisir", -1, []) == 0 and sm.call("choisir", -1, [2, 5]) == 2 and sm.call("choisir", 5, [2, 5]) == 5 and sm.call("choisir", 5, [2]) == 2 and sm.call("choisir", 3, []) == 3
+	_envoyer(_axe_appareil(0, JOY_AXIS_LEFT_X, 1.0), jp)
+	var seule0: Vector2 = Manette.stick(false)
+	_envoyer(_axe_appareil(3, JOY_AXIS_LEFT_Y, -1.0), jp)
+	var seule3: Vector2 = Manette.stick(false)
+	_envoyer(_axe_appareil(0, JOY_AXIS_LEFT_X, 0.0), jp)
+	_envoyer(_axe_appareil(3, JOY_AXIS_LEFT_Y, 0.0), jp)
+	sm.set("active", -1)
+	ok(choix_ok and seule0.is_equal_approx(Vector2(1, 0)) and seule3.is_equal_approx(Vector2(0, -1)), "N10d deux manettes : la dernière utilisée pilote seule (pas de direction mélangée) ; si elle est débranchée, la suivante prend le relais (sticks lus : %s puis %s)" % [str(seule0), str(seule3)])
+	# V20-30 : la dernière manette est débranchée : les aides à l'écran repassent au clavier
+	ipc.passer_manette(true)
+	Input.emit_signal("joy_connection_changed", 0, false)
+	await get_tree().process_frame
+	ok(not ipc.manette and ipc.aide_touches.text == ipc.AIDE_CLAVIER, "N10e manette débranchée : les aides à l'écran repassent au clavier et à la souris")
+	ipc.queue_free()
+	jp.queue_free()
+	g.freeze = true
+	Jeu.en_pause = false
+	await attendre(0.15)
+
+
+# N11 : mesures de performance, malaises adoucis. N12 : écran de fin en très grand texte (VR).
+func _n11_n12() -> void:
+	# Mesures : images par seconde = images / durée réelle ; « non mesuré » n'est pas 0
+	var mesures: Node = get_node_or_null("/root/Mesures")
+	var calculs := false
+	var ligne_ok := false
+	if mesures != null and mesures.has_method("champs_ligne"):
+		calculs = is_equal_approx(mesures.call("images_par_seconde", 45, 0.5), 90.0) and mesures.call("gpu_median", [0.0, 0.0, 0.0]) == -1.0 and is_equal_approx(mesures.call("gpu_median", [0.0, 4.0, 6.0]), 4.0) and mesures.call("texte_mesure", -1.0) == "N/A" and mesures.call("texte_mesure", 3.25) == "3,25" and mesures.call("images_lentes", [10.0, 12.0, 30.0, 11.0], 90.0) == 1 and mesures.call("images_lentes", [10.0], 0.0) == -1
+		var entete: PackedStringArray = str(mesures.get("ENTETE")).split(";")
+		mesures.set("_durees", [10.0, 10.0, 10.0, 30.0])
+		mesures.set("_gpu", [0.0, 0.0, 0.0, 0.0])
+		mesures.set("_cpu_rendu", [1.0, 1.0, 1.0, 1.0])
+		var champs: Array = mesures.call("champs_ligne", 0.05)
+		mesures.set("_durees", [])
+		mesures.set("_gpu", [])
+		mesures.set("_cpu_rendu", [])
+		mesures.set("_dernier", {})
+		ligne_ok = champs.size() == entete.size() and entete.size() == 26 and entete[22] == "adaptateur" and champs[entete.find("images")] == "4" and champs[entete.find("fps")] == "80,0" and champs[entete.find("gpu_ms")] == "N/A" and champs[entete.find("image_max_ms")] == "30,00" and champs[entete.find("image_p99_ms")] == "30,00" and champs[entete.find("fenetre_s")] == "0,050"
+	ok(calculs, "N11a mesures : images par seconde = images comptées divisées par la durée réelle ; un temps GPU non mesuré s'écrit « N/A », pas 0")
+	ok(ligne_ok, "N11b fichier de mesures : une valeur par colonne, les 23 colonnes d'avant inchangées, plus le 99e centile, les images lentes et la durée de la fenêtre")
+	# Confort : « Malaises adoucis » (les gags restent, plus légers)
+	await nouvelle_chambre()
+	var doux_avant = Jeu.reglages.get("malaise_doux")
+	var jp := JoueurPC.new()
+	add_child(jp)
+	jp.placer(Vector3(2.0, 0.0, 2.0), 0.0)
+	var vue := FausseVue.new()
+	add_child(vue)
+	var m := Malaise.new(jp, vue, func(oui: bool): jp.actif = not oui)
+	add_child(m)
+	Jeu.reglages["malaise_doux"] = true
+	m.vomir()
+	await attendre(0.6)
+	var nausee_douce: bool = not jp.actif and vue.voile > 0.05 and vue.voile < 0.3 and absf(jp.camera.rotation.x) < 0.01
+	await attendre(Malaise.DUREE_NAUSEE)
+	var libre_apres: bool = jp.actif
+	var t0 := Time.get_ticks_msec()
+	m.sonner(Malaise.DUREE_SONNE)
+	await get_tree().process_frame
+	var voile_sonne: float = vue.voile
+	await attendre(0.5)
+	var tete_droite: bool = absf(jp.camera.rotation.z) < 0.01 and not jp.actif
+	while not jp.actif and Time.get_ticks_msec() - t0 < 6500:
+		await get_tree().process_frame
+	var duree_sonne: float = (Time.get_ticks_msec() - t0) / 1000.0
+	if doux_avant == null:
+		Jeu.reglages.erase("malaise_doux")
+	else:
+		Jeu.reglages["malaise_doux"] = doux_avant
+	ok(nausee_douce and libre_apres and voile_sonne < 0.45 and tete_droite and duree_sonne > 2.0 and duree_sonne < 3.3 and vue.etoiles_vues == 1, "N11c malaises adoucis : voile léger, la vue ne penche pas, étourdissement de %.1f s au lieu de 5" % duree_sonne)
+	m.queue_free()
+	vue.queue_free()
+	jp.queue_free()
+	# Le réglage est dans le menu Confort, sur écran et en VR, et le gag compte toujours comme bêtise
+	var libelle = (load("res://scripts/menu.gd") as GDScript).get_script_constant_map().get("LIBELLE_MALAISE_DOUX")
+	var en_vr_avant: bool = Jeu.en_vr
+	var mn := Menu.new(null)
+	mn.changer_page("confort")
+	var presents := 0
+	var bascule := false
+	for vr in [false, true]:
+		Jeu.en_vr = vr
+		for e in mn.entrees():
+			if libelle != null and e["type"] == "bouton" and str(e["texte"]).begins_with(str(libelle)):
+				presents += 1
+				if not vr:
+					(e["action"] as Callable).call()
+					bascule = Jeu.reglages.get("malaise_doux") == true
+	Jeu.en_vr = en_vr_avant
+	ch.manger_repas(true)
+	var compte_toujours: bool = Jeu.betises.has("ragout")
+	if doux_avant == null:
+		Jeu.reglages.erase("malaise_doux")
+	else:
+		Jeu.regler("malaise_doux", doux_avant)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Jeu.CHEMIN_REGLAGES))
+	ok(presents == 2 and bascule and compte_toujours, "N11d « Malaises adoucis » se règle dans le menu Confort (écran et VR), et le gag compte toujours comme bêtise")
+	# V20-33 : en VR, l'écran de fin en très grand texte reste dans le champ de vision
+	var taille_avant: float = float(Jeu.reglages["taille_texte"])
+	Jeu.nouvelle_partie()
+	Jeu.duree_jeu = 4021.0
+	Jeu.betises = ["poulet", "boite", "ragout", "robinet", "sonnette"]
+	Jeu.preuves = ["N01", "N02", "N03", "N04"]
+	Jeu.niveau_aide = {"E01": 3, "E03": 3, "E05": 3, "E06": 3}
+	Jeu.reglages["taille_texte"] = 1.6
+	var jv := JoueurVR.new()
+	jv.position_depart = Vector3(2.8, 0.0, 3.0)
+	add_child(jv)
+	var ivr := InterfaceVR.new(jv, Menu.new(null), null)
+	jv.interface = ivr
+	add_child(ivr)
+	var n := 0
+	while not jv.est_place() and n < 90:
+		await get_tree().physics_frame
+		n += 1
+	ivr.ouvrir_ecran(Fin.TITRE, Fin.TEXTE, [["Rejouer la chambre 17", func(): pass], ["Quitter", func(): pass]], false, Fin.entrees_rapport())
+	await get_tree().process_frame
+	var fond := ivr.ecran.get_node_or_null("Fond") as MeshInstance3D
+	var h: float = (fond.mesh as QuadMesh).size.y if fond != null else 9.0
+	var vers: Vector3 = ivr.ecran.global_position - jv.camera.global_position
+	var distance: float = Vector2(vers.x, vers.z).length()
+	var angle: float = rad_to_deg(2.0 * atan(h / 2.0 / maxf(distance, 0.01)))
+	Jeu.reglages["taille_texte"] = 1.0
+	ivr.ouvrir_ecran(Fin.TITRE, Fin.TEXTE, [["Quitter", func(): pass]], false, Fin.entrees_rapport())
+	await get_tree().process_frame
+	var vers2: Vector3 = ivr.ecran.global_position - jv.camera.global_position
+	var distance_normale: float = Vector2(vers2.x, vers2.z).length()
+	Jeu.reglages["taille_texte"] = taille_avant
+	var recul = (load("res://scripts/interface_vr.gd") as GDScript).call("distance_ecran", 1.2) if (load("res://scripts/interface_vr.gd") as GDScript).has_method("distance_ecran") else 0.0
+	ok(angle <= 52.0 and distance <= 1.41 and absf(distance_normale - 0.8) < 0.01, "N12a VR : écran de fin en très grand texte, %.2f m de haut, placé à %.2f m : il occupe %d° de haut (52° au plus)" % [h, distance, int(round(angle))])
+	ok(recul is float and recul > 1.2 and recul <= 1.4, "N12b VR : un écran d'accueil ou de fin plus haut (1,2 m) reculerait pour rester dans le champ de vision")
+	ivr.fermer_ecran()
+	ivr.queue_free()
+	jv.queue_free()
+	Jeu.nouvelle_partie()
+	await attendre(0.15)
+
+
+# N12 : la photographie montre la vraie chambre (deux images de fichier) ; un seul détail change.
+func _n12_photo() -> void:
+	await nouvelle_chambre()
+	var p: Photo = ch.photo
+	var a: Texture2D = p.tex_a
+	var b: Texture2D = p.tex_b
+	var ia: Image = a.get_image()
+	var ib: Image = b.get_image()
+	var quad: Vector2 = (p.recto.mesh as QuadMesh).size
+	var de_fichier: bool = a is CompressedTexture2D and b is CompressedTexture2D
+	var format_ok: bool = ia.get_size() == ib.get_size() and ia.get_width() >= 400 and absf(float(ia.get_width()) / ia.get_height() - quad.x / quad.y) < 0.02
+	ok(de_fichier and format_ok and ia.has_mipmaps() and ib.has_mipmaps(), "N12c la photographie montre la vraie chambre : deux images de %d × %d points, au format du tirage, nettes de près comme de loin" % [ia.get_width(), ia.get_height()])
+	var differents := 0
+	var zone := Rect2i()
+	if ia.get_size() == ib.get_size():
+		for y in ia.get_height():
+			for x in ia.get_width():
+				if ia.get_pixel(x, y) != ib.get_pixel(x, y):
+					differents += 1
+					zone = Rect2i(x, y, 1, 1) if differents == 1 else zone.merge(Rect2i(x, y, 1, 1))
+	var part: float = float(zone.get_area()) / maxf(1.0, float(ia.get_width() * ia.get_height()))
+	ok(differents >= 300 and part < 0.03, "N12d les deux images ne diffèrent que par un détail : %d points changent, tous dans une zone de %d × %d (le tableau)" % [differents, zone.size.x, zone.size.y])
+	# La photo ne change jamais dans la main : seulement reposée, après la lecture du miroir.
+	var mat := p.recto.material_override as StandardMaterial3D
+	p.saisir(prise)
+	p.lacher(false)
+	await attendre(2.3)
+	var avant_miroir: bool = mat.albedo_texture == a and not Jeu.a("anomalie_photo")
+	Jeu.poser("miroir_lu")
+	p.saisir(prise)
+	p.lacher(false)
+	p.saisir(prise)
+	await attendre(2.3)
+	var dans_la_main: bool = mat.albedo_texture == a and not Jeu.a("anomalie_photo")
+	p.lacher(false)
+	await attendre(2.3)
+	var reposee: bool = mat.albedo_texture == b and Jeu.a("anomalie_photo")
+	ok(avant_miroir and dans_la_main and reposee, "N12e la photographie ne change qu'une fois reposée après la lecture du miroir, jamais dans la main")
+	Jeu.nouvelle_partie()
+	await attendre(0.15)

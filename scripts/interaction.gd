@@ -9,6 +9,29 @@ const MASQUE_JOUEUR := 8
 const MASQUE_UI := 16
 
 
+## Le monde réagit-il aux actions du joueur ? Non pendant un menu, une lecture ou un écran
+## (accueil, fin du chapitre), ni quand le joueur est arrêté (sonné par la grosse boîte,
+## issues verrouillées à la fin). Une seule règle pour les mains VR, le clavier, la souris
+## et la manette (v20). joueur et interface peuvent être null (essais).
+static func monde_actif(joueur, interface) -> bool:
+	if Jeu.en_pause:
+		return false
+	if joueur != null and joueur.get("actif") == false:
+		return false
+	if interface == null:
+		return true
+	return not (interface.menu_ouvert() or interface.lecture_ouverte() or interface.ecran_bloquant())
+
+
+## L'objet est-il visible depuis ce point ? Rien du décor (mur, meuble, porte, tiroir) entre les
+## deux, à 4 cm près : un objet posé contre une paroi reste visible.
+static func visible_depuis(espace: PhysicsDirectSpaceState3D, depuis: Vector3, o: Node3D, exclure: Array[RID] = []) -> bool:
+	var p := o.global_position
+	var q := PhysicsRayQueryParameters3D.create(depuis, p, MASQUE_MONDE | MASQUE_INTERACTIFS, exclure)
+	var r := espace.intersect_ray(q)
+	return r.is_empty() or depuis.distance_to(r.position) >= depuis.distance_to(p) - 0.04
+
+
 ## Aide à la visée (v18) : si le rayon ne touche rien d'utile, un petit objet à prendre
 ## (clé, pile, fusible...) passant à moins de RAYON_AIDE du rayon est visé quand même.
 const RAYON_AIDE := 0.03
@@ -65,9 +88,7 @@ static func objet_proche_du_rayon(espace: PhysicsDirectSpaceState3D, depuis: Vec
 		var d := (depuis + dir * t).distance_to(p)
 		if d >= dmin:
 			continue
-		var qv := PhysicsRayQueryParameters3D.create(depuis, p, MASQUE_MONDE | MASQUE_INTERACTIFS, exclure)
-		var rv := espace.intersect_ray(qv)
-		if not rv.is_empty() and depuis.distance_to(rv.position) < depuis.distance_to(p) - 0.04:
+		if not visible_depuis(espace, depuis, o, exclure):
 			continue
 		dmin = d
 		meilleur = o
