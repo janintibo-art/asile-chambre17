@@ -375,10 +375,32 @@ static func aimantable(n: Node, o: Objet) -> bool:
 	return true
 
 
+## Position de la tête, pour ne pas saisir une poignée à travers un mur (v30) ; null sans casque.
+func position_tete():
+	var tete = joueur.get("camera") if joueur != null else null
+	if tete is Node3D and (tete as Node3D).is_inside_tree():
+		return (tete as Node3D).global_position
+	return null
+
+
+## La manette est-elle suivie ? Sans suivi (manette cachée, hors champ), sa position ne veut
+## rien dire : la pièce tenue revient comme elle était, rien n'est déclenché (v30).
+func suivi_present() -> bool:
+	if has_meta("suivi_test"):
+		return bool(get_meta("suivi_test"))
+	var xr := XRServer.primary_interface
+	if xr == null or not xr.is_initialized() or not is_inside_tree():
+		return true
+	return get_has_tracking_data()
+
+
 ## La pièce suit la main ; vibrations légères pendant le mouvement, plus fortes en butée.
 func _suivre_geste() -> void:
 	if geste_tenu.main != self or not geste_tenu.tenue:
 		geste_tenu = null
+		return
+	if not suivi_present():
+		annuler_geste()
 		return
 	var r := geste_tenu.suivre(point_geste(), global_basis)
 	if r.lache:
@@ -463,7 +485,7 @@ func _indiquer_objet_tenu() -> void:
 func _indiquer_poignee() -> void:
 	var g: Geste = null
 	if tenu == null and geste_tenu == null:
-		g = Geste.a_portee(get_tree(), point_geste())
+		g = Geste.a_portee(get_tree(), point_geste(), position_tete())
 	if g != _poignee_proche and g != null:
 		vibrer(0.12, 0.02)
 	_poignee_proche = g
@@ -520,7 +542,7 @@ func _saisir() -> void:
 		o = passe
 	# Une poignée plus proche que l'objet : on prend la pièce (tiroir, porte, cadre...).
 	var p := point_geste()
-	var g := Geste.a_portee(get_tree(), p)
+	var g := Geste.a_portee(get_tree(), p, position_tete())
 	if g != null and (o == null or g.distance(p) < o.global_position.distance_to(prise.global_position)):
 		if g.commencer(p, self, global_basis):
 			geste_tenu = g

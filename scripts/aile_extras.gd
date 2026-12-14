@@ -244,10 +244,10 @@ func arreter_tout() -> void:
 ## Son d'un gag : son jeton est gardé pour pouvoir le couper au moment de la fin.
 func _son_gag(nom: String, position: Vector3, volume := 0.0, hauteur := 1.0) -> void:
 	var j := Sons.jouer(nom, position, volume, hauteur)
+	# On ne garde que les jetons des sons qui passent encore (v30) : rien ne s'accumule.
+	_sons_gags = _sons_gags.filter(func(x): return Sons.en_cours(x))
 	if j > 0:
 		_sons_gags.append(j)
-		if _sons_gags.size() > 8:
-			_sons_gags.pop_front()
 
 
 ## Un coup de tampon sur la feuille. Le premier est noté comme bêtise ; les suivants sont libres.
@@ -451,10 +451,12 @@ static func en_vue(tete: Transform3D, p: Vector3) -> bool:
 
 ## Le courant est revenu, le joueur n'est pas dans la chambre et ne regarde ni la chaise ni
 ## l'endroit où elle va : elle change de place, une seule fois. Rien d'essentiel ne bouge.
+## Facultatif : rien n'en dépend, et dans le doute (place occupée) le changement attend (v30).
 func anomalie(tete: Transform3D) -> void:
 	var zone := Aile.nom_zone(tete.origin)
 	if Jeu.a("anomalie_18"):
-		if zone == "chambre_18" and not Jeu.a("anomalie_18_vue"):
+		# Le carnet le note quand on voit vraiment la chaise, pas en entrant dos à elle (v30).
+		if zone == "chambre_18" and not Jeu.a("anomalie_18_vue") and chaise_regardee(tete):
 			Jeu.poser("anomalie_18_vue")
 			Jeu.ajouter_note("N2A", TITRE_N2A, TEXTE_N2A)
 		return
@@ -462,13 +464,53 @@ func anomalie(tete: Transform3D) -> void:
 		return
 	if zone == "couloir" and (en_vue(tete, CHAISE_AVANT[0]) or en_vue(tete, CHAISE_APRES[0])):
 		return
-	# Rien de posé là où la chaise arrive.
-	for o in Jeu.objets.values():
-		if is_instance_valid(o) and (o as Objet).actif and (o as Objet).global_position.distance_to(CHAISE_APRES[0]) < 0.7:
-			return
+	if not place_libre():
+		return
 	placer_chaise(true)
 	Jeu.poser("anomalie_18")
 	Jeu.demander_sauvegarde()
+
+
+## Volume de la chaise à sa nouvelle place, un peu agrandi (v30).
+const VOLUME_CHAISE := Vector3(0.62, 0.95, 0.62)
+## Aucun joueur (corps, même au seuil) à moins de cette distance de la nouvelle place.
+const MARGE_JOUEUR := 0.6
+
+
+## La nouvelle place est-elle vraiment libre ? Requête physique sur le volume de la chaise :
+## aucun objet (même long, dont le centre serait loin) ni le corps du joueur. Les centres des
+## objets sont aussi vérifiés, pour ce qui n'aurait pas encore de collision.
+func place_libre() -> bool:
+	var p: Vector3 = CHAISE_APRES[0]
+	for o in Jeu.objets.values():
+		if is_instance_valid(o) and (o as Objet).actif and (o as Objet).global_position.distance_to(p) < 0.7:
+			return false
+	if chaise_18 == null or not chaise_18.is_inside_tree():
+		return true
+	var espace := chaise_18.get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var forme := BoxShape3D.new()
+	forme.size = VOLUME_CHAISE
+	q.shape = forme
+	q.transform = Fab.t_pos(p + Vector3(0, 0.03, 0), Vector3(0, CHAISE_APRES[1], 0))
+	q.collision_mask = Interaction.MASQUE_OBJETS
+	if not espace.intersect_shape(q, 1).is_empty():
+		return false
+	forme.size = VOLUME_CHAISE + Vector3(2, 2, 2) * MARGE_JOUEUR
+	q.collision_mask = Interaction.MASQUE_JOUEUR
+	if not espace.intersect_shape(q, 1).is_empty():
+		return false
+	# Le corps ne doit pas non plus être dans la chambre, même au seuil, la tête dans le couloir.
+	var r: Rect2 = Aile.ZONES["chambre_18"]
+	forme.size = Vector3(r.size.x, 2.0, r.size.y)
+	q.transform = Transform3D(Basis(), Vector3(r.get_center().x, 1.0, r.get_center().y))
+	return espace.intersect_shape(q, 1).is_empty()
+
+
+## Dans la chambre 18, la chaise à sa nouvelle place est-elle devant les yeux du joueur ?
+func chaise_regardee(tete: Transform3D) -> bool:
+	var d: Vector3 = CHAISE_APRES[0] - tete.origin
+	return d.length() < 5.0 and (-tete.basis.z).dot(d.normalized()) > 0.4
 
 
 ## Les deux photographies ont été vues : la comparaison devient une preuve (une seule).

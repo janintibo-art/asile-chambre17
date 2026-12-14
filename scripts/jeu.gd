@@ -565,7 +565,10 @@ func objets_tenus_ou_consommes() -> Array:
 
 const ORDRE_RAPPEL := ["K01", "UV01", "B01", "T01", "F01", "D01", "D02", "D03",
 	# Aile abandonnée (v22)
-	"K21", "B21", "B22", "M21", "M22", "M23", "C21"]
+	"K21", "B21", "B22", "M21", "M22", "M23", "C21",
+	# Archives interdites (v30), dans l'ordre où on les trouve : ticket, dossiers, rapport,
+	# cassette, trace, badge.
+	"T31", "D31", "D32", "D33", "R31", "C31", "TR31", "B31"]
 
 
 ## Objets essentiels que l'on peut rappeler à tout moment : déjà pris en main une fois
@@ -1358,6 +1361,13 @@ func _appliquer_bloc(d: Dictionary) -> void:
 			for avant in c[1]:
 				if a(c[0]) and not a(avant):
 					drapeaux.erase(c[0])
+		# Un document ne peut pas avoir été pris avant d'exister (v30) : dossiers avant le
+		# catalogue, rapport avant la comparaison, trace avant RELEVER, badge avant l'armoire.
+		var prises := [["a3_d31", "a3_catalogue"], ["a3_d32", "a3_catalogue"], ["a3_d33", "a3_catalogue"],
+			["a3_rapport", "a3_comparaison"], ["a3_trace_prise", "a3_trace"], ["a3_badge", "a3_armoire"]]
+		for c in prises:
+			if a(c[0]) and not a(c[1]):
+				drapeaux.erase(c[0])
 	notes = d.get("notes", [])
 	preuves = d.get("optional_evidence", [])
 	intro_terminee = bool(d.get("intro_finished", false))

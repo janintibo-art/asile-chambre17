@@ -548,6 +548,10 @@ func _archives() -> void:
 		await _extras_archives(a)
 		print("captures terminées")
 		return
+	if OS.get_cmdline_user_args().has("--audit7"):
+		await _audit7_archives(a)
+		print("captures terminées")
+		return
 	vue(Vector3(20.6, 1.62, 7.2), Vector3(24.0, 1.4, 7.2))
 	await capturer("v01_arrivee_dans_le_sas", 40)
 	vue(Vector3(21.3, 1.62, 7.5), Vector3(19.7, 1.1, 7.1))
@@ -623,6 +627,11 @@ func _aile() -> void:
 		await _extras(a)
 		print("captures terminées")
 		return
+	if OS.get_cmdline_user_args().has("--audit7"):
+		a.ouvrir_porte_laterale(false)
+		await _audit7_aile(a)
+		print("captures terminées")
+		return
 	vue(Vector3(2.8, 1.62, 6.6), Vector3(4.0, 1.4, 7.2))
 	await capturer("a01_arrivee_porte_laterale", 40)
 	vue(Vector3(2.8, 1.62, 7.6), Vector3(2.8, 1.3, 4.9))
@@ -671,3 +680,64 @@ func _aile() -> void:
 	cam.rotation_degrees = Vector3(-90, 0, 0)
 	await capturer("a15_plan_vu_de_dessus")
 	print("captures terminées")
+
+
+## Audit n°7 (v30), avec --audit7 : la salle de consultation vue du même endroit avant, pendant
+## et après la bascule ; les objets rappelés à hauteur de main (z01 à z06).
+func _audit7_archives(a: Archives) -> void:
+	var e: EnigmesArchives = a.enigmes
+	var n := 10
+	for d in ["a3_ticket", "a3_catalogue", "a3_d31", "a3_d32", "a3_d33", "a3_comparaison", "a3_rapport", "a3_cassette", "a3_bande_lue"]:
+		Jeu.poser(d)
+	e.valider_catalogue(false)
+	for k in 3:
+		e.ouvrir_casier(k, false)
+	# Dossier S-17 rappelé : sur la table de comparaison, devant son support.
+	var d32: Objet = Jeu.objets.get("D32")
+	d32.recuperer()
+	vue(Vector3(29.6, 1.5, 5.4), Vector3(29.0, 0.8, 4.4), 55.0)
+	await capturer("z01_dossier_rappele_sur_la_table", n)
+	for k in 3:
+		e.placer_dossier(k, Jeu.objets.get(EnigmesArchives.DOSSIERS[k]), false)
+	e.valider_comparaison(false)
+	e.valider_consultation(false)
+	vue(Vector3(31.2, 1.62, 9.2), Vector3(28.6, 1.0, 12.0))
+	await capturer("z02_consultation_apres", n)
+	e.basculer_phase()
+	await get_tree().create_timer(EnigmesArchives.DUREE_PHASE * 0.4).timeout
+	await capturer("z03_consultation_pendant_la_bascule", 1)
+	await get_tree().create_timer(EnigmesArchives.DUREE_PHASE).timeout
+	await capturer("z04_consultation_avant", n)
+	e.editer_trace(false)
+	Jeu.poser("a3_trace_prise")
+	e.inserer_trace(null, false)
+	e.retirer_trace()
+	await get_tree().process_frame
+	vue(Vector3(33.0, 1.5, 4.6), Vector3(33.7, 0.75, 3.3), 55.0)
+	await capturer("z05_trace_reprise_sur_le_bureau", n)
+	Jeu.poser("a3_armoire")
+	e.ouvrir_armoire(false)
+	var b31: Objet = Jeu.objets.get("B31")
+	b31.recuperer()
+	await get_tree().process_frame
+	await capturer("z06_badge_rappele_sur_le_bureau", n)
+
+
+## Audit n°7 (v30), avec --audit7 dans l'aile : casier et boîte refermés après ouverture (z07, z08).
+func _audit7_aile(a: Aile) -> void:
+	var e: EnigmesAile = a.enigmes
+	var n := 10
+	e.ouvrir_casier(null, false)
+	e.basculer_casier(false, false)
+	var porte: Transform3D = (e.portes_casiers[0] as Node3D).global_transform
+	var dehors := -porte.basis.x.normalized()
+	var cible := porte.origin + Vector3(0, 1.0, 0) + porte.basis.z * 0.3
+	vue(cible + dehors * 1.5 + Vector3(0, 0.5, 0) + porte.basis.z * 0.4, cible, 60.0)
+	await capturer("z07_casier_2_referme_deverrouille", n)
+	e.cadrans = EnigmesAile.COMBINAISON.duplicate()
+	for i in 3:
+		e._montrer_cadran(i)
+	e.ouvrir_boite(false)
+	e.basculer_couvercle(false, false)
+	vue(Vector3(11.75, 1.2, 11.75), Vector3(11.5, 0.9, 12.4), 50.0)
+	await capturer("z08_couvercle_rabattu_boite_deverrouillee", n)

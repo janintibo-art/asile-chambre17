@@ -92,6 +92,8 @@ func _bouton(nom_noeud: String, nom: String, t: Transform3D, taille: Vector3, ce
 ## Son d'un gag : son jeton est gardé pour pouvoir le couper au moment de la fin.
 func _son_gag(nom: String, position: Vector3, volume := 0.0, hauteur := 1.0) -> void:
 	var j := Sons.jouer(nom, position, volume, hauteur)
+	# On ne garde que les jetons des sons qui passent encore (v30) : rien ne s'accumule.
+	_sons_gags = _sons_gags.filter(func(x): return Sons.en_cours(x))
 	if j > 0:
 		_sons_gags.append(j)
 
@@ -432,4 +434,4 @@ func restaurer_etat() -> void:
 	if pieces.get("tiroir_trombones", false):
 		tiroir_trombones_ouvert = true
 		tiroir_trombones.transform = _tiroir_ferme * Fab.t_pos(Vector3(0, 0, 0.28))
-	montrer_phase(archives.enigmes != null and archives.enigmes.phase_avant)
+	montrer_phase(archives.enigmes != null and archives.enigmes.phase_appliquee_avant)

@@ -8,6 +8,12 @@ extends RefCounted
 enum Type { GLISSIERE, CHARNIERE, CRANS }
 
 const ELOIGNEMENT_MAX := 0.35
+## Molette : au plus ce nombre de degrés comptés d'une image à l'autre. Un saut du suivi de la
+## main (perte puis retour) ne fait pas défiler plusieurs crans d'un coup (v30).
+const SAUT_MAX_CRANS := 60.0
+## Une poignée vue de la tête à travers un mur ou un meuble ne se saisit pas (v30). Comme pour
+## les logements (v25), ce qui touche la poignée elle-même ne compte pas, à 10 cm près.
+const TOLERANCE_VUE := 0.10
 const PART_SON := 0.15
 
 var piece: Node3D
@@ -80,7 +86,9 @@ static func sur(b: Interactif, t := Type.GLISSIERE) -> Geste:
 
 ## Poignée libre la plus proche de p, à portée de main, ou null.
 ## La portée de chaque poignée suit le réglage « Distance de prise » (10 cm = normale).
-static func a_portee(arbre: SceneTree, p: Vector3) -> Geste:
+## Une poignée tenue par l'autre main peut être reprise par celle-ci (relais, v20). Avec la
+## tête (VR), la poignée doit aussi se voir de la tête : pas à travers une cloison (v30).
+static func a_portee(arbre: SceneTree, p: Vector3, tete = null) -> Geste:
 	var meilleur: Geste = null
 	var dmin := INF
 	var facteur := float(Jeu.reglages["distance_prise"]) / 10.0
@@ -92,9 +100,19 @@ static func a_portee(arbre: SceneTree, p: Vector3) -> Geste:
 			continue
 		var d := g.distance(p)
 		if d < g.rayon * facteur and d < dmin:
+			if tete is Vector3 and not g.visible_depuis(tete):
+				continue
 			dmin = d
 			meilleur = g
 	return meilleur
+
+
+## La poignée se voit-elle depuis ce point ? Seuls les murs et meubles fixes comptent : la pièce
+## elle-même et les autres pièces mobiles ne bloquent pas.
+func visible_depuis(tete: Vector3) -> bool:
+	if piece == null or not piece.is_inside_tree():
+		return true
+	return Interaction.chemin_libre(piece.get_world_3d().direct_space_state, tete, point_poignee(), TOLERANCE_VUE)
 
 
 func texte_invite() -> String:
@@ -246,7 +264,7 @@ func _suivre_crans(base: Basis, res: Dictionary) -> Dictionary:
 	if v.length() < 0.2:
 		return res
 	var angle := rad_to_deg(u.signed_angle_to(v, a))
-	var delta := wrapf(angle - _angle_prec, -180.0, 180.0)
+	var delta := clampf(wrapf(angle - _angle_prec, -180.0, 180.0), -SAUT_MAX_CRANS, SAUT_MAX_CRANS)
 	_angle_prec = angle
 	_cumul += delta
 	res.mouvement = absf(delta) / pas * 0.05

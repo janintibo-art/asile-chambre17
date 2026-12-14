@@ -47,6 +47,12 @@ const LONGUEUR_CORDON := 2.5
 const SEGMENTS_CORDON := 10
 const DUREE_COURANT := 3.0
 const DUREE_GRILLE := 3.0
+## Accès au contenu d'un meuble selon l'angle réel de sa porte ou de son couvercle (v30) :
+## dégagé à partir de 60°, de nouveau fermé en dessous de 50° (pas de clignotement entre les deux).
+const ANGLE_DEGAGE := -60.0
+const ANGLE_REFERME := -50.0
+## Le cordon tiré trop loin ne se débranche que s'il le reste un instant (pas sur un sursaut du suivi).
+const DUREE_ARRACHEMENT := 0.15
 
 var aile: Aile
 # E09
@@ -60,6 +66,9 @@ var portes_casiers: Array = []
 var casier_ouvert := false
 ## La porte du casier 2 est assez ouverte pour y passer la main (v24).
 var casier_degage := false
+## État physique du casier déverrouillé, tel qu'il sera sauvegardé (v30) : la dernière position
+## atteinte, ouverte ou fermée, jamais un angle intermédiaire.
+var casier_ferme_main := false
 var _casier_ferme := Transform3D.IDENTITY
 var _angle_casier := 0.0
 # E11
@@ -72,6 +81,8 @@ var couvercle: Bouton
 var boite_ouverte := false
 ## Le couvercle de la boîte est assez relevé pour y passer la main (v24).
 var boite_degagee := false
+## Couvercle rabattu à la main après l'ouverture de la boîte (v30), sauvegardé.
+var boite_fermee_main := false
 var _couvercle_ferme := Transform3D.IDENTITY
 var _angle_couvercle := 0.0
 var _bases_molettes: Array = []
@@ -95,6 +106,8 @@ var cable: Node3D
 ## Le cordon entre la prise branchée et le bout libre (dans la main ou posé), v29.
 var cable_libre: Node3D
 var _segments_cordon: Array = []
+## Temps passé avec le cordon plus loin que sa longueur (v30).
+var _trop_loin := 0.0
 var bouton_liaison: Bouton
 var voyant_standard: MeshInstance3D
 var liaison := false
@@ -301,9 +314,13 @@ func _casiers() -> void:
 	c2.accepte = ["K21"]
 	c2.add_to_group("reception")
 	c2.point_reception = Vector3(-0.02, 1.0, 0.44)
-	c2.fn_invite = func(t): return "Casier 2" if casier_ouvert else ("Ouvrir le casier 2 avec la clé" if t != null and t.id_objet == "K21" else "Casier 2 (fermé à clé)")
+	c2.fn_invite = func(t):
+		if casier_ouvert:
+			return "Fermer le casier 2" if not casier_ferme_main else "Ouvrir le casier 2"
+		return "Ouvrir le casier 2 avec la clé" if t != null and t.id_objet == "K21" else "Casier 2 (fermé à clé)"
 	c2.sur_activer = func(_t):
 		if casier_ouvert:
+			basculer_casier(casier_ferme_main)
 			return
 		Sons.jouer("sfx_verrou", c2.global_position + Vector3(0, 1.0, 0), -8.0, 1.4)
 		Jeu.dire("Le casier 2 est fermé à clé.", 3.0)
@@ -337,6 +354,35 @@ func _badge(id: String, nom: String, texte: String, pos: Vector3, rot: Vector3) 
 func _regler_casier(a: float) -> void:
 	_angle_casier = a
 	(portes_casiers[0] as Bouton).transform = _casier_ferme * Fab.t_pos(Vector3.ZERO, Vector3(0, a, 0))
+	casier_degage = EnigmesAile.degage_selon_angle(a, casier_degage)
+
+
+## Le contenu d'un meuble est-il accessible à cet angle ? Avec un écart entre l'ouverture et la
+## fermeture : une porte arrêtée vers 55° garde l'état qu'elle avait (v30).
+static func degage_selon_angle(a: float, avant: bool) -> bool:
+	if a <= ANGLE_DEGAGE:
+		return true
+	if a > ANGLE_REFERME:
+		return false
+	return avant
+
+
+## Après la clé, la porte du casier 2 s'ouvre et se ferme aussi au clic, à la gâchette, assis (v30).
+func basculer_casier(ouvrir: bool, avec_animation := true) -> void:
+	if not casier_ouvert:
+		return
+	var g: Geste = (portes_casiers[0] as Bouton).geste
+	if g != null and g.tenue:
+		return
+	casier_ferme_main = not ouvrir
+	var but := -105.0 if ouvrir else 0.0
+	if not avec_animation:
+		Geste.arreter_animation(portes_casiers[0])
+		_regler_casier(but)
+	else:
+		Sons.jouer("sfx_porte", (portes_casiers[0] as Node3D).global_position + Vector3(0, 1.0, 0), -2.0, 1.6)
+		Geste.animation(portes_casiers[0]).tween_method(_regler_casier, _angle_casier, but, 0.6).set_trans(Tween.TRANS_SINE)
+	Jeu.demander_sauvegarde()
 
 
 ## La clé tourne dans la serrure : le casier 2 s'ouvre, la clé a servi.
@@ -353,17 +399,14 @@ func ouvrir_casier(cle: Objet, avec_animation: bool) -> void:
 		if o != null and not o.consomme and not o.deplace:
 			o.activer_objet(true)
 	var p: Bouton = portes_casiers[0]
+	casier_ferme_main = false
 	if not avec_animation:
 		_regler_casier(-105.0)
-		casier_degage = true
 		return
 	Sons.jouer("sfx_cle", p.global_position + Vector3(0, 1.0, 0))
 	Sons.jouer("sfx_porte", p.global_position + Vector3(0, 1.0, 0), 0.0, 1.6)
 	var tw := Geste.animation(p)
-	tw.tween_method(func(a: float):
-		_regler_casier(a)
-		if a <= -60.0:
-			casier_degage = true, _angle_casier, -105.0, 0.7).set_trans(Tween.TRANS_SINE)
+	tw.tween_method(_regler_casier, _angle_casier, -105.0, 0.7).set_trans(Tween.TRANS_SINE)
 	Jeu.dire("Le casier 2 est ouvert.", 2.5)
 
 
@@ -432,10 +475,15 @@ func _boite_maintenance() -> void:
 	couvercle = _bouton("Couvercle", "Boîte de maintenance", boite.transform * Fab.t_pos(Vector3(0, 0.22, -0.13)), Vector3(0.43, 0.014, 0.27), Vector3(0, 0.007, 0.135))
 	Fab.boite(couvercle, Vector3(0.43, 0.012, 0.27), Vector3(0, 0.006, 0.135), corps)
 	Fab.texte(couvercle, "MAINTENANCE", Vector3(0, 0.0125, 0.135), 44, 0.0007, Vector3(-90, 0, 0), Color("#e6e0cf"))
-	couvercle.fn_invite = func(_t): return "Boîte de maintenance" + ("" if boite_ouverte else " (fermée)")
+	couvercle.fn_invite = func(_t):
+		if boite_ouverte:
+			return "Soulever le couvercle" if boite_fermee_main else "Rabattre le couvercle"
+		return "Boîte de maintenance (fermée)"
 	couvercle.sur_activer = func(_t):
 		if not boite_ouverte:
 			Jeu.dire("Boîte de maintenance. Trois molettes et un loquet en façade.", 3.0)
+			return
+		basculer_couvercle(boite_fermee_main)
 	var badge := _badge("B22", "Badge MAINTENANCE", "MAINTENANCE", boite.transform * Vector3(0, 0.016, 0), Vector3(0, boite.rotation_degrees.y + 10, 0))
 	badge.ancre_secours = Fab.t_pos(boite.transform * Vector3(0.0, 0.01, 0.2), Vector3(0, boite.rotation_degrees.y, 0))
 	badge.activer_objet(false)
@@ -483,21 +531,36 @@ func _deverrouiller_boite() -> void:
 func _regler_couvercle(a: float) -> void:
 	_angle_couvercle = a
 	couvercle.transform = _couvercle_ferme * Fab.t_pos(Vector3.ZERO, Vector3(a, 0, 0))
+	boite_degagee = EnigmesAile.degage_selon_angle(a, boite_degagee)
+
+
+## Boîte déjà ouverte : le couvercle se soulève et se rabat aussi au clic, à la gâchette (v30).
+func basculer_couvercle(ouvrir: bool, avec_animation := true) -> void:
+	if not boite_ouverte:
+		return
+	if couvercle.geste != null and couvercle.geste.tenue:
+		return
+	boite_fermee_main = not ouvrir
+	var but := -105.0 if ouvrir else 0.0
+	if not avec_animation:
+		Geste.arreter_animation(couvercle)
+		_regler_couvercle(but)
+	else:
+		Sons.jouer("sfx_trappe", couvercle.global_position)
+		Geste.animation(couvercle).tween_method(_regler_couvercle, _angle_couvercle, but, 0.6).set_trans(Tween.TRANS_SINE)
+	Jeu.demander_sauvegarde()
 
 
 func ouvrir_boite(avec_animation: bool) -> void:
 	if boite_ouverte:
 		return
 	_deverrouiller_boite()
+	boite_fermee_main = false
 	if not avec_animation:
 		_regler_couvercle(-105.0)
-		boite_degagee = true
 		return
 	Sons.jouer("sfx_trappe", couvercle.global_position)
-	Geste.animation(couvercle).tween_method(func(a: float):
-		_regler_couvercle(a)
-		if a <= -60.0:
-			boite_degagee = true, _angle_couvercle, -105.0, 0.6).set_trans(Tween.TRANS_SINE)
+	Geste.animation(couvercle).tween_method(_regler_couvercle, _angle_couvercle, -105.0, 0.6).set_trans(Tween.TRANS_SINE)
 	Jeu.dire("Le loquet cède : la boîte s'ouvre.", 2.5)
 
 
@@ -859,20 +922,29 @@ func debrancher(k: int) -> void:
 
 ## Un seul bout branché : le cordon pend entre la prise et le bout libre, qui suit la main (v29).
 ## Tiré plus loin que sa longueur, il se débranche tout seul.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if cable_libre == null:
 		return
 	var c: Objet = Jeu.objets.get("C21")
 	if liaison or branchees[0] == branchees[1] or c == null or not is_instance_valid(c) or c.consomme or not c.actif:
 		cable_libre.visible = false
+		_trop_loin = 0.0
 		return
 	var k := 0 if branchees[0] else 1
-	var a: Vector3 = (prises[k] as Node3D).global_transform * Vector3(0, 0, 0.055)
+	var a := _bout_branche(k)
 	var b := c.global_position
 	var d := a.distance_to(b)
 	if d > LONGUEUR_CORDON:
-		_arracher(k)
-		return
+		# Un sursaut du suivi de la main (une image) ne débranche rien : il faut que le cordon
+		# reste trop tendu un instant (v30).
+		_trop_loin += delta
+		if _trop_loin >= DUREE_ARRACHEMENT:
+			_arracher(k)
+			return
+		d = LONGUEUR_CORDON
+		b = a + (b - a).normalized() * LONGUEUR_CORDON
+	else:
+		_trop_loin = 0.0
 	cable_libre.visible = true
 	var creux := 0.03 + 0.3 * (1.0 - d / LONGUEUR_CORDON)
 	var precedent := a
@@ -891,8 +963,27 @@ func _process(_delta: float) -> void:
 		precedent = pt
 
 
+func _bout_branche(k: int) -> Vector3:
+	return (prises[k] as Node3D).global_transform * Vector3(0, 0, 0.055)
+
+
+## Un seul bout branché, le cordon libre doit pouvoir atteindre sa prise : relu de la
+## sauvegarde (objet tenu gardé à son point de récupération) ou rappelé, il revient sur sa
+## tablette, sous le standard, s'il est trop loin. Le branchement est gardé (v30).
+func garder_cordon_a_portee() -> bool:
+	var c: Objet = Jeu.objets.get("C21")
+	if liaison or branchees[0] == branchees[1] or c == null or c.consomme or c.tenu or not c.actif:
+		return false
+	var k := 0 if branchees[0] else 1
+	if c.global_position.distance_to(_bout_branche(k)) <= LONGUEUR_CORDON * 0.9:
+		return false
+	c.recuperer()
+	return true
+
+
 ## Le cordon a été tiré trop loin : le bout branché sort de sa prise.
 func _arracher(k: int) -> void:
+	_trop_loin = 0.0
 	branchees[k] = false
 	_montrer_prises()
 	cable_libre.visible = false
@@ -1060,7 +1151,10 @@ func _gestes() -> void:
 	gc.disponible = func(): return true
 	gc.verrouille = func(): return not casier_ouvert
 	gc.sur_bloque = func(): c2.sur_activer.call(null)
-	gc.sur_fin = func(o): casier_degage = o
+	# L'accès suit l'angle (_regler_casier) ; ici, seulement l'état atteint, pour la sauvegarde.
+	gc.sur_fin = func(o):
+		casier_ferme_main = not o
+		Jeu.demander_sauvegarde()
 
 	# Couvercle de la boîte : il se soulève à la main quand les trois molettes sont bonnes.
 	_couvercle_ferme = couvercle.transform
@@ -1084,8 +1178,9 @@ func _gestes() -> void:
 		if o and not boite_ouverte:
 			_deverrouiller_boite()
 			Jeu.dire("La boîte s'ouvre.", 2.5)
-			Jeu.demander_sauvegarde()
-		boite_degagee = o
+		if boite_ouverte:
+			boite_fermee_main = not o
+		Jeu.demander_sauvegarde()
 
 	# Molettes : on les serre et on tourne le poignet, un cran tous les 40 degrés, dans les deux sens.
 	for i in molettes.size():
@@ -1135,6 +1230,9 @@ func etat_pieces() -> Dictionary:
 		"prises": [bool(branchees[0]), bool(branchees[1])],
 		"tiroir16": tiroir_16_ouvert,
 		"tiroir16_bas": tiroir_16_bas_ouvert,
+		# v30 : casier et boîte refermés à la main après leur ouverture (absent = ouverts).
+		"casier_ferme": casier_ferme_main,
+		"boite_fermee": boite_fermee_main,
 	}
 
 
@@ -1152,7 +1250,7 @@ static func pieces_valides(d) -> bool:
 		var p = d["prises"]
 		if typeof(p) != TYPE_ARRAY or p.size() != 2 or typeof(p[0]) != TYPE_BOOL or typeof(p[1]) != TYPE_BOOL:
 			return false
-	for cle in ["tiroir16", "tiroir16_bas"]:
+	for cle in ["tiroir16", "tiroir16_bas", "casier_ferme", "boite_fermee"]:
 		if d.has(cle) and typeof(d[cle]) != TYPE_BOOL:
 			return false
 	return true
@@ -1176,13 +1274,19 @@ func restaurer_etat() -> void:
 	if pieces.get("tiroir16_bas", false):
 		tiroir_16_bas_ouvert = true
 		_animer_tiroir(tiroir_16_bas, true, false)
+	# Déverrouillés une fois, casier et boîte le restent ; refermés à la main, ils sont retrouvés
+	# fermés et se rouvrent sans clé ni combinaison (v30). Fichier d'avant la v30 : ouverts.
 	if Jeu.a("casier_ouvert"):
 		ouvrir_casier(null, false)
+		if bool(pieces.get("casier_ferme", false)):
+			basculer_casier(false, false)
 	if Jeu.a("boite_ouverte"):
 		cadrans = COMBINAISON.duplicate()
 		for i in 3:
 			_montrer_cadran(i)
 		ouvrir_boite(false)
+		if bool(pieces.get("boite_fermee", false)):
+			basculer_couvercle(false, false)
 	if Jeu.a("local_ouvert"):
 		ouvrir_local(false)
 	for i in 3:
@@ -1198,6 +1302,7 @@ func restaurer_etat() -> void:
 	if Jeu.a("grille_ouverte"):
 		ouvrir_grille(false)
 	_reparer_objets()
+	garder_cordon_a_portee()
 
 
 ## Les objets essentiels suivent les étapes franchies : ni perdus, ni en double.

@@ -41,6 +41,10 @@ const TEXTE_N34 := "« Si tu veux savoir qui tu es, ne crois aucun de ces trois 
 const ANNONCE_CONSULTATION := "Appareil : « Référence retrouvée. Lecture de l'état antérieur disponible. »"
 
 const DUREE_PHASE := 1.4
+## Points de récupération sur le bureau de l'administration, à hauteur de main (v30) : la trace
+## reprise au boîtier de l'armoire et le badge (avant : par terre).
+const ANCRE_TRACE_REPRISE := Transform3D(Basis(), Vector3(33.5, 0.775, 3.3))
+const ANCRE_BADGE := Transform3D(Basis(), Vector3(33.88, 0.775, 3.28))
 ## Pendant le passage d'un état à l'autre, la lampe descend jusqu'à cette énergie (pénombre,
 ## jamais le noir complet), les accessoires changent, puis la lumière remonte.
 const PENOMBRE := 0.12
@@ -88,7 +92,11 @@ var bouton_consulter: Bouton
 var voyant_console: MeshInstance3D
 var selecteur: Bouton
 var _manette: Node3D
+## Phase demandée au sélecteur (la dernière demande compte) ; c'est elle qui est sauvegardée.
 var phase_avant := false
+## Phase réellement montrée par la salle : plaque, accessoires, couleur (v30). Elle rejoint la
+## phase demandée au creux de la transition ; RELEVER ne marche que sur AVANT appliqué.
+var phase_appliquee_avant := false
 var plaque: Bouton
 var _texte_plaque: Label3D
 var bouton_relever: Bouton
@@ -311,7 +319,9 @@ func _casiers() -> void:
 		Fab.texte(d, str(COTES[i]), Vector3(-0.05, 0.009, 0.12), 44, 0.0006, Vector3(-90, 0, 0), Color("#7a2b22"))
 		(d.get_node("Texte") as Label3D).visible = false
 		d.mass = 0.15
-		d.ancre_secours = Fab.t_pos(Vector3(x, 0.02, 2.5))
+		# Point de récupération : à plat sur la table de comparaison, devant son support,
+		# à hauteur de main (v30 ; avant, par terre devant le casier).
+		d.ancre_secours = _ancre_support(i)
 		d.activer_objet(false)
 
 
@@ -687,7 +697,8 @@ func _registre() -> void:
 	_texte_plaque = Fab.texte(plaque, "", Vector3(0, 0, -0.012), 40, 0.0011, Vector3.ZERO, Color("#22241f"))
 	_texte_plaque.name = "Texte"
 	plaque.sur_activer = func(_t):
-		Jeu.ajouter_note("N33_" + ("avant" if phase_avant else "apres"), TITRE_N33 + (", état AVANT" if phase_avant else ", état APRÈS"), texte_plaque())
+		var av := phase_appliquee_avant
+		Jeu.ajouter_note("N33_" + ("avant" if av else "apres"), TITRE_N33 + (", état AVANT" if av else ", état APRÈS"), texte_plaque())
 		Jeu.lire(TITRE_N33, texte_plaque())
 	# Bac de sortie à droite du lutrin, et la touche RELEVER au-dessus.
 	var bac := Vector3(28.95, 1.1, 12.72)
@@ -701,7 +712,17 @@ func _registre() -> void:
 
 
 func texte_plaque() -> String:
-	return PLAQUE_AVANT if phase_avant else PLAQUE_APRES
+	return PLAQUE_AVANT if phase_appliquee_avant else PLAQUE_APRES
+
+
+## La salle est-elle encore en train de changer d'état ?
+func phase_en_transition() -> bool:
+	return phase_appliquee_avant != phase_avant or _transition_en_cours()
+
+
+func _transition_en_cours() -> bool:
+	var liste: Array = archives.lampes.get("consultation", [])
+	return not liste.is_empty() and Geste.animation_en_cours(liste[0])
 
 
 func _ancre_console(k: int) -> Transform3D:
@@ -798,30 +819,37 @@ func regler_phase(avant: bool, avec_animation: bool) -> void:
 
 
 func _montrer_phase(avec_animation: bool) -> void:
+	# La manette du sélecteur suit la main tout de suite ; la salle suit au creux de la transition.
 	_manette.rotation_degrees.x = 28.0 if phase_avant else -28.0
-	_texte_plaque.text = "L-04\nvalidation 2406\narmoire administrative" if phase_avant else "L-04\ncode effacé\nconsulter la référence"
 	var liste: Array = archives.lampes.get("consultation", [])
-	if liste.is_empty():
+	var lampe: OmniLight3D = null if liste.is_empty() else liste[0]
+	# Option « sans clignotement » : la salle change d'un coup, sans baisse de lumière (v30).
+	if lampe == null or not avec_animation or Jeu.reglages.get("sans_clignotement", false):
+		if lampe != null:
+			Geste.arreter_animation(lampe)
+		_appliquer_phase(phase_avant)
 		return
-	var lampe: OmniLight3D = liste[0]
-	var couleur := LUMIERE_AVANT if phase_avant else LUMIERE_APRES
-	var energie := 1.05 if phase_avant else 0.75
-	var avant := phase_avant
-	if not avec_animation:
-		lampe.light_color = couleur
-		lampe.light_energy = energie
-		if archives.extras != null:
-			archives.extras.montrer_phase(avant)
-		return
-	# Un seul décor à la fois : la lumière baisse, les accessoires changent dans la pénombre,
-	# puis la lumière remonte dans sa nouvelle couleur.
+	# Un seul décor à la fois : la lumière baisse, plaque, accessoires et couleur changent
+	# ensemble dans la pénombre, puis la lumière remonte. Une nouvelle demande pendant la
+	# transition la reprend depuis la lumière du moment, vers la dernière phase demandée.
 	var tw := Geste.animation(lampe)
 	tw.tween_property(lampe, "light_energy", PENOMBRE, DUREE_PHASE * 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_callback(func():
-		lampe.light_color = couleur
-		if archives.extras != null:
-			archives.extras.montrer_phase(avant))
-	tw.tween_property(lampe, "light_energy", energie, DUREE_PHASE * 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(func(): _appliquer_phase(phase_avant, false))
+	tw.tween_property(lampe, "light_energy", 1.05 if phase_avant else 0.75, DUREE_PHASE * 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## Tout ce qui montre la phase change en même temps : plaque, lumière, accessoires.
+func _appliquer_phase(avant: bool, avec_energie := true) -> void:
+	phase_appliquee_avant = avant
+	_texte_plaque.text = "L-04\nvalidation 2406\narmoire administrative" if avant else "L-04\ncode effacé\nconsulter la référence"
+	var liste: Array = archives.lampes.get("consultation", [])
+	if not liste.is_empty():
+		var lampe: OmniLight3D = liste[0]
+		lampe.light_color = LUMIERE_AVANT if avant else LUMIERE_APRES
+		if avec_energie:
+			lampe.light_energy = 1.05 if avant else 0.75
+	if archives.extras != null:
+		archives.extras.montrer_phase(avant)
 
 
 func relever() -> void:
@@ -832,7 +860,11 @@ func relever() -> void:
 		Sons.jouer("sfx_erreur", bouton_relever.global_position, -8.0)
 		Jeu.dire("Rien à relever : aucune consultation n'est ouverte.", 3.5)
 		return
-	if not phase_avant:
+	if phase_avant and phase_en_transition():
+		Sons.jouer("sfx_erreur", bouton_relever.global_position, -8.0)
+		Jeu.dire("Pas encore : la salle change d'état. Attends que la lumière revienne.", 3.5)
+		return
+	if not phase_avant or not phase_appliquee_avant:
 		Sons.jouer("sfx_erreur", bouton_relever.global_position, -8.0)
 		Jeu.dire("Rien à relever : dans cet état, le code de la plaque est effacé.", 4.0)
 		return
@@ -878,7 +910,7 @@ func _armoire() -> void:
 	badge.matiere = "plastique"
 	badge.hauteur_choc = 1.4
 	badge.mass = 0.05
-	badge.ancre_secours = Fab.t_pos(Vector3(32.6, 0.02, 2.8))
+	badge.ancre_secours = ANCRE_BADGE
 	badge.activer_objet(false)
 	# Boîtier sur le mur ouest, à droite de l'armoire : lecteur de trace, écran, clavier.
 	var b := Fab.t_pos(Vector3(31.5, 1.25, 3.5), Vector3(0, 90, 0))
@@ -979,7 +1011,7 @@ func retirer_trace() -> void:
 	saisie = ""
 	_montrer_armoire()
 	Sons.jouer("sfx_papier", lecteur_armoire.global_position, -4.0)
-	_rendre(Jeu.objets.get("TR31"), Fab.t_pos(Vector3(31.95, 0.02, 3.6)))
+	_rendre(Jeu.objets.get("TR31"), ANCRE_TRACE_REPRISE)
 	Jeu.dire("Trace reprise.", 2.5)
 	Jeu.demander_sauvegarde()
 
@@ -1170,7 +1202,7 @@ func restaurer_etat() -> void:
 			(Jeu.objets[id] as Objet).restaurer(Jeu.etats_objets[id])
 	var pieces: Dictionary = Jeu.etats_pieces
 	# E17, E18
-	ticket_insere = bool(pieces.get("ticket_insere", false)) or Jeu.a("a3_catalogue")
+	ticket_insere = (bool(pieces.get("ticket_insere", false)) and Jeu.a("a3_ticket")) or Jeu.a("a3_catalogue")
 	if Jeu.a("a3_catalogue"):
 		valider_catalogue(false)
 	_montrer_catalogue()
@@ -1197,7 +1229,8 @@ func restaurer_etat() -> void:
 		_contenu_tiroir(true)
 	# E22
 	inseres = [bool(pieces.get("lecteur_rapport", false)) and Jeu.a("a3_comparaison"), bool(pieces.get("lecteur_bande", false)) and Jeu.a("a3_bande_lue")]
-	cassette_au_lecteur = bool(pieces.get("lecteur_audio", false)) and not inseres[1] and not Jeu.a("a3_consultation")
+	# La cassette n'est dans le lecteur de la salle audio que si elle a été prise (v30).
+	cassette_au_lecteur = bool(pieces.get("lecteur_audio", false)) and Jeu.a("a3_cassette") and not inseres[1] and not Jeu.a("a3_consultation")
 	_cassette_lecteur.visible = cassette_au_lecteur
 	if Jeu.a("a3_consultation"):
 		valider_consultation(false)
@@ -1232,6 +1265,10 @@ func _reparer_objets() -> void:
 	# Ce qui n'existe pas encore : le rapport avant la comparaison, la trace avant RELEVER,
 	# le badge avant l'ouverture de l'armoire.
 	var existe := {"R31": Jeu.a("a3_comparaison"), "TR31": Jeu.a("a3_trace"), "B31": Jeu.a("a3_armoire")}
+	# Un dossier n'existe pour le joueur qu'une fois son casier ouvert (v30 : un fichier abîmé
+	# ne le fait pas apparaître avant le catalogue).
+	for i in 3:
+		existe[DOSSIERS[i]] = Jeu.a("a3_catalogue") and (bool(casiers_ouverts[i]) or supports.has(DOSSIERS[i]))
 	for id in utilises:
 		var o: Objet = Jeu.objets.get(id)
 		if o == null:

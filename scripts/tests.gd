@@ -70,6 +70,7 @@ func _groupes() -> Array:
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
 		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
+		["audit7", _audit_v30],
 	]
 
 
@@ -4181,12 +4182,16 @@ func _audit_v25() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 	var epuise: bool = Jeu._essais == 5 and Jeu.etat_sauvegarde() == "erreur" and not Jeu._sauvegarde_demandee
-	var menu_p := Menu.new(FauxPrincipal.new())
+	# v30 (audit n°7, V30-08) : ce faux principal n'entre pas dans l'arbre, il faut le libérer
+	# (c'était, avec celui des tests AR10–AR11, la cause des « 4 ObjectDB instances leaked »).
+	var faux_p := FauxPrincipal.new()
+	var menu_p := Menu.new(faux_p)
 	menu_p.changer_page("partie")
 	var ligne_erreur := ""
 	for en in menu_p.entrees():
 		if en["type"] == "texte" and str(en["texte"]).contains("Sauvegarde impossible"):
 			ligne_erreur = en["texte"]
+	faux_p.free()
 	Jeu.poser("module_2")
 	var relance: bool = Jeu._essais == 0 and Jeu.etat_sauvegarde() == "attente"
 	_debloquer_ecriture(Jeu.CHEMIN_PRECEDENTE)
@@ -4482,6 +4487,8 @@ func _archives_v26() -> void:
 	_partie_aile_finie()
 	Jeu.changer_chapitre(3)
 	var faux := FauxPrincipal.new()
+	# v30 : dans l'arbre, il est libéré avec lui à la sortie (il fuyait, audit n°7 V30-08).
+	add_child(faux)
 	var m := Menu.new(faux)
 	m.changer_page("partie")
 	var boutons := _textes_boutons(m.entrees())
@@ -4724,8 +4731,9 @@ func _enigmes_archives() -> void:
 	var lampe: OmniLight3D = a.lampes["consultation"][0]
 	var collisions_avant: int = a.monde.get_child_count()
 	_essayer(e.selecteur)
-	_essayer(e.plaque)
+	# v30 : la plaque change avec le reste de la salle, au creux de la transition ; on la lit après.
 	await attendre(EnigmesArchives.DUREE_PHASE + 0.3)
+	_essayer(e.plaque)
 	ok(e.phase_avant and e._texte_plaque.text.contains("2406") and Jeu.a_note("N33_avant") and a.etat_pieces()["phase"] == "AVANT" and lampe.light_color.is_equal_approx(EnigmesArchives.LUMIERE_AVANT) and a.monde.get_child_count() == collisions_avant, "AE25 E22 sélecteur sur AVANT : la plaque donne 2406, la lumière change en douceur, les murs et les collisions restent les mêmes")
 	_essayer(e.bouton_relever)
 	var tr := obj("TR31")
@@ -5099,7 +5107,8 @@ func _gestes_aile() -> void:
 	a = await _aile_relue(a)
 	e = a.enigmes
 	x = a.extras
-	ok(e.tiroir_16_ouvert and is_equal_approx(e._angle_casier, -105.0) and e.casier_degage and is_equal_approx(e._angle_couvercle, -105.0) and e.boite_degagee and e.cadrans == EnigmesAile.COMBINAISON, "GV12 partie relue : tiroir, casier et boîte sont ouverts comme avant la v29")
+	# v30 (audit n°7, V30-02) : la fermeture à la main est gardée ; la boîte reste déverrouillée.
+	ok(e.tiroir_16_ouvert and is_equal_approx(e._angle_casier, -105.0) and e.casier_degage and is_zero_approx(e._angle_couvercle) and not e.boite_degagee and e.boite_ouverte and e.get("boite_fermee_main") == true and e.cadrans == EnigmesAile.COMBINAISON, "GV12 partie relue : tiroir et casier ouverts ; la boîte refermée à la main est retrouvée fermée, mais toujours déverrouillée (v30)")
 	# --- Cordon ---
 	var c := obj("C21")
 	var prise_a: Vector3 = (e.prises[0] as Node3D).global_transform * Vector3(0, 0, 0.055)
@@ -5118,7 +5127,8 @@ func _gestes_aile() -> void:
 	_dernier_message = ""
 	prise.global_position = prise_a + Vector3(0.5, -0.2, 2.9)
 	await _images_physiques(4)
-	await get_tree().process_frame
+	# v30 : il faut rester trop loin un instant (DUREE_ARRACHEMENT) pour que le cordon se débranche.
+	await attendre(0.3)
 	ok(not e.branchees[0] and not e.cable_libre.visible and _dernier_message.contains("trop court") and not c.consomme and a.etat_pieces()["prises"] == [false, false], "GV14 cordon tiré trop loin : il se débranche tout seul et le dit, rien n'est perdu")
 	prise.global_position = prise_a + Vector3(0.3, -0.2, 0.5)
 	await _images_physiques(4)
@@ -5158,3 +5168,581 @@ func _gestes_aile() -> void:
 	Jeu.nouvelle_partie()
 	_effacer_sauvegardes()
 	await get_tree().process_frame
+
+
+# =========================================================================================
+# Audit n°7 (v30) : constats V30-01 à V30-08. Chaque test porte le numéro du scénario de
+# recette de l'audit (03_Recette_V30.csv) qu'il reproduit sans casque.
+# =========================================================================================
+
+## Textes des boutons « Rappeler : ... » du vrai menu Partie.
+func _rappels_menu() -> Array:
+	var m := Menu.new(null)
+	m.changer_page("partie")
+	var r := []
+	for e in m.entrees():
+		if str(e.get("type", "")) == "bouton" and str(e.get("texte", "")).begins_with("Rappeler : "):
+			r.append(str(e["texte"]))
+	return r
+
+
+## Appuie sur le bouton du vrai menu Partie qui porte ce texte.
+func _appuyer_menu(texte: String) -> bool:
+	var m := Menu.new(null)
+	m.changer_page("partie")
+	for e in m.entrees():
+		if str(e.get("type", "")) == "bouton" and str(e.get("texte", "")) == texte:
+			(e["action"] as Callable).call()
+			return true
+	return false
+
+
+func _prendre_poser(o: Objet, ou = null) -> void:
+	o.saisir(prise)
+	o.lacher(false)
+	if ou is Vector3:
+		o.teleporter(Fab.t_pos(ou))
+		o.deplace = true
+
+
+func _audit_v30() -> void:
+	print("-- Audit n°7 : rappel des archives, meubles, cordon, AVANT/APRÈS, chaise, gestes, fichiers, mémoire (v30) --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	await _v30_rappel()
+	await _v30_meubles()
+	await _v30_cordon()
+	await _v30_phase()
+	await _v30_chaise()
+	await _v30_gestes()
+	await _v30_fichiers()
+	await _v30_sons_et_memoire()
+	Jeu.en_vr = vr_avant
+	Jeu.nouvelle_partie()
+	_effacer_sauvegardes()
+	await get_tree().process_frame
+
+
+# --- V30-01 : rappel des huit objets des archives -------------------------------------------
+func _v30_rappel() -> void:
+	var ids := ["T31", "D31", "D32", "D33", "R31", "C31", "TR31", "B31"]
+	var tous := true
+	for id in ids:
+		tous = tous and Jeu.ORDRE_RAPPEL.has(id) and Jeu.ORDRE_RAPPEL.count(id) == 1 and Objet.DRAPEAUX_PRISE.has(id)
+	ok(tous and Jeu.ORDRE_RAPPEL.find("T31") < Jeu.ORDRE_RAPPEL.find("D31") and Jeu.ORDRE_RAPPEL.find("C31") < Jeu.ORDRE_RAPPEL.find("B31"), "X01 V30-01 les huit objets essentiels des archives sont dans la liste de rappel, une fois chacun, dans l'ordre de la partie")
+	var a := await _archives_neuves()
+	var e: EnigmesArchives = a.enigmes
+	var t31 := obj("T31")
+	var avant: bool = _rappels_menu().is_empty()
+	# Ticket posé en hauteur, sur un rayonnage, dans les limites : il se rappelle.
+	_prendre_poser(t31, Vector3(22.7, 1.95, 3.2))
+	var une_fois: bool = _rappels_menu().count("Rappeler : Ticket de recherche") == 1 and _rappels_menu().size() == 1
+	var appuye := _appuyer_menu("Rappeler : Ticket de recherche")
+	await _images_physiques(3)
+	ok(avant and une_fois and appuye and t31.global_position.distance_to(Vector3(23.1, 0.796, 2.08)) < 0.06 and Jeu.objets.size() > 0, "X02 V30-01/06 ticket pris puis posé en hauteur : le vrai menu propose un seul rappel, et le ticket revient sur le bac de l'imprimante")
+	e.inserer_ticket(t31, false)
+	ok(t31.consomme and not _rappels_menu().has("Rappeler : Ticket de recherche"), "X03 V30-05 ticket inséré dans le catalogue (utilisé) : plus de rappel")
+	e.valider_catalogue(false)
+	for i in 3:
+		e.ouvrir_casier(i, false)
+	var d31 := obj("D31")
+	var d32 := obj("D32")
+	var d33 := obj("D33")
+	var caches: bool = not Jeu.objets_rappelables().has("D31")
+	_prendre_poser(d31)
+	_prendre_poser(d32, Vector3(27.1, 2.1, 4.0))
+	_prendre_poser(d33)
+	var trois: bool = Jeu.objets_rappelables().has("D31") and Jeu.objets_rappelables().has("D32") and Jeu.objets_rappelables().has("D33")
+	_appuyer_menu("Rappeler : Dossier S-17")
+	await _images_physiques(3)
+	var revenu: bool = d32.global_position.distance_to(a.table_comparaison + Vector3(0.0, 0.8, 0.12)) < 0.06 and d32.global_position.y > 0.7
+	ok(caches and trois and revenu and _rappels_menu().count("Rappeler : Dossier S-17") == 1, "X04 V30-02 dossiers : pas de rappel tant qu'ils sont dans un casier jamais pris ; pris, chacun se rappelle une fois, sur la table de comparaison, à hauteur de main")
+	e.placer_dossier(0, d31, false)
+	var pendant: bool = not Jeu.objets_rappelables().has("D31")
+	e.retirer_dossier(0)
+	await _images_physiques(3)
+	ok(pendant and Jeu.objets_rappelables().has("D31") and d31.actif and not d31.consomme, "X05 V30-03 dossier sur un support : pas de rappel ; repris, il redevient rappelable")
+	d33.saisir(prise)
+	var tenu: bool = not Jeu.objets_rappelables().has("D33") and not Jeu.rappeler("D33")
+	d33.lacher(false)
+	ok(tenu and Jeu.objets_rappelables().has("D33"), "X06 V30-05 objet tenu en main : pas de rappel (il revient dans la liste une fois lâché)")
+	for k in 3:
+		e.placer_dossier(k, Jeu.objets.get(EnigmesArchives.DOSSIERS[k]), false)
+	e.valider_comparaison(false)
+	var r31 := obj("R31")
+	_prendre_poser(r31, Vector3(29.0, 2.2, 3.0))
+	Jeu.rappeler("R31")
+	await _images_physiques(3)
+	var r_ok: bool = r31.global_position.y > 0.7 and r31.global_position.distance_to(a.table_comparaison + Vector3(-0.55, 0.79, 0.2)) < 0.06
+	e.ouvrir_tiroir_audio(true, false)
+	var c31 := obj("C31")
+	_prendre_poser(c31, Vector3(23.0, 2.2, 11.5))
+	Jeu.rappeler("C31")
+	await _images_physiques(3)
+	var c_ok: bool = c31.global_position.distance_to(Vector3(26.4, 0.775, 10.45)) < 0.06
+	ok(r_ok and c_ok, "X07 V30-04 rapport et cassette pris puis laissés en hauteur : le rappel les ramène sur la table et sur le bureau de la salle audio")
+	Jeu.poser("a3_bande_lue")
+	e.inserer_console(0, r31, false)
+	e.inserer_console(1, c31, false)
+	e.valider_consultation(false)
+	var consommes: bool = not Jeu.objets_rappelables().has("R31") and not Jeu.objets_rappelables().has("C31")
+	e.regler_phase(true, false)
+	e.editer_trace(false)
+	var tr := obj("TR31")
+	_prendre_poser(tr, Vector3(30.0, 2.3, 11.0))
+	var tr_liste: bool = Jeu.objets_rappelables().has("TR31")
+	e.inserer_trace(tr, false)
+	e.retirer_trace()
+	await _images_physiques(3)
+	var tr_reprise: bool = tr.global_position.y > 0.7 and tr.global_position.distance_to(EnigmesArchives.ANCRE_TRACE_REPRISE.origin) < 0.06 and Jeu.objets_rappelables().has("TR31")
+	ok(consommes and tr_liste and tr_reprise, "X08 V30-01/04 rapport et bande dans l'appareil : plus de rappel ; la trace reprise au boîtier revient sur le bureau de l'administration, plus par terre")
+	e.inserer_trace(tr, false)
+	e.ouvrir_armoire(false)
+	var b31 := obj("B31")
+	_prendre_poser(b31, Vector3(34.6, 2.3, 1.9))
+	Jeu.rappeler("B31")
+	await _images_physiques(3)
+	ok(b31.global_position.y > 0.7 and b31.global_position.distance_to(EnigmesArchives.ANCRE_BADGE.origin) < 0.06 and not Jeu.objets_rappelables().has("TR31"), "X09 V30-04 badge du niveau -1 rappelé : il revient sur le bureau de l'administration, à hauteur de main")
+	var liste_avant: Array = Jeu.objets_rappelables()
+	Jeu.sauvegarder()
+	a = await _archives_relues(a)
+	var liste_apres: Array = Jeu.objets_rappelables()
+	var sans_double := true
+	for id in liste_apres:
+		sans_double = sans_double and liste_apres.count(id) == 1
+	ok(liste_avant == liste_apres and liste_apres.has("B31") and liste_apres.has("D31") == false and sans_double, "X10 V30-01 partie relue : les mêmes objets se rappellent, sans doublon (%s)" % ", ".join(PackedStringArray(liste_apres)))
+	a.queue_free()
+	await get_tree().process_frame
+
+
+# --- V30-02 : casier et boîte de l'aile, accès selon l'ouverture réelle ----------------------
+func _v30_meubles() -> void:
+	var a := await _aile_neuve()
+	var e: EnigmesAile = a.enigmes
+	e.ouvrir_casier(null, false)
+	var b21 := obj("B21")
+	var ouvert: bool = e.casier_degage and b21.peut_etre_saisi()
+	e._regler_casier(-40.0)
+	var mi_course: bool = not e.casier_degage and b21.enferme() and not b21.peut_etre_saisi() and Interaction.invite(b21, null) == ""
+	e._regler_casier(-55.0)
+	var entre_deux_ferme: bool = not e.casier_degage
+	e._regler_casier(-65.0)
+	var rouvert: bool = e.casier_degage
+	e._regler_casier(-55.0)
+	var entre_deux_ouvert: bool = e.casier_degage
+	ok(ouvert and mi_course and entre_deux_ferme and rouvert and entre_deux_ouvert, "X11 V30-07 l'accès au casier suit l'angle réel de sa porte (ouvert à 60°, refermé sous 50°) : porte à mi-course, le badge ne se prend pas")
+	var g: Geste = (e.portes_casiers[0] as Bouton).geste
+	e._regler_casier(-105.0)
+	var p0 := g.point_poignee()
+	var pivot := (e.portes_casiers[0] as Node3D).global_position
+	g.commencer(p0, prise)
+	_tourner_main(g, p0, pivot, Vector3.UP, 70.0)
+	var pendant: bool = not e.casier_degage
+	g.annuler()
+	await attendre(0.8)
+	var annule: bool = is_equal_approx(e._angle_casier, -105.0) and e.casier_degage and not e.casier_ferme_main
+	p0 = g.point_poignee()
+	g.commencer(p0, prise)
+	_tourner_main(g, p0, pivot, Vector3.UP, 80.0)
+	g.finir()
+	await attendre(0.8)
+	ok(pendant and annule and is_zero_approx(e._angle_casier) and not e.casier_degage and e.casier_ferme_main and b21.enferme(), "X12 V30-10 porte du casier poussée à la main puis menu ouvert : elle revient ouverte ; poussée jusqu'au bout, elle se ferme et le badge est à l'abri")
+	var m := _essayer(e.portes_casiers[0])
+	await attendre(0.8)
+	var rouvre: bool = is_equal_approx(e._angle_casier, -105.0) and e.casier_degage and not e.casier_ferme_main and not m.contains("clé")
+	_essayer(e.portes_casiers[0])
+	await attendre(0.8)
+	ok(rouvre and is_zero_approx(e._angle_casier) and e.casier_ferme_main, "X13 V30-09 casier refermé : un clic (souris, gâchette, assis) le rouvre sans clé, un autre le referme")
+	# Boîte
+	e.cadrans = EnigmesAile.COMBINAISON.duplicate()
+	e.ouvrir_boite(false)
+	var b22 := obj("B22")
+	var boite_ouverte: bool = e.boite_degagee and b22.peut_etre_saisi()
+	_essayer(e.couvercle)
+	await attendre(0.1)
+	var en_route: bool = e._angle_couvercle > -100.0
+	await attendre(0.7)
+	var rabattu: bool = is_zero_approx(e._angle_couvercle) and not e.boite_degagee and b22.enferme() and not b22.peut_etre_saisi() and Interaction.invite(b22, null) == ""
+	ok(boite_ouverte and en_route and rabattu and e.boite_ouverte and e.boite_fermee_main, "X14 V30-08 couvercle rabattu (au clic) : le badge ne se prend plus, ni à la main ni au rayon ; la boîte reste déverrouillée")
+	Jeu.sauvegarder()
+	var pieces: Dictionary = Jeu.contenu_fichier()["campagne"]["aile"]["room_state"]
+	a = await _aile_relue(a)
+	e = a.enigmes
+	var relu: bool = Jeu.a("casier_ouvert") and is_zero_approx(e._angle_casier) and not e.casier_degage and e.casier_ferme_main and is_zero_approx(e._angle_couvercle) and not e.boite_degagee and e.boite_ouverte
+	m = _essayer(e.portes_casiers[0])
+	_essayer(e.couvercle)
+	await attendre(0.8)
+	ok(pieces.get("casier_ferme") == true and pieces.get("boite_fermee") == true and relu and is_equal_approx(e._angle_casier, -105.0) and is_equal_approx(e._angle_couvercle, -105.0) and obj("B21").peut_etre_saisi() and obj("B22").peut_etre_saisi() and not m.contains("clé"), "X15 V30-11 partie relue avec casier et boîte fermés : ils sont retrouvés fermés, et se rouvrent sans clé ni combinaison")
+	# Fichier d'avant la v30 : pas de clé « casier_ferme » : ouverts, comme avant.
+	Jeu.etats_pieces.erase("casier_ferme")
+	Jeu.etats_pieces.erase("boite_fermee")
+	a.queue_free()
+	await get_tree().process_frame
+	var b := await _nouvelle_aile()
+	b.restaurer_etat()
+	await _images_physiques(2)
+	var e2: EnigmesAile = b.enigmes
+	ok(is_equal_approx(e2._angle_casier, -105.0) and e2.casier_degage and is_equal_approx(e2._angle_couvercle, -105.0) and e2.boite_degagee and EnigmesAile.pieces_valides({"casier_ferme": false, "boite_fermee": true}) and not EnigmesAile.pieces_valides({"casier_ferme": 1}), "X16 V30-11 ancienne sauvegarde (sans état de fermeture) : casier et boîte ouverts ; une valeur mal formée est refusée")
+	b.queue_free()
+	await get_tree().process_frame
+
+
+# --- V30-03 : cordon branché d'un seul bout -------------------------------------------------
+func _v30_cordon() -> void:
+	var a := await _aile_neuve()
+	var e: EnigmesAile = a.enigmes
+	var c := obj("C21")
+	var prise_a: Vector3 = e._bout_branche(0)
+	var place := prise.global_position
+	prise.global_position = prise_a + Vector3(0.2, -0.1, 0.4)
+	c.saisir(prise)
+	e.brancher(0, c, false)
+	await _images_physiques(2)
+	Jeu.sauvegarder()
+	c.lacher(false)
+	prise.global_position = place
+	_dernier_message = ""
+	a = await _aile_relue(a)
+	e = a.enigmes
+	c = obj("C21")
+	await attendre(0.4)
+	var n := 0
+	for k in Jeu.objets:
+		if Jeu.objets[k] == c:
+			n += 1
+	ok(e.branchees == [true, false] and not c.consomme and c.actif and n == 1 and c.global_position.distance_to(e._bout_branche(0)) < EnigmesAile.LONGUEUR_CORDON and not _dernier_message.contains("trop court") and e.cable_libre.visible, "X17 V30-12 POSTE branché, cordon sauvegardé en main : à la reprise il est sur sa tablette, toujours branché, un seul cordon, rien ne se débranche")
+	e.debrancher(0)
+	e.brancher(1, c, false)
+	# Fichier où le bout libre a été laissé hors de portée (ou gardé loin) : ramené à portée.
+	c.teleporter(Fab.t_pos(e._bout_branche(1) + Vector3(0.5, -0.4, 2.9)))
+	c.deplace = true
+	Jeu.sauvegarder()
+	_dernier_message = ""
+	a = await _aile_relue(a)
+	e = a.enigmes
+	c = obj("C21")
+	await attendre(0.4)
+	ok(e.branchees == [false, true] and c.global_position.distance_to(e._bout_branche(1)) < EnigmesAile.LONGUEUR_CORDON * 0.9 and not _dernier_message.contains("trop court"), "X18 V30-13 ARCHIVES branché, cordon gardé trop loin : à la reprise il revient à portée de sa prise, le branchement est gardé")
+	c.teleporter(Fab.t_pos(e._bout_branche(1) + Vector3(0.3, -0.5, 1.8)))
+	_dernier_message = ""
+	var rappel := Jeu.rappeler("C21")
+	await attendre(0.4)
+	ok(rappel and e.branchees == [false, true] and not _dernier_message.contains("trop court") and c.global_position.distance_to(e._bout_branche(1)) < EnigmesAile.LONGUEUR_CORDON, "X19 V30-14 cordon rappelé avec un bout branché : il revient sur sa tablette sans se débrancher")
+	# Sursaut du suivi : une image très loin, puis retour.
+	prise.global_position = e._bout_branche(1) + Vector3(0.2, -0.3, 0.5)
+	c.saisir(prise)
+	await _images_physiques(2)
+	prise.global_position = e._bout_branche(1) + Vector3(0.0, 0.0, 4.0)
+	await get_tree().process_frame
+	prise.global_position = e._bout_branche(1) + Vector3(0.2, -0.3, 0.5)
+	await _images_physiques(3)
+	var garde: bool = e.branchees[1]
+	_dernier_message = ""
+	var messages := [0]
+	var compter := func(t: String, _d: float): if t.contains("trop court"): messages[0] += 1
+	Jeu.message.connect(compter)
+	prise.global_position = e._bout_branche(1) + Vector3(0.5, -0.2, 2.9)
+	await attendre(0.5)
+	Jeu.message.disconnect(compter)
+	var debranche: bool = not e.branchees[1] and messages[0] == 1
+	prise.global_position = e._bout_branche(0) + Vector3(0.2, -0.3, 0.5)
+	await _images_physiques(3)
+	e.brancher(0, c, false)
+	e.brancher(1, c, false)
+	ok(garde and debranche and e.branchees == [true, true] and c.consomme, "X20 V30-15 un sursaut d'une image ne débranche rien ; tiré trop loin, le cordon se débranche une seule fois ; ensuite les deux bouts se branchent")
+	prise.global_position = place
+	a.queue_free()
+	await get_tree().process_frame
+
+
+# --- V30-04 : AVANT / APRÈS ------------------------------------------------------------------
+func _v30_consultation_prete() -> Archives:
+	var a := await _archives_neuves()
+	var e: EnigmesArchives = a.enigmes
+	for d in ["a3_ticket", "a3_catalogue", "a3_d31", "a3_d32", "a3_d33", "a3_comparaison", "a3_rapport", "a3_cassette", "a3_bande_lue"]:
+		Jeu.poser(d)
+	e.valider_catalogue(false)
+	for k in 3:
+		e.ouvrir_casier(k, false)
+		e.placer_dossier(k, Jeu.objets.get(EnigmesArchives.DOSSIERS[k]), false)
+	e.valider_comparaison(false)
+	e.valider_consultation(false)
+	return a
+
+
+func _phase_coherente(a: Archives) -> bool:
+	var e := a.enigmes
+	var av: bool = e.phase_appliquee_avant
+	var lampe: OmniLight3D = a.lampes["consultation"][0]
+	var acc := true
+	for n in a.extras._accessoires_avant:
+		acc = acc and (n as Node3D).visible == av
+	for n in a.extras._accessoires_apres:
+		acc = acc and (n as Node3D).visible == (not av)
+	return acc and e._texte_plaque.text.contains("2406") == av and e.texte_plaque().contains("2406") == av and lampe.light_color.is_equal_approx(EnigmesArchives.LUMIERE_AVANT if av else EnigmesArchives.LUMIERE_APRES)
+
+
+func _v30_phase() -> void:
+	var a := await _v30_consultation_prete()
+	var e: EnigmesArchives = a.enigmes
+	var collisions: int = a.monde.get_child_count()
+	Jeu.reglages["sans_clignotement"] = false
+	_essayer(e.selecteur)
+	var m := _essayer(e.bouton_relever)
+	var t0: bool = e.phase_avant and not e.phase_appliquee_avant and e.phase_en_transition() and _phase_coherente(a) and not Jeu.a("a3_trace") and m.contains("change")
+	await attendre(0.5)
+	m = _essayer(e.bouton_relever)
+	var t05: bool = not e.phase_appliquee_avant and _phase_coherente(a) and not Jeu.a("a3_trace")
+	await attendre(1.1)
+	var t14: bool = e.phase_appliquee_avant and not e.phase_en_transition() and _phase_coherente(a)
+	ok(t0 and t05 and t14 and a.monde.get_child_count() == collisions, "X21 V30-16 AVANT demandé : à 0 s et 0,5 s la salle (plaque, accessoires, lumière) est encore APRÈS et RELEVER attend ; à 1,6 s tout est AVANT ensemble ; aucune collision ne change")
+	for i in 10:
+		_essayer(e.selecteur)
+		await attendre(0.05)
+	var milieu: bool = _phase_coherente(a)
+	await attendre(EnigmesArchives.DUREE_PHASE + 0.3)
+	ok(milieu and e.phase_avant and e.phase_appliquee_avant and _phase_coherente(a) and a.etat_pieces()["phase"] == "AVANT" and a.monde.get_child_count() == collisions, "X22 V30-17 dix bascules rapides : la dernière demande gagne, plaque, accessoires et lumière concordent à chaque instant")
+	_essayer(e.selecteur)
+	await attendre(0.2)
+	Jeu.sauvegarder()
+	a = await _archives_relues(a)
+	e = a.enigmes
+	ok(not e.phase_avant and not e.phase_appliquee_avant and not e.phase_en_transition() and _phase_coherente(a) and a.lampes["consultation"][0].light_energy > 0.7, "X23 V30-18 sauvegarde au milieu d'une transition : la reprise donne un état complet et stable (la dernière phase demandée)")
+	_essayer(e.selecteur)
+	var j := _joueur_vr_test()
+	var ivr := j.interface
+	ivr.set("menu", true)
+	await attendre(EnigmesArchives.DUREE_PHASE + 0.3)
+	ivr.set("menu", false)
+	ok(e.phase_avant and e.phase_appliquee_avant and _phase_coherente(a), "X24 V30-19 menu ouvert pendant la bascule : à la fermeture, la salle est dans la phase demandée, tout concorde")
+	_ranger_joueur_vr(j)
+	Jeu.reglages["sans_clignotement"] = true
+	var lampe: OmniLight3D = a.lampes["consultation"][0]
+	_essayer(e.selecteur)
+	var instant: bool = not e.phase_appliquee_avant and not e.phase_en_transition() and _phase_coherente(a) and is_equal_approx(lampe.light_energy, 0.75)
+	_essayer(e.selecteur)
+	var instant2: bool = e.phase_appliquee_avant and _phase_coherente(a) and is_equal_approx(lampe.light_energy, 1.05)
+	m = _essayer(e.bouton_relever)
+	Jeu.reglages["sans_clignotement"] = false
+	ok(instant and instant2 and Jeu.a("a3_trace") and e._texte_plaque.text.contains("2406"), "X25 V30-20 option sans clignotement : la salle change d'un coup, sans baisse de lumière ; RELEVER marche aussitôt sur AVANT")
+	a.queue_free()
+	await get_tree().process_frame
+
+
+# --- V30-05 : la chaise de la chambre 18 ------------------------------------------------------
+func _v30_chaise() -> void:
+	var a := await _aile_neuve()
+	var x: ExtrasAile = a.extras
+	Jeu.poser("courant")
+	var apres: Vector3 = ExtrasAile.CHAISE_APRES[0]
+	var avant: Vector3 = ExtrasAile.CHAISE_AVANT[0]
+	var couloir_dos := Transform3D(Basis.looking_at(Vector3(0, 0, -1)), Vector3(11.4, 1.6, 7.6))
+	# Un objet long posé près de la place de la chaise, son centre à plus de 70 cm.
+	var long := StaticBody3D.new()
+	long.collision_layer = Interaction.MASQUE_OBJETS
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(1.3, 0.05, 0.08)
+	cs.shape = bx
+	long.add_child(cs)
+	add_child(long)
+	long.global_position = apres + Vector3(0.85, 0.2, 0.0)
+	await _images_physiques(2)
+	x.anomalie(couloir_dos)
+	var objet_long: bool = x.chaise_18.global_position.is_equal_approx(avant) and not Jeu.a("anomalie_18")
+	long.queue_free()
+	var corps := _corps_test(Vector3(11.4, 0.0, 8.62))
+	await _images_physiques(2)
+	x.anomalie(couloir_dos)
+	var seuil: bool = x.chaise_18.global_position.is_equal_approx(avant) and not Jeu.a("anomalie_18")
+	corps.global_position = Vector3(10.4, 0.0, 9.9)
+	await _images_physiques(2)
+	x.anomalie(couloir_dos)
+	var dessus: bool = x.chaise_18.global_position.is_equal_approx(avant)
+	corps.queue_free()
+	await _images_physiques(2)
+	ok(objet_long and seuil and dessus, "X26 V30-21/22 la chaise attend : objet long près de sa place (centre hors rayon), corps du joueur au seuil de la chambre la tête dans le couloir, ou corps sur sa place")
+	x.anomalie(couloir_dos)
+	var deplacee: bool = x.chaise_18.global_position.is_equal_approx(apres) and Jeu.a("anomalie_18")
+	var dos := Transform3D(Basis.looking_at(Vector3(0, 0, -1)), Vector3(11.4, 1.6, 9.2))
+	x.anomalie(dos)
+	var pas_vue: bool = not Jeu.a_note("N2A") and not Jeu.a("anomalie_18_vue")
+	var face := Transform3D(Basis.looking_at(apres - Vector3(11.8, 1.6, 10.5)), Vector3(11.8, 1.6, 10.5))
+	x.anomalie(face)
+	x.anomalie(couloir_dos)
+	x.anomalie(face)
+	var notes := 0
+	for nn in Jeu.notes:
+		if str(nn.get("id", "")) == "N2A":
+			notes += 1
+	ok(deplacee and pas_vue and Jeu.a_note("N2A") and notes == 1 and x.chaise_18.global_position.is_equal_approx(apres), "X27 V30-23 place libre : la chaise change de place une fois ; le carnet le note seulement quand on la regarde vraiment, une seule fois")
+	a.queue_free()
+	await get_tree().process_frame
+
+
+# --- V30-06 : gestes ------------------------------------------------------------------------------
+func _v30_gestes() -> void:
+	var GesteS = load("res://scripts/geste.gd")
+	var a := await _aile_neuve()
+	var e: EnigmesAile = a.enigmes
+	var g = e.tiroir_16.get("geste")
+	var p0: Vector3 = g.point_poignee()
+	var dehors: Vector3 = g._axe_monde()
+	var tete_bonne: Vector3 = p0 + dehors * 0.6 + Vector3(0, 0.6, 0)
+	var tete_mur: Vector3 = p0 - dehors * 1.6 + Vector3(0, 0.3, 0)
+	var vue: bool = GesteS.a_portee(get_tree(), p0, tete_bonne) == g
+	var mur: bool = GesteS.a_portee(get_tree(), p0, tete_mur) == null
+	var sans_tete: bool = GesteS.a_portee(get_tree(), p0) == g
+	ok(vue and mur and sans_tete, "X28 V30-24 poignée vue de la tête : elle se saisit ; derrière le mur et le meuble : pas de saisie (l'aide à distance et la souris ne changent pas)")
+	# Molette : crans dans les deux sens, passage par ±180°, saut du suivi.
+	e.cadrans = [0, 0, 0]
+	for i in 3:
+		e._montrer_cadran(i)
+	var gm = e.molettes[0].get("geste")
+	var axe: Vector3 = gm._axe_monde()
+	var pm: Vector3 = gm.point_poignee()
+	gm.commencer(pm, prise, Basis.IDENTITY)
+	var crans := []
+	# -30 : rien ; -60 : 1 cran ; -100 : 2 ; -150 : 3 ; -179 puis 179 (même sens, 2°) : 4 ;
+	# 150 : 5 ; retour à 179, -150 et -100 : deux crans en arrière.
+	for deg in [-30.0, -60.0, -100.0, -150.0, -179.0, 179.0, 150.0, 179.0, -150.0, -100.0]:
+		gm.suivre(pm, Basis(axe, deg_to_rad(deg)))
+		crans.append(e.cadrans[0])
+	gm.finir()
+	var un_par_seuil: bool = crans == [0, 1, 2, 0, 1, 1, 2, 2, 1, 0]
+	e.cadrans[0] = 0
+	gm.commencer(pm, prise, Basis.IDENTITY)
+	gm.suivre(pm, Basis(axe, deg_to_rad(-170.0)))
+	var saut := int(e.cadrans[0])
+	gm.finir()
+	ok(un_par_seuil and saut == 1, "X29 V30-26 molette : un cran par seuil de 40° dans un sens puis dans l'autre, passage par ±180° sans saut ; un saut brusque du suivi ne fait qu'un cran (%s, saut %d)" % [str(crans), saut])
+	# Vraies mains : deux mains, menu, perte de suivi.
+	var j := _joueur_vr_test()
+	var md = j.main_d
+	var mg = j.main_g
+	j.camera.global_position = p0 + dehors * 0.5 + Vector3(0, 0.5, 0)
+	e.ouvrir_tiroir_16(false, false)
+	var z0: float = e.tiroir_16.position.z
+	_main_vers(md, p0, true)
+	md._appui("grip_click")
+	var prise_ok: bool = md.geste_tenu == g
+	for i in 5:
+		_main_vers(md, p0 + dehors * 0.04 * float(i + 1), true)
+		md._physics_process(0.016)
+	md.set_meta("suivi_test", false)
+	md._physics_process(0.016)
+	md.remove_meta("suivi_test")
+	await attendre(0.6)
+	var perdu: bool = md.geste_tenu == null and not g.tenue and is_equal_approx(e.tiroir_16.position.z, z0) and not e.tiroir_16_ouvert
+	_main_vers(md, p0, true)
+	md._appui("grip_click")
+	_main_vers(mg, p0, true)
+	mg._appui("grip_click")
+	md._physics_process(0.016)
+	var relais: bool = mg.geste_tenu == g and md.geste_tenu == null and g.main == mg
+	j.interface.set("menu", true)
+	mg._physics_process(0.016)
+	j.interface.set("menu", false)
+	await attendre(0.6)
+	var libre: bool = mg.geste_tenu == null and not g.tenue and g.main == null and GesteS.a_portee(get_tree(), p0) == g
+	ok(prise_ok and perdu and relais and libre, "X30 V30-25/27 vraie main VR : suivi perdu pendant le tirage, le tiroir revient sans rien déclencher ; deux mains, la seconde prend le relais ; menu ouvert, plus aucune main ne tient la poignée")
+	_ranger_joueur_vr(j)
+	a.queue_free()
+	await get_tree().process_frame
+
+
+# --- V30-07 : fichiers, migrations, incohérences -----------------------------------------------
+func _v30_fichiers() -> void:
+	# Fichier d'avant la v21 (une seule chambre) puis d'avant la v26 (aile finie sans chapitre 3).
+	_effacer_sauvegardes()
+	var v20 := {"schema_version": 1, "flags": {"porte_deverrouillee": true, "porte_ouverte": true, "chapitre_2": true}, "essential_object_locations": {}, "notes": [], "optional_evidence": [], "aides": {}, "duree": 840.0, "bilan": {"duree": 840.0, "aides": 2, "preuves": 1, "betises": 0}}
+	_ecrire(ProjectSettings.globalize_path(Jeu.CHEMIN_SAUVEGARDE), JSON.stringify(v20))
+	Jeu.nouvelle_partie()
+	var r20 := Jeu.charger()
+	var ok20: bool = r20 == "ok" and Jeu.chapitre == 1 and Jeu.chapitre_ouvert == 2 and Jeu.a("chapitre_2")
+	var v25 := v20.duplicate(true)
+	v25["campagne"] = {"chapitre": 2, "ouvert": 2, "aile": {"schema_version": 1, "flags": {"courant": true, "module_1": true, "module_2": true, "module_3": true, "liaison": true, "grille_ouverte": true, "chapitre_3": true}, "duree": 1200.0}}
+	_ecrire(ProjectSettings.globalize_path(Jeu.CHEMIN_SAUVEGARDE), JSON.stringify(v25))
+	Jeu.nouvelle_partie()
+	var r25 := Jeu.charger()
+	var ok25: bool = r25 == "ok" and Jeu.chapitre == 2 and Jeu.chapitre_ouvert == 3
+	var vers3 := Jeu.changer_chapitre(3)
+	var bilan1: Dictionary = (Jeu.blocs.get(1, {}) as Dictionary).get("bilan", {})
+	ok(ok20 and ok25 and vers3 and Jeu.chapitre == 3 and Jeu.drapeaux.is_empty() and float(bilan1.get("duree", 0)) == 840.0 and Jeu.blocs.has(2), "X31 V30-28 fichiers d'avant la v21 et d'avant la v26 : chapitres ouverts, les archives commencent sans bloc, les bilans d'avant sont gardés")
+	# Incohérences du chapitre 3.
+	var bloc := {"schema_version": 1, "flags": {"a3_rapport": true, "a3_badge": true, "a3_d32": true, "a3_trace_prise": true}, "essential_object_locations": {"B31": {"pos": [33.0, 0.8, 3.0], "rot": [0, 0, 0, 1], "actif": true, "consomme": false, "deplace": true}, "D32": {"pos": [29.0, 0.8, 4.3], "rot": [0, 0, 0, 1], "actif": true, "consomme": false, "deplace": true}}, "room_state": {"phase": "AVANT", "lecteur_audio": true, "lecteur_bande": true}}
+	var f := {"schema_version": 1, "flags": {"porte_deverrouillee": true, "porte_ouverte": true, "chapitre_2": true}, "campagne": {"chapitre": 3, "ouvert": 3, "archives": bloc}}
+	_ecrire(ProjectSettings.globalize_path(Jeu.CHEMIN_SAUVEGARDE), JSON.stringify(f))
+	Jeu.nouvelle_partie()
+	var rf := Jeu.charger()
+	var a := await _nouvelles_archives()
+	a.restaurer_etat()
+	await _images_physiques(2)
+	var e: EnigmesArchives = a.enigmes
+	var drap_ok: bool = not Jeu.a("a3_rapport") and not Jeu.a("a3_badge") and not Jeu.a("a3_d32") and not Jeu.a("a3_trace_prise")
+	var objets_ok: bool = not obj("B31").actif and not obj("D32").actif and not obj("R31").actif and not e.phase_avant and not e.cassette_au_lecteur and not e.inseres[1]
+	ok(rf == "ok" and drap_ok and objets_ok and Jeu.chapitre == 3, "X32 V30-30/31 fichier incohérent (rapport, badge, dossier, trace pris trop tôt ; AVANT sans consultation ; bande dans deux lecteurs) : ramené à l'état sûr, sans objet en avance ni doublon, la partie s'ouvre")
+	# Écriture refusée pendant les archives : rien ne bouge en mémoire.
+	Jeu.poser("a3_ticket")
+	Jeu.sauvegarder()
+	_bloquer_ecriture(Jeu.CHEMIN_PRECEDENTE)
+	var m0 := _etat_memoire()
+	var e0 := _empreintes()
+	var change := Jeu.changer_chapitre(2)
+	var recommence := Jeu.engager(Jeu.candidat_recommencer())
+	var e1 := _empreintes()
+	_debloquer_ecriture(Jeu.CHEMIN_PRECEDENTE)
+	ok(not change and not recommence and _etat_memoire() == m0 and e1 == e0 and Jeu.chapitre == 3 and Jeu.a("a3_ticket"), "X33 V30-29 écriture refusée dans les archives : changer de chapitre ou recommencer échoue sans rien changer, ni en mémoire ni dans les fichiers")
+	a.queue_free()
+	await get_tree().process_frame
+	_effacer_sauvegardes()
+
+
+# --- V30-08 : sons des gags, mémoire ---------------------------------------------------------
+func _v30_sons_et_memoire() -> void:
+	var a := await _archives_neuves()
+	var x: ExtrasArchives = a.extras
+	for i in 30:
+		x._son_gag("sfx_clic", Vector3(33, 1, 3), -30.0)
+	var pas_plus: bool = x._sons_gags.size() <= 30
+	for j in x._sons_gags:
+		Sons.arreter(j)
+	x._son_gag("sfx_clic", Vector3(33, 1, 3), -30.0)
+	var garde: bool = x._sons_gags.size() == 1 and Sons.en_cours(x._sons_gags[0])
+	x.arreter_tout()
+	ok(pas_plus and garde and x._sons_gags.is_empty(), "X34 V30-08 sons des gags : seuls les jetons des sons en cours sont gardés (plus d'accumulation), tout se tait à la fin")
+	a.queue_free()
+	await get_tree().process_frame
+	# Allers-retours 1 → 2 → 3 → 1 : rien ne doit s'accumuler (objets, nœuds, ressources).
+	var mesures := []
+	for tour in 21:
+		Jeu.nouvelle_partie()
+		var c := Chambre.new()
+		add_child(c)
+		await get_tree().process_frame
+		c.queue_free()
+		await get_tree().process_frame
+		var al := await _nouvelle_aile()
+		al.queue_free()
+		await get_tree().process_frame
+		var ar := await _nouvelles_archives()
+		ar.queue_free()
+		Jeu.niveau = null
+		for k in 4:
+			await get_tree().process_frame
+		if tour == 1 or tour == 10 or tour == 20:
+			mesures.append([tour, int(Performance.get_monitor(Performance.OBJECT_COUNT)), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)), int(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0)])
+	print("  MESURES tour;objets;noeuds;ressources;orphelins;memoire_mo")
+	for mm in mesures:
+		print("  MESURES %d;%d;%d;%d;%d;%d" % mm)
+	var m1: Array = mesures[0]
+	var m10: Array = mesures[1]
+	var m20: Array = mesures[2]
+	var stable: bool = m20[2] == m10[2] and m20[4] == 0 and absi(int(m20[1]) - int(m10[1])) <= 50 and absi(int(m20[3]) - int(m10[3])) <= 20
+	ok(stable, "X35 V30-35 vingt tours chambre 17 → aile → archives : nœuds identiques, aucun orphelin, objets et ressources stables entre le 10e et le 20e tour (%s → %s)" % [str(m10), str(m20)])
