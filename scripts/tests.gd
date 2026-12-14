@@ -69,7 +69,7 @@ func _groupes() -> Array:
 		["meubles", _meubles_3d], ["lumiere", _lumiere_et_sons], ["gestes", _gestes_vr],
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
-		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee],
+		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile],
 	]
 
 
@@ -3075,7 +3075,7 @@ func _campagne() -> void:
 	var bilan17 := Jeu.bilan()
 	ok(Jeu.changer_chapitre(2) and Jeu.chapitre == 2, "C08 passage au chapitre 2 accepté")
 	ok(Jeu.drapeaux.is_empty() and Jeu.notes.is_empty() and Jeu.duree_jeu == 0.0 and Jeu.bilan_fige.is_empty() and Jeu.point_controle == "aile_entree", "C09 l'aile commence avec un état neuf (rien de la chambre ne s'y mélange)")
-	ok(Jeu.objectif() == "Explorer l'aile abandonnée." and Jeu.etape_courante() == "", "C10 objectif de l'aile, et pas d'aide de la chambre 17 dans l'aile")
+	ok(Jeu.objectif() == "Ouvrir la grille des archives, au bout du couloir." and Jeu.etape_courante() == "E09" and Jeu.aides_table().has("E09") and not Jeu.aides_table().has("E01"), "C10 objectif de l'aile, et les aides de l'aile à la place de celles de la chambre 17")
 	var fichier: Dictionary = Jeu.examiner_sauvegarde()["donnees"]
 	var racine_ok: bool = fichier.get("flags", {}).get("chapitre_2", false) == true and fichier.has("bilan") and int(fichier["bilan"]["preuves"]) == int(bilan17["preuves"])
 	ok(Jeu.examiner_sauvegarde()["statut"] == "ok" and racine_ok and Jeu.chapitre_de(fichier) == 2, "C11 fichier écrit au changement : la chambre terminée reste à la racine, le chapitre en cours est le 2")
@@ -3128,7 +3128,7 @@ func _campagne() -> void:
 	Jeu.chapitre_ouvert = 2
 	ok(_textes_boutons(m.entrees()).has("Aller à l'aile abandonnée (en construction)"), "C23 chapitre 2 ouvert : le menu de la chambre le propose, marqué « en construction »")
 	faux.queue_free()
-	ok(Fin.BOUTON_AILE.contains("en construction") and Fin.TEXTE_AILE.contains("rien à résoudre"), "C24 écran de fin : le passage au chapitre 2 prévient qu'il est en construction")
+	ok(Fin.BOUTON_AILE.contains("en construction") and Fin.TEXTE_AILE.contains("ne sont pas encore là") and Fin.TEXTE_AILE.contains("gardés"), "C24 écran de fin : le passage au chapitre 2 prévient qu'il est en construction")
 	# Tout recommencer
 	Jeu.nouvelle_partie()
 	Jeu.sauvegarder()
@@ -3364,6 +3364,252 @@ func _aile_abandonnee() -> void:
 	a.signaler_porte_laterale(false)
 	ok(a.lumiere_laterale.visible and not a.passage_lateral, "L21 le loquet claque : le voyant s'allume, la porte reste à ouvrir")
 	ok(Sons.flux("voix_aile") != null and Aile.ANNONCE.contains("n'est pas autorisée"), "L22 la voix du haut-parleur de l'aile existe, avec son sous-titre")
+	a.queue_free()
+	Jeu.niveau = null
+	await get_tree().process_frame
+	Jeu.nouvelle_partie()
+	_effacer_sauvegardes()
+
+
+## Utilise un interactif (avec ou sans objet en main) et renvoie le message affiché.
+func _essayer(cible: Node, tenu: Objet = null) -> String:
+	_dernier_message = ""
+	if Jeu.niveau is Aile and (Jeu.niveau as Aile).enigmes != null:
+		(Jeu.niveau as Aile).enigmes._dernier_refus = -10.0
+	Interaction.utiliser_sur(cible, tenu)
+	return _dernier_message
+
+
+func _aile_neuve() -> Aile:
+	Jeu.nouvelle_partie()
+	Jeu.chapitre_ouvert = 2
+	Jeu.chapitre = 2
+	Jeu.recommencer_chapitre()
+	var a := await _nouvelle_aile()
+	a.ouvrir_porte_laterale(false)
+	return a
+
+
+## Relit la sauvegarde comme après un redémarrage du jeu, dans une aile reconstruite.
+func _aile_relue(a: Aile) -> Aile:
+	a.queue_free()
+	await get_tree().process_frame
+	Jeu.nouvelle_partie()
+	Jeu.appliquer_donnees(Jeu.examiner_sauvegarde()["donnees"])
+	var b := await _nouvelle_aile()
+	b.restaurer_etat()
+	await _images_physiques(3)
+	return b
+
+
+func _enigmes_aile() -> void:
+	print("-- L'aile abandonnée : les énigmes E09 à E16 (v22) --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	_effacer_sauvegardes()
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	var a := await _aile_neuve()
+	var e: EnigmesAile = a.enigmes
+	var fins := [0]
+	a.fin_chapitre.connect(func(): fins[0] += 1)
+	# --- Départ ---
+	var presents := true
+	for id in ["K21", "B21", "B22", "M21", "M22", "M23", "C21", "N21", "N22"]:
+		presents = presents and obj(id) != null
+	ok(presents and not obj("K21").actif and not obj("B21").actif and not obj("B22").actif and obj("M21").actif and obj("C21").actif, "Q01 objets de l'aile : la clé et les badges sont enfermés, les modules et le cordon sont visibles")
+	ok(Jeu.etape_courante() == "E09" and Jeu.objectif().contains("grille des archives"), "Q02 au départ : objectif la grille, aide sur la clé de la chambre 16")
+	var niveaux := true
+	for etape in ["E09", "E10", "E11", "E12", "E13", "E14", "E15", "E16"]:
+		var t: Array = Jeu.AIDES_AILE.get(etape, [])
+		niveaux = niveaux and t.size() == 3 and str(t[0]) != "" and str(t[1]) != "" and str(t[2]) != "" and t[0] != t[2]
+	var a1 := Jeu.demander_aide()
+	var a2 := Jeu.demander_aide()
+	var a3 := Jeu.demander_aide()
+	ok(niveaux and a1 == Jeu.AIDES_AILE["E09"][0] and a2 == Jeu.AIDES_AILE["E09"][1] and a3 == Jeu.AIDES_AILE["E09"][2] and Jeu.demander_aide() == a3, "Q03 aides : trois niveaux pour chaque énigme, donnés dans l'ordre")
+	# --- E09 : tiroir de la chambre 16, clé du casier ---
+	_essayer(e.tiroir_16)
+	await attendre(0.6)
+	var k := obj("K21")
+	ok(e.tiroir_16_ouvert and Jeu.a("tiroir16_ouvert") and k.actif and k.visible and obj("N21").actif, "Q04 E09 le tiroir s'ouvre : la clé et la consigne du bac sont accessibles")
+	k.saisir(prise)
+	ok(Jeu.a("k21") and Jeu.etape_courante() == "E10", "Q05 E09 clé prise, l'aide passe au casier")
+	# --- E10 : casier 2, badge de service ---
+	var m := _essayer(e.portes_casiers[0])
+	ok(m.contains("fermé à clé") and not e.casier_ouvert and not obj("B21").actif, "Q06 E10 sans la clé, le casier 2 reste fermé et le dit")
+	m = _essayer(e.portes_casiers[1], k)
+	ok(m.contains("grippée") and not k.consomme and not e.casier_ouvert, "Q07 E10 la clé n'ouvre pas le casier 1 et n'est pas perdue")
+	_essayer(e.portes_casiers[0], k)
+	await attendre(0.9)
+	var b21 := obj("B21")
+	ok(e.casier_ouvert and Jeu.a("casier_ouvert") and k.consomme and b21.actif and obj("N22").actif, "Q08 E10 la clé ouvre le casier 2 : le badge de service et sa note sont accessibles, la clé a servi")
+	b21.saisir(prise)
+	ok(Jeu.a("b21") and Jeu.etape_courante() == "E11", "Q09 E10 badge de service pris, l'aide passe à la boîte de maintenance")
+	m = _essayer(e.lecteur_grille, b21)
+	var m2 := _essayer(e.lecteur_local, b21)
+	ok(m.contains("courant") and not e.grille_ouverte and m2.contains("badge de maintenance") and not a.passage_local and not b21.consomme, "Q10 trop tôt : la grille dit qu'il manque le courant, le local refuse le badge de service")
+	# --- E11 : fiche, boîte à trois molettes, badge de maintenance ---
+	m = _essayer(e.loquet)
+	ok(m.contains("résiste") and not e.boite_ouverte and not obj("B22").actif, "Q11 E11 mauvaise combinaison : le loquet résiste, le badge reste enfermé")
+	_essayer(e.fiche)
+	ok(Jeu.a("fiche_lue") and Jeu.a_note("N23") and EnigmesAile.TEXTE_N23.contains("TRIANGLE — CERCLE — CARRÉ"), "Q12 E11 la fiche des sanitaires donne la combinaison et va dans le carnet")
+	for i in 3:
+		_essayer(e.molettes[i])
+		_essayer(e.molettes[i])
+	ok(e.cadrans == EnigmesAile.COMBINAISON and a.etat_pieces()["cadrans"] == [0, 1, 2], "Q13 E11 les molettes tournent cran par cran jusqu'à triangle, cercle, carré")
+	_essayer(e.loquet)
+	await attendre(0.8)
+	var b22 := obj("B22")
+	ok(e.boite_ouverte and Jeu.a("boite_ouverte") and b22.actif and (e.molettes[0] as Bouton).desactive, "Q14 E11 bonne combinaison : la boîte s'ouvre, le badge de maintenance est accessible")
+	b22.saisir(prise)
+	ok(Jeu.a("b22") and Jeu.etape_courante() == "E12", "Q15 E11 badge de maintenance pris, l'aide passe au local technique")
+	# --- E12 : lecteur du local technique ---
+	ok(not a.destination_permise(Vector3(17.0, 0, 3.0)) and not (a.bloqueurs["local_technique"] as CollisionShape3D).disabled, "Q16 E12 avant le badge, le local technique est fermé")
+	_essayer(e.lecteur_local, b22)
+	await attendre(Aile.DUREE_PORTE + 0.4)
+	await _images_physiques(2)
+	var corps := _corps_test(Vector3(17.1, 0.0, 6.7))
+	await _images_physiques(2)
+	var p := await _marcher(corps, Vector3(0, 0, -2.0), 60)
+	corps.queue_free()
+	ok(Jeu.a("local_ouvert") and a.passage_local and not b22.consomme and a.destination_permise(Vector3(17.0, 0, 3.0)) and p.z < 5.4, "Q17 E12 le badge de maintenance ouvre le local : on y entre à pied (Z = %.2f), le badge reste en main" % p.z)
+	ok(Jeu.etape_courante() == "E13" and Jeu.a_note("N24") == false, "Q18 E12 l'aide passe au tableau")
+	# --- E13 : tableau, trois modules, MARCHE ---
+	m = _essayer(e.bouton_marche)
+	ok(m.contains("éclairage (cercle)") and m.contains("standard (triangle)") and m.contains("archives (carré)") and not e.courant, "Q19 E13 MARCHE sans module : rien ne se passe, les trois logements vides sont nommés")
+	var m21 := obj("M21")
+	var m22 := obj("M22")
+	var m23 := obj("M23")
+	m22.saisir(prise)
+	m = _essayer(e.logements[0], m22)
+	ok(m.contains("formes") and not m22.consomme and not e.modules_poses[0] and not Jeu.a("module_1"), "Q20 E13 mauvais logement : le module est refusé et reste en main")
+	_essayer(e.logements[1], m22)
+	m21.saisir(prise)
+	_essayer(e.logements[0], m21)
+	m = _essayer(e.bouton_marche)
+	ok(m22.consomme and m21.consomme and Jeu.a("module_1") and Jeu.a("module_2") and m.contains("archives (carré)") and not m.contains("cercle") and not e.courant, "Q21 E13 deux modules en place : MARCHE ne nomme plus que le logement des archives")
+	var lampe_couloir: OmniLight3D = a.lampes["couloir"][0]
+	var lampe_rouge: OmniLight3D = a.lampes["couloir_rouge"][0]
+	var avant := lampe_couloir.light_energy
+	var rouge_avant := lampe_rouge.light_energy
+	m23.saisir(prise)
+	_essayer(e.logements[2], m23)
+	_essayer(e.bouton_marche)
+	await attendre(0.5)
+	var milieu := lampe_couloir.light_energy
+	await attendre(EnigmesAile.DUREE_COURANT + 0.2)
+	ok(e.courant and Jeu.a("courant") and lampe_couloir.light_energy > avant * 2.0 and milieu < lampe_couloir.light_energy and is_equal_approx(lampe_rouge.light_energy, rouge_avant), "Q22 E13 MARCHE : le courant revient, la lumière monte peu à peu (%.2f, puis %.2f, puis %.2f), le couloir rouge ne change pas" % [avant, milieu, lampe_couloir.light_energy])
+	ok(Jeu.etape_courante() == "E14" and _essayer(e.bouton_marche).contains("déjà"), "Q23 E13 l'aide passe au standard ; MARCHE une seconde fois ne refait rien")
+	# --- E14 : standard, cordon, LIAISON ---
+	m = _essayer(e.bouton_liaison)
+	ok(m.contains("POSTE ni sur ARCHIVES") and not e.liaison, "Q24 E14 LIAISON sans cordon : les deux prises manquantes sont nommées")
+	var c := obj("C21")
+	c.saisir(prise)
+	_essayer(e.prises[0], c)
+	m = _essayer(e.bouton_liaison)
+	ok(e.branchees == [true, false] and not c.consomme and m.contains("ARCHIVES") and not m.contains("POSTE") and not e.liaison, "Q25 E14 un seul bout branché : LIAISON dit qu'il manque ARCHIVES")
+	m = _essayer(a.get_node("PriseDIRECTION"), c)
+	ok(m.contains("hors service") and e.branchees == [true, false] and not c.consomme, "Q26 E14 une prise hors service ne prend pas le cordon")
+	_essayer(e.prises[1], c)
+	ok(e.branchees == [true, true] and c.consomme and e.cable.visible, "Q27 E14 les deux bouts branchés : le cordon relie POSTE et ARCHIVES")
+	_essayer(e.prises[1])
+	ok(e.branchees == [true, false] and not c.consomme and c.actif and not e.cable.visible and not e.liaison, "Q28 E14 on peut débrancher avant de valider : le cordon revient, rien n'est perdu")
+	c.saisir(prise)
+	_essayer(e.prises[1], c)
+	_essayer(e.bouton_liaison)
+	ok(e.liaison and Jeu.a("liaison") and c.consomme and Sons.flux("voix_liaison") != null and EnigmesAile.ANNONCE_LIAISON.contains("Identification du personnel"), "Q29 E14 LIAISON : la liaison est établie, la voix du standard l'annonce")
+	m = _essayer(e.prises[0])
+	ok(m.contains("reste en place") and e.branchees == [true, true] and Jeu.etape_courante() == "E15", "Q30 E14 après la liaison le cordon ne se débranche plus ; l'aide passe à la grille")
+	# --- E15 : lecteur de la grille ---
+	m = _essayer(e.lecteur_grille, b22)
+	ok(m.contains("personnel soignant") and not e.grille_ouverte and not (a.bloqueurs["grille"] as CollisionShape3D).disabled, "Q31 E15 le badge de maintenance est refusé à la grille")
+	ok(not a.destination_permise(Vector3(20.6, 0, 7.2)) and not a.chapitre_fini, "Q32 E15 grille fermée : pas de téléportation dans les archives")
+	_essayer(e.lecteur_grille, b21)
+	await attendre(1.0)
+	var pas_encore: bool = not a.passage_grille
+	await attendre(EnigmesAile.DUREE_GRILLE - 0.6)
+	await _images_physiques(2)
+	ok(e.grille_ouverte and Jeu.a("grille_ouverte") and pas_encore and a.passage_grille and not b21.consomme and Jeu.etape_courante() == "E16" and Jeu.objectif() == "Entrer dans les archives.", "Q33 E15 le badge de service ouvre la grille, qui ne laisse passer qu'une fois bien ouverte")
+	# --- E16 : le seuil des archives ---
+	Jeu.duree_jeu = 1500.0
+	ok(fins[0] == 0 and not Jeu.a("chapitre_3"), "Q34 E16 grille ouverte : le chapitre n'est pas fini tant qu'on n'est pas entré")
+	corps = _corps_test(Vector3(18.8, 0.0, 7.2))
+	await _images_physiques(2)
+	p = await _marcher(corps, Vector3(2.0, 0, 0), 70)
+	corps.queue_free()
+	ok(p.x > 19.9 and a.chapitre_fini and Jeu.a("chapitre_3") and fins[0] == 1, "Q35 E16 en marchant dans les archives (X = %.2f), le chapitre 2 se termine, une seule fois" % p.x)
+	var lignes := Jeu.lignes_bilan()
+	ok(not Jeu.bilan_fige.is_empty() and Jeu.titre_bilan() == "Rapport d'exploration — Secteur B" and str(lignes[0]).contains("25 min") and str(lignes[1]).contains("3") and str(lignes[lignes.size() - 1]).begins_with("Avis du personnel"), "Q36 rapport du chapitre 2 figé au seuil : durée, aides, avis (%s)" % " / ".join(PackedStringArray(lignes)))
+	ok(Jeu.etape_courante() == "" and Jeu.objectif().contains("prochaine version") and Fin.TITRE_2 == "Chapitre 2 terminé" and Fin.SUITE_2.contains("Chapitre 3") and Sons.flux("voix_archives") != null, "Q37 après la fin : plus d'aide, le chapitre 3 est annoncé, la voix des archives existe")
+	# --- Reprise d'une aile terminée ---
+	ok(Jeu.sauvegarder() and Aile.pieces_valides(a.etat_pieces()), "Q38 sauvegarde d'une aile terminée")
+	a = await _aile_relue(a)
+	e = a.enigmes
+	var uses := obj("K21").consomme and obj("M21").consomme and obj("M22").consomme and obj("M23").consomme and obj("C21").consomme
+	ok(Jeu.chapitre == 2 and a.chapitre_fini and Jeu.a("chapitre_3") and e.courant and e.liaison and e.grille_ouverte and a.passage_grille and a.passage_local and e.casier_ouvert and e.boite_ouverte and uses and not obj("B21").consomme and not obj("B22").consomme, "Q39 reprise : tout est retrouvé ouvert, les objets utilisés ne reviennent pas, les badges restent")
+	ok(str(Jeu.lignes_bilan()[0]).contains("25 min") and is_equal_approx(a.lampes["couloir"][0].light_energy, avant * 2.3), "Q40 reprise : le rapport est le même, la lumière est revenue")
+	# --- Autre ordre, sauvegarde en cours de route ---
+	a.queue_free()
+	await get_tree().process_frame
+	a = await _aile_neuve()
+	e = a.enigmes
+	# La boîte d'abord, sans avoir lu la fiche, puis le local.
+	_essayer(e.molettes[0])
+	ok(e.cadrans == [2, 2, 0] and Jeu.etape_courante() == "E09", "Q41 autre ordre : une molette tournée ne change pas l'aide")
+	_essayer(e.tiroir_16)
+	await attendre(0.6)
+	obj("K21").saisir(prise)
+	obj("M22").saisir(prise)
+	_essayer(e.logements[1], obj("M22"))
+	obj("C21").saisir(prise)
+	_essayer(e.prises[1], obj("C21"))
+	obj("C21").lacher(false)
+	await _images_physiques(2)
+	ok(Jeu.sauvegarder(), "Q42 sauvegarde en cours de route (molette, tiroir, clé prise, un module, un bout du cordon)")
+	a = await _aile_relue(a)
+	e = a.enigmes
+	ok(e.cadrans == [2, 2, 0] and e.tiroir_16_ouvert and Jeu.a("k21") and obj("K21").actif and not obj("K21").consomme and e.modules_poses == [false, true, false] and obj("M22").consomme and obj("M21").actif and e.branchees == [false, true] and not obj("C21").consomme and not e.courant, "Q43 reprise en cours de route : chaque chose est retrouvée comme on l'avait laissée")
+	_essayer(e.molettes[0])
+	_essayer(e.molettes[1])
+	_essayer(e.molettes[1])
+	_essayer(e.molettes[2])
+	_essayer(e.molettes[2])
+	_essayer(e.loquet)
+	obj("B22").saisir(prise)
+	e.ouvrir_local(false)
+	obj("M21").saisir(prise)
+	_essayer(e.logements[0], obj("M21"))
+	obj("M23").saisir(prise)
+	_essayer(e.logements[2], obj("M23"))
+	_essayer(e.bouton_marche)
+	obj("C21").saisir(prise)
+	_essayer(e.prises[0], obj("C21"))
+	_essayer(e.bouton_liaison)
+	ok(e.boite_ouverte and not Jeu.a("fiche_lue") and e.courant and e.liaison and not Jeu.a("b21") and Jeu.etape_courante() == "E10", "Q44 autre ordre : courant et liaison sans le badge de service ; l'aide revient alors au casier")
+	m = _essayer(e.lecteur_grille, obj("B22"))
+	ok(m.contains("personnel soignant") and not e.grille_ouverte, "Q45 autre ordre : il faut quand même le badge de service pour la grille")
+	_essayer(e.portes_casiers[0], obj("K21"))
+	obj("B21").saisir(prise)
+	_essayer(e.lecteur_grille, obj("B21"))
+	await attendre(EnigmesAile.DUREE_GRILLE + 0.4)
+	await _images_physiques(2)
+	# Fin par téléportation : le joueur apparaît directement dans les archives.
+	ok(a.passage_grille and a.destination_permise(Vector3(20.6, 0, 7.2)) and not a.chapitre_fini, "Q46 grille ouverte : la téléportation dans les archives est permise")
+	corps = _corps_test(Vector3(20.6, 0.0, 7.2))
+	await _images_physiques(4)
+	corps.queue_free()
+	ok(a.chapitre_fini and Jeu.a("chapitre_3"), "Q47 arriver dans les archives par téléportation termine aussi le chapitre")
+	# --- Fichiers abîmés ---
+	var bon := {"cadrans": [0, 1, 2], "prises": [true, false], "tiroir16": true, "tiroir16_bas": false}
+	var refus := not Aile.pieces_valides({"cadrans": [0, 1, 5]}) and not Aile.pieces_valides({"cadrans": "x"}) and not Aile.pieces_valides({"cadrans": [0, 1]}) and not Aile.pieces_valides({"cadrans": [0, 1.5, 2]}) and not Aile.pieces_valides({"prises": [true]}) and not Aile.pieces_valides({"prises": [1, 0]}) and not Aile.pieces_valides({"tiroir16": 1})
+	ok(Aile.pieces_valides(bon) and Aile.pieces_valides({}) and refus, "Q48 état des énigmes abîmé dans le fichier : refusé (molettes, prises, tiroir)")
+	Jeu.chapitre = 2
+	Jeu._appliquer_bloc({"flags": {"courant": true, "module_1": true, "liaison": true, "grille_ouverte": true, "chapitre_3": true}})
+	var prudent: bool = not Jeu.a("courant") and not Jeu.a("liaison") and not Jeu.a("grille_ouverte") and not Jeu.a("chapitre_3") and Jeu.a("module_1")
+	Jeu._appliquer_bloc({"flags": {"module_1": true, "module_2": true, "module_3": true, "courant": true, "grille_ouverte": true, "chapitre_3": true}})
+	ok(prudent and Jeu.a("courant") and not Jeu.a("grille_ouverte") and not Jeu.a("chapitre_3"), "Q49 drapeaux qui se contredisent : pas de courant sans les trois modules, pas de grille ouverte sans liaison, pas de fin sans grille")
 	a.queue_free()
 	Jeu.niveau = null
 	await get_tree().process_frame

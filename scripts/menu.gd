@@ -116,7 +116,7 @@ func _aides() -> Array:
 	r.append(_titre("Aide graduée"))
 	var etape := Jeu.etape_courante()
 	if etape == "":
-		r.append(_texte("Les aides de l'aile abandonnée arriveront avec ses énigmes." if Jeu.chapitre == 2 else "Plus rien à résoudre dans cette chambre."))
+		r.append(_texte("Plus rien à résoudre dans cette aile." if Jeu.chapitre == 2 else "Plus rien à résoudre dans cette chambre."))
 		return r
 	if Jeu.aide_disponible():
 		var niveau: int = Jeu.niveau_aide.get(etape, 0)

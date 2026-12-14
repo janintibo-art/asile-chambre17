@@ -6,6 +6,8 @@ Usage :
   python3 -I outils/sons/voix.py appels                réponses de l'interphone à la sonnette (v16) : audio/voix_appel_1.ogg à 3
   python3 -I outils/sons/voix.py alerte                annonce de la fin du chapitre (v19) : audio/voix_alerte.ogg
   python3 -I outils/sons/voix.py aile                  arrivée dans l'aile abandonnée (v21) : audio/voix_aile.ogg
+  python3 -I outils/sons/voix.py liaison               le standard répond (v22) : audio/voix_liaison.ogg
+  python3 -I outils/sons/voix.py archives              entrée dans les archives (v22) : audio/voix_archives.ogg
   python3 -I outils/sons/voix.py espeak [sortie.ogg]   voix eSpeak NG (sans MBROLA)
   python3 -I outils/sons/voix.py fichier.wav [sortie.ogg]  une voix déjà enregistrée (avec l'accord écrit de la personne)
 
@@ -136,6 +138,13 @@ AILE = [("Patient dix-sept.", 600), ("Votre présence dans cette aile n'est pas 
         ("Veuillez regagner votre chambre.", 900), ("Si vous vous souvenez encore de son emplacement.", 0)]
 
 
+# Le standard du poste, quand la liaison est établie (v22, réplique V22 du dossier).
+LIAISON = [("Liaison archives établie.", 500), ("Identification du personnel requise.", 0)]
+
+# Au seuil des archives (v22, réplique V23 du dossier).
+ARCHIVES = [("Accès autorisé.", 700), ("Dossier du patient dix-sept.", 500), ("En cours de recherche.", 0)]
+
+
 def fabriquer(phrases, sortie, graine):
     rng = np.random.default_rng(zlib.crc32(graine.encode()))
     with tempfile.TemporaryDirectory() as d:
@@ -160,6 +169,12 @@ def main():
         return
     if source == "aile":
         fabriquer(AILE, os.path.join(PROJET, "audio", "voix_aile.ogg"), "voix_aile")
+        return
+    if source == "liaison":
+        fabriquer(LIAISON, os.path.join(PROJET, "audio", "voix_liaison.ogg"), "voix_liaison")
+        return
+    if source == "archives":
+        fabriquer(ARCHIVES, os.path.join(PROJET, "audio", "voix_archives.ogg"), "voix_archives")
         return
     sortie = sys.argv[2] if len(sys.argv) > 2 else os.path.join(PROJET, "audio", "voix_patient17.ogg")
     rng = np.random.default_rng(zlib.crc32(b"voix_patient17"))

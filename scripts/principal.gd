@@ -212,6 +212,7 @@ func _construire() -> void:
 		Jeu.niveau = aile
 		depart = Aile.DEPART
 		cap = Aile.CAP_DEPART
+		aile.fin_chapitre.connect(_fin_aile)
 		add_child(haut_parleur)
 		haut_parleur.position = Aile.HAUT_PARLEUR
 	else:
@@ -364,6 +365,11 @@ func _reprendre() -> void:
 		aile.restaurer_etat()
 		Jeu.chrono_actif = true
 		_bloquer(false)
+		if Jeu.a("chapitre_3"):
+			_fin = true
+			interface.regler_fondu(1.0)
+			_ecran_fin_aile()
+			return
 		if Jeu.intro_terminee:
 			interface.fondre(1.0, 0.0, 2.0)
 			Jeu.dire(Jeu.objectif(), 3.0)
@@ -487,6 +493,49 @@ func _ecran_fin() -> void:
 	interface.ouvrir_ecran(Fin.TITRE, Fin.TEXTE,
 		[["Rejouer la chambre 17", func(): recommencer()], [Fin.BOUTON_AILE, func(): _proposer_aile()], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
 	# Le décor revient dans la pénombre derrière le rapport (comme sur l'écran d'accueil).
+	interface.fondre(1.0, 0.82, 2.0)
+
+
+## Fin du chapitre 2 : le joueur est entré dans les archives. La voix annonce la recherche du
+## dossier, une imprimante démarre, puis l'image fond au noir et le rapport d'exploration s'affiche.
+func _fin_aile() -> void:
+	if _fin:
+		return
+	_fin = true
+	if _intro_active:
+		_intro_active = false
+		Jeu.intro_terminee = true
+	haut_parleur.stop()
+	haut_parleur.position = Vector3(Aile.GRILLE.x + 1.0, 2.45, Aile.GRILLE.z)
+	var duree := 6.0
+	var flux := Sons.flux("voix_archives")
+	if flux != null:
+		duree = flux.get_length()
+	var tw := create_tween()
+	tw.tween_interval(0.8)
+	tw.tween_callback(func():
+		if flux != null:
+			haut_parleur.stream = flux
+			haut_parleur.play()
+		Jeu.afficher_sous_titre(Fin.ANNONCE_ARCHIVES, duree))
+	tw.tween_interval(duree + 0.4)
+	tw.tween_callback(func():
+		Sons.jouer("sfx_gresillement", haut_parleur.global_position, -8.0, 0.6)
+		Jeu.afficher_sous_titre(Fin.IMPRIMANTE, 3.0))
+	tw.tween_interval(2.2)
+	tw.tween_callback(func():
+		_bloquer(true)
+		interface.fondre(0.0, 1.0, Fin.DUREE_FONDU))
+	tw.tween_interval(Fin.DUREE_FONDU + 0.3)
+	tw.tween_callback(_ecran_fin_aile)
+
+
+## Écran « Chapitre 2 terminé » avec le rapport d'exploration du secteur B.
+func _ecran_fin_aile() -> void:
+	_bloquer(true)
+	interface.regler_fondu(1.0)
+	interface.ouvrir_ecran(Fin.TITRE_2, Fin.TEXTE_2,
+		[["Rejouer l'aile abandonnée", func(): recommencer()], ["Revenir à la chambre 17", func(): aller_au_chapitre(1)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
 	interface.fondre(1.0, 0.82, 2.0)
 
 

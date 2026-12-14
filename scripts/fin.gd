@@ -13,11 +13,18 @@ const VERROU := "[Un lourd verrou claque : la sortie est condamnée]"
 ## Écran de fin : titre, ce qui vient de se passer, puis (sous le rapport) la suite.
 const TITRE := "Chapitre 1 terminé"
 const TEXTE := "Tu es sorti de la chambre 17, mais toutes les issues viennent de se refermer. Il ne reste qu'un chemin : l'aile abandonnée."
-const SUITE := "Le chapitre 2, l'aile abandonnée, est en construction : on peut déjà la visiter, ses énigmes arriveront dans une prochaine version."
+const SUITE := "Le chapitre 2, l'aile abandonnée, est en construction : ses énigmes se jouent déjà, son décor et ses gags arriveront plus tard."
 ## Passage au chapitre 2 (v21) : le bouton de l'écran de fin, puis l'avertissement avant d'entrer.
 const BOUTON_AILE := "Chapitre 2 : l'aile abandonnée (en construction)"
 const TITRE_AILE := "Chapitre 2 en construction"
-const TEXTE_AILE := "L'aile abandonnée se visite déjà, mais il n'y a encore rien à résoudre. Ta sortie de la chambre 17 et son rapport sont gardés : tu pourras y revenir par le menu Partie."
+const TEXTE_AILE := "L'aile abandonnée se joue déjà jusqu'à la grille des archives, mais son décor, ses preuves et ses gags ne sont pas encore là. Ta sortie de la chambre 17 et son rapport sont gardés : tu pourras y revenir par le menu Partie."
+
+# Fin du chapitre 2 (v22)
+const TITRE_2 := "Chapitre 2 terminé"
+const TEXTE_2 := "La grille des archives est ouverte. Quelque part devant toi, une machine cherche le dossier du patient 17."
+const SUITE_2 := "Chapitre 3 — Les archives interdites : à venir dans une prochaine version."
+const ANNONCE_ARCHIVES := "Haut-parleur : « Accès autorisé. Dossier du patient 17… en cours de recherche. »"
+const IMPRIMANTE := "[Derrière la grille, une imprimante se met en route]"
 ## La sirène part d'abord, la voix un instant après.
 const DEBUT_VOIX := 0.6
 const DUREE_FONDU := 2.5
@@ -137,7 +144,7 @@ func _vibrer(force: float, duree: float) -> void:
 ## « espace » : en VR, un peu d'air avant ce paragraphe pour le détacher du rapport.
 static func entrees_rapport() -> Array:
 	return [
-		{"type": "titre", "texte": Jeu.TITRE_BILAN},
+		{"type": "titre", "texte": Jeu.titre_bilan()},
 		{"type": "texte", "texte": "\n".join(Jeu.lignes_bilan())},
-		{"type": "texte", "texte": SUITE, "espace": true},
+		{"type": "texte", "texte": SUITE if Jeu.chapitre == 1 else SUITE_2, "espace": true},
 	]

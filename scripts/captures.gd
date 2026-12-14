@@ -291,6 +291,61 @@ func _tirage(img: Image) -> Image:
 
 ## Visite de l'aile abandonnée (v21) : le couloir rouge, la porte latérale, le couloir principal
 ## et chaque pièce. Vue de dessus en dernier, plafonds retirés, pour vérifier le plan.
+## Les énigmes de l'aile (v22), dans l'ordre du chemin le plus simple.
+func _enigmes(a: Aile) -> void:
+	var e: EnigmesAile = a.enigmes
+	var n := 10
+	e.ouvrir_tiroir_16(true, false)
+	vue(Vector3(12.95, 1.35, 2.95), Vector3(12.7, 0.6, 2.25), 55.0)
+	await capturer("e01_tiroir_de_la_chambre_16", n)
+	vue(Vector3(8.3, 1.5, 2.75), Vector3(6.6, 1.05, 2.75))
+	await capturer("e02_casiers_du_poste", n)
+	e.ouvrir_casier(null, false)
+	vue(Vector3(7.5, 1.35, 2.75), Vector3(6.3, 0.95, 2.9), 55.0)
+	await capturer("e03_casier_2_ouvert", n)
+	vue(Vector3(5.75, 1.5, 10.6), Vector3(5.0, 1.5, 10.6), 55.0)
+	await capturer("e04_fiche_des_sanitaires", n)
+	vue(Vector3(11.6, 1.25, 11.7), Vector3(11.5, 0.9, 12.4), 55.0)
+	await capturer("e05_boite_de_maintenance", n)
+	e.cadrans = EnigmesAile.COMBINAISON.duplicate()
+	for i in 3:
+		e._montrer_cadran(i)
+	e.ouvrir_boite(false)
+	vue(Vector3(11.6, 1.45, 11.9), Vector3(11.5, 0.85, 12.45), 55.0)
+	await capturer("e06_boite_ouverte", n)
+	vue(Vector3(17.5, 1.5, 7.0), Vector3(17.9, 1.3, 5.95), 55.0)
+	await capturer("e07_lecteur_du_local_technique", n)
+	e.ouvrir_local(false)
+	vue(Vector3(16.6, 1.5, 4.2), Vector3(15.62, 0.8, 3.4), 55.0)
+	await capturer("e08_modules_sur_l_etabli", n)
+	e.placer_module(1, Jeu.objets.get("M22"), false)
+	vue(Vector3(17.1, 1.45, 2.75), Vector3(17.1, 1.35, 1.5), 55.0)
+	await capturer("e09_tableau_un_module", n)
+	e.placer_module(0, Jeu.objets.get("M21"), false)
+	e.placer_module(2, Jeu.objets.get("M23"), false)
+	e.retablir_courant(false)
+	await capturer("e10_tableau_sous_tension", n)
+	vue(Vector3(9.8, 1.4, 2.8), Vector3(9.8, 1.2, 1.5), 55.0)
+	await capturer("e11_standard", n)
+	e.brancher(0, null, false)
+	e.brancher(1, null, false)
+	e.etablir_liaison(false)
+	await capturer("e12_standard_liaison", n)
+	vue(Vector3(4.6, 1.62, 7.2), Vector3(19.6, 1.3, 7.2))
+	await capturer("e13_couloir_eclaire", n)
+	vue(Vector3(18.5, 1.5, 6.9), Vector3(19.6, 1.25, 6.5), 55.0)
+	await capturer("e14_lecteur_de_la_grille", n)
+	e.ouvrir_grille(false)
+	vue(Vector3(17.2, 1.62, 7.2), Vector3(19.7, 1.4, 7.2))
+	await capturer("e15_grille_ouverte", n)
+	# Fin du chapitre 2 : la vraie scène de fin (voix, fondu), puis l'écran du rapport.
+	Jeu.duree_jeu = 1975.0
+	a.franchir_seuil()
+	await get_tree().create_timer(17.0).timeout
+	principal.interface.visible = true
+	await capturer("e16_fin_du_chapitre_2", n)
+
+
 func _aile() -> void:
 	var a: Aile = principal.aile
 	var ui: CanvasLayer = principal.interface
@@ -304,6 +359,11 @@ func _aile() -> void:
 	cam.current = true
 	cam.near = 0.02
 	await get_tree().create_timer(1.0).timeout
+	if OS.get_cmdline_user_args().has("--enigmes"):
+		a.ouvrir_porte_laterale(false)
+		await _enigmes(a)
+		print("captures terminées")
+		return
 	vue(Vector3(2.8, 1.62, 6.6), Vector3(4.0, 1.4, 7.2))
 	await capturer("a01_arrivee_porte_laterale", 40)
 	vue(Vector3(2.8, 1.62, 7.6), Vector3(2.8, 1.3, 4.9))
@@ -335,6 +395,7 @@ func _aile() -> void:
 	await capturer("a13_portes_condamnees")
 	vue(Vector3(17.2, 1.62, 7.2), Vector3(19.7, 1.4, 7.2))
 	await capturer("a14_grille_des_archives")
+	await _enigmes(a)
 	# Plan vu de dessus : plafonds cachés, lumière uniforme.
 	for n in a.get_children():
 		if n is MeshInstance3D and String(n.name).begins_with("Decor_") and (n as MeshInstance3D).material_override == Fab.m_plafond():

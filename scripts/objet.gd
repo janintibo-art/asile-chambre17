@@ -11,7 +11,9 @@ const LIMITES_COULOIR_MAX := Vector3(4.0, 3.2, 8.5)
 const VITESSE_CHOC := 0.45
 ## Les matières douces s'entendent moins.
 const VOLUME_MATIERE := {"papier": -12.0, "tissu": -8.0, "carton": -2.0, "chaise": 2.0}
-const DRAPEAUX_PRISE := {"K01": "cle", "UV01": "uv", "B01": "pile", "F01": "fusible", "T01": "outil", "D01": "d01", "D02": "d02", "D03": "d03"}
+const DRAPEAUX_PRISE := {"K01": "cle", "UV01": "uv", "B01": "pile", "F01": "fusible", "T01": "outil", "D01": "d01", "D02": "d02", "D03": "d03",
+	# Aile abandonnée (v22) : clé du casier, badges, modules du tableau, cordon du standard
+	"K21": "k21", "B21": "b21", "B22": "b22", "M21": "m21", "M22": "m22", "M23": "m23", "C21": "c21"}
 
 @export var id_objet := ""
 @export var nom := ""

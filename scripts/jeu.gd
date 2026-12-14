@@ -28,6 +28,8 @@ const BETISES := {
 }
 ## Bêtises de l'aile abandonnée : elles arriveront avec ses gags.
 const BETISES_AILE := {}
+## Preuves facultatives de l'aile abandonnée : elles arriveront avec son décor.
+const PREUVES_AILE := []
 
 var drapeaux: Dictionary = {}
 var notes: Array = []
@@ -185,13 +187,13 @@ func _process(delta: float) -> void:
 	_temps_reel += delta
 	if not en_pause:
 		_temps += delta
-		if chrono_actif and duree_jeu >= 0.0 and not a("chapitre_2"):
+		if chrono_actif and duree_jeu >= 0.0 and not a(drapeau_fin()):
 			duree_jeu += delta
 	# La bêtise est annoncée après le gag, quand ses propres messages sont passés.
 	if _annonce_betise >= 0.0 and _temps >= _annonce_betise and _temps >= _fin_message + 1.0:
 		_annonce_betise = -1.0
-		if not a("chapitre_2"):
-			dire("Bêtise notée dans le carnet (%d sur %d)." % [betises.size(), BETISES.size()], 3.5)
+		if not a(drapeau_fin()):
+			dire("Bêtise notée dans le carnet (%d sur %d)." % [betises.size(), betises_de(chapitre).size()], 3.5)
 	if _sauvegarde_demandee:
 		_sauvegarde_demandee = false
 		sauvegarder()
@@ -233,9 +235,26 @@ func demander_sauvegarde() -> void:
 
 # --- Carnet ---------------------------------------------------------------
 
+## Drapeau posé quand le chapitre en cours est terminé.
+func drapeau_fin() -> String:
+	return "chapitre_2" if chapitre == 1 else "chapitre_3"
+
+
+static func preuves_de(ch: int) -> Array:
+	return PREUVES if ch == 1 else PREUVES_AILE
+
+
+static func betises_de(ch: int) -> Dictionary:
+	return BETISES if ch == 1 else BETISES_AILE
+
+
 func objectif() -> String:
 	if chapitre == 2:
-		return "Explorer l'aile abandonnée."
+		if a("chapitre_3"):
+			return "Les archives sont ouvertes. La suite arrivera dans une prochaine version."
+		if a("grille_ouverte"):
+			return "Entrer dans les archives."
+		return "Ouvrir la grille des archives, au bout du couloir."
 	if a("chapitre_2"):
 		return "Explorer l'aile abandonnée."
 	return "Trouver comment sortir de la chambre."
@@ -247,7 +266,7 @@ func ajouter_note(id: String, titre: String, texte: String) -> void:
 			return
 	notes.append({"id": id, "titre": titre, "texte": texte})
 	# Seuil passé : la note reste lisible, mais le rapport de sortie ne change plus.
-	if id in PREUVES and not preuves.has(id) and bilan_fige.is_empty():
+	if id in preuves_de(chapitre) and not preuves.has(id) and bilan_fige.is_empty():
 		preuves.append(id)
 	carnet_change.emit()
 	demander_sauvegarde()
@@ -279,7 +298,7 @@ func lire(titre: String, texte: String) -> void:
 ## delai_annonce : secondes avant le petit message « Bêtise notée » (le temps que le gag
 ## finisse) ; négatif : rien n'est annoncé ni sauvegardé (reprise d'une partie).
 func noter_betise(id: String, delai_annonce := 10.0) -> bool:
-	if not BETISES.has(id) or betises.has(id):
+	if not betises_de(chapitre).has(id) or betises.has(id):
 		return false
 	# Seuil passé : le rapport de sortie est figé, plus rien ne s'y ajoute.
 	if not bilan_fige.is_empty():
@@ -295,9 +314,10 @@ func noter_betise(id: String, delai_annonce := 10.0) -> bool:
 ## Les bêtises trouvées, dans l'ordre du dossier (une phrase par bêtise).
 func betises_trouvees() -> Array:
 	var r := []
-	for id in BETISES:
+	var table := betises_de(chapitre)
+	for id in table:
 		if betises.has(id):
-			r.append(BETISES[id])
+			r.append(table[id])
 	return r
 
 
@@ -323,16 +343,16 @@ func _calculer_bilan() -> Dictionary:
 	for k in niveau_aide:
 		aides += clampi(int(niveau_aide[k]), 0, 3)
 	var trouvees := 0
-	for id in PREUVES:
+	for id in preuves_de(chapitre):
 		if preuves.has(id):
 			trouvees += 1
 	return {
 		"duree": duree_jeu,
 		"aides": aides,
 		"preuves": trouvees,
-		"preuves_total": PREUVES.size(),
+		"preuves_total": preuves_de(chapitre).size(),
 		"betises": betises.size(),
-		"betises_total": BETISES.size(),
+		"betises_total": betises_de(chapitre).size(),
 	}
 
 
@@ -365,11 +385,41 @@ static func avis_personnel(b: Dictionary) -> String:
 
 
 const TITRE_BILAN := "Rapport de sortie du patient 17"
+const TITRE_BILAN_AILE := "Rapport d'exploration — Secteur B"
+
+
+func titre_bilan() -> String:
+	return TITRE_BILAN if chapitre == 1 else TITRE_BILAN_AILE
+
+
+## Avis du personnel sur l'exploration de l'aile (chapitre 2).
+static func avis_aile(b: Dictionary) -> String:
+	var n := int(b.get("betises", 0))
+	var avis := "Le patient observe."
+	if n >= 3:
+		avis = "Le personnel regrette de ne pas avoir rangé le matériel."
+	elif n >= 1:
+		avis = "Le patient explore les installations avec une curiosité inhabituelle."
+	if int(b.get("preuves_total", 0)) > 0 and int(b.get("preuves", 0)) >= int(b.get("preuves_total", 0)):
+		avis += " Le patient a rassemblé des éléments qui ne lui étaient pas destinés."
+	return avis
 
 
 ## Les lignes du rapport de sortie affiché à la fin du chapitre.
 func lignes_bilan() -> Array:
 	var b := bilan()
+	if chapitre == 2:
+		# Les preuves et les bêtises de l'aile s'ajouteront au rapport quand elles existeront.
+		var r := [
+			"Durée : " + (texte_duree(b["duree"]) if b["duree"] >= 0.0 else "non mesurée"),
+			"Aides demandées : " + (str(b["aides"]) if b["aides"] > 0 else "aucune"),
+		]
+		if int(b["preuves_total"]) > 0:
+			r.append("Preuves trouvées : %d sur %d" % [b["preuves"], b["preuves_total"]])
+		if int(b["betises_total"]) > 0:
+			r.append("Bêtises : %d sur %d" % [b["betises"], b["betises_total"]])
+		r.append("Avis du personnel : « %s »" % avis_aile(b))
+		return r
 	return [
 		"Durée du séjour : " + (texte_duree(b["duree"]) if b["duree"] >= 0.0 else "non mesurée"),
 		"Aides demandées : " + (str(b["aides"]) if b["aides"] > 0 else "aucune"),
@@ -381,7 +431,7 @@ func lignes_bilan() -> Array:
 
 ## Le rapport en un seul texte, titre compris.
 func texte_bilan() -> String:
-	return TITRE_BILAN + "\n" + "\n".join(lignes_bilan())
+	return titre_bilan() + "\n" + "\n".join(lignes_bilan())
 
 
 # --- Objets essentiels ----------------------------------------------------
@@ -399,7 +449,9 @@ func objets_tenus_ou_consommes() -> Array:
 	return r
 
 
-const ORDRE_RAPPEL := ["K01", "UV01", "B01", "T01", "F01", "D01", "D02", "D03"]
+const ORDRE_RAPPEL := ["K01", "UV01", "B01", "T01", "F01", "D01", "D02", "D03",
+	# Aile abandonnée (v22)
+	"K21", "B21", "B22", "M21", "M22", "M23", "C21"]
 
 
 ## Objets essentiels que l'on peut rappeler à tout moment : déjà pris en main une fois
@@ -455,9 +507,49 @@ const AIDES := {
 }
 
 
+## Aides de l'aile abandonnée (v22), énigmes E09 à E16.
+const AIDES_AILE := {
+	"E09": ["Un objet a été oublié dans une chambre vide.", "Examine le tiroir de la table de nuit, chambre 16.", "Ouvre le tiroir du haut et prends la clé dans le bac."],
+	"E10": ["La clé porte une étiquette.", "P désigne le poste des infirmiers : cherche le casier 2.", "Ouvre le casier 2 avec la clé et prends le badge SERVICE B."],
+	"E11": ["Les agents laissaient leurs consignes près des interventions.", "Lis la fiche des sanitaires, puis examine la boîte de la chambre 18.", "Molettes sur triangle, cercle, carré, puis tire le loquet et prends le badge MAINTENANCE."],
+	"E12": ["Le lecteur du local technique a une batterie autonome.", "Le badge MAINTENANCE lui correspond.", "Présente le badge MAINTENANCE au lecteur, à droite de la porte."],
+	"E13": ["Le schéma du tableau indique trois logements.", "Compare les formes et les noms des modules.", "Cercle : éclairage. Triangle : standard. Carré : archives. Puis appuie sur MARCHE."],
+	"E14": ["Le standard du poste est alimenté.", "Cherche le cordon C21 et les prises étiquetées.", "Branche le cordon sur POSTE et sur ARCHIVES, puis appuie sur LIAISON."],
+	"E15": ["La liaison est prête : il manque l'identification.", "Le badge des infirmiers était dans le casier 2.", "Présente le badge SERVICE B au lecteur de la grille."],
+	"E16": ["La grille est ouverte.", "Le passage est devant toi.", "Franchis le seuil des archives."],
+}
+
+
+func aides_table() -> Dictionary:
+	return AIDES if chapitre == 1 else AIDES_AILE
+
+
+## Étape de l'aile à aider. Deux pistes se mènent dans l'ordre que l'on veut : le badge de service
+## (clé, casier) et le courant (fiche, boîte, local technique, tableau). L'aide suit celle qui est
+## commencée ; le badge de service n'est exigé qu'au moment d'ouvrir la grille.
+func _etape_aile() -> String:
+	if a("chapitre_3"):
+		return ""
+	if a("grille_ouverte"):
+		return "E16"
+	var badge_service := "E10" if a("k21") else "E09"
+	if not a("courant"):
+		if a("b22"):
+			return "E13" if a("local_ouvert") else "E12"
+		if not a("b21") and not a("fiche_lue"):
+			return badge_service
+		return "E11"
+	if not a("liaison"):
+		return "E14"
+	if not a("b21"):
+		return badge_service
+	return "E15"
+
+
 func etape_courante() -> String:
-	# Les aides de l'aile abandonnée arriveront avec ses énigmes.
-	if chapitre != 1 or a("porte_deverrouillee"):
+	if chapitre == 2:
+		return _etape_aile()
+	if a("porte_deverrouillee"):
 		return ""
 	# Si le joueur avance déjà par la voie directe (tableau, outil, panneau),
 	# l'aide suit cette voie au lieu de le renvoyer vers la clé et la lampe.
@@ -495,7 +587,7 @@ func demander_aide() -> String:
 	# niveau_aide = nombre d'aides déjà vues (0 à 3) ; la 3e reste lisible ensuite.
 	var vues: int = clampi(int(niveau_aide.get(e, 0)), 0, 3)
 	var n: int = mini(vues, 2)
-	var texte: String = AIDES[e][n]
+	var texte: String = aides_table()[e][n]
 	niveau_aide[e] = maxi(vues, n + 1)
 	carnet_change.emit()
 	demander_sauvegarde()
@@ -508,7 +600,7 @@ func aides_vues() -> Array:
 		return []
 	var r := []
 	for i in range(clampi(int(niveau_aide.get(e, 0)), 0, 3)):
-		r.append(AIDES[e][i])
+		r.append(aides_table()[e][i])
 	return r
 
 
@@ -827,14 +919,14 @@ static func bilan_valide(b) -> bool:
 
 
 ## Remet le rapport relu dans sa forme exacte (nombres entiers, totaux du jeu).
-static func bilan_propre(b: Dictionary) -> Dictionary:
+static func bilan_propre(b: Dictionary, ch := 1) -> Dictionary:
 	return {
 		"duree": float(b["duree"]),
 		"aides": int(b["aides"]),
-		"preuves": mini(int(b["preuves"]), PREUVES.size()),
-		"preuves_total": PREUVES.size(),
-		"betises": mini(int(b["betises"]), BETISES.size()),
-		"betises_total": BETISES.size(),
+		"preuves": mini(int(b["preuves"]), preuves_de(ch).size()),
+		"preuves_total": preuves_de(ch).size(),
+		"betises": mini(int(b["betises"]), betises_de(ch).size()),
+		"betises_total": betises_de(ch).size(),
 	}
 
 
@@ -958,6 +1050,17 @@ func _appliquer_bloc(d: Dictionary) -> void:
 			drapeaux.erase("porte_ouverte")
 		if a("chapitre_2") and not a("porte_ouverte"):
 			drapeaux.erase("chapitre_2")
+	else:
+		# Aile abandonnée (v22) : le courant demande les trois modules, la liaison demande
+		# le courant, la grille demande le courant et la liaison, la fin demande la grille.
+		if a("courant") and not (a("module_1") and a("module_2") and a("module_3")):
+			drapeaux.erase("courant")
+		if a("liaison") and not a("courant"):
+			drapeaux.erase("liaison")
+		if a("grille_ouverte") and not (a("courant") and a("liaison")):
+			drapeaux.erase("grille_ouverte")
+		if a("chapitre_3") and not a("grille_ouverte"):
+			drapeaux.erase("chapitre_3")
 	notes = d.get("notes", [])
 	preuves = d.get("optional_evidence", [])
 	intro_terminee = bool(d.get("intro_finished", false))
@@ -972,7 +1075,7 @@ func _appliquer_bloc(d: Dictionary) -> void:
 		niveau_aide[str(k)] = clampi(int(aides[k]), 0, 3)
 	etats_pieces = d.get("room_state", {})
 	betises = []
-	var connues: Dictionary = BETISES if chapitre == 1 else BETISES_AILE
+	var connues: Dictionary = betises_de(chapitre)
 	for x in d.get("betises", []):
 		if connues.has(x) and not betises.has(x):
 			betises.append(x)
@@ -982,7 +1085,7 @@ func _appliquer_bloc(d: Dictionary) -> void:
 	# (Sauvegarde d'avant la version 20 : la chambre le fige après avoir tout remis en place.)
 	bilan_fige = {}
 	if a(fin) and d.has("bilan") and bilan_valide(d["bilan"]):
-		bilan_fige = bilan_propre(d["bilan"])
+		bilan_fige = bilan_propre(d["bilan"], chapitre)
 	_annonce_betise = -1.0
 	dernier_progres = _temps
 
