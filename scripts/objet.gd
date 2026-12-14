@@ -231,8 +231,8 @@ func _physics_process(delta: float) -> void:
 
 
 func dans_limites(p: Vector3) -> bool:
-	if Jeu.niveau is Aile and is_instance_valid(Jeu.niveau):
-		return (Jeu.niveau as Aile).dans_limites(p)
+	if is_instance_valid(Jeu.niveau) and (Jeu.niveau is Aile or Jeu.niveau is Archives):
+		return Jeu.niveau.dans_limites(p)
 	var dans_chambre := p.x > LIMITES_MIN.x and p.x < LIMITES_MAX.x and p.y > LIMITES_MIN.y and p.y < LIMITES_MAX.y and p.z > LIMITES_MIN.z and p.z < LIMITES_MAX.z
 	var dans_couloir := p.x > LIMITES_COULOIR_MIN.x and p.x < LIMITES_COULOIR_MAX.x and p.y > LIMITES_COULOIR_MIN.y and p.y < LIMITES_COULOIR_MAX.y and p.z > LIMITES_COULOIR_MIN.z and p.z < LIMITES_COULOIR_MAX.z
 	return dans_chambre or dans_couloir

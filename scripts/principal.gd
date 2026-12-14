@@ -8,6 +8,8 @@ extends Node3D
 var chambre: Chambre
 ## Chapitre 2 : l'aile abandonnée (null dans la chambre 17).
 var aile: Aile
+## Chapitre 3 : les archives interdites (null ailleurs).
+var archives: Archives
 ## Chapitre dont le décor est construit : 1 ou 2.
 var chapitre_construit := 1
 var joueur: Node3D
@@ -210,7 +212,16 @@ func _construire() -> void:
 	haut_parleur.bus = "Voix"
 	haut_parleur.unit_size = 8.0
 	haut_parleur.max_distance = 30.0
-	if chapitre_construit == 2:
+	if chapitre_construit == 3:
+		archives = Archives.new()
+		archives.name = "ArchivesInterdites"
+		add_child(archives)
+		Jeu.niveau = archives
+		depart = Archives.DEPART
+		cap = Archives.CAP_DEPART
+		add_child(haut_parleur)
+		haut_parleur.position = Archives.HAUT_PARLEUR
+	elif chapitre_construit == 2:
 		aile = Aile.new()
 		aile.name = "AileAbandonnee"
 		add_child(aile)
@@ -250,8 +261,8 @@ func _construire() -> void:
 		add_child(ipc)
 		joueur = jp
 		interface = ipc
-	if chapitre_construit == 2:
-		# L'aile abandonnée (v21) : pas encore de fin ni de gags.
+	if chapitre_construit >= 2:
+		# L'aile abandonnée et les archives : ni alerte de fin de chambre, ni malaises.
 		return
 	# Fin du chapitre (v19) : alerte dans le couloir, verrouillage des issues, puis rapport de sortie.
 	fin = Fin.new(chambre, interface, _bloquer, haut_parleur, joueur)
@@ -346,7 +357,9 @@ func _engager_depart(candidat: Dictionary, sans_ecrire := false) -> void:
 		return
 	Jeu.chrono_actif = true
 	_bloquer(false)
-	if chapitre_construit == 2:
+	if chapitre_construit == 3:
+		_lancer_intro_archives()
+	elif chapitre_construit == 2:
 		_lancer_intro_aile()
 	else:
 		_lancer_intro()
@@ -370,7 +383,7 @@ func _echec_depart(candidat: Dictionary) -> void:
 func _revenir() -> void:
 	if not Jeu.session_ouverte:
 		_demarrer()
-	elif _fin and chapitre_construit == 2 and Jeu.a("chapitre_3"):
+	elif _fin and chapitre_construit == 2 and Jeu.a("chapitre_3"):  # (les archives n'ont pas encore de fin)
 		_ecran_fin_aile()
 	elif _fin and chapitre_construit == 1 and Jeu.a("chapitre_2"):
 		_ecran_fin()
@@ -408,6 +421,16 @@ func _fermer_jeu() -> void:
 ## La partie en mémoire (Jeu) reprend dans le décor construit.
 func _reprendre() -> void:
 	interface.fermer_ecran()
+	if chapitre_construit == 3:
+		archives.restaurer_etat()
+		Jeu.chrono_actif = true
+		_bloquer(false)
+		if Jeu.intro_terminee:
+			interface.fondre(1.0, 0.0, 2.0)
+			Jeu.dire(Jeu.objectif(), 4.0)
+		else:
+			_lancer_intro_archives()
+		return
 	if chapitre_construit == 2:
 		aile.restaurer_etat()
 		Jeu.chrono_actif = true
@@ -458,6 +481,29 @@ func _lancer_intro_aile() -> void:
 	interface.fondre(1.0, 0.0, 4.0)
 
 
+## Arrivée dans les archives : l'image revient, une imprimante finit son travail à la réception.
+func _lancer_intro_archives() -> void:
+	_intro_active = true
+	_intro_t0 = Jeu.temps()
+	_intro_etape = 0
+	interface.fondre(1.0, 0.0, 4.0)
+
+
+func _intro_archives(t: float) -> void:
+	match _intro_etape:
+		0:
+			if t > 3.0:
+				Sons.jouer("sfx_imprimante", Vector3(23.1, 0.9, 1.8), -2.0)
+				Jeu.afficher_sous_titre(Fin.INTRO_ARCHIVES, 4.0)
+				_intro_etape = 1
+		1:
+			if t > 8.0:
+				Jeu.dire(Jeu.objectif(), 5.0)
+				_intro_active = false
+				Jeu.intro_terminee = true
+				Jeu.demander_sauvegarde()
+
+
 func _intro_aile(t: float) -> void:
 	match _intro_etape:
 		0:
@@ -488,6 +534,9 @@ func _process(_delta: float) -> void:
 	if not _intro_active:
 		return
 	var t := Jeu.temps() - _intro_t0
+	if chapitre_construit == 3:
+		_intro_archives(t)
+		return
 	if chapitre_construit == 2:
 		_intro_aile(t)
 		return
@@ -582,7 +631,7 @@ func _ecran_fin_aile() -> void:
 	_bloquer(true)
 	interface.regler_fondu(1.0)
 	interface.ouvrir_ecran(Fin.TITRE_2, Fin.TEXTE_2,
-		[["Rejouer l'aile abandonnée", func(): recommencer()], ["Revenir à la chambre 17", func(): aller_au_chapitre(1)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
+		[["Rejouer l'aile abandonnée", func(): recommencer()], [Fin.BOUTON_ARCHIVES, func(): _proposer_archives()], ["Revenir à la chambre 17", func(): aller_au_chapitre(1)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
 	interface.fondre(1.0, 0.82, 2.0)
 
 
@@ -590,6 +639,12 @@ func _ecran_fin_aile() -> void:
 func _proposer_aile() -> void:
 	interface.ouvrir_ecran(Fin.TITRE_AILE, Fin.TEXTE_AILE,
 		[["Visiter l'aile abandonnée", func(): aller_au_chapitre(2)], ["Retour au rapport de sortie", func(): _ecran_fin()]])
+
+
+## Le chapitre 3 est en construction : on y entre après avoir lu cet avertissement (v26).
+func _proposer_archives() -> void:
+	interface.ouvrir_ecran(Fin.TITRE_ARCHIVES, Fin.TEXTE_ARCHIVES,
+		[["Visiter les archives", func(): aller_au_chapitre(3)], ["Retour au rapport d'exploration", func(): _ecran_fin_aile()]])
 
 
 ## Passe à un chapitre ouvert : l'état du chapitre quitté est gardé, puis le décor est reconstruit.

@@ -174,6 +174,8 @@ func _zone() -> String:
 		return ""
 	if Jeu.niveau is Aile and is_instance_valid(Jeu.niveau):
 		return Aile.nom_zone(cam.global_position)
+	if Jeu.niveau is Archives and is_instance_valid(Jeu.niveau):
+		return "archives_" + Archives.nom_zone(cam.global_position)
 	return "couloir" if cam.global_position.z > 4.85 else "chambre"
 
 

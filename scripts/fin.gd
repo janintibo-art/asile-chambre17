@@ -22,7 +22,16 @@ const TEXTE_AILE := "Toutes les issues sont fermées, sauf une porte sur le côt
 # Fin du chapitre 2 (v22)
 const TITRE_2 := "Chapitre 2 terminé"
 const TEXTE_2 := "La grille des archives est ouverte. Quelque part devant toi, une machine cherche le dossier du patient 17."
-const SUITE_2 := "Chapitre 3 — Les archives interdites : à venir dans une prochaine version."
+const SUITE_2 := "La suite : le chapitre 3, les archives interdites. Ses lieux se visitent déjà."
+## Passage au chapitre 3 (v26) : ses lieux se visitent, ses énigmes arrivent avec la version suivante.
+const BOUTON_ARCHIVES := "Visiter le chapitre 3 (en construction)"
+const TITRE_ARCHIVES := "Chapitre 3 : les archives interdites"
+const TEXTE_ARCHIVES := "Ce chapitre est en construction : tu peux déjà parcourir les lieux, les énigmes arriveront avec la prochaine version. Ton exploration de l'aile et son rapport sont gardés : tu pourras y revenir par le menu Partie."
+const INTRO_ARCHIVES := "[Quelque part devant toi, une imprimante termine son travail]"
+# Fin du chapitre 3 (elle servira avec les énigmes).
+const TITRE_3 := "Chapitre 3 terminé"
+const TEXTE_3 := "Le niveau inférieur est ouvert. Les originaux ne sont pas conservés ici."
+const SUITE_3 := "Chapitre 4 : à venir dans une prochaine version."
 const ANNONCE_ARCHIVES := "Haut-parleur : « Accès autorisé. Dossier du patient 17… en cours de recherche. »"
 const IMPRIMANTE := "[Derrière la grille, une imprimante se met en route]"
 ## La sirène part d'abord, la voix un instant après.
@@ -146,5 +155,5 @@ static func entrees_rapport() -> Array:
 	return [
 		{"type": "titre", "texte": Jeu.titre_bilan()},
 		{"type": "texte", "texte": "\n".join(Jeu.lignes_bilan())},
-		{"type": "texte", "texte": SUITE if Jeu.chapitre == 1 else SUITE_2, "espace": true},
+		{"type": "texte", "texte": [SUITE, SUITE_2, SUITE_3][Jeu.chapitre - 1], "espace": true},
 	]

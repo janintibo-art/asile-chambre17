@@ -69,7 +69,7 @@ func _groupes() -> Array:
 		["meubles", _meubles_3d], ["lumiere", _lumiere_et_sons], ["gestes", _gestes_vr],
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
-		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25],
+		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26],
 	]
 
 
@@ -3139,7 +3139,7 @@ func _campagne() -> void:
 	var finie := '"schema_version": 1, "flags": {"porte_deverrouillee": true, "porte_ouverte": true, "chapitre_2": true}'
 	for cas in [
 		['{%s, "campagne": {"chapitre": 2, "ouvert": 1}}' % finie, "chapitre en cours pas ouvert"],
-		['{%s, "campagne": {"chapitre": 3, "ouvert": 3}}' % finie, "chapitre inconnu"],
+		['{%s, "campagne": {"chapitre": 4, "ouvert": 4}}' % finie, "chapitre inconnu"],
 		['{%s, "campagne": {"chapitre": 1.5, "ouvert": 2}}' % finie, "chapitre qui n'est pas un nombre entier"],
 		['{%s, "campagne": [2, 2]}' % finie, "campagne qui n'est pas un dictionnaire"],
 		['{%s, "campagne": {"chapitre": 2, "ouvert": 2, "aile": {"schema_version": 1, "flags": {"aile_porte_laterale": "oui"}}}}' % finie, "drapeau de l'aile qui n'est pas vrai/faux"],
@@ -3542,7 +3542,7 @@ func _enigmes_aile() -> void:
 	ok(p.x > 19.9 and a.chapitre_fini and Jeu.a("chapitre_3") and fins[0] == 1, "Q35 E16 en marchant dans les archives (X = %.2f), le chapitre 2 se termine, une seule fois" % p.x)
 	var lignes := Jeu.lignes_bilan()
 	ok(not Jeu.bilan_fige.is_empty() and Jeu.titre_bilan() == "Rapport d'exploration — Secteur B" and str(lignes[0]).contains("25 min") and str(lignes[1]).contains("3") and str(lignes[lignes.size() - 1]).begins_with("Avis du personnel"), "Q36 rapport du chapitre 2 figé au seuil : durée, aides, avis (%s)" % " / ".join(PackedStringArray(lignes)))
-	ok(Jeu.etape_courante() == "" and Jeu.objectif().contains("prochaine version") and Fin.TITRE_2 == "Chapitre 2 terminé" and Fin.SUITE_2.contains("Chapitre 3") and Sons.flux("voix_archives") != null, "Q37 après la fin : plus d'aide, le chapitre 3 est annoncé, la voix des archives existe")
+	ok(Jeu.etape_courante() == "" and Jeu.objectif().contains("chapitre 3") and Fin.TITRE_2 == "Chapitre 2 terminé" and Fin.SUITE_2.contains("chapitre 3") and Sons.flux("voix_archives") != null, "Q37 après la fin : plus d'aide, le chapitre 3 est annoncé, la voix des archives existe")
 	# --- Reprise d'une aile terminée ---
 	ok(Jeu.sauvegarder() and Aile.pieces_valides(a.etat_pieces()), "Q38 sauvegarde d'une aile terminée")
 	a = await _aile_relue(a)
@@ -4389,6 +4389,189 @@ func _audit_v25() -> void:
 	_ranger_joueur_vr(jv)
 	ch.queue_free()
 	ch = null
+	Jeu.en_vr = vr_avant
+	await get_tree().process_frame
+	Jeu.nouvelle_partie()
+	_effacer_sauvegardes()
+
+
+# =============================================================================================
+# Chapitre 3 : les archives interdites (v26 : campagne à trois chapitres, les lieux)
+# =============================================================================================
+
+func _nouvelles_archives() -> Archives:
+	var a := Archives.new()
+	add_child(a)
+	Jeu.niveau = a
+	await get_tree().process_frame
+	await _images_physiques(2)
+	return a
+
+
+## Une partie où la chambre 17 et l'aile sont terminées, avec le joueur dans l'aile.
+func _partie_aile_finie() -> void:
+	_effacer_sauvegardes()
+	Jeu.nouvelle_partie()
+	for d in ["porte_deverrouillee", "porte_ouverte", "chapitre_2"]:
+		Jeu.poser(d)
+	Jeu.changer_chapitre(2)
+	for d in ["aile_porte_laterale", "k21", "b21", "module_1", "module_2", "module_3", "courant", "liaison", "grille_ouverte"]:
+		Jeu.poser(d)
+	Jeu.duree_jeu = 900.0
+	Jeu.figer_bilan()
+	Jeu.poser("chapitre_3")
+	Jeu.sauvegarder()
+
+
+func _archives_v26() -> void:
+	print("-- Chapitre 3 : campagne à trois chapitres, les lieux des archives (v26) --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	# --- Campagne ---
+	_partie_aile_finie()
+	var bilan_aile := Jeu.bilan()
+	ok(Jeu.CHAPITRES == 3 and Jeu.chapitre == 2 and Jeu.chapitre_ouvert == 3, "AR01 finir l'aile ouvre le chapitre 3")
+	ok(Jeu.changer_chapitre(3) and Jeu.chapitre == 3 and Jeu.drapeaux.is_empty() and Jeu.point_controle == "archives_entree" and Jeu.blocs.has(1) and Jeu.blocs.has(2), "AR02 entrer dans les archives : chapitre neuf, la chambre 17 et l'aile sont gardées")
+	var d: Dictionary = Jeu.examiner_sauvegarde()["donnees"]
+	ok(int(d["campagne"]["chapitre"]) == 3 and int(d["campagne"]["ouvert"]) == 3 and d["campagne"]["archives"]["checkpoint"] == "archives_entree" and d["campagne"]["aile"]["flags"].has("chapitre_3") and d["flags"].has("chapitre_2") and Jeu.donnees_valides(d), "AR03 fichier : les archives sous « campagne.archives », l'aile et la chambre à leur place d'avant")
+	Jeu.poser("essai_archives")
+	Jeu.duree_jeu = 61.0
+	Jeu.sauvegarder()
+	Jeu.fermer_session()
+	Jeu.appliquer_donnees(Jeu.examiner_sauvegarde()["donnees"])
+	ok(Jeu.chapitre == 3 and Jeu.a("essai_archives") and is_equal_approx(Jeu.duree_jeu, 61.0) and Jeu.blocs[2]["flags"].has("chapitre_3") and Jeu.blocs[1]["flags"].has("chapitre_2"), "AR04 reprise dans les archives : son état, celui de l'aile et celui de la chambre sont relus")
+	var aller2 := Jeu.changer_chapitre(2)
+	var bilan_relu := Jeu.bilan()
+	var aller1 := Jeu.changer_chapitre(1)
+	var en_chambre: bool = Jeu.chapitre == 1 and Jeu.a("chapitre_2") and Jeu.blocs.has(2) and Jeu.blocs.has(3)
+	var retour3 := Jeu.changer_chapitre(3)
+	ok(aller2 and aller1 and retour3 and en_chambre and is_equal_approx(float(bilan_relu["duree"]), float(bilan_aile["duree"])) and Jeu.a("essai_archives") and is_equal_approx(Jeu.duree_jeu, 61.0), "AR05 aller et retour entre les trois chapitres : chaque état et le rapport figé de l'aile sont conservés")
+	Jeu.engager(Jeu.candidat_recommencer())
+	ok(Jeu.chapitre == 3 and Jeu.drapeaux.is_empty() and Jeu.duree_jeu == 0.0 and Jeu.blocs[2]["flags"].has("chapitre_3") and Jeu.chapitre_ouvert == 3, "AR06 recommencer les archives : elles repartent de zéro, les deux autres chapitres sont gardés")
+	Jeu.engager(Jeu.candidat_nouvelle_partie())
+	ok(Jeu.chapitre == 1 and Jeu.chapitre_ouvert == 1 and Jeu.blocs.is_empty() and not Jeu.examiner_sauvegarde()["donnees"].has("campagne"), "AR07 nouvelle partie : plus rien de l'aile ni des archives")
+	# Sauvegardes de la version 25.
+	var v25_finie := '{"schema_version": 1, "flags": {"porte_deverrouillee": true, "porte_ouverte": true, "chapitre_2": true}, "campagne": {"chapitre": 2, "ouvert": 2, "aile": {"schema_version": 1, "flags": {"aile_porte_laterale": true, "module_1": true, "module_2": true, "module_3": true, "courant": true, "liaison": true, "grille_ouverte": true, "chapitre_3": true}, "duree": 1500.0, "bilan": {"duree": 1500.0, "aides": 1, "preuves": 2, "preuves_total": 4, "betises": 1, "betises_total": 4}}}}'
+	_ecrire(Jeu.CHEMIN_SAUVEGARDE, v25_finie)
+	var ex := Jeu.examiner_sauvegarde()
+	Jeu.appliquer_donnees(ex["donnees"])
+	var ouvert_finie: int = Jeu.chapitre_ouvert
+	var bilan_v25 := Jeu.bilan()
+	_ecrire(Jeu.CHEMIN_SAUVEGARDE, v25_finie.replace(', "chapitre_3": true', ''))
+	Jeu.appliquer_donnees(Jeu.examiner_sauvegarde()["donnees"])
+	ok(ex["statut"] == "ok" and ouvert_finie == 3 and int(bilan_v25["preuves"]) == 2 and is_equal_approx(float(bilan_v25["duree"]), 1500.0) and Jeu.chapitre_ouvert == 2 and Jeu.chapitre == 2, "AR08 sauvegarde de la version 25 : aile terminée, le chapitre 3 s'ouvre sans rien rejouer et le rapport est intact ; aile non terminée, il reste fermé")
+	_ecrire(Jeu.CHEMIN_PRECEDENTE, '{"schema_version": 1, "flags": {"cle": true}}')
+	var refus := 0
+	for cas in ['"campagne": {"chapitre": 3, "ouvert": 2}', '"campagne": {"chapitre": 3, "ouvert": 3, "archives": {"schema_version": 1, "flags": {"a3_ticket": "oui"}}}', '"campagne": {"chapitre": 3, "ouvert": 3, "archives": {"schema_version": 1, "flags": {}, "room_state": [1]}}', '"campagne": {"chapitre": 4, "ouvert": 4}']:
+		_ecrire(Jeu.CHEMIN_SAUVEGARDE, '{"schema_version": 1, "flags": {"porte_deverrouillee": true, "porte_ouverte": true, "chapitre_2": true}, %s}' % cas)
+		if Jeu.examiner_sauvegarde()["statut"] == "precedente":
+			refus += 1
+	_ecrire(Jeu.CHEMIN_SAUVEGARDE, '{"schema_version": 1, "flags": {"porte_deverrouillee": true, "porte_ouverte": true, "chapitre_2": true}, "campagne": {"chapitre": 3, "ouvert": 3}}')
+	var ex3 := Jeu.examiner_sauvegarde()
+	Jeu.appliquer_donnees(ex3["donnees"])
+	ok(refus == 4 and ex3["statut"] == "ok" and Jeu.chapitre == 3 and Jeu.drapeaux.is_empty() and Jeu.blocs.has(1), "AR09 fichiers abîmés du chapitre 3 refusés (la copie précédente est proposée) ; chapitre 3 sans état : il commence à zéro")
+	# --- Menu et écrans ---
+	_partie_aile_finie()
+	Jeu.changer_chapitre(3)
+	var faux := FauxPrincipal.new()
+	var m := Menu.new(faux)
+	m.changer_page("partie")
+	var boutons := _textes_boutons(m.entrees())
+	_presser(m.entrees(), "Revenir à l'aile")
+	var confirme := _textes_boutons(m.entrees())
+	_presser(m.entrees(), "Confirmer : quitter")
+	ok(boutons.has("Recommencer les archives") and boutons.has("Revenir à la chambre 17") and boutons.has("Revenir à l'aile abandonnée") and confirme.has("Annuler") and faux.demandes == [2], "AR10 menu Partie dans les archives : recommencer, revenir à la chambre 17 ou à l'aile (après confirmation)")
+	Jeu.changer_chapitre(1)
+	m.changer_page("partie")
+	boutons = _textes_boutons(m.entrees())
+	ok(boutons.has("Aller à l'aile abandonnée") and boutons.has("Aller aux archives (chapitre 3)"), "AR11 menu Partie dans la chambre 17 : les deux autres chapitres ouverts sont proposés")
+	Jeu.changer_chapitre(3)
+	m.changer_page("carnet")
+	var textes := ""
+	for en in m.entrees():
+		textes += str(en.get("texte", "")) + "\n"
+	m.changer_page("aides")
+	for en in m.entrees():
+		textes += str(en.get("texte", "")) + "\n"
+	ok(textes.contains("Visiter les archives") and textes.contains("prochaine version") and Jeu.etape_courante() == "" and Jeu.titre_bilan() == "Rapport de consultation — Archives", "AR12 carnet des archives : l'objectif dit que les énigmes arrivent, aucune aide à donner pour l'instant")
+	# La vraie scène principale : de l'écran de fin de l'aile vers les archives.
+	Jeu.changer_chapitre(2)
+	Jeu.reprise_directe = false
+	var p := _principal_essai(2)
+	var ecran: FauxEcran = p.interface
+	p._ecran_fin_aile()
+	var fin_aile: Array = ecran.noms()
+	ecran.appuyer("Visiter le chapitre 3")
+	var avertissement: bool = ecran.titre == Fin.TITRE_ARCHIVES and ecran.texte.contains("en construction") and ecran.texte.contains("gardés")
+	ecran.appuyer("Retour au rapport")
+	var revenu: bool = ecran.titre == Fin.TITRE_2
+	ecran.appuyer("Visiter le chapitre 3")
+	ecran.appuyer("Visiter les archives")
+	ok(fin_aile.has(Fin.BOUTON_ARCHIVES) and fin_aile.has("Rejouer l'aile abandonnée") and fin_aile.has("Revenir à la chambre 17") and avertissement and revenu and p.recharges == 1 and Jeu.chapitre == 3 and Jeu.reprise_directe, "AR13 écran de fin de l'aile : « Visiter le chapitre 3 » prévient qu'il est en construction, puis y conduit")
+	Jeu.reprise_directe = false
+	p.queue_free()
+	# --- Les lieux ---
+	var a := await _nouvelles_archives()
+	var zones_ok := Archives.ZONES.size() == 8
+	for z in Archives.ZONES:
+		var c: Vector2 = (Archives.ZONES[z] as Rect2).get_center()
+		var centre := Vector3(c.x, 0, c.y)
+		zones_ok = zones_ok and Archives.nom_zone(centre) == z and a.dans_limites(centre + Vector3(0, 1, 0)) and a.lampes.has(z)
+		zones_ok = zones_ok and (a.lampes[z][0] as OmniLight3D).light_cull_mask == (int(Archives.COUCHES[z]) | 3)
+	ok(zones_ok and a.get_node_or_null("Decor_couloir_0") != null and Jeu.objets.is_empty(), "AR14 huit lieux construits, chacun avec sa lumière qui n'éclaire que lui")
+	var permis := true
+	for z in ["sas", "couloir", "reception", "dossiers", "administration", "audio", "consultation"]:
+		var r: Rect2 = Archives.ZONES[z]
+		permis = permis and a.destination_permise(Vector3(r.position.x + 0.4, 0, r.position.y + 0.4))
+	for nom in ["reception", "dossiers", "administration", "audio", "consultation"]:
+		permis = permis and a.destination_permise(Archives.PORTES[nom]["centre"])
+	var v: Vector2 = (Archives.ZONES["vestibule"] as Rect2).get_center()
+	ok(permis and a.destination_permise(Vector3(21.69, 0, 7.2)) and not a.destination_permise(Vector3(v.x, 0, v.y)) and not a.destination_permise(Archives.PORTES["vestibule"]["centre"]) and not a.destination_permise(Vector3(19.69, 0, 7.2)) and not a.destination_permise(Vector3(18.5, 0, 7.2)) and not a.destination_permise(Vector3(26.69, 0, 3.0)) and not a.dans_limites(Vector3(10.0, 1.0, 7.2)), "AR15 téléportation : partout dans les sept lieux ouverts et sur leurs seuils ; jamais dans le vestibule fermé, derrière la grille ni dans un mur")
+	# Marche réelle : du sas au couloir, puis dans la réception par sa porte.
+	var corps := _corps_test(Archives.DEPART)
+	await _images_physiques(2)
+	var p1: Vector3 = await _marcher(corps, Vector3(2.0, 0, 0), 150)
+	corps.global_position = Vector3(24.5, 0, 7.2)
+	await _images_physiques(2)
+	var p2: Vector3 = await _marcher(corps, Vector3(0, 0, -2.0), 120)
+	ok(p1.x > 24.0 and absf(p1.z - 7.2) < 0.3 and p2.z < 5.0 and Archives.nom_zone(p2) == "reception", "AR16 en marchant : du sas au couloir par la porte vitrée (X = %.1f), puis dans la réception par sa porte (Z = %.1f)" % [p1.x, p2.z])
+	corps.global_position = Archives.DEPART
+	await _images_physiques(2)
+	var p3: Vector3 = await _marcher(corps, Vector3(-2.0, 0, 0), 90)
+	corps.global_position = Vector3(33.8, 0, 7.6)
+	await _images_physiques(2)
+	var p4: Vector3 = await _marcher(corps, Vector3(0, 0, 2.0), 90)
+	corps.global_position = Vector3(27.8, 0, 7.2)
+	await _images_physiques(2)
+	var p5: Vector3 = await _marcher(corps, Vector3(0, 0, -2.0), 90)
+	ok(p3.x > 19.78 and p4.z < 8.4 and p5.z > 6.0, "AR17 on ne repasse pas la grille (X = %.2f), on n'entre pas dans le vestibule verrouillé (Z = %.2f), on ne traverse pas un mur (Z = %.2f)" % [p3.x, p4.z, p5.z])
+	corps.queue_free()
+	_dernier_message = ""
+	Interaction.utiliser_sur(a.vantaux["vestibule"], null)
+	var msg_porte := _dernier_message
+	_dernier_message = ""
+	Interaction.utiliser_sur(a.get_node("GrilleRetour"), null)
+	ok(msg_porte.contains("badge de service") and _dernier_message.contains("menu") and a.get_node("EcriteauRetour").text.contains("RETOUR PAR LE MENU"), "AR18 la porte du vestibule demande un badge de service ; la grille renvoie au menu pour revenir au chapitre 2")
+	ok(Jeu.sauvegarder() and Archives.pieces_valides(a.etat_pieces()) and Jeu.examiner_sauvegarde()["statut"] == "ok" and not a.dans_meuble_ferme(Vector3(24.5, 1, 3.4)), "AR19 la partie se sauvegarde dans les archives")
+	# Chaque porte ouverte laisse 1,10 m de passage libre, et le chemin fait le tour des meubles.
+	var libre := true
+	var espace := a.get_world_3d().direct_space_state
+	for nom in ["reception", "dossiers", "administration", "audio", "consultation"]:
+		var c: Vector3 = Archives.PORTES[nom]["centre"]
+		for dx in [-0.3, 0.0, 0.3]:
+			var q := PhysicsPointQueryParameters3D.new()
+			q.position = c + Vector3(dx, 1.0, 0)
+			q.collision_mask = Interaction.MASQUE_MONDE
+			libre = libre and espace.intersect_point(q, 1).is_empty()
+	ok(libre, "AR20 les cinq portes ouvertes sont dégagées sur toute leur largeur utile")
+	a.queue_free()
+	Jeu.niveau = null
 	Jeu.en_vr = vr_avant
 	await get_tree().process_frame
 	Jeu.nouvelle_partie()

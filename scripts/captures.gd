@@ -42,6 +42,10 @@ func _lancer() -> void:
 		await _aile()
 		get_tree().quit()
 		return
+	if principal.archives != null:
+		await _archives()
+		get_tree().quit()
+		return
 	var ch: Chambre = principal.chambre
 	var ui: CanvasLayer = principal.interface
 	ui.regler_fondu(0.0)
@@ -378,6 +382,60 @@ func _enigmes(a: Aile) -> void:
 	await get_tree().create_timer(17.0).timeout
 	principal.interface.visible = true
 	await capturer("e16_fin_du_chapitre_2", n)
+
+
+## Les archives interdites (avec --chapitre=3) : images v01 à v12, puis le plan vu de dessus.
+func _archives() -> void:
+	var a: Archives = principal.archives
+	var ui: CanvasLayer = principal.interface
+	ui.regler_fondu(0.0)
+	ui.visible = false
+	Jeu.chapitre_ouvert = 3
+	Jeu.chapitre = 3
+	Jeu.recommencer_chapitre()
+	cam = Camera3D.new()
+	add_child(cam)
+	cam.current = true
+	cam.near = 0.02
+	await get_tree().create_timer(1.0).timeout
+	vue(Vector3(20.6, 1.62, 7.2), Vector3(24.0, 1.4, 7.2))
+	await capturer("v01_arrivee_dans_le_sas", 40)
+	vue(Vector3(21.3, 1.62, 7.5), Vector3(19.7, 1.1, 7.1))
+	await capturer("v02_grille_retour_par_le_menu")
+	vue(Vector3(22.2, 1.62, 7.2), Vector3(35.8, 1.3, 7.2))
+	await capturer("v03_couloir_des_archives")
+	vue(Vector3(24.5, 1.62, 5.5), Vector3(24.3, 0.9, 1.6))
+	await capturer("v04_reception")
+	vue(Vector3(26.2, 1.62, 3.2), Vector3(23.2, 0.8, 1.8))
+	await capturer("v05_reception_imprimante")
+	vue(Vector3(29.0, 1.62, 5.6), Vector3(29.0, 1.0, 1.6))
+	await capturer("v06_salle_des_dossiers")
+	vue(Vector3(30.4, 1.62, 5.4), Vector3(28.6, 0.8, 4.2))
+	await capturer("v07_table_de_comparaison")
+	vue(Vector3(34.6, 1.62, 5.4), Vector3(32.4, 1.0, 2.2))
+	await capturer("v08_administration")
+	vue(Vector3(24.8, 1.62, 9.0), Vector3(25.4, 0.8, 12.2))
+	await capturer("v09_salle_audio")
+	vue(Vector3(31.2, 1.62, 9.9), Vector3(28.0, 0.9, 11.4))
+	await capturer("v10_consultation")
+	vue(Vector3(32.0, 1.62, 7.0), Vector3(33.6, 1.4, 8.5))
+	await capturer("v11_porte_du_vestibule")
+	vue(Vector3(33.8, 1.62, 9.3), Vector3(33.8, 1.4, 12.9))
+	await capturer("v12_vestibule_niveau_moins_1")
+	# Plan vu de dessus : plafonds cachés, lumière uniforme.
+	for n in a.get_children():
+		if n is MeshInstance3D and String(n.name).begins_with("Decor_") and (n as MeshInstance3D).material_override == Fab.m_plafond():
+			(n as MeshInstance3D).visible = false
+	var soleil := DirectionalLight3D.new()
+	soleil.rotation_degrees = Vector3(-90, 0, 0)
+	soleil.light_energy = 1.2
+	add_child(soleil)
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 12.5
+	cam.global_position = Vector3(27.8, 12.0, 7.15)
+	cam.rotation_degrees = Vector3(-90, 0, 0)
+	await capturer("v13_plan_vu_de_dessus")
+	print("captures terminées")
 
 
 func _aile() -> void:

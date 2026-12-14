@@ -35,6 +35,9 @@ const BETISES_AILE := {
 }
 ## Preuves facultatives de l'aile abandonnée (v23) : liste des lits, cassette, photographies, bon de transfert.
 const PREUVES_AILE := ["P21", "P22", "P23", "P24"]
+## Chapitre 3 : les preuves et les bêtises des archives arriveront avec leur décor (v28).
+const PREUVES_ARCHIVES := []
+const BETISES_ARCHIVES := {}
 
 var drapeaux: Dictionary = {}
 var notes: Array = []
@@ -61,7 +64,14 @@ var source_pieces: Callable
 
 ## Campagne (v21). Chapitre en cours : 1 (la chambre 17) ou 2 (l'aile abandonnée).
 ## Tout ce qui précède (drapeaux, carnet, durée, objets...) est l'état du chapitre en cours.
-const CHAPITRES := 2
+const CHAPITRES := 3
+## Où est rangé chaque chapitre dans le fichier : la chambre 17 à la racine, les autres sous
+## « campagne » (v26).
+const CLES_BLOC := {2: "aile", 3: "archives"}
+## Drapeau posé quand un chapitre est terminé, et point de départ de chaque chapitre.
+const FINS := {1: "chapitre_2", 2: "chapitre_3", 3: "chapitre_4"}
+const DEPARTS := {1: "chambre17", 2: "aile_entree", 3: "archives_entree"}
+const NOMS_CHAPITRE := {1: "la chambre 17", 2: "l'aile abandonnée", 3: "les archives interdites"}
 var chapitre := 1
 ## Plus haut chapitre ouvert : le 2 s'ouvre quand le joueur est sorti de la chambre 17.
 ## Rejouer la chambre ne le referme pas.
@@ -243,8 +253,8 @@ func poser(drapeau: String) -> void:
 	if a(drapeau):
 		return
 	drapeaux[drapeau] = true
-	if drapeau == "chapitre_2" and chapitre == 1:
-		chapitre_ouvert = maxi(chapitre_ouvert, 2)
+	if drapeau == FINS[chapitre] and chapitre < CHAPITRES:
+		chapitre_ouvert = maxi(chapitre_ouvert, chapitre + 1)
 	dernier_progres = _temps
 	drapeaux_changes.emit()
 	carnet_change.emit()
@@ -312,21 +322,25 @@ func fermer_session() -> void:
 
 ## Drapeau posé quand le chapitre en cours est terminé.
 func drapeau_fin() -> String:
-	return "chapitre_2" if chapitre == 1 else "chapitre_3"
+	return FINS[chapitre]
 
 
 static func preuves_de(ch: int) -> Array:
-	return PREUVES if ch == 1 else PREUVES_AILE
+	return [PREUVES, PREUVES_AILE, PREUVES_ARCHIVES][clampi(ch, 1, CHAPITRES) - 1]
 
 
 static func betises_de(ch: int) -> Dictionary:
-	return BETISES if ch == 1 else BETISES_AILE
+	return [BETISES, BETISES_AILE, BETISES_ARCHIVES][clampi(ch, 1, CHAPITRES) - 1]
 
 
 func objectif() -> String:
+	if chapitre == 3:
+		if a("chapitre_4"):
+			return "Le niveau -1 est ouvert. La suite arrivera dans une prochaine version."
+		return "Visiter les archives. Les énigmes de ce chapitre arrivent dans la prochaine version."
 	if chapitre == 2:
 		if a("chapitre_3"):
-			return "Les archives sont ouvertes. La suite arrivera dans une prochaine version."
+			return "Les archives sont ouvertes : continuer vers le chapitre 3."
 		if a("grille_ouverte"):
 			return "Entrer dans les archives."
 		return "Ouvrir la grille des archives, au bout du couloir."
@@ -461,10 +475,21 @@ static func avis_personnel(b: Dictionary) -> String:
 
 const TITRE_BILAN := "Rapport de sortie du patient 17"
 const TITRE_BILAN_AILE := "Rapport d'exploration — Secteur B"
+const TITRE_BILAN_ARCHIVES := "Rapport de consultation — Archives"
 
 
 func titre_bilan() -> String:
-	return TITRE_BILAN if chapitre == 1 else TITRE_BILAN_AILE
+	return [TITRE_BILAN, TITRE_BILAN_AILE, TITRE_BILAN_ARCHIVES][chapitre - 1]
+
+
+## Avis de l'administration sur la consultation des archives (chapitre 3).
+static func avis_archives(b: Dictionary) -> String:
+	var avis := "Le patient a consulté les documents autorisés."
+	if int(b.get("betises", 0)) >= 2:
+		avis = "Il a posé trop de questions."
+	if int(b.get("preuves_total", 0)) > 0 and int(b.get("preuves", 0)) >= int(b.get("preuves_total", 0)):
+		avis += " Identité toujours non résolue."
+	return avis
 
 
 ## Avis du personnel sur l'exploration de l'aile (chapitre 2).
@@ -483,7 +508,7 @@ static func avis_aile(b: Dictionary) -> String:
 ## Les lignes du rapport de sortie affiché à la fin du chapitre.
 func lignes_bilan() -> Array:
 	var b := bilan()
-	if chapitre == 2:
+	if chapitre >= 2:
 		# Les preuves et les bêtises de l'aile s'ajouteront au rapport quand elles existeront.
 		var r := [
 			"Durée : " + (texte_duree(b["duree"]) if b["duree"] >= 0.0 else "non mesurée"),
@@ -493,7 +518,10 @@ func lignes_bilan() -> Array:
 			r.append("Preuves trouvées : %d sur %d" % [b["preuves"], b["preuves_total"]])
 		if int(b["betises_total"]) > 0:
 			r.append("Bêtises : %d sur %d" % [b["betises"], b["betises_total"]])
-		r.append("Avis du personnel : « %s »" % avis_aile(b))
+		if chapitre == 3:
+			r.append("Avis de l'administration : « %s »" % avis_archives(b))
+		else:
+			r.append("Avis du personnel : « %s »" % avis_aile(b))
 		return r
 	return [
 		"Durée du séjour : " + (texte_duree(b["duree"]) if b["duree"] >= 0.0 else "non mesurée"),
@@ -598,7 +626,11 @@ const AIDES_AILE := {
 
 
 func aides_table() -> Dictionary:
-	return AIDES if chapitre == 1 else AIDES_AILE
+	return [AIDES, AIDES_AILE, AIDES_ARCHIVES][chapitre - 1]
+
+
+## Aides des archives : elles arriveront avec les énigmes E17 à E24 (v27).
+const AIDES_ARCHIVES := {}
 
 
 ## Étape de l'aile à aider. Deux pistes se mènent dans l'ordre que l'on veut : le badge de service
@@ -639,6 +671,8 @@ func _etape_aile() -> String:
 
 
 func etape_courante() -> String:
+	if chapitre == 3:
+		return ""
 	if chapitre == 2:
 		return _etape_aile()
 	if a("porte_deverrouillee"):
@@ -817,21 +851,32 @@ static func bloc_neuf() -> Dictionary:
 ## Le fichier complet : la chambre 17 reste à la racine, comme avant la version 21 (les anciennes
 ## sauvegardes se lisent sans changement) ; la campagne et l'aile sont rangées sous « campagne ».
 func contenu_fichier() -> Dictionary:
-	var bloc := bloc_courant()
-	if chapitre == 1:
-		return _fichier(1, chapitre_ouvert, bloc, blocs.get(2, {}))
-	return _fichier(chapitre, chapitre_ouvert, (blocs.get(1, {}) as Dictionary).duplicate(true), bloc)
+	var parts := _parts()
+	parts[chapitre] = bloc_courant()
+	return _fichier(chapitre, chapitre_ouvert, parts)
 
 
-## Assemble un fichier de sauvegarde à partir des blocs des deux chapitres.
-func _fichier(ch: int, ouvert: int, bloc1: Dictionary, bloc2: Dictionary) -> Dictionary:
-	var racine := bloc1
+## Copie des blocs des chapitres qui ne sont pas en cours : {numéro: bloc}.
+func _parts() -> Dictionary:
+	var parts := {}
+	for k in range(1, CHAPITRES + 1):
+		parts[k] = (blocs.get(k, {}) as Dictionary).duplicate(true)
+	return parts
+
+
+## Assemble un fichier de sauvegarde à partir des blocs des chapitres ({numéro: bloc}).
+func _fichier(ch: int, ouvert: int, parts: Dictionary) -> Dictionary:
+	var racine: Dictionary = parts.get(1, {})
 	if ch != 1 and not bloc_valide(racine, 1):
 		racine = bloc_neuf()
 	var campagne := {"chapitre": ch, "ouvert": ouvert}
-	if not bloc2.is_empty():
-		campagne["aile"] = bloc2
-	if ch != 1 or ouvert > 1 or campagne.has("aile"):
+	var autres := false
+	for k in CLES_BLOC:
+		var b: Dictionary = parts.get(k, {})
+		if not b.is_empty():
+			campagne[CLES_BLOC[k]] = b
+			autres = true
+	if ch != 1 or ouvert > 1 or autres:
 		racine["campagne"] = campagne
 	return racine
 
@@ -845,7 +890,7 @@ static func bloc_depart(ch: int) -> Dictionary:
 		"optional_evidence": [],
 		"notes": [],
 		"intro_finished": false,
-		"checkpoint": "chambre17" if ch == 1 else "aile_entree",
+		"checkpoint": DEPARTS[ch],
 		"aides": {},
 		"room_state": {},
 		"betises": [],
@@ -860,14 +905,14 @@ static func bloc_depart(ch: int) -> Dictionary:
 
 ## Tout recommencer : la chambre 17 à zéro, plus rien de l'aile.
 func candidat_nouvelle_partie() -> Dictionary:
-	return _fichier(1, 1, bloc_depart(1), {})
+	return _fichier(1, 1, {1: bloc_depart(1)})
 
 
 ## Recommencer seulement le chapitre en cours ; l'autre chapitre et la campagne sont gardés.
 func candidat_recommencer() -> Dictionary:
-	if chapitre == 1:
-		return _fichier(1, chapitre_ouvert, bloc_depart(1), (blocs.get(2, {}) as Dictionary).duplicate(true))
-	return _fichier(chapitre, chapitre_ouvert, (blocs.get(1, {}) as Dictionary).duplicate(true), bloc_depart(2))
+	var parts := _parts()
+	parts[chapitre] = bloc_depart(chapitre)
+	return _fichier(chapitre, chapitre_ouvert, parts)
 
 
 ## Passer au chapitre n : le chapitre quitté est gardé tel qu'il est, l'autre est repris
@@ -875,11 +920,11 @@ func candidat_recommencer() -> Dictionary:
 func candidat_chapitre(n: int) -> Dictionary:
 	if n == chapitre or n < 1 or n > chapitre_ouvert:
 		return {}
-	var parts := {1: (blocs.get(1, {}) as Dictionary).duplicate(true), 2: (blocs.get(2, {}) as Dictionary).duplicate(true)}
+	var parts := _parts()
 	parts[chapitre] = bloc_courant().duplicate(true)
 	if (parts[n] as Dictionary).is_empty():
 		parts[n] = bloc_depart(n)
-	return _fichier(n, chapitre_ouvert, parts[1], parts[2])
+	return _fichier(n, chapitre_ouvert, parts)
 
 
 ## Écrit le candidat ; s'il est bien écrit, il devient la partie en cours. Sinon rien ne change.
@@ -988,7 +1033,10 @@ static func campagne_valide(c) -> bool:
 	# On ne peut pas être dans un chapitre qui n'est pas ouvert.
 	if int(c.get("chapitre", 1)) > int(c.get("ouvert", 1)):
 		return false
-	return not c.has("aile") or bloc_valide(c["aile"], 2)
+	for k in CLES_BLOC:
+		if c.has(CLES_BLOC[k]) and not bloc_valide(c[CLES_BLOC[k]], k):
+			return false
+	return true
 
 
 ## Chapitre en cours d'après une sauvegarde déjà validée (1 pour les sauvegardes d'avant la v21).
@@ -1063,7 +1111,8 @@ static func bloc_valide(d, ch := 1) -> bool:
 			return false
 	# État des éléments du décor : chaque valeur est vérifiée (v20).
 	var pieces = d.get("room_state", {})
-	if not (Chambre.pieces_valides(pieces) if ch == 1 else Aile.pieces_valides(pieces)):
+	var pieces_ok: bool = Chambre.pieces_valides(pieces) if ch == 1 else (Aile.pieces_valides(pieces) if ch == 2 else Archives.pieces_valides(pieces))
+	if not pieces_ok:
 		return false
 	# Ajouts de la version 19 : absents des sauvegardes plus anciennes.
 	var liste_betises = d.get("betises", [])
@@ -1173,18 +1222,23 @@ func appliquer_donnees(d: Dictionary) -> void:
 	var aile: Dictionary = campagne.get("aile", {})
 	chapitre = chapitre_de(d)
 	chapitre_ouvert = clampi(int(campagne.get("ouvert", 1)), chapitre, CHAPITRES)
+	# Sauvegarde d'avant la version 26 : l'aile terminée ouvre le chapitre 3.
+	var drapeaux_aile: Dictionary = aile.get("flags", {})
+	if drapeaux_aile.get("chapitre_3", false) and drapeaux_aile.get("grille_ouverte", false) and drapeaux_aile.get("courant", false) and drapeaux_aile.get("liaison", false):
+		chapitre_ouvert = maxi(chapitre_ouvert, 3)
 	# Sauvegarde d'avant la version 21 : la chambre terminée ouvre le chapitre 2.
 	var drapeaux17: Dictionary = chambre17.get("flags", {})
 	if drapeaux17.get("chapitre_2", false) and drapeaux17.get("porte_ouverte", false) and drapeaux17.get("porte_deverrouillee", false):
 		chapitre_ouvert = maxi(chapitre_ouvert, 2)
 	blocs = {}
-	if chapitre == 2:
-		blocs[1] = chambre17
-		_appliquer_bloc(aile if not aile.is_empty() else bloc_neuf())
-	else:
-		if not aile.is_empty():
-			blocs[2] = aile.duplicate(true)
-		_appliquer_bloc(chambre17)
+	var parts := {1: chambre17}
+	for k in CLES_BLOC:
+		parts[k] = (campagne.get(CLES_BLOC[k], {}) as Dictionary).duplicate(true)
+	for k in parts:
+		if k != chapitre and (k == 1 or not (parts[k] as Dictionary).is_empty()):
+			blocs[k] = parts[k]
+	var bloc: Dictionary = parts[chapitre]
+	_appliquer_bloc(bloc if not bloc.is_empty() else bloc_neuf())
 	donnees_chargees = d
 
 
@@ -1202,7 +1256,7 @@ func recommencer_chapitre() -> void:
 
 
 func _appliquer_bloc(d: Dictionary) -> void:
-	var fin := "chapitre_2" if chapitre == 1 else "chapitre_3"
+	var fin: String = FINS[chapitre]
 	drapeaux = {}
 	for k in d.get("flags", {}):
 		drapeaux[str(k)] = bool(d["flags"][k])
@@ -1214,7 +1268,7 @@ func _appliquer_bloc(d: Dictionary) -> void:
 			drapeaux.erase("porte_ouverte")
 		if a("chapitre_2") and not a("porte_ouverte"):
 			drapeaux.erase("chapitre_2")
-	else:
+	elif chapitre == 2:
 		# Aile abandonnée (v22) : le courant demande les trois modules, la liaison demande
 		# le courant, la grille demande le courant et la liaison, la fin demande la grille.
 		if a("courant") and not (a("module_1") and a("module_2") and a("module_3")):
@@ -1231,7 +1285,7 @@ func _appliquer_bloc(d: Dictionary) -> void:
 	if chapitre == 1:
 		point_controle = str(d.get("checkpoint", "chambre17")) if a("chapitre_2") else "chambre17"
 	else:
-		point_controle = "aile_entree"
+		point_controle = DEPARTS[chapitre]
 	etats_objets = d.get("essential_object_locations", {})
 	niveau_aide = {}
 	var aides: Dictionary = d.get("aides", {})
@@ -1268,7 +1322,7 @@ func _etat_neuf() -> void:
 	notes = []
 	preuves = []
 	intro_terminee = false
-	point_controle = "chambre17" if chapitre == 1 else "aile_entree"
+	point_controle = DEPARTS[chapitre]
 	etats_objets = {}
 	etats_pieces = {}
 	niveau_aide = {}

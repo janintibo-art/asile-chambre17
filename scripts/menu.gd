@@ -10,7 +10,8 @@ var principal: Node
 var page := "carnet"
 var _confirmer := false
 ## Confirmation avant de passer à l'autre chapitre (v21).
-var _confirmer_chapitre := false
+## Chapitre vers lequel on demande confirmation avant de partir (0 : aucun).
+var _confirmer_chapitre := 0
 
 
 func _init(p: Node) -> void:
@@ -20,7 +21,7 @@ func _init(p: Node) -> void:
 func changer_page(nom: String) -> void:
 	page = nom
 	_confirmer = false
-	_confirmer_chapitre = false
+	_confirmer_chapitre = 0
 
 
 func onglets() -> Array:
@@ -132,7 +133,7 @@ func _aides() -> Array:
 	r.append(_titre("Aide graduée"))
 	var etape := Jeu.etape_courante()
 	if etape == "":
-		r.append(_texte("Plus rien à résoudre dans cette aile." if Jeu.chapitre == 2 else "Plus rien à résoudre dans cette chambre."))
+		r.append(_texte(["Plus rien à résoudre dans cette chambre.", "Plus rien à résoudre dans cette aile.", "Les énigmes des archives arrivent dans la prochaine version."][Jeu.chapitre - 1]))
 		return r
 	if Jeu.aide_disponible():
 		var niveau: int = Jeu.niveau_aide.get(etape, 0)
@@ -306,15 +307,18 @@ func _partie() -> Array:
 		r.append(_bouton("Confirmer : tout recommencer ?", func(): principal.recommencer()))
 		r.append(_bouton("Annuler", func(): _confirmer = false))
 	else:
-		r.append(_bouton("Recommencer l'aile abandonnée" if Jeu.chapitre == 2 else "Recommencer la chambre 17", func(): _confirmer = true))
-	# Autre chapitre (v21) : proposé seulement s'il est ouvert, et après confirmation.
-	var autre := 1 if Jeu.chapitre == 2 else 2
-	if autre <= Jeu.chapitre_ouvert:
-		if _confirmer_chapitre:
-			r.append(_bouton("Confirmer : quitter ce chapitre ? (il est gardé)", func(): principal.aller_au_chapitre(autre)))
-			r.append(_bouton("Annuler", func(): _confirmer_chapitre = false))
-		else:
-			r.append(_bouton("Revenir à la chambre 17" if autre == 1 else "Aller à l'aile abandonnée", func(): _confirmer_chapitre = true))
+		r.append(_bouton(["Recommencer la chambre 17", "Recommencer l'aile abandonnée", "Recommencer les archives"][Jeu.chapitre - 1], func(): _confirmer = true))
+	# Autres chapitres (v21, v26) : proposés seulement s'ils sont ouverts, et après confirmation.
+	if _confirmer_chapitre != 0:
+		var vers := _confirmer_chapitre
+		r.append(_bouton("Confirmer : quitter ce chapitre ? (il est gardé)", func(): principal.aller_au_chapitre(vers)))
+		r.append(_bouton("Annuler", func(): _confirmer_chapitre = 0))
+	else:
+		for autre in range(1, Jeu.chapitre_ouvert + 1):
+			if autre == Jeu.chapitre:
+				continue
+			var texte: String = ["à la chambre 17", "à l'aile abandonnée", "aux archives (chapitre 3)"][autre - 1]
+			r.append(_bouton(("Revenir " if autre < Jeu.chapitre else "Aller ") + texte, func(): _confirmer_chapitre = autre))
 	r.append(_bouton("Quitter le jeu", func(): principal.quitter()))
 	match Jeu.etat_sauvegarde():
 		"attente":

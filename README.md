@@ -98,6 +98,11 @@ L'artefact `asile-2-pc-vr-et-outils` contient aussi les fichiers `.bat` de test 
   - Réceptions en VR : `MainVR.reception_du_bon_cote` (`Interaction.chemin_libre`) : un logement ne prend l'objet tenu que s'il n'y a pas de cloison entre lui et la tête du joueur.
   - Sons : `Sons.jouer` renvoie un jeton, `Sons.arreter(jeton)` coupe ce son-là seulement, `Sons.arreter_ponctuels()` avant de reconstruire un décor. Au seuil des archives, les sons des gags sont coupés ; tampon et distributeur ne font plus rien pendant la scène de fin.
   - Le combiné répond aussi après la liaison (la bêtise ne peut plus être manquée). Tests : groupe `audit6`, avec la vraie scène principale (`PrincipalEssai`).
+- Chapitre 3 « Les archives interdites » (v26 : les lieux et la campagne à trois chapitres ; les énigmes E17 à E24 arrivent en v27).
+  - Campagne : `Jeu.CHAPITRES = 3`. Tables par chapitre `Jeu.CLES_BLOC` (où est rangé son état dans le fichier : `campagne.aile`, `campagne.archives`), `Jeu.FINS` (drapeau de fin : `chapitre_2`, `chapitre_3`, `chapitre_4`), `Jeu.DEPARTS`. Finir l'aile ouvre le chapitre 3 ; une sauvegarde d'avant la v26 où l'aile est terminée l'ouvre aussi, sans rien rejouer.
+  - `scripts/archives.gd` (classe `Archives`, même contrat que `Aile`) : sas derrière la grille, couloir, réception, salle des dossiers, administration, salle audio, salle de consultation, vestibule du niveau -1 (porte verrouillée, lecteur de badge). `ZONES`, `COUCHES`, `PORTES`, `destination_permise`, `dans_limites`, `nom_zone`. On ne repasse pas la grille : le retour au chapitre 2 se fait par le menu, onglet « Partie ».
+  - Entrée : bouton « Visiter le chapitre 3 (en construction) » sur l'écran de fin de l'aile, puis un avertissement. Le menu « Partie » propose tous les chapitres ouverts.
+  - Images de contrôle : `-- --ecran --captures=dossier --chapitre=3` (v01 à v12, puis le plan vu de dessus). Tests : groupe `archives`.
 - Crédits et licences (v11) : `licences/CREDITS.txt`, `licences/GODOT_COPYRIGHT.txt` (licence MIT de Godot et composants tiers du moteur, tirée du moteur par `outils/licences/extraire.gd`) et `licences/AUTRES_LICENCES.txt` (greffon OpenXR, chargeurs OpenXR, voix, polices). Ils sont copiés à côté des jeux PC, dans les installateurs et à côté de l'APK. Dans le jeu : menu, onglet « Partie », boutons « Crédits » et « Licences ».
 
 ## Organisation
