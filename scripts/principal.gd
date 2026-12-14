@@ -778,6 +778,9 @@ func _fin_sous_sol() -> void:
 	haut_parleur.stop()
 	var tw := create_tween()
 	tw.tween_interval(0.8)
+	# La note trouvée dans le sas (N45), en sous-titre, avant le fondu.
+	tw.tween_callback(func(): Jeu.afficher_sous_titre(EnigmesSousSol.TEXTE_N45, 6.0))
+	tw.tween_interval(6.2)
 	tw.tween_callback(func():
 		_bloquer(true)
 		interface.fondre(0.0, 1.0, Fin.DUREE_FONDU))

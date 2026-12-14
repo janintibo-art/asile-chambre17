@@ -544,6 +544,13 @@ func _sous_sol() -> void:
 	cam.current = true
 	cam.near = 0.02
 	await get_tree().create_timer(1.0).timeout
+	if OS.get_cmdline_user_args().has("--enigmes"):
+		await _sous_sol_enigmes(a)
+		print("captures terminées")
+		return
+	# v32 : la maintenance et la barrière sont fermées au départ ; on les ouvre pour la visite.
+	a.ouvrir_porte("maintenance", false)
+	a.ouvrir_porte("barriere", false)
 	vue(Vector3(2.0, 1.62, 6.0), Vector3(8.0, 1.4, 6.0))
 	await capturer("s01_arrivee_regard_vers_l_est", 40)
 	a.regler_ascenseur(true, false)
@@ -595,6 +602,58 @@ func _sous_sol() -> void:
 	soleil.queue_free()
 	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 	print("captures terminées")
+
+
+## Les énigmes du sous-sol (v32, --chapitre=4 --enigmes) : t01 à t12, dans l'ordre de la partie.
+func _sous_sol_enigmes(a: SousSol) -> void:
+	var e: EnigmesSousSol = a.enigmes
+	e.ouvrir_tiroir(true, false)
+	vue(Vector3(3.2, 1.5, 5.6), Vector3(3.2, 0.55, 4.8))
+	await capturer("t01_tiroir_de_service_et_cle", 40)
+	Jeu.poser("s4_cle")
+	vue(Vector3(7.9, 1.6, 5.3), Vector3(7.5, 1.1, 4.0))
+	await capturer("t02_serrure_de_la_maintenance")
+	e.ouvrir_maintenance(null, false)
+	vue(Vector3(7.4, 1.6, 2.6), Vector3(6.6, 0.9, 0.6))
+	await capturer("t03_banc_baton_module_et_passer")
+	vue(Vector3(7.0, 1.6, 3.4), Vector3(8.7, 1.1, 2.3))
+	await capturer("t04_mannequin")
+	vue(Vector3(7.0, 1.6, 9.0), Vector3(6.1, 0.9, 9.4))
+	await capturer("t05_module_cercle_dans_la_reserve")
+	Jeu.poser("s4_m41")
+	Jeu.poser("s4_m42")
+	e.placer_module(0, Jeu.objets["M41"], false)
+	vue(Vector3(13.0, 1.6, 11.0), Vector3(13.0, 1.4, 12.9))
+	await capturer("t06_pupitre_des_pompes_un_module_pose")
+	e.placer_module(1, Jeu.objets["M42"], false)
+	e.valider_courant(false)
+	vue(Vector3(14.6, 1.6, 1.6), Vector3(14.6, 1.6, 0.1))
+	await capturer("t07_roues_de_la_chaufferie_et_plaque")
+	e.valider_confinement(false)
+	e.declencher_d41()
+	await get_tree().create_timer(2.0).timeout
+	vue(Vector3(20.6, 1.62, 3.6), Vector3(17.3, 1.1, 1.1))
+	await capturer("t08_presence_d41_apres_la_barriere")
+	e.fermer_ecran_refuge(true)
+	await get_tree().create_timer(1.0).timeout
+	vue(Vector3(20.0, 1.05, 1.9), Vector3(20.0, 0.7, 0.3))
+	await capturer("t09_refuge_ecran_ferme_console")
+	e.calmer()
+	await get_tree().create_timer(2.0).timeout
+	e.ouvrir_boitier(false)
+	vue(Vector3(17.4, 1.6, 2.9), Vector3(16.1, 1.2, 2.6))
+	await capturer("t10_boitier_ouvert_autorisation_l04")
+	Jeu.poser("s4_a41")
+	(Jeu.objets["A41"] as Objet).activer_objet(false)
+	e.declencher_g41()
+	vue(Vector3(19.5, 1.62, 8.6), Vector3(17.6, 1.3, 11.3))
+	await capturer("t11_gardien_actif")
+	vue(Vector3(20.6, 1.5, 8.85), Vector3(21.9, 1.45, 8.85))
+	await capturer("t12_pupitre_de_contournement")
+	e.resoudre_g41("contournement", false)
+	e.ouvrir_sas(false)
+	vue(Vector3(19.6, 1.62, 6.6), Vector3(22.6, 1.2, 6.2))
+	await capturer("t13_lecteur_et_sas_ouvert")
 
 
 ## Les archives interdites (avec --chapitre=3) : images v01 à v12, le plan vu de dessus, puis les

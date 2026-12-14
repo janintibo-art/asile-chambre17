@@ -70,7 +70,7 @@ func _groupes() -> Array:
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
 		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
-		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31],
+		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32],
 	]
 
 
@@ -3379,6 +3379,8 @@ func _essayer(cible: Node, tenu: Objet = null) -> String:
 		(Jeu.niveau as Aile).enigmes._dernier_refus = -10.0
 	if Jeu.niveau is Archives and (Jeu.niveau as Archives).enigmes != null:
 		(Jeu.niveau as Archives).enigmes._dernier_refus = -10.0
+	if Jeu.niveau is SousSol and (Jeu.niveau as SousSol).enigmes != null:
+		(Jeu.niveau as SousSol).enigmes._dernier_refus = -10.0
 	Interaction.utiliser_sur(cible, tenu)
 	return _dernier_message
 
@@ -5863,7 +5865,7 @@ func _campagne_v31() -> void:
 	_partie_archives_finie()
 	var objectif3 := Jeu.objectif()
 	Jeu.changer_chapitre(4)
-	ok(objectif3.contains("chapitre 4") and Jeu.objectif().contains("prochaine version") and Jeu.etape_courante() == "" and Jeu.aides_table().is_empty() and Jeu.preuves_de(4).is_empty() and Jeu.betises_de(4).is_empty() and Jeu.titre_bilan() == Jeu.TITRE_BILAN_SOUS_SOL, "Q418 objectifs : les archives finies renvoient au chapitre 4 ; le sous-sol dit que ses énigmes arrivent ; ni aides, ni preuves, ni bêtises pour l'instant")
+	ok(objectif3.contains("chapitre 4") and Jeu.objectif().contains("sous tension") and Jeu.etape_courante() == "E25" and Jeu.aides_table().has("E32") and Jeu.preuves_de(4).is_empty() and Jeu.betises_de(4).is_empty() and Jeu.titre_bilan() == Jeu.TITRE_BILAN_SOUS_SOL, "Q418 objectifs : les archives finies renvoient au chapitre 4 ; le sous-sol a son objectif et ses aides (v32) ; ni preuves ni bêtises pour l'instant")
 	Jeu.duree_jeu = 300.0
 	var lignes := Jeu.lignes_bilan()
 	ok(str(lignes[0]).begins_with("Durée") and str(lignes[-1]).contains("Avis de la sécurité") and Fin.entrees_rapport()[2]["texte"] == Fin.SUITE_4, "Q419 rapport du sous-sol : durée, aides et avis de la sécurité ; la suite annonce seulement le chapitre 5")
@@ -5888,7 +5890,7 @@ func _campagne_v31() -> void:
 	var textes := ""
 	for en in m.entrees():
 		textes += str(en.get("texte", "")) + "\n"
-	ok(textes.contains("sous-sol arrivent"), "Q422 page Aides au sous-sol : elle dit que les énigmes arrivent dans la prochaine version")
+	ok(not textes.contains("arrivent") and not textes.contains("Plus rien") and (textes.contains("indice") or textes.contains("aide sera proposée")), "Q422 page Aides au sous-sol : l'aide graduée de la première énigme (v32)")
 	faux.queue_free()
 	# --- La vraie scène principale : de l'écran de fin des archives vers le sous-sol ---
 	Jeu.changer_chapitre(3)
@@ -5898,12 +5900,12 @@ func _campagne_v31() -> void:
 	p._ecran_fin_archives()
 	var fin3: Array = ecran.noms()
 	ecran.appuyer("Continuer : chapitre 4")
-	var avertissement: bool = ecran.titre == Fin.TITRE_SOUS_SOL and ecran.texte.contains("se visite seulement") and ecran.texte.contains("gardés")
+	var avertissement: bool = ecran.titre == Fin.TITRE_SOUS_SOL and ecran.texte.contains("sans se battre") and ecran.texte.contains("gardés")
 	ecran.appuyer("Retour au rapport")
 	var revenu: bool = ecran.titre == Fin.TITRE_3
 	ecran.appuyer("Continuer : chapitre 4")
 	ecran.appuyer("Descendre au sous-sol")
-	ok(fin3.has(Fin.BOUTON_SOUS_SOL) and fin3.has("Rejouer les archives") and fin3.has("Revenir à l'aile abandonnée") and fin3.has("Revenir à la chambre 17") and avertissement and revenu and p.recharges == 1 and Jeu.chapitre == 4 and Jeu.reprise_directe, "Q423 écran de fin des archives : « Continuer : chapitre 4 » prévient que le sous-sol se visite seulement et que les archives sont gardées, puis y conduit")
+	ok(fin3.has(Fin.BOUTON_SOUS_SOL) and fin3.has("Rejouer les archives") and fin3.has("Revenir à l'aile abandonnée") and fin3.has("Revenir à la chambre 17") and avertissement and revenu and p.recharges == 1 and Jeu.chapitre == 4 and Jeu.reprise_directe, "Q423 écran de fin des archives : « Continuer : chapitre 4 » prévient que les rencontres se résolvent sans se battre et que les archives sont gardées, puis y conduit")
 	Jeu.reprise_directe = false
 	p.queue_free()
 	var p4 := _principal_essai(4)
@@ -5944,13 +5946,18 @@ func _sous_sol_v31() -> void:
 	Jeu.changer_chapitre(4)
 	Jeu.reprise_directe = false
 	var s := await _nouveau_sous_sol()
+	# v32 : la maintenance et la barrière sont verrouillées ; on les ouvre ici pour vérifier les lieux.
+	var verrous_v32: bool = not s.porte_ouverte("maintenance") and not s.porte_ouverte("barriere") and not s.destination_permise(Vector3(7, 0, 2))
+	s.ouvrir_porte("maintenance", false)
+	s.ouvrir_porte("barriere", false)
+	await _images_physiques(2)
 	var zones_ok := SousSol.ZONES.size() == 10
 	for z in SousSol.ZONES:
 		var c: Vector2 = (SousSol.ZONES[z] as Rect2).get_center()
 		var centre := Vector3(c.x, 0, c.y)
 		zones_ok = zones_ok and SousSol.nom_zone(centre) == z and s.dans_limites(centre + Vector3(0, 1, 0)) and s.lampes.has(z)
 		zones_ok = zones_ok and (s.lampes[z][0] as OmniLight3D).light_cull_mask == (int(SousSol.COUCHES[z]) | 3)
-	ok(zones_ok and s.get_node_or_null("Decor_couloir_sur_0") != null and Jeu.objets.is_empty(), "SS01 dix lieux construits, chacun avec sa lumière qui n'éclaire que lui ; aucun objet à prendre en v31")
+	ok(zones_ok and s.get_node_or_null("Decor_couloir_sur_0") != null and verrous_v32 and Jeu.objets.keys().size() == 5 and Jeu.objets.has("K41") and Jeu.objets.has("A41"), "SS01 dix lieux construits, chacun avec sa lumière qui n'éclaire que lui ; cinq objets du chapitre (v32), maintenance et barrière verrouillées au départ")
 	ok(SousSol.nom_zone(SousSol.DEPART) == "entree" and SousSol.zone_sure(SousSol.DEPART) and is_equal_approx(SousSol.CAP_DEPART, -PI / 2) and SousSol.H == 3.0 and SousSol.L_PORTE == 1.2, "SS02 départ (2 ; 0 ; 6) dans l'entrée, zone sûre, regard vers l'est ; plafond à 3 m, portes de 1,20 m")
 	ok(SousSol.zone_sure(Vector3(7, 0, 2)) and SousSol.zone_sure(Vector3(13, 0, 10)) and not SousSol.zone_sure(Vector3(19, 0, 2)) and not SousSol.zone_sure(Vector3(19, 0, 6)) and not SousSol.zone_sure(Vector3(19, 0, 10)), "SS03 zones sûres : entrée, couloir sûr, maintenance, chaufferie, réserve, pompes ; le confinement, son couloir et le monte-charge ne le sont pas")
 	var permis := true
@@ -6038,7 +6045,7 @@ func _sous_sol_v31() -> void:
 	var ferme: bool = not s.ascenseur_ouvert and absf((s.battants[0] as Node3D).position.z - 5.675) < 0.01
 	ok(ouvert_avant and ferme and not (s.bloqueurs["ascenseur"] as CollisionShape3D).disabled, "SS13 les portes de l'ascenseur se referment derrière le joueur ; le passage reste bloqué")
 	# Sauvegarde et reprise.
-	ok(Jeu.sauvegarder() and SousSol.pieces_valides(s.etat_pieces()) and not SousSol.pieces_valides([1]) and Jeu.examiner_sauvegarde()["statut"] == "ok" and not s.dans_meuble_ferme(Vector3(3.2, 0.6, 4.45)), "SS14 la partie se sauvegarde au sous-sol")
+	ok(Jeu.sauvegarder() and SousSol.pieces_valides(s.etat_pieces()) and not SousSol.pieces_valides([1]) and Jeu.examiner_sauvegarde()["statut"] == "ok" and s.dans_meuble_ferme(Vector3(3.2, 0.6, 4.45)), "SS14 la partie se sauvegarde au sous-sol ; rien ne se prend dans le tiroir de service fermé")
 	s.queue_free()
 	await get_tree().process_frame
 	Jeu.nouvelle_partie()
@@ -6056,5 +6063,254 @@ func _sous_sol_v31() -> void:
 	s.queue_free()
 	Jeu.niveau = null
 	_effacer_sauvegardes()
+	Jeu.en_vr = vr_avant
+	await get_tree().process_frame
+
+
+# =========================================================================
+# v32 : les énigmes du sous-sol (E25 à E32), rencontres provisoires
+# =========================================================================
+
+func _sous_sol_neuf() -> SousSol:
+	_partie_archives_finie()
+	Jeu.changer_chapitre(4)
+	Jeu.reprise_directe = false
+	return await _nouveau_sous_sol()
+
+
+## Relit la sauvegarde comme après un redémarrage, dans un sous-sol reconstruit.
+func _sous_sol_relu(s: SousSol) -> SousSol:
+	s.queue_free()
+	await get_tree().process_frame
+	Jeu.nouvelle_partie()
+	Jeu.appliquer_donnees(Jeu.examiner_sauvegarde()["donnees"])
+	var b := await _nouveau_sous_sol()
+	b.restaurer_etat()
+	await _images_physiques(2)
+	return b
+
+
+func _sous_sol_v32() -> void:
+	print("-- Le sous-sol : les énigmes E25 à E32 (v32) --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	var sous_titres := []
+	var noter_st := func(t: String, _d: float): sous_titres.append(t)
+	Jeu.sous_titre.connect(noter_st)
+	var s := await _sous_sol_neuf()
+	var e: EnigmesSousSol = s.enigmes
+	var fins := [0]
+	s.fin_chapitre.connect(func(): fins[0] += 1)
+	# --- Départ ---
+	var presents := true
+	for id in ["K41", "O41", "M41", "M42", "A41"]:
+		presents = presents and obj(id) != null and obj(id).essentiel and Jeu.ORDRE_RAPPEL.count(id) == 1 and Objet.DRAPEAUX_PRISE.has(id)
+	ok(presents and not obj("K41").actif and not obj("A41").actif and obj("O41").actif and obj("M41").actif and obj("M42").actif and not s.porte_ouverte("maintenance") and not s.porte_ouverte("barriere") and not s.porte_ouverte("sas"), "SE01 départ : cinq objets essentiels ; la clé (dans le tiroir) et l'autorisation (dans le boîtier) n'existent pas encore ; maintenance, barrière et sas fermés")
+	var niveaux := true
+	for etape in ["E25", "E25b", "E26", "E27", "E27b", "E28", "E29", "E30", "E31", "E32", "E32b"]:
+		var t: Array = Jeu.AIDES_SOUS_SOL.get(etape, [])
+		niveaux = niveaux and t.size() == 3 and str(t[0]) != "" and str(t[2]) != "" and t[0] != t[2]
+	ok(niveaux and Jeu.etape_courante() == "E25" and Jeu.aides_table() == Jeu.AIDES_SOUS_SOL, "SE02 aides : trois niveaux pour chaque étape ; la première est celle de la clé")
+	var m1 := _essayer(s.vantaux["maintenance"])
+	var m2 := _essayer(e.bouton_marche)
+	var m3 := _essayer(e.bouton_valider)
+	var m4 := _essayer(e.boitier)
+	var m5 := _essayer(e.bouton_calmer)
+	var m6 := _essayer(e.boutons_bypass[1])
+	ok(m1.contains("clé") and m2.contains("losange et le module cercle") and m3.contains("hors tension") and m4.contains("Verrouillé") and m5.contains("Aucune présence") and m6.contains("repos") and s.dans_meuble_ferme(s.tiroir_service + Vector3(0, 0.6, 0)) and s.dans_meuble_ferme(s.boitier_confinement) and Jeu.drapeaux.is_empty(), "SE03 trop tôt : porte, MARCHE, VALIDER, boîtier, CALMER et contournement expliquent ce qui manque, sans rien valider ; tiroir et boîtier fermés gardent leur contenu")
+	# --- E25 ---
+	_essayer(e.tiroir)
+	await attendre(0.6)
+	var k := obj("K41")
+	await _images_physiques(30)
+	var visible_tiroir: bool = k.actif and k.visible and not s.dans_meuble_ferme(k.global_position) and k.global_position.y > 0.5 and absf(k.global_position.z - (s.tiroir_service.z + 0.43)) < 0.1
+	k.saisir(prise)
+	var etape_cle := Jeu.etape_courante()
+	var m7 := _essayer(e.serrure, k)
+	await attendre(EnigmesSousSol.DUREE_PORTE + 0.3)
+	ok(visible_tiroir and etape_cle == "E25b" and Jeu.a("s4_cle") and Jeu.a("s4_maintenance") and k.consomme and s.porte_ouverte("maintenance") and s.destination_permise(Vector3(7, 0, 2)) and m7.contains("maintenance") and Jeu.etape_courante() == "E27", "E25 / SE04 la clé du tiroir de service ouvre la maintenance ; elle reste dans la serrure ; l'aide passe aux modules")
+	# --- E26 (facultatif) ---
+	var o41 := obj("O41")
+	o41.saisir(prise)
+	_essayer(e.mannequin_bouton, o41)
+	var m8 := _essayer(e.bouton_passer)
+	o41.lacher(false)
+	ok(Jeu.a("s4_outil") and Jeu.a("s4_tutoriel") and e.tutoriel == "mannequin" and m8.contains("déjà") and not o41.consomme and Jeu.etape_courante() == "E27", "SE05 E26 l'entraînement au mannequin (facultatif) est validé une fois ; le bâton reste au joueur ; l'aide ne l'exige pas")
+	# --- E27 ---
+	var m41 := obj("M41")
+	var m42 := obj("M42")
+	m41.saisir(prise)
+	var m9 := _essayer(e.boutons_logements[1], m41)
+	var refuse_forme: bool = m9.contains("cercle") and e.logements == ["", ""] and not m41.consomme
+	_essayer(e.boutons_logements[0], m41)
+	var pose: bool = e.logements == ["M41", ""] and m41.consomme and (e._visuels_logements[0] as Node3D).visible
+	_essayer(e.boutons_logements[0])
+	await _images_physiques(4)
+	var repris: bool = e.logements == ["", ""] and not m41.consomme and m41.actif and m41.visible
+	ok(refuse_forme and pose and repris, "SE06 E27 le module losange ne rentre pas dans le logement cercle ; dans le sien il s'emboîte ; avant MARCHE il se reprend")
+	m41.saisir(prise)
+	_essayer(e.boutons_logements[0], m41)
+	var m10 := _essayer(e.bouton_marche)
+	m42.saisir(prise)
+	_essayer(e.boutons_logements[1], m42)
+	var etape_b := Jeu.etape_courante()
+	sous_titres.clear()
+	_essayer(e.bouton_marche)
+	ok(m10.contains("cercle") and not m10.contains("losange") and etape_b == "E27b" and Jeu.a("s4_courant") and m41.consomme and m42.consomme and sous_titres.has(EnigmesSousSol.V42) and s.etiquette_chaufferie.text.contains("SOUS TENSION") and Jeu.etape_courante() == "E28", "SE07 E27 MARCHE dit quel module manque ; avec les deux, le courant revient (V42) et la chaufferie est sous tension")
+	var m11 := _essayer(e.boutons_logements[0])
+	ok(e.logements == ["M41", "M42"] and m41.consomme and not m11.contains("repris"), "SE08 après MARCHE, les modules restent en place pour de bon")
+	# --- E28 ---
+	var avant := e.roues.duplicate()
+	var m12 := _essayer(e.bouton_valider)
+	var refuse_roues: bool = m12.contains("refusée") and e.roues == avant and not Jeu.a("s4_confinement")
+	for i in 3:
+		while int(e.roues[i]) != int(EnigmesSousSol.COMBINAISON[i]):
+			_essayer(e.boutons_roues[i])
+	_essayer(e.plaque_n42)
+	_essayer(e.bouton_valider)
+	await attendre(EnigmesSousSol.DUREE_PORTE + 0.3)
+	ok(refuse_roues and Jeu.a_note("N42") and Jeu.a("s4_confinement") and s.porte_ouverte("barriere") and Jeu.point_controle == "s4_barriere" and Jeu.etape_courante() == "E29", "SE09 E28 une mauvaise combinaison est refusée sans rien perdre ; LOSANGE, CERCLE, TRIANGLE ouvre la barrière (point de reprise avant la rencontre)")
+	ok(e.etat_d41 == "attente" and not e.d41.visible, "SE10 la présence n'apparaît pas tant que l'on n'a pas passé la barrière")
+	# --- E29 : en marchant, on passe la barrière ---
+	sous_titres.clear()
+	var corps := _corps_test(Vector3(14.8, 0, 6.0))
+	await _images_physiques(2)
+	var p1: Vector3 = await _marcher(corps, Vector3(2.0, 0, 0), 150)
+	await attendre(1.8)
+	var distance := Vector2(p1.x, p1.z).distance_to(Vector2(EnigmesSousSol.POSITION_D41.x, EnigmesSousSol.POSITION_D41.z))
+	ok(p1.x > 16.5 and e.etat_d41 == "active" and e.d41.visible and sous_titres.count(EnigmesSousSol.V43) == 1 and distance >= EnigmesSousSol.DISTANCE_D41 and Jeu.etape_courante() == "E29", "SE11 E29 passé la barrière (X = %.1f), la présence D-41 apparaît une fois, à %.1f m du joueur (V43)" % [p1.x, distance])
+	e.declencher_d41()
+	await _marcher(corps, Vector3(-2.0, 0, 0), 60)
+	await _marcher(corps, Vector3(2.0, 0, 0), 60)
+	var col_d41 := true
+	for c in e.d41.find_children("*", "CollisionObject3D", true, false):
+		col_d41 = false
+	ok(sous_titres.count(EnigmesSousSol.V43) == 1 and col_d41, "SE12 la présence ne se déclenche qu'une fois, et elle n'a aucune collision (elle ne bloque jamais un passage)")
+	var m13 := _essayer(e.bouton_calmer)
+	var refuse_calmer: bool = m13.contains("ÉCRAN") and not Jeu.a("s4_d41_resolu")
+	_essayer(e.bouton_ecran)
+	var console_ok: bool = e._ecran_console.text.contains("CALMER")
+	_essayer(e.bouton_calmer)
+	await attendre(EnigmesSousSol.DUREE_RETRAIT + 0.3)
+	ok(refuse_calmer and console_ok and Jeu.a("s4_d41_resolu") and e.methodes.get("d41") == "calmer" and not e.d41.visible and not e.ecran_refuge_ferme and Jeu.etape_courante() == "E30", "SE13 E29 CALMER demande d'abord de fermer l'écran du refuge ; ensuite la présence se retire, l'écran se relève")
+	# --- E30 ---
+	_essayer(e.boitier)
+	await attendre(0.8)
+	var a41 := obj("A41")
+	var a_dispo: bool = a41.actif and a41.visible and not s.dans_meuble_ferme(a41.global_position) and Jeu.a_note("N43")
+	a41.saisir(prise)
+	ok(a_dispo and Jeu.a("s4_a41") and Jeu.etape_courante() == "E31" and not EnigmesSousSol.TEXTE_N43.to_lower().contains("directeur"), "SE14 E30 le boîtier s'ouvre : l'autorisation L-04 et le journal N43")
+	# --- E31 ---
+	var m14 := _essayer(e.lecteur, a41)
+	var refuse_lecteur: bool = m14.contains("Gardien") and not Jeu.a("s4_sas") and not a41.consomme
+	sous_titres.clear()
+	corps.global_position = Vector3(19.0, 0, 7.0)
+	await _images_physiques(2)
+	var p2: Vector3 = await _marcher(corps, Vector3(0, 0, 2.0), 90)
+	ok(refuse_lecteur and SousSol.nom_zone(p2) == "monte_charge" and e.etat_g41 == "actif" and sous_titres.count(EnigmesSousSol.V44) == 1, "SE15 E31 le lecteur refuse tant que le Gardien est actif ; en entrant dans le monte-charge avec L-04, le Gardien s'éveille (V44)")
+	_essayer(e.boutons_bypass[1])
+	var m15 := _essayer(e.boutons_bypass[3])
+	var remis: bool = m15.contains("refusée") and e.saisie_bypass.is_empty() and not Jeu.a("s4_g41_resolu")
+	_essayer(e.plaque_n44)
+	_essayer(e.boutons_bypass[1])
+	_essayer(e.boutons_bypass[2])
+	ok(remis and Jeu.a_note("N44") and Jeu.a("s4_g41_resolu") and e.etat_g41 == "desactive" and e.methodes.get("g41") == "contournement" and Jeu.etape_courante() == "E32", "SE16 E31 au pupitre du renfoncement : une erreur remet la suite à zéro ; HEXAGONE puis ÉTOILE désactive le Gardien")
+	# --- E32 ---
+	sous_titres.clear()
+	_essayer(e.lecteur, a41)
+	await attendre(EnigmesSousSol.DUREE_PORTE + 0.3)
+	ok(Jeu.a("s4_sas") and not a41.consomme and s.porte_ouverte("sas") and sous_titres.has(EnigmesSousSol.V45) and s.destination_permise(Vector3(24, 0, 6)) and fins[0] == 0 and Jeu.etape_courante() == "E32b", "SE17 E32 l'autorisation au lecteur ouvre le sas (V45) ; elle n'est pas consommée ; rien n'est fini avant d'entrer")
+	ok(Jeu.texte_rencontres() == "2 sur 2 (présence D-41 calmée depuis le refuge, Gardien contourné)" and str(Jeu.lignes_bilan()).contains("2 sur 2"), "SE18 le rapport compte les deux rencontres et dit comment elles ont été résolues")
+	corps.global_position = Vector3(21.0, 0, 6.0)
+	await _images_physiques(2)
+	await _marcher(corps, Vector3(2.0, 0, 0), 120)
+	await _images_physiques(4)
+	ok(fins[0] == 1 and s.chapitre_fini and Jeu.a("chapitre_5") and Jeu.a_note("N45") and Jeu.etape_courante() == "" and Jeu.objectif().contains("L-04"), "SE19 fin : en entrant dans le sas, le chapitre 4 se termine une seule fois ; la note N45 est dans le carnet")
+	corps.queue_free()
+	var faux := FauxPrincipal.new()
+	add_child(faux)
+	var menu := Menu.new(faux)
+	menu.changer_page("aides")
+	var textes := ""
+	for en in menu.entrees():
+		textes += str(en.get("texte", "")) + "\n"
+	ok(textes.contains("Plus rien à résoudre au sous-sol"), "SE20 la page Aides, une fois le chapitre fini : plus rien à résoudre")
+	faux.queue_free()
+	s.queue_free()
+	await get_tree().process_frame
+	# --- Sauvegarde au milieu : tiroir, module posé, roues, entraînement passé ---
+	s = await _sous_sol_neuf()
+	e = s.enigmes
+	_essayer(e.tiroir)
+	await attendre(0.6)
+	obj("K41").saisir(prise)
+	_essayer(e.serrure, obj("K41"))
+	_essayer(e.bouton_passer)
+	obj("M41").saisir(prise)
+	_essayer(e.boutons_logements[0], obj("M41"))
+	_essayer(e.boutons_roues[0])
+	var roues_avant := e.roues.duplicate()
+	await attendre(EnigmesSousSol.DUREE_PORTE + 0.3)
+	Jeu.sauvegarder()
+	s = await _sous_sol_relu(s)
+	e = s.enigmes
+	ok(e.tiroir_ouvert and s.porte_ouverte("maintenance") and obj("K41").consomme and e.logements == ["M41", ""] and obj("M41").consomme and (e._visuels_logements[0] as Node3D).visible and e.roues == roues_avant and e.tutoriel == "passe" and not s.porte_ouverte("barriere") and obj("M42").actif and Jeu.etape_courante() == "E27", "SE21 reprise en cours de route : tiroir ouvert, porte de la maintenance ouverte, clé dans la serrure, module losange en place, roues, entraînement passé")
+	_essayer(e.boutons_logements[0])
+	await _images_physiques(4)
+	ok(e.logements == ["", ""] and not obj("M41").consomme and obj("M41").actif, "SE22 après la reprise, le module posé se reprend encore : rien n'est perdu")
+	# --- Reprise avec la présence active : elle n'est pas gardée et revient au passage ---
+	Jeu.poser("s4_m41")
+	Jeu.poser("s4_m42")
+	obj("M41").saisir(prise)
+	_essayer(e.boutons_logements[0], obj("M41"))
+	obj("M42").saisir(prise)
+	_essayer(e.boutons_logements[1], obj("M42"))
+	_essayer(e.bouton_marche)
+	e.roues = EnigmesSousSol.COMBINAISON.duplicate()
+	_essayer(e.bouton_valider)
+	await attendre(EnigmesSousSol.DUREE_PORTE + 0.3)
+	e.declencher_d41()
+	Jeu.sauvegarder()
+	s = await _sous_sol_relu(s)
+	e = s.enigmes
+	var attente_relue: bool = e.etat_d41 == "attente" and not e.d41.visible and s.porte_ouverte("barriere") and e.voyant_pompes.material_override == EnigmesAile._mat_voyant("vert")
+	e.declencher_d41()
+	ok(attente_relue and e.etat_d41 == "active" and Jeu.etape_courante() == "E29", "SE23 reprise avec la présence non résolue : elle revient quand on repasse la barrière ; courant et barrière gardés")
+	e.fermer_ecran_refuge(true)
+	e.calmer()
+	e.ouvrir_boitier(false)
+	obj("A41").saisir(prise)
+	obj("A41").lacher(false)
+	Jeu.sauvegarder()
+	s = await _sous_sol_relu(s)
+	e = s.enigmes
+	ok(e.etat_d41 == "resolue" and not e.d41.visible and e.boitier_ouvert and obj("A41").actif and not obj("A41").consomme and e.etat_g41 == "veille" and Jeu.etape_courante() == "E31", "SE24 reprise après le confinement : présence retirée, boîtier ouvert, L-04 toujours là ; le Gardien attend")
+	s.queue_free()
+	await get_tree().process_frame
+	Jeu.niveau = null
+	# --- Fichier abîmé ---
+	var mauvais := [
+		{"tiroir": "oui"}, {"logements": ["M42", ""]}, {"logements": ["M41"]}, {"roues": [3, 0, 0]}, {"roues": [0.5, 0, 0]},
+		{"tutoriel": "triche"}, {"methodes": {"d41": "boom"}}, {"methodes": {"x": "calmer"}}, [1],
+	]
+	var rejetes := true
+	for d in mauvais:
+		rejetes = rejetes and not SousSol.pieces_valides(d)
+	ok(rejetes and SousSol.pieces_valides({}) and SousSol.pieces_valides({"logements": ["M41", "M42"], "roues": [0, 1, 2], "methodes": {"d41": "calmer", "g41": "contournement"}, "tutoriel": "mannequin"}), "SE25 un état des pièces abîmé est refusé (module à la mauvaise place, roue hors limites, méthode inconnue) ; un état correct est accepté")
+	Jeu.chapitre = 4
+	Jeu._appliquer_bloc({"flags": {"s4_cle": true, "s4_courant": true, "s4_m42": true, "s4_sas": true, "chapitre_5": true}})
+	ok(Jeu.a("s4_cle") and Jeu.a("s4_m42") and not Jeu.a("s4_courant") and not Jeu.a("s4_sas") and not Jeu.a("chapitre_5"), "SE26 des drapeaux qui se contredisent sont ramenés à l'état sûr : pas de courant sans les deux modules, pas de fin sans le sas")
+	# --- Textes ---
+	var source := FileAccess.get_file_as_string("res://scripts/sous_sol_enigmes.gd").to_lower()
+	var aides := str(Jeu.AIDES_SOUS_SOL).to_lower()
+	ok(not source.contains("directeur") and not aides.contains("directeur") and not Fin.TEXTE_SOUS_SOL.to_lower().contains("directeur") and Fin.TEXTE_SOUS_SOL.contains("sans se battre") and not Fin.TITRE_SOUS_SOL.contains("construction"), "SE27 aucun texte du sous-sol ne nomme le directeur ; l'écran d'entrée dit que les rencontres se résolvent sans se battre")
+	_effacer_sauvegardes()
+	Jeu.sous_titre.disconnect(noter_st)
 	Jeu.en_vr = vr_avant
 	await get_tree().process_frame

@@ -85,6 +85,21 @@ func _carnet() -> Array:
 			objets.append("Modules du tableau à placer : %d" % modules)
 		if Jeu.a("c21") and not Jeu.a("liaison"):
 			objets.append("Cordon C21")
+	if Jeu.chapitre == 4:
+		# Sous-sol : la clé jusqu'à la serrure, l'outil d'entraînement, les modules jusqu'à
+		# MARCHE ; l'autorisation L-04 n'est jamais consommée.
+		if Jeu.a("s4_cle") and not Jeu.a("s4_maintenance"):
+			objets.append("Clé de maintenance")
+		if Jeu.a("s4_outil"):
+			objets.append("Bâton de service")
+		var modules := 0
+		for id in ["s4_m41", "s4_m42"]:
+			if Jeu.a(id) and not Jeu.a("s4_courant"):
+				modules += 1
+		if modules > 0:
+			objets.append("Modules du pupitre des pompes : %d" % modules)
+		if Jeu.a("s4_a41"):
+			objets.append("Autorisation L-04")
 	if Jeu.a("cle") and not Jeu.a("tiroir_ouvert"):
 		objets.append("Petite clé")
 	if Jeu.a("uv"):
@@ -296,7 +311,7 @@ func _affichage() -> Array:
 const RECOMMENCER := {1: "Recommencer la chambre 17", 2: "Recommencer l'aile abandonnée", 3: "Recommencer les archives", 4: "Recommencer le sous-sol"}
 const ALLER_VERS := {1: "à la chambre 17", 2: "à l'aile abandonnée", 3: "aux archives (chapitre 3)", 4: "au sous-sol (chapitre 4)"}
 const RIEN_A_RESOUDRE := {1: "Plus rien à résoudre dans cette chambre.", 2: "Plus rien à résoudre dans cette aile.",
-	3: "Plus rien à résoudre dans les archives.", 4: "Les énigmes du sous-sol arrivent dans la prochaine version."}
+	3: "Plus rien à résoudre dans les archives.", 4: "Plus rien à résoudre au sous-sol."}
 
 
 func _partie() -> Array:

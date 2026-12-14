@@ -16,7 +16,9 @@ const DRAPEAUX_PRISE := {"K01": "cle", "UV01": "uv", "B01": "pile", "F01": "fusi
 	"K21": "k21", "B21": "b21", "B22": "b22", "M21": "m21", "M22": "m22", "M23": "m23", "C21": "c21",
 	# Archives interdites (v27) : ticket, dossiers, rapport, cassette, trace, badge du niveau -1
 	"T31": "a3_ticket", "D31": "a3_d31", "D32": "a3_d32", "D33": "a3_d33", "R31": "a3_rapport",
-	"C31": "a3_cassette", "TR31": "a3_trace_prise", "B31": "a3_badge"}
+	"C31": "a3_cassette", "TR31": "a3_trace_prise", "B31": "a3_badge",
+	# Sous-sol (v32) : clé de la maintenance, bâton de service, modules du pupitre, autorisation L-04
+	"K41": "s4_cle", "O41": "s4_outil", "M41": "s4_m41", "M42": "s4_m42", "A41": "s4_a41"}
 
 @export var id_objet := ""
 @export var nom := ""

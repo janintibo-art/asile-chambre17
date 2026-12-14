@@ -346,8 +346,20 @@ static func betises_de(ch: int) -> Dictionary:
 func objectif() -> String:
 	if chapitre == 4:
 		if a("chapitre_5"):
-			return "Le laboratoire est ouvert. La suite arrivera dans une prochaine version."
-		return "Visiter le sous-sol. Les énigmes de ce chapitre arrivent dans la prochaine version."
+			return "Le laboratoire L-04 est ouvert. La suite arrivera dans une prochaine version."
+		if a("s4_sas"):
+			return "Franchir le sas du laboratoire."
+		if a("s4_g41_resolu"):
+			return "Présenter l'autorisation L-04 au lecteur du sas."
+		if a("s4_a41"):
+			return "Gagner le sas du laboratoire. Le monte-charge est gardé."
+		if a("s4_d41_resolu"):
+			return "Trouver l'autorisation de service dans le confinement."
+		if a("s4_confinement"):
+			return "Explorer le secteur de confinement. Le refuge est toujours ouvert."
+		if a("s4_courant"):
+			return "Obtenir l'autorisation de secteur, à la chaufferie."
+		return "Remettre le secteur sous tension et trouver le laboratoire."
 	if chapitre == 3:
 		if a("chapitre_4"):
 			return "Le niveau -1 est ouvert : continuer vers le chapitre 4."
@@ -501,6 +513,22 @@ func titre_bilan() -> String:
 	return [TITRE_BILAN, TITRE_BILAN_AILE, TITRE_BILAN_ARCHIVES, TITRE_BILAN_SOUS_SOL][clampi(chapitre, 1, CHAPITRES) - 1]
 
 
+## Rencontres du sous-sol : combien sont résolues, et comment (la manière ne change rien à la fin).
+func texte_rencontres() -> String:
+	var m = _pieces_vivantes().get("methodes", {})
+	if typeof(m) != TYPE_DICTIONARY:
+		m = {}
+	var details := []
+	if a("s4_d41_resolu"):
+		details.append("présence D-41 " + str({"calmer": "calmée depuis le refuge", "combat": "neutralisée"}.get(m.get("d41", "calmer"), "résolue")))
+	if a("s4_g41_resolu"):
+		details.append("Gardien " + str({"contournement": "contourné", "combat": "neutralisé"}.get(m.get("g41", "contournement"), "résolu")))
+	var t := "%d sur 2" % details.size()
+	if not details.is_empty():
+		t += " (" + ", ".join(PackedStringArray(details)) + ")"
+	return t
+
+
 ## Avis du service de sécurité sur le passage au sous-sol (chapitre 4).
 static func avis_sous_sol(b: Dictionary) -> String:
 	var avis := "Le patient a traversé le niveau -1."
@@ -548,6 +576,7 @@ func lignes_bilan() -> Array:
 		if int(b["betises_total"]) > 0:
 			r.append("Bêtises : %d sur %d" % [b["betises"], b["betises_total"]])
 		if chapitre == 4:
+			r.append("Rencontres résolues : %s" % texte_rencontres())
 			r.append("Avis de la sécurité : « %s »" % avis_sous_sol(b))
 		elif chapitre == 3:
 			r.append("Avis de l'administration : « %s »" % avis_archives(b))
@@ -588,7 +617,9 @@ const ORDRE_RAPPEL := ["K01", "UV01", "B01", "T01", "F01", "D01", "D02", "D03",
 	"K21", "B21", "B22", "M21", "M22", "M23", "C21",
 	# Archives interdites (v30), dans l'ordre où on les trouve : ticket, dossiers, rapport,
 	# cassette, trace, badge.
-	"T31", "D31", "D32", "D33", "R31", "C31", "TR31", "B31"]
+	"T31", "D31", "D32", "D33", "R31", "C31", "TR31", "B31",
+	# Sous-sol (v32) : clé, bâton de service, modules, autorisation L-04 (jamais consommée).
+	"K41", "O41", "M41", "M42", "A41"]
 
 
 ## Objets essentiels que l'on peut rappeler à tout moment : déjà pris en main une fois
@@ -663,8 +694,52 @@ func aides_table() -> Dictionary:
 	return [AIDES, AIDES_AILE, AIDES_ARCHIVES, AIDES_SOUS_SOL][clampi(chapitre, 1, CHAPITRES) - 1]
 
 
-## Aides du sous-sol : elles arriveront avec les énigmes E25 à E32 (v32).
-const AIDES_SOUS_SOL := {}
+## Aides du sous-sol (v32), énigmes E25 à E32. E26 (l'entraînement) est facultative : l'aide
+## n'y renvoie jamais. Les variantes « b » servent quand une étape est à moitié faite.
+const AIDES_SOUS_SOL := {
+	"E25": ["Quelqu'un a laissé un accès de service.", "Fouille le tiroir de l'entrée.", "Prends la clé K41 et utilise-la sur la serrure de la maintenance."],
+	"E25b": ["Tu as la clé.", "La porte de la maintenance a une serrure, côté couloir.", "Présente la clé K41 à la serrure, à droite de la porte de la maintenance."],
+	"E26": ["Tu peux apprendre à te défendre ici.", "Regarde le banc et le mannequin.", "Prends le bâton et touche le mannequin, ou appuie sur PASSER L'ENTRAÎNEMENT."],
+	"E27": ["Le pupitre attend deux pièces.", "Maintenance et réserve.", "Place le module losange et le module cercle dans les logements de la salle des pompes, puis MARCHE."],
+	"E27b": ["Les deux modules sont en place.", "Le pupitre de la salle des pompes a un bouton.", "Appuie sur MARCHE, au mur de la salle des pompes."],
+	"E28": ["Le courant n'est pas une autorisation.", "Lis la plaque de la chaufferie.", "Mets les roues sur LOSANGE, CERCLE, TRIANGLE, puis VALIDER."],
+	"E29": ["Tu n'es pas obligé d'affronter la créature.", "Le refuge est indiqué dans le confinement.", "Dans le refuge, appuie sur ÉCRAN puis sur CALMER."],
+	"E30": ["Le journal mentionne un transfert.", "Boîtier du confinement, après la rencontre.", "Ouvre le boîtier de contrôle et prends l'autorisation A41."],
+	"E31": ["Le Gardien peut être contourné.", "Cherche la commande dans le renfoncement protégé.", "Au pupitre du renfoncement, appuie sur HEXAGONE puis sur ÉTOILE."],
+	"E32": ["Le laboratoire attend son autorisation.", "Lecteur du sas au bout du couloir.", "Présente l'autorisation A41 au lecteur, à gauche de la porte du sas."],
+	"E32b": ["Le sas est ouvert.", "Le passage est devant toi.", "Franchis la porte du sas."],
+}
+
+
+## État vivant des éléments du décor (ou celui relu, sans décor).
+func _pieces_vivantes() -> Dictionary:
+	var p = source_pieces.call() if source_pieces.is_valid() else etats_pieces
+	return p if typeof(p) == TYPE_DICTIONARY else {}
+
+
+## Étape du sous-sol à aider. La réserve (M42) peut se faire avant la maintenance ; l'aide
+## suit ce qui reste réellement à faire.
+func _etape_sous_sol() -> String:
+	if a("chapitre_5"):
+		return ""
+	if a("s4_sas"):
+		return "E32b"
+	if a("s4_g41_resolu"):
+		return "E32"
+	if a("s4_a41"):
+		return "E31"
+	if a("s4_d41_resolu"):
+		return "E30"
+	if a("s4_confinement"):
+		return "E29"
+	if a("s4_courant"):
+		return "E28"
+	var l = _pieces_vivantes().get("logements", ["", ""])
+	if typeof(l) == TYPE_ARRAY and l.size() == 2 and str(l[0]) != "" and str(l[1]) != "":
+		return "E27b"
+	if not a("s4_maintenance"):
+		return "E25b" if a("s4_cle") else "E25"
+	return "E27"
 
 
 ## Aides des archives interdites (v27), énigmes E17 à E24. Les variantes « b » servent quand une
@@ -769,7 +844,7 @@ func _etape_aile() -> String:
 
 func etape_courante() -> String:
 	if chapitre == 4:
-		return ""
+		return _etape_sous_sol()
 	if chapitre == 3:
 		return _etape_archives()
 	if chapitre == 2:
@@ -1402,6 +1477,16 @@ func _appliquer_bloc(d: Dictionary) -> void:
 			drapeaux.erase("grille_ouverte")
 		if a("chapitre_3") and not a("grille_ouverte"):
 			drapeaux.erase("chapitre_3")
+	elif chapitre == 4:
+		# Sous-sol (v32) : chaque étape validée demande la précédente ; la maintenance demande la
+		# clé, le courant les deux modules, le sas les deux rencontres et l'autorisation.
+		var chaine4 := [["s4_maintenance", ["s4_cle"]], ["s4_m41", ["s4_maintenance"]], ["s4_courant", ["s4_m41", "s4_m42"]],
+			["s4_confinement", ["s4_courant"]], ["s4_d41_resolu", ["s4_confinement"]], ["s4_a41", ["s4_d41_resolu"]],
+			["s4_g41_resolu", ["s4_a41"]], ["s4_sas", ["s4_d41_resolu", "s4_g41_resolu", "s4_a41"]], ["chapitre_5", ["s4_sas"]]]
+		for c in chaine4:
+			for avant in c[1]:
+				if a(c[0]) and not a(avant):
+					drapeaux.erase(c[0])
 	elif chapitre == 3:
 		# Archives (v27) : chaque étape validée demande la précédente. La consultation demande
 		# la comparaison des dossiers et l'écoute de la bande.

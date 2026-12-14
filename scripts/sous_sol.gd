@@ -1,12 +1,14 @@
 class_name SousSol
 extends Node3D
-## Chapitre 4 : le sous-sol, niveau -1 (v31 : les lieux se visitent, sans énigmes ni rencontres).
+## Chapitre 4 : le sous-sol, niveau -1 (v31 : les lieux ; v32 : les énigmes E25 à E32 et deux
+## rencontres provisoires, dans sous_sol_enigmes.gd).
 ##
 ## Le joueur sort de l'ascenseur de service dans l'entrée, à l'ouest. Un couloir sûr part vers
 ## l'est ; il dessert la maintenance et la chaufferie au nord, la réserve et la salle des pompes
 ## au sud. La barrière de secteur (X = 16) ouvre sur le couloir du confinement : le confinement
 ## au nord (avec son refuge), le monte-charge au sud (avec son renfoncement protégé). Au bout,
-## le sas du laboratoire (X = 22), fermé.
+## le sas du laboratoire (X = 22), fermé. La maintenance s'ouvre avec la clé K41, la barrière avec
+## l'autorisation de secteur (E28), le sas avec l'autorisation L-04 (E32).
 ## Repère propre au sous-sol : X vers l'est, Z vers le sud, Y vers le haut, en mètres ;
 ## emprise 26 m × 13 m, plafond à 3 m, murs de 18 cm, portes de 1,20 m.
 ##
@@ -54,21 +56,31 @@ const COUCHES := {
 	"chaufferie": 128, "confinement": 256, "reserve": 512, "pompes": 1024, "monte_charge": 2048,
 }
 ## Portes. angle 0 : s'ouvre vers le nord ; 180 : vers le sud ; -90 : vers l'est.
-## « de » est le côté de la plaque. v31 : tout est ouvert sauf le sas du laboratoire.
+## « de » est le côté de la plaque. v32 : la maintenance, la barrière et le sas sont fermés au départ.
 ## charniere_ouest : le vantail se range à l'ouest (celui du monte-charge laisse libre le chemin
 ## du renfoncement protégé, à l'est de la porte).
 const PORTES := {
 	"secteur": {"de": "entree", "vers": "couloir_sur", "centre": Vector3(4.0, 0, 6.0), "angle": -90.0, "plaque": "SECTEUR TECHNIQUE", "etat": "ouverte"},
-	"maintenance": {"de": "couloir_sur", "vers": "maintenance", "centre": Vector3(7.0, 0, 4.0), "angle": 0.0, "plaque": "MAINTENANCE", "etat": "ouverte"},
+	"maintenance": {"de": "couloir_sur", "vers": "maintenance", "centre": Vector3(7.0, 0, 4.0), "angle": 0.0, "plaque": "MAINTENANCE", "etat": "verrouillee"},
 	"chaufferie": {"de": "couloir_sur", "vers": "chaufferie", "centre": Vector3(13.0, 0, 4.0), "angle": 0.0, "plaque": "CHAUFFERIE", "etat": "ouverte"},
 	"reserve": {"de": "couloir_sur", "vers": "reserve", "centre": Vector3(7.0, 0, 8.0), "angle": 180.0, "plaque": "RÉSERVE", "etat": "ouverte"},
 	"pompes": {"de": "couloir_sur", "vers": "pompes", "centre": Vector3(13.0, 0, 8.0), "angle": 180.0, "plaque": "SALLE DES POMPES", "etat": "ouverte"},
-	"barriere": {"de": "couloir_sur", "vers": "couloir_confinement", "centre": Vector3(16.0, 0, 6.0), "angle": -90.0, "plaque": "CONFINEMENT", "etat": "ouverte"},
+	"barriere": {"de": "couloir_sur", "vers": "couloir_confinement", "centre": Vector3(16.0, 0, 6.0), "angle": -90.0, "plaque": "CONFINEMENT", "etat": "verrouillee"},
 	"confinement": {"de": "couloir_confinement", "vers": "confinement", "centre": Vector3(19.0, 0, 4.0), "angle": 0.0, "plaque": "CONFINEMENT — CONTRÔLE", "etat": "ouverte"},
 	"monte_charge": {"de": "couloir_confinement", "vers": "monte_charge", "centre": Vector3(19.0, 0, 8.0), "angle": 180.0, "plaque": "MONTE-CHARGE", "etat": "ouverte", "charniere_ouest": true},
 	"sas": {"de": "couloir_confinement", "vers": "sas_labo", "centre": Vector3(22.0, 0, 6.0), "angle": -90.0, "plaque": "LABORATOIRE — SAS", "etat": "verrouillee"},
 }
 const ANGLE_OUVERT := 95.0
+## Angle à partir duquel une porte qui s'ouvre laisse passer.
+const ANGLE_PASSAGE := 80.0
+const DUREE_PORTE := 2.0
+## Ce que dit une porte fermée.
+const MESSAGES_VERROU := {
+	"maintenance": "Verrouillé. Une clé de service ouvre la maintenance.",
+	"barriere": "La barrière du confinement attend une autorisation de secteur (pupitre de la chaufferie).",
+	"sas": "Verrouillé. Le lecteur du sas attend l'autorisation L-04.",
+}
+const HAUT_PARLEUR_CONFINEMENT := Vector3(19.0, 2.75, 6.0)
 const DUREE_ASCENSEUR := 1.6
 
 @warning_ignore("unused_signal")
@@ -81,8 +93,15 @@ var lumieres: Node3D
 var lots: Dictionary = {}
 var vantaux: Dictionary = {}
 var bloqueurs: Dictionary = {}
-## Le sas du laboratoire reste fermé tant que l'autorisation L-04 n'a pas été présentée (v32).
+## Le sas du laboratoire est franchissable (sa porte est assez ouverte).
 var passage_labo := false
+## Les énigmes E25 à E32 (v32).
+var enigmes: EnigmesSousSol
+## Tout ce qui est après la barrière, et le monte-charge seul : ils déclenchent les rencontres.
+var zone_secteur: Area3D
+var zone_monte_charge: Area3D
+var etiquette_chaufferie: Label3D
+var etiquette_bypass: Label3D
 var chapitre_fini := false
 var _sol: ShaderMaterial
 ## Tout le sas : y entrer, porte ouverte, termine le chapitre.
@@ -99,7 +118,7 @@ var pupitre_chaufferie := Vector3(14.6, 0, 0.5)
 var pupitre_pompes := Vector3(13.0, 0, 12.55)
 var boitier_confinement := Vector3(16.12, 1.35, 2.6)
 var pupitre_bypass := Vector3(21.55, 0, 8.85)
-var lecteur_sas := Vector3(21.9 - E / 2, 1.3, 7.05)
+var lecteur_sas := Vector3(21.89, 1.3, 7.05)
 
 
 func _ready() -> void:
@@ -135,7 +154,12 @@ func _ready() -> void:
 	_monte_charge()
 	_sas_labo()
 	_seuil()
+	_zones_rencontres()
 	_lumieres()
+	enigmes = EnigmesSousSol.new(self)
+	enigmes.name = "Enigmes"
+	add_child(enigmes)
+	enigmes.construire()
 	for z in ZONES:
 		(lots[z] as Fab.Lot).valider(self, "Decor_" + z, COUCHES[z])
 	Sons.ambiance(self, "amb_ventilation", Vector3(10.0, 2.8, 6.0), -14.0, 6.0, "Ambiance")
@@ -328,12 +352,52 @@ func _porte(nom: String) -> void:
 	if etat == "ouverte":
 		v.fn_invite = func(_t): return "Porte"
 	else:
-		v.fn_invite = func(_t): return "Porte" if passage_labo else "Porte verrouillée"
+		v.fn_invite = func(_t): return "Porte" if porte_ouverte(nom) else "Porte verrouillée"
 		v.sur_activer = func(_t):
-			if passage_labo:
+			if porte_ouverte(nom) or _en_ouverture.has(nom):
 				return
 			Sons.jouer("sfx_verrou", v.global_position, -8.0, 1.2)
-			Jeu.dire("Verrouillé. Le lecteur du sas attend une autorisation de service.", 3.5)
+			Jeu.dire(MESSAGES_VERROU.get(nom, "Verrouillé."), 3.5)
+
+
+var _en_ouverture := {}
+
+
+## Ouvre une porte fermée et la laisse ouverte. Le passage ne se libère que lorsque le vantail
+## est assez ouvert : ni arrivée derrière, ni traversée pendant le mouvement.
+func ouvrir_porte(nom: String, avec_animation: bool) -> void:
+	if porte_ouverte(nom) or _en_ouverture.has(nom):
+		return
+	var p: Dictionary = PORTES[nom]
+	var v: Bouton = vantaux[nom]
+	var s := -1.0 if p.get("charniere_ouest", false) else 1.0
+	var ferme := repere_porte(nom) * Fab.t_pos(Vector3(-s * L_PORTE / 2, 0, -0.12))
+	var bloc: CollisionShape3D = bloqueurs[nom]
+	if not avec_animation:
+		v.transform = ferme * Fab.t_pos(Vector3.ZERO, Vector3(0, s * ANGLE_OUVERT, 0))
+		_liberer(nom, bloc, true)
+		return
+	_en_ouverture[nom] = true
+	Sons.jouer("sfx_porte", (p["centre"] as Vector3) + Vector3(0, 1.0, 0), 2.0)
+	create_tween().tween_method(func(a: float):
+		v.transform = ferme * Fab.t_pos(Vector3.ZERO, Vector3(0, s * a, 0))
+		if a >= ANGLE_PASSAGE and _en_ouverture.has(nom):
+			_en_ouverture.erase(nom)
+			_liberer(nom, bloc, false), 0.0, ANGLE_OUVERT, DUREE_PORTE).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _liberer(nom: String, bloc: CollisionShape3D, tout_de_suite: bool) -> void:
+	_en_ouverture.erase(nom)
+	if tout_de_suite:
+		bloc.disabled = true
+	else:
+		bloc.set_deferred("disabled", true)
+	_ouvertes[nom] = true
+	if nom == "sas":
+		passage_labo = true
+
+
+var _ouvertes := {}
 
 
 # =========================================================================
@@ -374,7 +438,7 @@ func _bandes(zone: String, centre: Vector3, longueur: float, le_long_de_z: bool)
 
 
 ## Pupitre incliné (commande fictive) : un socle, un plateau, un écran éteint ou une étiquette.
-func _pupitre(zone: String, pos: Vector3, angle: float, etiquette: String) -> void:
+func _pupitre(zone: String, pos: Vector3, angle: float, etiquette: String) -> Label3D:
 	var t := Fab.t_pos(pos, Vector3(0, angle, 0))
 	var metal := Fab.simple("pupitre_gris", Color("#7b8077"), 0.6, 0.3)
 	_lot(zone).boite(Vector3(0.9, 0.9, 0.5), t * Fab.t_pos(Vector3(0, 0.45, 0)), metal)
@@ -382,6 +446,7 @@ func _pupitre(zone: String, pos: Vector3, angle: float, etiquette: String) -> vo
 	Fab.collision(monde, Vector3(0.9, 1.0, 0.55), pos + Vector3(0, 0.5, 0), Vector3(0, angle, 0))
 	var l := _ecrit(etiquette, Vector3.ZERO, Vector3.ZERO, 36, 0.001, Color("#e9e2cf"))
 	l.transform = t * Fab.t_pos(Vector3(0, 0.99, 0.06), Vector3(-70, 0, 0))
+	return l
 
 
 ## Étagère métallique chargée de caisses (décor, rien à prendre).
@@ -493,7 +558,7 @@ func _couloir_confinement() -> void:
 	_ecrit("PERSONNEL AUTORISÉ\nUNIQUEMENT", Vector3(16.12, 1.7, 7.2), Vector3(0, 90, 0), 36, 0.001, Color("#8d2f28"))
 	# Lecteur du sas, à gauche de la porte (E32 en v32).
 	_lot(z).boite(Vector3(0.04, 0.2, 0.14), Fab.t_pos(lecteur_sas), Fab.simple("lecteur_sas", Color("#3b3f3c"), 0.5))
-	_lot(z).boite(Vector3(0.01, 0.05, 0.08), Fab.t_pos(lecteur_sas + Vector3(-0.025, 0.04, 0)), Fab.emissif("voyant_rouge", Color("#b8403a"), 1.2))
+	# Le lecteur lui-même (qui reçoit l'autorisation) est fabriqué avec les énigmes (E32).
 	_ecrit("AUTORISATION L-04", lecteur_sas + Vector3(-0.025, -0.16, 0), Vector3(0, -90, 0), 24, 0.0008, Color("#2a2c27"))
 
 
@@ -530,11 +595,11 @@ func _chaufferie() -> void:
 		_lot(z).cylindre(0.09, 0.9, Fab.t_pos(Vector3(11.5, 1.0 + i * 0.4, 2.1), Vector3(90, 0, 0)), metal, 10)
 	# Jauges au mur.
 	for i in 3:
-		var p := Vector3(13.2 + i * 0.5, 1.6, 0.11)
+		var p := Vector3(12.9 + i * 0.45, 1.6, 0.11)
 		_lot(z).cylindre(0.11, 0.04, Fab.t_pos(p, Vector3(90, 0, 0)), metal, 16)
 		_lot(z).cylindre(0.09, 0.01, Fab.t_pos(p + Vector3(0, 0, 0.025), Vector3(90, 0, 0)), Fab.simple("cadran", Color("#e0d9c4"), 0.6), 16)
-	# Pupitre de simulation (E28 en v32) : hors tension pour l'instant.
-	_pupitre(z, pupitre_chaufferie, 0.0, "PUPITRE DE SIMULATION\nHORS TENSION")
+	# Pupitre de simulation (E28) : hors tension tant que le courant n'est pas revenu.
+	etiquette_chaufferie = _pupitre(z, pupitre_chaufferie, 0.0, "PUPITRE DE SIMULATION\nHORS TENSION")
 	_conduite(z, Vector3(10.1, H - 0.3, 3.6), 5.8, false, 0.1, Color("#7a5a3a"))
 
 
@@ -593,7 +658,7 @@ func _pompes() -> void:
 		Fab.collision(monde, Vector3(0.75, 0.75, 1.35), Vector3(x, 0.68, 10.2))
 	_conduite(z, Vector3(10.1, H - 0.3, 10.2), 5.8, false, 0.12, Color("#3f5f74"))
 	# Pupitre à deux logements (E27 en v32), contre le mur sud.
-	_pupitre(z, pupitre_pompes, 180.0, "POMPES — SECTEUR\nMARCHE / ARRÊT")
+	_pupitre(z, pupitre_pompes, 180.0, "POMPES — SECTEUR\nMODULES AU MUR")
 	# Une flaque sous la pompe de gauche (le robinet goutte).
 	_lot(z).cylindre(0.4, 0.004, Fab.t_pos(Vector3(11.3, 0.003, 11.3)), Fab.simple("flaque", Color(0.15, 0.17, 0.18), 0.05, 0.0), 16)
 
@@ -614,7 +679,7 @@ func _monte_charge() -> void:
 	var paroi := Fab.simple("refuge_paroi", Color("#3e5a4c"), 0.7, 0.2)
 	_bloc(z, Vector3(RENFONCEMENT.size.x, 2.2, 0.1), Vector3(RENFONCEMENT.get_center().x, 1.1, RENFONCEMENT.end.y), paroi)
 	_ecrit("ZONE PROTÉGÉE", Vector3(RENFONCEMENT.position.x + 0.3, 2.0, RENFONCEMENT.end.y - 0.06), Vector3(0, 180, 0), 32, 0.001, Color("#e9e2cf"))
-	_pupitre(z, pupitre_bypass, -90.0, "CONTOURNEMENT\nHORS SERVICE")
+	etiquette_bypass = _pupitre(z, pupitre_bypass, -90.0, "CONTOURNEMENT\nHORS SERVICE")
 	_lot(z).boite(Vector3(RENFONCEMENT.size.x - 0.1, 0.004, RENFONCEMENT.size.y - 0.1), Fab.t_pos(Vector3(RENFONCEMENT.get_center().x, 0.003, RENFONCEMENT.get_center().y)), Fab.simple("refuge_sol", Color("#5f7f62"), 0.8))
 
 
@@ -728,8 +793,13 @@ static func zone_sure(p: Vector3) -> bool:
 
 
 func zone_accessible(zone: String) -> bool:
-	if zone == "sas_labo":
-		return passage_labo
+	match zone:
+		"sas_labo":
+			return porte_ouverte("sas")
+		"maintenance":
+			return porte_ouverte("maintenance")
+		"couloir_confinement", "confinement", "monte_charge":
+			return porte_ouverte("barriere")
 	return ZONES.has(zone)
 
 
@@ -750,10 +820,11 @@ func destination_permise(p: Vector3) -> bool:
 	return false
 
 
-## Le passage de la porte est-il libre (bloc invisible désactivé) ?
+## Le passage de la porte est-il libre ? (Ouverte au départ, ou ouverte jusqu'au passage.)
 func porte_ouverte(nom: String) -> bool:
-	var b = bloqueurs.get(nom)
-	return b != null and (b as CollisionShape3D).disabled
+	if _ouvertes.has(nom):
+		return true
+	return PORTES.has(nom) and PORTES[nom]["etat"] == "ouverte"
 
 
 ## Un objet est-il encore dans le sous-sol (sinon il est rapporté à son point de récupération) ?
@@ -767,30 +838,31 @@ func dans_limites(p: Vector3) -> bool:
 	return false
 
 
-## Aucun meuble à ouvrir en v31 (le tiroir de service et le boîtier arrivent en v32).
-func dans_meuble_ferme(_p: Vector3) -> bool:
-	return false
+## Les mains VR ne prennent rien dans le tiroir de service ni dans le boîtier encore fermés.
+func dans_meuble_ferme(p: Vector3) -> bool:
+	return enigmes != null and enigmes.dans_meuble_ferme(p)
 
 
-## Début de la fin du chapitre ou changement de niveau : plus aucune voix ni son en cours.
+## Début de la fin du chapitre ou changement de niveau : plus aucune animation de rencontre.
 func arreter_narration() -> void:
 	if _tween_ascenseur != null and _tween_ascenseur.is_valid():
 		_tween_ascenseur.kill()
+	if enigmes != null:
+		enigmes.arreter_tout()
 
 
-## État des éléments du sous-sol : rien à garder en v31.
 func etat_pieces() -> Dictionary:
-	return {}
+	return enigmes.etat_pieces() if enigmes != null else {}
 
 
-## v31 : aucun élément n'est encore sauvegardé ; on accepte seulement un dictionnaire.
 static func pieces_valides(d) -> bool:
-	return typeof(d) == TYPE_DICTIONARY
+	return EnigmesSousSol.pieces_valides(d)
 
 
 ## Remet le sous-sol dans l'état de la partie relue.
 func restaurer_etat() -> void:
 	regler_ascenseur(false, false)
+	enigmes.restaurer_etat()
 	if Jeu.a("chapitre_5"):
 		chapitre_fini = true
 		Jeu.figer_bilan()
@@ -817,21 +889,94 @@ func _seuil() -> void:
 	seuil_labo.body_entered.connect(func(_b): franchir_seuil())
 
 
-## Vérifié à chaque image physique, en plus de l'entrée dans la zone (téléportation).
+## Deux zones qui détectent le corps du joueur : après la barrière (présence D41) et le
+## monte-charge (Gardien G41).
+func _zones_rencontres() -> void:
+	zone_secteur = _zone_joueur("ZoneSecteur", Rect2(16.09, 0.09, 5.82, 12.82))
+	zone_monte_charge = _zone_joueur("ZoneMonteCharge", ZONES["monte_charge"])
+	zone_secteur.body_entered.connect(func(_b):
+		if enigmes != null:
+			enigmes.declencher_d41())
+	zone_monte_charge.body_entered.connect(func(_b):
+		if enigmes != null:
+			enigmes.declencher_g41())
+
+
+func _zone_joueur(nom: String, r: Rect2) -> Area3D:
+	var a := Area3D.new()
+	a.name = nom
+	a.collision_layer = 0
+	a.collision_mask = Interaction.MASQUE_JOUEUR
+	a.monitoring = true
+	var cs := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = Vector3(r.size.x, 2.0, r.size.y)
+	cs.shape = b
+	a.add_child(cs)
+	a.position = Vector3(r.get_center().x, 1.0, r.get_center().y)
+	add_child(a)
+	return a
+
+
+## Vérifié à chaque image physique, en plus de l'entrée dans les zones (téléportation, reprise
+## d'une partie avec le joueur déjà dedans).
 func _physics_process(_delta: float) -> void:
-	if not chapitre_fini and passage_labo and seuil_labo != null and seuil_labo.has_overlapping_bodies():
+	if chapitre_fini:
+		return
+	if passage_labo and seuil_labo != null and seuil_labo.has_overlapping_bodies():
 		franchir_seuil()
+		return
+	if enigmes == null:
+		return
+	if enigmes.etat_d41 == "attente" and zone_secteur.has_overlapping_bodies():
+		enigmes.declencher_d41()
+	if enigmes.etat_g41 == "veille" and zone_monte_charge.has_overlapping_bodies():
+		enigmes.declencher_g41()
 
 
-## Fin du chapitre 4 : le joueur est entré dans le sas, porte ouverte. Impossible en v31 : le
-## drapeau s4_sas n'est posé que par les énigmes (v32).
+## Fin du chapitre 4 : le joueur est entré dans le sas, porte ouverte, avec l'autorisation
+## reconnue (E32).
 func franchir_seuil() -> void:
 	if chapitre_fini or not passage_labo or not Jeu.a("s4_sas"):
 		return
 	chapitre_fini = true
 	arreter_narration()
+	Jeu.ajouter_note("N45", EnigmesSousSol.TITRE_N45, EnigmesSousSol.TEXTE_N45)
 	Jeu.figer_bilan()
 	Jeu.poser("chapitre_5")
 	Jeu.point_controle = "chapitre_5"
 	Jeu.sauvegarder()
 	fin_chapitre.emit()
+
+
+# =========================================================================
+# Objets à prendre (comme dans les archives)
+# =========================================================================
+
+func objet(id: String, nom: String, taille: Vector3, mat: Material, pos: Vector3, rot := Vector3.ZERO, parent: Node3D = null, essentiel := false) -> Objet:
+	var o := Objet.new()
+	o.id_objet = id
+	o.nom = nom
+	o.name = id
+	o.essentiel = essentiel
+	var mi := MeshInstance3D.new()
+	mi.name = "Surface"
+	var bm := BoxMesh.new()
+	bm.size = taille
+	mi.mesh = bm
+	mi.material_override = mat
+	var cs := CollisionShape3D.new()
+	var sb := BoxShape3D.new()
+	sb.size = Vector3(maxf(taille.x, 0.01), maxf(taille.y, 0.01), maxf(taille.z, 0.01))
+	cs.shape = sb
+	o.add_child(mi)
+	o.add_child(cs)
+	if parent == null:
+		objets_noeud.add_child(o)
+		o.global_transform = Fab.t_pos(pos, rot)
+		o.ancre_secours = o.global_transform
+	else:
+		parent.add_child(o)
+		o.position = pos
+		o.rotation_degrees = rot
+	return o
