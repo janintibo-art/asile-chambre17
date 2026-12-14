@@ -69,7 +69,7 @@ func _groupes() -> Array:
 		["meubles", _meubles_3d], ["lumiere", _lumiere_et_sons], ["gestes", _gestes_vr],
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
-		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives],
+		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives],
 	]
 
 
@@ -4509,13 +4509,13 @@ func _archives_v26() -> void:
 	var ecran: FauxEcran = p.interface
 	p._ecran_fin_aile()
 	var fin_aile: Array = ecran.noms()
-	ecran.appuyer("Jouer le chapitre 3")
-	var avertissement: bool = ecran.titre == Fin.TITRE_ARCHIVES and ecran.texte.contains("en construction") and ecran.texte.contains("gardés")
+	ecran.appuyer("Continuer : chapitre 3")
+	var avertissement: bool = ecran.titre == Fin.TITRE_ARCHIVES and not ecran.texte.contains("en construction") and ecran.texte.contains("gardés")
 	ecran.appuyer("Retour au rapport")
 	var revenu: bool = ecran.titre == Fin.TITRE_2
-	ecran.appuyer("Jouer le chapitre 3")
+	ecran.appuyer("Continuer : chapitre 3")
 	ecran.appuyer("Entrer dans les archives")
-	ok(fin_aile.has(Fin.BOUTON_ARCHIVES) and fin_aile.has("Rejouer l'aile abandonnée") and fin_aile.has("Revenir à la chambre 17") and avertissement and revenu and p.recharges == 1 and Jeu.chapitre == 3 and Jeu.reprise_directe, "AR13 écran de fin de l'aile : « Jouer le chapitre 3 » prévient qu'il est en construction, puis y conduit")
+	ok(fin_aile.has(Fin.BOUTON_ARCHIVES) and fin_aile.has("Rejouer l'aile abandonnée") and fin_aile.has("Revenir à la chambre 17") and avertissement and revenu and p.recharges == 1 and Jeu.chapitre == 3 and Jeu.reprise_directe, "AR13 écran de fin de l'aile : « Continuer : chapitre 3 » rappelle que l'aile est gardée, puis y conduit (plus de mention « en construction », v28)")
 	Jeu.reprise_directe = false
 	p.queue_free()
 	# --- Les lieux ---
@@ -4844,6 +4844,121 @@ func _enigmes_archives() -> void:
 	await _images_physiques(4)
 	corps2.queue_free()
 	ok(avant_fin and a.chapitre_fini and Jeu.a("chapitre_4"), "AE48 arriver dans le vestibule par téléportation termine aussi le chapitre")
+	a.queue_free()
+	Jeu.niveau = null
+	Jeu.en_vr = vr_avant
+	await get_tree().process_frame
+	Jeu.nouvelle_partie()
+	_effacer_sauvegardes()
+
+
+# =========================================================================
+# Chapitre 3 : preuves, gags, voix et les deux états de la salle de consultation (v28)
+# =========================================================================
+
+func _extras_archives() -> void:
+	print("-- Les archives interdites : preuves, gags, voix, salle AVANT / APRÈS (v28) --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	var a := await _archives_neuves()
+	var e: EnigmesArchives = a.enigmes
+	var x: ExtrasArchives = a.extras
+	var b0 := Jeu.bilan()
+	ok(Jeu.PREUVES_ARCHIVES == ["P31", "P32", "P33", "P34"] and Jeu.BETISES_ARCHIVES.size() == 4 and int(b0["preuves_total"]) == 4 and int(b0["betises_total"]) == 4 and int(b0["preuves"]) == 0 and int(b0["betises"]) == 0, "AX01 rapport des archives : quatre preuves et quatre bêtises à trouver, aucune au départ")
+	# --- Preuves ---
+	_essayer(x.registre)
+	ok(Jeu.a_note("P31") and Jeu.preuves.has("P31") and ExtrasArchives.TEXTE_P31.contains("Trois noms pour un seul matricule"), "AX02 P31 le registre de rectification se lit sur le comptoir de la réception")
+	_essayer(x.negatif)
+	var une_seule: bool = Jeu.a_note("N35") and not Jeu.a_note("P32") and not Jeu.preuves.has("P32")
+	_essayer(x.tirage)
+	ok(une_seule and Jeu.a_note("N36") and Jeu.a_note("P32") and Jeu.preuves.has("P32"), "AX03 P32 le négatif seul ne prouve rien ; négatif et tirage lus, la preuve s'écrit")
+	_essayer(x.note_interne)
+	_essayer(x.plan)
+	ok(Jeu.preuves.size() == 4 and Jeu.a_note("P33") and Jeu.a_note("P34") and Jeu.avis_archives(Jeu.bilan()).contains("Identité toujours non résolue"), "AX04 P33 et P34 : quatre preuves sur quatre, l'avis du rapport le dit")
+	# --- Gags ---
+	x.copier(true)
+	x.copier(true)
+	var une: bool = x.copies == 1 and Jeu.betises.has("photocopie") and (x._feuilles[0] as Node3D).visible and not (x._feuilles[1] as Node3D).visible
+	for i in 3:
+		x._fin_copie = -10.0
+		_dernier_message = ""
+		x.copier(true)
+	ok(une and x.copies == 3 and _dernier_message.contains("plus d'encre") and (x._feuilles[2] as Node3D).visible, "AX05 G31 photocopieur : une feuille noire par appui (pas deux d'un coup), trois au plus, puis plus d'encre")
+	for i in 3:
+		x.taper(true)
+	var trois: bool = x._texte_machine.text == "TOUT VA BIEN." and Jeu.betises.has("machine")
+	for i in 6:
+		_dernier_message = ""
+		x.taper(true)
+	ok(trois and x.mots == ExtrasArchives.MOTS.size() and _dernier_message.contains("ruban"), "AX06 G32 machine à écrire : elle écrit « TOUT VA BIEN. », puis le ruban est sec")
+	var angle: float = x.chaise.rotation_degrees.y
+	x.tourner_chaise(true)
+	x.tourner_chaise(true)
+	await attendre(1.7)
+	ok(Jeu.betises.has("chaise") and is_equal_approx(x.chaise.rotation_degrees.y, angle + 90.0), "AX07 G33 la chaise fait un quart de tour à la fois, lentement")
+	_essayer(x.tiroir_trombones)
+	await attendre(0.6)
+	var lignes := "\n".join(PackedStringArray(Jeu.lignes_bilan()))
+	ok(x.tiroir_trombones_ouvert and Jeu.betises.has("trombones") and a.etat_pieces()["tiroir_trombones"] == true and lignes.contains("Bêtises : 4 sur 4") and lignes.contains("Preuves trouvées : 4 sur 4") and lignes.contains("trop de questions"), "AX08 G34 tiroir de trombones ; le rapport compte quatre bêtises et quatre preuves")
+	# --- Voix ---
+	var voix_ok := true
+	for nom in ["voix_archives_intro", "voix_bande04", "voix_consultation", "voix_niveau_moins1"]:
+		voix_ok = voix_ok and Sons.flux(nom) != null
+	e.ouvrir_tiroir_audio(true, false)
+	e.inserer_cassette(obj("C31"), false)
+	e.lecture()
+	var longue: bool = e._lecture_jusqua - Jeu.temps() > 15.0 and e._hp_bande.stream == Sons.flux("voix_bande04") and Jeu.a_note("N32")
+	e.ejecter_cassette()
+	ok(voix_ok and longue and not e._hp_bande.playing and e._lecture_jusqua < 0.0 and e._hp_bande.bus == "Voix", "AX09 voix : les quatre fichiers existent ; la bande 04 se lit avec sa transcription, et se tait quand on éjecte la cassette")
+	# --- Salle de consultation : deux états ---
+	for d in ["a3_catalogue", "a3_comparaison", "a3_consultation"]:
+		Jeu.poser(d)
+	var lampe: OmniLight3D = a.lampes["consultation"][0]
+	var corps_avant: int = a.monde.get_child_count()
+	var visibles := func(liste: Array) -> int:
+		var n := 0
+		for acc in liste:
+			if (acc as Node3D).visible:
+				n += 1
+		return n
+	var depart: bool = visibles.call(x._accessoires_apres) == 4 and visibles.call(x._accessoires_avant) == 0
+	e.regler_phase(true, true)
+	await attendre(EnigmesArchives.DUREE_PHASE * 0.25)
+	var penombre: bool = visibles.call(x._accessoires_apres) == 4 and visibles.call(x._accessoires_avant) == 0 and lampe.light_energy < 0.75 and lampe.light_energy >= EnigmesArchives.PENOMBRE
+	await attendre(EnigmesArchives.DUREE_PHASE)
+	ok(depart and penombre and visibles.call(x._accessoires_apres) == 0 and visibles.call(x._accessoires_avant) == 4 and is_equal_approx(lampe.light_energy, 1.05) and lampe.light_color.is_equal_approx(EnigmesArchives.LUMIERE_AVANT) and a.monde.get_child_count() == corps_avant, "AX10 état AVANT : la lumière baisse (jamais le noir), les quatre accessoires changent dans la pénombre, puis elle remonte ; aucune collision ne change")
+	ok(Jeu.sauvegarder() and Archives.pieces_valides(a.etat_pieces()), "AX11 sauvegarde avec preuves, gags et salle en état AVANT")
+	a = await _archives_relues(a)
+	e = a.enigmes
+	x = a.extras
+	ok(x.copies == 3 and (x._feuilles[2] as Node3D).visible and x.mots == 8 and x._texte_machine.text.begins_with("TOUT VA BIEN.") and x.tiroir_trombones_ouvert and e.phase_avant and visibles.call(x._accessoires_avant) == 4 and visibles.call(x._accessoires_apres) == 0 and Jeu.preuves.size() == 4 and Jeu.betises.size() == 4, "AX12 reprise : copies, feuille tapée, tiroir, salle en état AVANT, preuves et bêtises sont revenus")
+	e.regler_phase(false, false)
+	ok(visibles.call(x._accessoires_apres) == 4 and visibles.call(x._accessoires_avant) == 0, "AX13 retour à l'état APRÈS : les accessoires d'aujourd'hui reviennent")
+	var refus := not Archives.pieces_valides({"copies": 9}) and not Archives.pieces_valides({"copies": 1.5}) and not Archives.pieces_valides({"mots": -1}) and not Archives.pieces_valides({"mots": "x"}) and not Archives.pieces_valides({"tiroir_trombones": 1})
+	ok(refus and Archives.pieces_valides({"copies": 3, "mots": 8, "tiroir_trombones": true}), "AX14 état des gags abîmé dans le fichier : refusé")
+	# --- Après la fin, plus rien ne s'ajoute ---
+	a.chapitre_fini = true
+	x.copies = 1
+	x._fin_copie = -10.0
+	x.copier(true)
+	x.mots = 2
+	x.taper(true)
+	var angle2: float = x.chaise.rotation_degrees.y
+	x._fin_chaise = -10.0
+	x.tourner_chaise(true)
+	ok(x.copies == 1 and x.mots == 2 and is_equal_approx(x.chaise.rotation_degrees.y, angle2), "AX15 pendant la scène de fin, les gags ne font plus rien")
+	var discrets := true
+	for txt in [ExtrasArchives.TEXTE_P31, ExtrasArchives.TEXTE_P32, ExtrasArchives.TEXTE_P33, ExtrasArchives.TEXTE_P34, Archives.ANNONCE, Fin.TEXTE_ARCHIVES, EnigmesArchives.ANNONCE_CONSULTATION]:
+		discrets = discrets and not txt.to_lower().contains("directeur") and not txt.to_lower().contains("docteur")
+	for id in Jeu.BETISES_ARCHIVES:
+		discrets = discrets and not str(Jeu.BETISES_ARCHIVES[id]).to_lower().contains("directeur")
+	ok(discrets and not Fin.BOUTON_ARCHIVES.contains("construction") and not Fin.TEXTE_ARCHIVES.contains("construction"), "AX16 textes : personne n'est nommé ; le chapitre 3 n'est plus annoncé « en construction »")
 	a.queue_free()
 	Jeu.niveau = null
 	Jeu.en_vr = vr_avant

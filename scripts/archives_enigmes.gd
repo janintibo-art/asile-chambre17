@@ -41,6 +41,9 @@ const TEXTE_N34 := "« Si tu veux savoir qui tu es, ne crois aucun de ces trois 
 const ANNONCE_CONSULTATION := "Appareil : « Référence retrouvée. Lecture de l'état antérieur disponible. »"
 
 const DUREE_PHASE := 1.4
+## Pendant le passage d'un état à l'autre, la lampe descend jusqu'à cette énergie (pénombre,
+## jamais le noir complet), les accessoires changent, puis la lumière remonte.
+const PENOMBRE := 0.12
 const DUREE_PORTE := 2.2
 const ANGLE_PASSAGE := 80.0
 ## Lumière de la salle de consultation : froide APRÈS, chaude AVANT (jamais d'éclair).
@@ -74,6 +77,9 @@ var cassette_au_lecteur := false
 var _cassette_lecteur: Node3D
 var _bobines: Array = []
 var _lecture_jusqua := -1.0
+## Haut-parleur du lecteur de bandes, et celui de l'appareil de consultation (v28).
+var _hp_bande: AudioStreamPlayer3D
+var _hp_console: AudioStreamPlayer3D
 # E22
 var logements: Array = []
 var inseres := [false, false]
@@ -514,6 +520,17 @@ func _salle_audio() -> void:
 	bouton_ejecter = _touche("BoutonEjecter", "ÉJECTER", Fab.t_pos(Vector3(26.572, 0.82, 10.31), Vector3(0, -90, 0)), Vector3(0.13, 0.06, 0.016), z, 24)
 	bouton_ejecter.sur_activer = func(_t): ejecter_cassette()
 	_contenu_tiroir(false)
+	_hp_bande = _haut_parleur(Vector3(26.75, 0.95, 10.2), 3.0)
+	_hp_console = _haut_parleur(archives.console + Vector3(0.1, 1.1, 0), 4.0)
+
+
+func _haut_parleur(pos: Vector3, portee: float) -> AudioStreamPlayer3D:
+	var hp := AudioStreamPlayer3D.new()
+	hp.bus = "Voix"
+	hp.unit_size = portee
+	archives.add_child(hp)
+	hp.position = pos
+	return hp
 
 
 func _contenu_tiroir(accessible: bool) -> void:
@@ -571,16 +588,32 @@ func lecture() -> void:
 		Jeu.dire("Le lecteur tourne à vide : il n'y a pas de bande.", 3.0)
 		return
 	Sons.jouer("sfx_clic", bouton_lecture.global_position, -2.0)
-	Sons.jouer("sfx_gresillement", lecteur_bande.global_position, -10.0)
 	Jeu.poser("a3_bande_lue")
 	Jeu.ajouter_note("N32", TITRE_N32, TEXTE_N32)
-	_lecture_jusqua = Jeu.temps() + 9.0
-	Jeu.afficher_sous_titre("Bande 04 : " + TEXTE_N32, 9.0)
+	if archives.chapitre_fini:
+		# Pendant la scène de fin, la bande ne passe pas par-dessus l'annonce : le texte reste lisible.
+		Jeu.lire(TITRE_N32, TEXTE_N32)
+		return
+	var duree := 12.0
+	var flux := Sons.flux("voix_bande04")
+	if flux != null:
+		duree = flux.get_length()
+		_hp_bande.stream = flux
+		_hp_bande.play()
+	else:
+		Sons.jouer("sfx_gresillement", lecteur_bande.global_position, -10.0)
+	_lecture_jusqua = Jeu.temps() + duree
+	# Le texte est toujours affiché : la bande se comprend même sans le son.
+	Jeu.afficher_sous_titre("Bande 04 : " + TEXTE_N32, duree)
 
 
 ## Plus de lecture en cours (cassette éjectée, fin du chapitre).
 func arreter_voix() -> void:
 	_lecture_jusqua = -1.0
+	if _hp_bande != null:
+		_hp_bande.stop()
+	if _hp_console != null:
+		_hp_console.stop()
 
 
 # =========================================================================
@@ -736,7 +769,13 @@ func valider_consultation(avec_son: bool) -> void:
 	voyant_console.material_override = EnigmesAile._mat_voyant("vert")
 	if avec_son:
 		Sons.jouer("sfx_allumage", bouton_consulter.global_position, -6.0)
-		Jeu.afficher_sous_titre(ANNONCE_CONSULTATION, 5.0)
+		var duree := 5.0
+		var flux := Sons.flux("voix_consultation")
+		if flux != null:
+			duree = flux.get_length()
+			_hp_console.stream = flux
+			_hp_console.play()
+		Jeu.afficher_sous_titre(ANNONCE_CONSULTATION, duree)
 
 
 func basculer_phase() -> void:
@@ -767,13 +806,22 @@ func _montrer_phase(avec_animation: bool) -> void:
 	var lampe: OmniLight3D = liste[0]
 	var couleur := LUMIERE_AVANT if phase_avant else LUMIERE_APRES
 	var energie := 1.05 if phase_avant else 0.75
+	var avant := phase_avant
 	if not avec_animation:
 		lampe.light_color = couleur
 		lampe.light_energy = energie
+		if archives.extras != null:
+			archives.extras.montrer_phase(avant)
 		return
-	var tw := Geste.animation(lampe).set_parallel(true)
-	tw.tween_property(lampe, "light_color", couleur, DUREE_PHASE).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(lampe, "light_energy", energie, DUREE_PHASE).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# Un seul décor à la fois : la lumière baisse, les accessoires changent dans la pénombre,
+	# puis la lumière remonte dans sa nouvelle couleur.
+	var tw := Geste.animation(lampe)
+	tw.tween_property(lampe, "light_energy", PENOMBRE, DUREE_PHASE * 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(func():
+		lampe.light_color = couleur
+		if archives.extras != null:
+			archives.extras.montrer_phase(avant))
+	tw.tween_property(lampe, "light_energy", energie, DUREE_PHASE * 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func relever() -> void:

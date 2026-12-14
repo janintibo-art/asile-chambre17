@@ -35,9 +35,16 @@ const BETISES_AILE := {
 }
 ## Preuves facultatives de l'aile abandonnée (v23) : liste des lits, cassette, photographies, bon de transfert.
 const PREUVES_AILE := ["P21", "P22", "P23", "P24"]
-## Chapitre 3 : les preuves et les bêtises des archives arriveront avec leur décor (v28).
-const PREUVES_ARCHIVES := []
-const BETISES_ARCHIVES := {}
+## Preuves facultatives des archives (v28) : registre de rectification, négatif et tirage,
+## note interne, plan de transfert.
+const PREUVES_ARCHIVES := ["P31", "P32", "P33", "P34"]
+## Bêtises des archives (v28).
+const BETISES_ARCHIVES := {
+	"photocopie": "A photocopié une vitre vide.",
+	"machine": "A laissé la machine à écrire répondre à sa place.",
+	"chaise": "A fait grincer la chaise de l'administration.",
+	"trombones": "A ouvert le tiroir des trombones dépliés.",
+}
 
 var drapeaux: Dictionary = {}
 var notes: Array = []

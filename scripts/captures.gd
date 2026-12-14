@@ -384,6 +384,50 @@ func _enigmes(a: Aile) -> void:
 	await capturer("e16_fin_du_chapitre_2", n)
 
 
+## Les à-côtés des archives (v28) : preuves, gags, et les deux états de la salle de consultation.
+func _extras_archives(a: Archives) -> void:
+	var x: ExtrasArchives = a.extras
+	var e: EnigmesArchives = a.enigmes
+	var n := 10
+	vue(Vector3(24.5, 1.4, 4.6), Vector3(24.5, 0.8, 3.6), 55.0)
+	await capturer("h01_registre_de_rectification", n)
+	vue(Vector3(27.9, 1.4, 4.9), Vector3(27.2, 1.3, 4.9), 55.0)
+	await capturer("h02_negatif", n)
+	vue(Vector3(30.2, 1.4, 4.9), Vector3(30.9, 1.3, 4.9), 55.0)
+	await capturer("h03_tirage", n)
+	vue(Vector3(33.75, 1.35, 4.5), Vector3(33.75, 0.77, 3.72), 55.0)
+	await capturer("h04_note_interne", n)
+	vue(Vector3(23.3, 1.5, 11.6), Vector3(22.42, 1.5, 11.6), 55.0)
+	await capturer("h05_plan_de_transfert", n)
+	x.copier(false)
+	x._fin_copie = -10.0
+	x.copier(false)
+	vue(Vector3(34.3, 1.4, 3.2), Vector3(35.1, 0.7, 2.45), 55.0)
+	await capturer("h06_photocopieur", n)
+	for i in 3:
+		x.taper(false)
+	vue(Vector3(24.5, 1.35, 11.7), Vector3(24.5, 0.92, 12.5), 55.0)
+	await capturer("h07_machine_a_ecrire", n)
+	x.ouvrir_trombones(true, false)
+	vue(Vector3(25.3, 1.3, 3.7), Vector3(26.0, 0.6, 4.3), 55.0)
+	await capturer("h08_tiroir_de_trombones", n)
+	vue(Vector3(33.2, 1.5, 4.4), Vector3(33.6, 0.5, 2.7), 55.0)
+	await capturer("h09_chaise_pivotante", n)
+	vue(Vector3(29.4, 1.62, 10.4), Vector3(31.78, 1.8, 11.2))
+	await capturer("h10_portrait_et_horloge_apres", n)
+	vue(Vector3(29.6, 1.6, 11.5), Vector3(29.6, 1.05, 12.5), 55.0)
+	await capturer("h11_registre_apres", n)
+	vue(Vector3(29.2, 1.5, 11.75), Vector3(27.48, 1.45, 11.75), 55.0)
+	await capturer("h12_mur_apres", n)
+	e.regler_phase(true, false)
+	await capturer("h13_planning_avant", n)
+	vue(Vector3(29.6, 1.6, 11.5), Vector3(29.6, 1.05, 12.5), 55.0)
+	await capturer("h14_registre_avant", n)
+	vue(Vector3(29.4, 1.62, 10.4), Vector3(31.78, 1.8, 11.2))
+	await capturer("h15_portrait_et_horloge_avant", n)
+	e.regler_phase(false, false)
+
+
 ## Les énigmes des archives (v27), E17 à E24 : chaque étape dans son état, puis l'écran de fin.
 func _enigmes_archives(a: Archives) -> void:
 	var e: EnigmesArchives = a.enigmes
@@ -467,6 +511,10 @@ func _archives() -> void:
 		await _enigmes_archives(a)
 		print("captures terminées")
 		return
+	if OS.get_cmdline_user_args().has("--extras"):
+		await _extras_archives(a)
+		print("captures terminées")
+		return
 	vue(Vector3(20.6, 1.62, 7.2), Vector3(24.0, 1.4, 7.2))
 	await capturer("v01_arrivee_dans_le_sas", 40)
 	vue(Vector3(21.3, 1.62, 7.5), Vector3(19.7, 1.1, 7.1))
@@ -509,6 +557,7 @@ func _archives() -> void:
 			(n as MeshInstance3D).visible = true
 	soleil.queue_free()
 	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	await _extras_archives(a)
 	await _enigmes_archives(a)
 	print("captures terminées")
 

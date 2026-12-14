@@ -68,6 +68,8 @@ var chapitre_fini := false
 var _sol: ShaderMaterial
 ## Les énigmes E17 à E24 (v27).
 var enigmes: EnigmesArchives
+## Preuves, gags et les deux états de la salle de consultation (v28).
+var extras: ExtrasArchives
 ## Tout le vestibule : y entrer termine le chapitre.
 var seuil_niveau: Area3D
 ## Repères des meubles qui servent aux énigmes.
@@ -118,6 +120,10 @@ func _ready() -> void:
 	enigmes.name = "Enigmes"
 	add_child(enigmes)
 	enigmes.construire()
+	extras = ExtrasArchives.new(self)
+	extras.name = "Extras"
+	add_child(extras)
+	extras.construire()
 	for z in ZONES:
 		(lots[z] as Fab.Lot).valider(self, "Decor_" + z, COUCHES[z])
 	Sons.ambiance(self, "amb_ventilation", Vector3(28.8, 2.4, 7.2), -15.0, 5.0, "Ambiance")
@@ -516,7 +522,8 @@ func _administration() -> void:
 	_ecrit("ACCÈS CONTRÔLÉ", Vector3(31.575, 2.15, 2.5), Vector3(0, 90, 0), 30, 0.001)
 	# Bureau et chaise pivotante.
 	_bureau(z, Vector3(33.7, 0, 3.5), 90.0)
-	_chaise(z, Vector3(33.6, 0, 2.7), 170.0)
+	# La chaise pivotante est faite avec les gags (archives_extras.gd) ; ici, seulement son volume.
+	Fab.collision(monde, Vector3(0.42, 0.45, 0.42), Vector3(33.6, 0.225, 2.7), Vector3(0, 170, 0))
 	# Photocopieur contre le mur est.
 	_bloc(z, Vector3(0.6, 0.9, 0.8), Vector3(35.45, 0.45, 2.4), Fab.simple("photocopieur", Color("#a39d88"), 0.7))
 	_lot(z).boite(Vector3(0.56, 0.04, 0.6), Fab.t_pos(Vector3(35.45, 0.92, 2.36)), Fab.simple("capot_photocopieur", Color("#6d6a5e"), 0.6))
@@ -564,13 +571,13 @@ func _consultation() -> void:
 	_ecrit("APRÈS  |  AVANT", p + Vector3(0.17, 0.975, 0.42), Vector3(-76, 90, 0), 20, 0.0008, Color("#d8d2bf"))
 	# Lutrin du registre contre le mur sud, et sa plaque.
 	_bloc(z, Vector3(0.7, 1.0, 0.4), Vector3(29.6, 0.5, 12.55), Fab.m_bois())
-	_lot(z).boite(Vector3(0.5, 0.03, 0.36), Fab.t_pos(Vector3(29.6, 1.03, 12.52), Vector3(18, 0, 0)), Fab.simple("registre_noirci", Color("#26221d"), 0.95))
+	# Le registre, le portrait et les aiguilles de l'horloge changent avec l'état de la salle :
+	# ils sont faits dans archives_extras.gd.
 	_lot(z).boite(Vector3(0.58, 0.24, 0.01), Fab.t_pos(Vector3(29.6, 1.55, 12.795)), Fab.simple("plaque_aile", Color("#b9b29b"), 0.7))
 	# Le texte de la plaque change avec l'état de la salle : il est fait avec les énigmes (E22).
 	# Chaise vide, portrait abîmé et horloge arrêtée.
 	_chaise(z, Vector3(30.6, 0, 10.4), 250.0)
 	_lot(z).boite(Vector3(0.012, 0.6, 0.46), Fab.t_pos(Vector3(31.79, 1.6, 10.6)), Fab.m_bois())
-	_lot(z).boite(Vector3(0.006, 0.5, 0.36), Fab.t_pos(Vector3(31.78, 1.6, 10.6)), Fab.simple("portrait_abime", Color("#4a463d"), 0.95))
 	_lot(z).cylindre(0.16, 0.03, Fab.t_pos(Vector3(31.78, 2.05, 11.8), Vector3(0, 0, 90)), Fab.simple("horloge_archives", Color("#b9b29b"), 0.7), 20)
 
 
@@ -686,19 +693,25 @@ func dans_meuble_ferme(p: Vector3) -> bool:
 func arreter_narration() -> void:
 	if enigmes != null:
 		enigmes.arreter_voix()
+	if extras != null:
+		extras.arreter_tout()
 
 
 func etat_pieces() -> Dictionary:
-	return enigmes.etat_pieces() if enigmes != null else {}
+	var d: Dictionary = enigmes.etat_pieces() if enigmes != null else {}
+	if extras != null:
+		d.merge(extras.etat_pieces())
+	return d
 
 
 static func pieces_valides(d) -> bool:
-	return EnigmesArchives.pieces_valides(d)
+	return EnigmesArchives.pieces_valides(d) and ExtrasArchives.pieces_valides(d)
 
 
 ## Remet les archives dans l'état de la partie relue.
 func restaurer_etat() -> void:
 	enigmes.restaurer_etat()
+	extras.restaurer_etat()
 	if Jeu.a("chapitre_4"):
 		chapitre_fini = true
 		Jeu.figer_bilan()

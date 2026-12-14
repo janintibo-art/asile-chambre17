@@ -10,6 +10,10 @@ Usage :
   python3 -I outils/sons/voix.py archives              entrée dans les archives (v22) : audio/voix_archives.ogg
   python3 -I outils/sons/voix.py combine               le combiné du standard (v23) : audio/voix_combine.ogg
   python3 -I outils/sons/voix.py cassette              la cassette 03:17 (v23) : audio/voix_cassette.ogg
+  python3 -I outils/sons/voix.py archives_intro        arrivée dans les archives (v28) : audio/voix_archives_intro.ogg
+  python3 -I outils/sons/voix.py bande04               la bande 04, piste B (v28) : audio/voix_bande04.ogg
+  python3 -I outils/sons/voix.py consultation          l'appareil de consultation (v28) : audio/voix_consultation.ogg
+  python3 -I outils/sons/voix.py niveau                au seuil du niveau -1 (v28) : audio/voix_niveau_moins1.ogg
   python3 -I outils/sons/voix.py espeak [sortie.ogg]   voix eSpeak NG (sans MBROLA)
   python3 -I outils/sons/voix.py fichier.wav [sortie.ogg]  une voix déjà enregistrée (avec l'accord écrit de la personne)
 
@@ -155,15 +159,25 @@ CASSETTE = [("Les résultats ne correspondent pas aux dossiers.", 900), ("N'ouvr
             ("S'ils vous demandent qui a enregistré ce message.", 700), ("Dites que vous ne vous souvenez plus.", 0)]
 
 
-def cassette(sortie):
+# Chapitre 3 (v28), répliques du dossier « Les archives interdites ».
+ARCHIVES_INTRO = [("Recherche terminée.", 600), ("Trois dossiers correspondent à votre matricule.", 500),
+                  ("Veuillez procéder à une vérification manuelle.", 0)]
+BANDE04 = [("La cote de contrôle est la série L, bande zéro quatre, piste B.", 800),
+           ("Le registre a été corrigé après l'incident.", 700), ("Consulte la version de référence.", 900),
+           ("Si les trois dossiers ont la même photo, ne choisis aucun nom.", 0)]
+CONSULTATION = [("Référence retrouvée.", 500), ("Lecture de l'état antérieur disponible.", 0)]
+NIVEAU = [("Accès au niveau inférieur autorisé.", 700), ("Les originaux ne sont pas conservés ici.", 0)]
+
+
+def cassette(sortie, phrases=None, graine=b"voix_cassette"):
     """Une voix d'homme fatigué sur une vieille bande. Pico n'a qu'une voix de femme en français :
     elle est descendue d'une quarte et ralentie, puis passée dans un magnétophone usé
     (pleurage, souffle, bande étroite). Ce n'est donc pas la voix du haut-parleur."""
-    rng = np.random.default_rng(zlib.crc32(b"voix_cassette"))
+    rng = np.random.default_rng(zlib.crc32(graine))
     with tempfile.TemporaryDirectory() as d:
         brut = os.path.join(d, "brut.wav")
         grave = os.path.join(d, "grave.wav")
-        synthese_pico(brut, CASSETTE)
+        synthese_pico(brut, phrases or CASSETTE)
         sr = 16000
         subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", brut, "-af",
                         "aresample=%d,asetrate=%d,aresample=%d,atempo=1.22" % (sr, int(sr * 0.74), sr), grave], check=True)
@@ -221,6 +235,19 @@ def main():
         return
     if source == "cassette":
         cassette(os.path.join(PROJET, "audio", "voix_cassette.ogg"))
+        return
+    if source == "archives_intro":
+        fabriquer(ARCHIVES_INTRO, os.path.join(PROJET, "audio", "voix_archives_intro.ogg"), "voix_archives_intro")
+        return
+    if source == "bande04":
+        # La même voix anonyme que la cassette 03:17 du chapitre 2 : ce n'est pas celle de l'interphone.
+        cassette(os.path.join(PROJET, "audio", "voix_bande04.ogg"), BANDE04, b"voix_bande04")
+        return
+    if source == "consultation":
+        fabriquer(CONSULTATION, os.path.join(PROJET, "audio", "voix_consultation.ogg"), "voix_consultation")
+        return
+    if source == "niveau":
+        fabriquer(NIVEAU, os.path.join(PROJET, "audio", "voix_niveau_moins1.ogg"), "voix_niveau_moins1")
         return
     if source == "liaison":
         fabriquer(LIAISON, os.path.join(PROJET, "audio", "voix_liaison.ogg"), "voix_liaison")

@@ -30,6 +30,7 @@ var _intro_t0 := 0.0
 var _intro_etape := 0
 ## Fin de l'introduction de l'aile : un peu après la fin de la voix du haut-parleur.
 var _intro_fin_aile := 20.0
+var _intro_fin_archives := 20.0
 var _fin := false
 
 
@@ -505,7 +506,19 @@ func _intro_archives(t: float) -> void:
 				Jeu.afficher_sous_titre(Fin.INTRO_ARCHIVES, 4.0)
 				_intro_etape = 1
 		1:
-			if t > 8.0:
+			if t > 7.5:
+				# L'annonce du haut-parleur (v28) : facultative, elle ne bloque rien.
+				var duree := 7.0
+				var flux := Sons.flux("voix_archives_intro")
+				if flux != null:
+					haut_parleur.stream = flux
+					haut_parleur.play()
+					duree = flux.get_length()
+				Jeu.afficher_sous_titre(Archives.ANNONCE, duree)
+				_intro_fin_archives = t + duree + 0.5
+				_intro_etape = 2
+		2:
+			if t > _intro_fin_archives:
 				Jeu.dire(Jeu.objectif(), 5.0)
 				_intro_active = false
 				Jeu.intro_terminee = true
@@ -653,10 +666,19 @@ func _fin_archives() -> void:
 		_intro_active = false
 		Jeu.intro_terminee = true
 	haut_parleur.stop()
+	haut_parleur.position = Vector3(33.9, 2.45, 10.7)
+	var duree := 6.0
+	var flux := Sons.flux("voix_niveau_moins1")
+	if flux != null:
+		duree = flux.get_length()
 	var tw := create_tween()
 	tw.tween_interval(0.8)
-	tw.tween_callback(func(): Jeu.afficher_sous_titre(Fin.ANNONCE_NIVEAU, 6.0))
-	tw.tween_interval(6.4)
+	tw.tween_callback(func():
+		if flux != null:
+			haut_parleur.stream = flux
+			haut_parleur.play()
+		Jeu.afficher_sous_titre(Fin.ANNONCE_NIVEAU, duree))
+	tw.tween_interval(duree + 0.4)
 	tw.tween_callback(func(): Jeu.afficher_sous_titre(Fin.NOTE_VESTIBULE, 6.0))
 	tw.tween_interval(6.2)
 	tw.tween_callback(func():
@@ -681,7 +703,7 @@ func _proposer_aile() -> void:
 		[["Visiter l'aile abandonnée", func(): aller_au_chapitre(2)], ["Retour au rapport de sortie", func(): _ecran_fin()]])
 
 
-## Le chapitre 3 est en construction : on y entre après avoir lu cet avertissement (v26).
+## Avant le chapitre 3 : un écran rappelle que les progrès de l'aile sont gardés (v26, v28).
 func _proposer_archives() -> void:
 	interface.ouvrir_ecran(Fin.TITRE_ARCHIVES, Fin.TEXTE_ARCHIVES,
 		[["Entrer dans les archives", func(): aller_au_chapitre(3)], ["Retour au rapport d'exploration", func(): _ecran_fin_aile()]])
