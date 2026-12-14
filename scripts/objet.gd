@@ -13,7 +13,10 @@ const VITESSE_CHOC := 0.45
 const VOLUME_MATIERE := {"papier": -12.0, "tissu": -8.0, "carton": -2.0, "chaise": 2.0}
 const DRAPEAUX_PRISE := {"K01": "cle", "UV01": "uv", "B01": "pile", "F01": "fusible", "T01": "outil", "D01": "d01", "D02": "d02", "D03": "d03",
 	# Aile abandonnée (v22) : clé du casier, badges, modules du tableau, cordon du standard
-	"K21": "k21", "B21": "b21", "B22": "b22", "M21": "m21", "M22": "m22", "M23": "m23", "C21": "c21"}
+	"K21": "k21", "B21": "b21", "B22": "b22", "M21": "m21", "M22": "m22", "M23": "m23", "C21": "c21",
+	# Archives interdites (v27) : ticket, dossiers, rapport, cassette, trace, badge du niveau -1
+	"T31": "a3_ticket", "D31": "a3_d31", "D32": "a3_d32", "D33": "a3_d33", "R31": "a3_rapport",
+	"C31": "a3_cassette", "TR31": "a3_trace_prise", "B31": "a3_badge"}
 
 @export var id_objet := ""
 @export var nom := ""

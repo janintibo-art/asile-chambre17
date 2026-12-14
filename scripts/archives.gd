@@ -1,6 +1,7 @@
 class_name Archives
 extends Node3D
-## Chapitre 3 : les archives interdites (v26 : les lieux, sans les énigmes).
+## Chapitre 3 : les archives interdites (v26 : les lieux ; v27 : les énigmes E17 à E24, dans
+## archives_enigmes.gd).
 ##
 ## Le joueur arrive dans le sas, juste derrière la grille que le chapitre 2 a ouverte. Un couloir
 ## part vers l'est ; trois pièces au nord (réception, salle des dossiers, administration) et trois
@@ -65,8 +66,17 @@ var bloqueurs: Dictionary = {}
 var passage_vestibule := false
 var chapitre_fini := false
 var _sol: ShaderMaterial
-## Repères des meubles qui serviront aux énigmes (v27).
+## Les énigmes E17 à E24 (v27).
+var enigmes: EnigmesArchives
+## Tout le vestibule : y entrer termine le chapitre.
+var seuil_niveau: Area3D
+## Repères des meubles qui servent aux énigmes.
 var bureau_reception := Transform3D.IDENTITY
+var meuble_reception := Transform3D.IDENTITY
+var meuble_audio := Transform3D.IDENTITY
+var ecran_catalogue: Label3D
+## Centres des trois casiers de la salle des dossiers (R2, S4, T1), contre le mur nord.
+const CASIERS_X := [27.7, 29.05, 30.4]
 var table_comparaison := Vector3(29.04, 0, 4.35)
 var armoire_admin := Transform3D.IDENTITY
 var console := Vector3(27.72, 0, 10.6)
@@ -102,7 +112,12 @@ func _ready() -> void:
 	_audio()
 	_consultation()
 	_vestibule()
+	_seuil()
 	_lumieres()
+	enigmes = EnigmesArchives.new(self)
+	enigmes.name = "Enigmes"
+	add_child(enigmes)
+	enigmes.construire()
 	for z in ZONES:
 		(lots[z] as Fab.Lot).valider(self, "Decor_" + z, COUCHES[z])
 	Sons.ambiance(self, "amb_ventilation", Vector3(28.8, 2.4, 7.2), -15.0, 5.0, "Ambiance")
@@ -326,13 +341,14 @@ func _chaise(zone: String, pos: Vector3, angle: float) -> void:
 
 
 ## Écran cathodique posé : boîtier, verre sombre, une ligne de texte verte.
-func _ecran(zone: String, pos: Vector3, angle: float, texte: String) -> void:
+func _ecran(zone: String, pos: Vector3, angle: float, texte: String) -> Label3D:
 	var t := Fab.t_pos(pos, Vector3(0, angle, 0))
 	_lot(zone).boite(Vector3(0.42, 0.34, 0.38), t * Fab.t_pos(Vector3(0, 0.17, 0)), Fab.simple("crt_boitier", Color("#a39d88"), 0.7))
 	_lot(zone).boite(Vector3(0.32, 0.24, 0.01), t * Fab.t_pos(Vector3(0, 0.18, 0.191)), Fab.emissif("crt_verre", Color("#0e2a1c"), 0.5))
 	var l := _ecrit(texte, Vector3.ZERO, Vector3.ZERO, 26, 0.0009, Color("#7fe0a0"))
 	l.transform = t * Fab.t_pos(Vector3(0, 0.18, 0.198))
 	Fab.collision(monde, Vector3(0.42, 0.34, 0.38), pos + Vector3(0, 0.17, 0), Vector3(0, angle, 0))
+	return l
 
 
 ## Rayonnage métallique chargé de dossiers (blocs de décor, rien à prendre).
@@ -428,10 +444,8 @@ func _couloir() -> void:
 	c.boite(Vector3(0.5, 0.2, 0.3), Fab.t_pos(Vector3(27.05, 0.865, 8.12), Vector3(0, 8, 0)), Fab.simple("dossiers_8a7a5c", Color("#8a7a5c"), 0.9))
 	c.boite(Vector3(0.34, 0.12, 0.3), Fab.t_pos(Vector3(27.35, 0.325, 8.1), Vector3(0, -6, 0)), Fab.simple("dossiers_6f6a58", Color("#6f6a58"), 0.9))
 	Fab.collision(monde, Vector3(0.9, 0.9, 0.45), Vector3(27.2, 0.45, 8.12))
-	# Lecteur de badge du vestibule (il servira avec le badge de service).
+	# Le lecteur de badge du vestibule est fabriqué avec les énigmes (E24).
 	var r := repere_porte("vestibule")
-	c.boite(Vector3(0.11, 0.16, 0.03), r * Fab.t_pos(Vector3(-0.82, 1.2, E / 2 + 0.015)), Fab.materiau_nomme("boitier"))
-	c.boite(Vector3(0.02, 0.02, 0.006), r * Fab.t_pos(Vector3(-0.82, 1.25, E / 2 + 0.032)), Fab.emissif("voyant_rouge_archives", Color("#b8403a"), 1.2))
 	var t := _ecrit("ACCÈS RÉSERVÉ\nBadge de service", Vector3.ZERO, Vector3.ZERO, 22, 0.0008)
 	t.transform = r * Fab.t_pos(Vector3(-0.82, 1.4, E / 2 + 0.004))
 
@@ -448,25 +462,30 @@ func _reception() -> void:
 	_ecrit("IMPRIMANTE — RECHERCHES", Vector3(23.1, 1.25, 1.512), Vector3.ZERO, 30, 0.001)
 	# Terminal du catalogue.
 	_bloc(z, Vector3(0.8, 0.74, 0.5), Vector3(25.7, 0.37, 1.8), Fab.m_metal_vert())
-	_ecran(z, Vector3(25.7, 0.74, 1.76), 0.0, "CATALOGUE\nINSÉRER UN TICKET")
+	ecran_catalogue = _ecran(z, Vector3(25.7, 0.74, 1.76), 0.0, "CATALOGUE\nINSÉRER UN TICKET")
 	_ecrit("CATALOGUE DES ARCHIVES", Vector3(25.7, 1.45, 1.512), Vector3.ZERO, 30, 0.001)
 	# Petit meuble à tiroirs contre le mur est.
 	var tn := _meuble(z, "TableDeNuit", Vector3(1.765, 0, 0.875), Vector3(26.28, 0, 4.3), -90.0)
+	meuble_reception = tn
 	_collision_meuble(tn, Vector3(0.57, 0.78, 0.55), Vector3(1.765, 0.39, 0.875))
 	_rayonnage(z, Vector3(22.62, 0, 3.6), 2.6, true)
 
 
 func _dossiers() -> void:
 	var z := "dossiers"
-	# Trois casiers contre le mur nord.
-	var noms := ["R2", "S4", "T1"]
-	for i in 3:
-		var x := 27.7 + i * 1.35
-		_bloc(z, Vector3(0.7, 1.9, 0.5), Vector3(x, 0.95, 1.76), Fab.m_metal_vert())
-		_lot(z).boite(Vector3(0.6, 1.7, 0.012), Fab.t_pos(Vector3(x, 0.98, 2.016)), Fab.m_metal_peint())
-		_lot(z).boite(Vector3(0.03, 0.12, 0.03), Fab.t_pos(Vector3(x + 0.22, 1.0, 2.035)), Fab.m_metal_brut())
-		_lot(z).boite(Vector3(0.2, 0.1, 0.006), Fab.t_pos(Vector3(x, 1.6, 2.025)), Fab.simple("etiquette_casier", Color("#d8d2bf"), 0.8))
-		_ecrit(noms[i], Vector3(x, 1.6, 2.03), Vector3.ZERO, 56, 0.0011)
+	# Trois casiers contre le mur nord : des caissons creux, leurs portes sont faites avec les
+	# énigmes (E19).
+	for x in CASIERS_X:
+		var metal := Fab.m_metal_vert()
+		for piece in [
+			[Vector3(0.7, 1.9, 0.02), Vector3(x, 0.95, 1.52)],
+			[Vector3(0.02, 1.9, 0.5), Vector3(x - 0.34, 0.95, 1.76)],
+			[Vector3(0.02, 1.9, 0.5), Vector3(x + 0.34, 0.95, 1.76)],
+			[Vector3(0.7, 0.02, 0.5), Vector3(x, 1.89, 1.76)],
+			[Vector3(0.7, 0.1, 0.5), Vector3(x, 0.05, 1.76)],
+			[Vector3(0.66, 0.02, 0.46), Vector3(x, 0.99, 1.76)],
+		]:
+			_bloc(z, piece[0], piece[1], metal)
 	# Rayonnages le long des murs ouest et est.
 	_rayonnage(z, Vector3(27.0, 0, 4.0), 2.8, true)
 	_rayonnage(z, Vector3(31.08, 0, 4.0), 2.8, true)
@@ -477,8 +496,6 @@ func _dossiers() -> void:
 		for dz in [-0.28, 0.28]:
 			_lot(z).boite(Vector3(0.05, 0.74, 0.05), Fab.t_pos(p + Vector3(dx, 0.37, dz)), Fab.m_metal_brut())
 	Fab.collision(monde, Vector3(1.5, 0.74, 0.7), p + Vector3(0, 0.37, 0))
-	for i in 3:
-		_lot(z).boite(Vector3(0.34, 0.012, 0.26), Fab.t_pos(p + Vector3(-0.45 + i * 0.45, 0.83, -0.12), Vector3(-28, 0, 0)), Fab.simple("support_dossier", Color("#3d4a44"), 0.7))
 	_ecrit("TABLE DE COMPARAISON", p + Vector3(0, 0.79, 0.25), Vector3(-90, 0, 0), 26, 0.001, Color("#d8d2bf"))
 
 
@@ -486,9 +503,16 @@ func _administration() -> void:
 	var z := "administration"
 	# Armoire à accès contrôlé contre le mur ouest (fermée).
 	armoire_admin = _meuble(z, "Armoire", Vector3(5.15, 0, 1.1), Vector3(31.8, 0, 2.5), 180.0)
-	for porte in ["PorteArmoireNord", "PorteArmoireSud"]:
-		_lot(z).modele(porte, armoire_admin * Fab.t_pos(Vector3(4.84, 0, 0.55 if porte == "PorteArmoireNord" else 1.65)))
-	_collision_meuble(armoire_admin, Vector3(0.62, 1.95, 1.1), Vector3(5.15, 0.975, 1.1))
+	# Une porte reste fermée ; l'autre s'ouvre avec la trace et le code (E23, archives_enigmes.gd).
+	_lot(z).modele("PorteArmoireSud", armoire_admin * Fab.t_pos(Vector3(4.84, 0, 1.65)))
+	_collision_meuble(armoire_admin, Vector3(0.02, 1.95, 1.1), Vector3(5.44, 0.975, 1.1))
+	_collision_meuble(armoire_admin, Vector3(0.6, 1.95, 0.02), Vector3(5.15, 0.975, 0.56))
+	_collision_meuble(armoire_admin, Vector3(0.6, 1.95, 0.02), Vector3(5.15, 0.975, 1.64))
+	_collision_meuble(armoire_admin, Vector3(0.6, 0.02, 1.1), Vector3(5.15, 1.94, 1.1))
+	_collision_meuble(armoire_admin, Vector3(0.6, 0.08, 1.1), Vector3(5.15, 0.04, 1.1))
+	_collision_meuble(armoire_admin, Vector3(0.56, 0.02, 1.06), Vector3(5.16, 0.95, 1.1))
+	_collision_meuble(armoire_admin, Vector3(0.6, 1.95, 0.55), Vector3(5.15, 0.975, 1.375))
+	_lot(z).boite(Vector3(0.58, 1.86, 0.015), armoire_admin * Fab.t_pos(Vector3(5.15, 0.975, 1.1)), Fab.m_metal_peint())
 	_ecrit("ACCÈS CONTRÔLÉ", Vector3(31.575, 2.15, 2.5), Vector3(0, 90, 0), 30, 0.001)
 	# Bureau et chaise pivotante.
 	_bureau(z, Vector3(33.7, 0, 3.5), 90.0)
@@ -505,6 +529,7 @@ func _audio() -> void:
 	var z := "audio"
 	# Meuble à tiroir contre le mur ouest (la cassette y sera rangée).
 	var tn := _meuble(z, "TableDeNuit", Vector3(1.765, 0, 0.875), Vector3(22.72, 0, 10.0), 90.0)
+	meuble_audio = tn
 	_collision_meuble(tn, Vector3(0.57, 0.78, 0.55), Vector3(1.765, 0.39, 0.875))
 	# Lecteur de bande sur un bureau contre le mur est.
 	_bureau(z, Vector3(26.72, 0, 10.2), 0.0)
@@ -534,15 +559,14 @@ func _consultation() -> void:
 	_lot(z).boite(Vector3(0.46, 0.04, 1.26), Fab.t_pos(p + Vector3(0.02, 0.98, 0), Vector3(0, 0, -14)), Fab.simple("pupitre", Color("#3b3f3a"), 0.6))
 	for dz in [-0.4, 0.0]:
 		_lot(z).boite(Vector3(0.2, 0.012, 0.26), Fab.t_pos(p + Vector3(0.05, 1.005, dz), Vector3(0, 0, -14)), Fab.m_noir())
-	_lot(z).cylindre(0.035, 0.05, Fab.t_pos(p + Vector3(0.08, 1.02, 0.42), Vector3(0, 0, -14)), Fab.m_metal_brut(), 12)
 	_ecrit("CONSULTATION", Vector3(27.475, 1.75, p.z), Vector3(0, 90, 0), 44, 0.0011)
 	_ecrit("reconstruction de référence", Vector3(27.475, 1.6, p.z), Vector3(0, 90, 0), 24, 0.001)
 	_ecrit("APRÈS  |  AVANT", p + Vector3(0.17, 0.975, 0.42), Vector3(-76, 90, 0), 20, 0.0008, Color("#d8d2bf"))
 	# Lutrin du registre contre le mur sud, et sa plaque.
 	_bloc(z, Vector3(0.7, 1.0, 0.4), Vector3(29.6, 0.5, 12.55), Fab.m_bois())
 	_lot(z).boite(Vector3(0.5, 0.03, 0.36), Fab.t_pos(Vector3(29.6, 1.03, 12.52), Vector3(18, 0, 0)), Fab.simple("registre_noirci", Color("#26221d"), 0.95))
-	_lot(z).boite(Vector3(0.34, 0.14, 0.01), Fab.t_pos(Vector3(29.6, 1.55, 12.795)), Fab.m_metal_brut())
-	_ecrit("L-04 / code effacé\nconsulter la référence", Vector3(29.6, 1.55, 12.788), Vector3(0, 180, 0), 20, 0.0008)
+	_lot(z).boite(Vector3(0.58, 0.24, 0.01), Fab.t_pos(Vector3(29.6, 1.55, 12.795)), Fab.simple("plaque_aile", Color("#b9b29b"), 0.7))
+	# Le texte de la plaque change avec l'état de la salle : il est fait avec les énigmes (E22).
 	# Chaise vide, portrait abîmé et horloge arrêtée.
 	_chaise(z, Vector3(30.6, 0, 10.4), 250.0)
 	_lot(z).boite(Vector3(0.012, 0.6, 0.46), Fab.t_pos(Vector3(31.79, 1.6, 10.6)), Fab.m_bois())
@@ -653,22 +677,117 @@ func dans_limites(p: Vector3) -> bool:
 	return false
 
 
-## Rien n'est encore enfermé dans un meuble (les énigmes arrivent avec la v27).
-func dans_meuble_ferme(_p: Vector3) -> bool:
-	return false
+## Les mains VR ne prennent rien dans un meuble encore fermé (casiers, tiroir, armoire).
+func dans_meuble_ferme(p: Vector3) -> bool:
+	return enigmes != null and enigmes.dans_meuble_ferme(p)
 
 
+## Début de la fin du chapitre : plus aucune voix ni lecture en cours.
 func arreter_narration() -> void:
-	pass
+	if enigmes != null:
+		enigmes.arreter_voix()
 
 
 func etat_pieces() -> Dictionary:
-	return {}
+	return enigmes.etat_pieces() if enigmes != null else {}
 
 
 static func pieces_valides(d) -> bool:
-	return typeof(d) == TYPE_DICTIONARY
+	return EnigmesArchives.pieces_valides(d)
 
 
+## Remet les archives dans l'état de la partie relue.
 func restaurer_etat() -> void:
-	pass
+	enigmes.restaurer_etat()
+	if Jeu.a("chapitre_4"):
+		chapitre_fini = true
+		Jeu.figer_bilan()
+
+
+# =========================================================================
+# Fin du chapitre : le seuil du vestibule
+# =========================================================================
+
+func _seuil() -> void:
+	seuil_niveau = Area3D.new()
+	seuil_niveau.name = "SeuilNiveau"
+	seuil_niveau.collision_layer = 0
+	seuil_niveau.collision_mask = Interaction.MASQUE_JOUEUR
+	seuil_niveau.monitoring = true
+	var cs := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	var r: Rect2 = ZONES["vestibule"]
+	b.size = Vector3(r.size.x, 2.0, r.size.y - 0.15)
+	cs.shape = b
+	seuil_niveau.add_child(cs)
+	seuil_niveau.position = Vector3(r.get_center().x, 1.0, r.get_center().y + 0.075)
+	add_child(seuil_niveau)
+	seuil_niveau.body_entered.connect(func(_b): franchir_seuil())
+
+
+## Vérifié à chaque image physique, en plus de l'entrée dans la zone (comme dans l'aile).
+func _physics_process(_delta: float) -> void:
+	if not chapitre_fini and passage_vestibule and seuil_niveau != null and seuil_niveau.has_overlapping_bodies():
+		franchir_seuil()
+
+
+## Fin du chapitre 3 : le joueur est entré dans le vestibule du niveau -1.
+func franchir_seuil() -> void:
+	if chapitre_fini or not passage_vestibule or not Jeu.a("a3_porte"):
+		return
+	chapitre_fini = true
+	arreter_narration()
+	Jeu.ajouter_note("N34", EnigmesArchives.TITRE_N34, EnigmesArchives.TEXTE_N34)
+	Jeu.figer_bilan()
+	Jeu.poser("chapitre_4")
+	Jeu.point_controle = "chapitre_4"
+	Jeu.sauvegarder()
+	fin_chapitre.emit()
+
+
+# =========================================================================
+# Objets à prendre (comme dans l'aile)
+# =========================================================================
+
+func objet(id: String, nom: String, taille: Vector3, mat: Material, pos: Vector3, rot := Vector3.ZERO, parent: Node3D = null, essentiel := false) -> Objet:
+	var o := Objet.new()
+	o.id_objet = id
+	o.nom = nom
+	o.name = id
+	o.essentiel = essentiel
+	var mi := MeshInstance3D.new()
+	mi.name = "Surface"
+	var bm := BoxMesh.new()
+	bm.size = taille
+	mi.mesh = bm
+	mi.material_override = mat
+	var cs := CollisionShape3D.new()
+	var sb := BoxShape3D.new()
+	sb.size = Vector3(maxf(taille.x, 0.01), maxf(taille.y, 0.01), maxf(taille.z, 0.01))
+	cs.shape = sb
+	o.add_child(mi)
+	o.add_child(cs)
+	if parent == null:
+		objets_noeud.add_child(o)
+		o.global_transform = Fab.t_pos(pos, rot)
+		o.ancre_secours = o.global_transform
+	else:
+		parent.add_child(o)
+		o.position = pos
+		o.rotation_degrees = rot
+	return o
+
+
+## Document à prendre et à lire (il s'ajoute au carnet).
+func papier(id: String, nom: String, taille: Vector3, pos: Vector3, rot: Vector3, texte: String, titre: String, police := 20, parent: Node3D = null, essentiel := false) -> Objet:
+	var o := objet(id, nom, taille, Fab.m_papier(), pos, rot, parent, essentiel)
+	o.mass = 0.02
+	o.est_papier = true
+	o.titre_lecture = titre
+	o.texte_lecture = texte
+	o.note_id = id
+	var l := Fab.texte(o, texte, Vector3(0, taille.y / 2 + 0.0008, 0), police, 0.00042, Vector3(-90, 0, 0))
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.width = (taille.x - 0.012) / 0.00042
+	l.name = "Texte"
+	return o

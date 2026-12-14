@@ -219,6 +219,7 @@ func _construire() -> void:
 		Jeu.niveau = archives
 		depart = Archives.DEPART
 		cap = Archives.CAP_DEPART
+		archives.fin_chapitre.connect(_fin_archives)
 		add_child(haut_parleur)
 		haut_parleur.position = Archives.HAUT_PARLEUR
 	elif chapitre_construit == 2:
@@ -383,7 +384,9 @@ func _echec_depart(candidat: Dictionary) -> void:
 func _revenir() -> void:
 	if not Jeu.session_ouverte:
 		_demarrer()
-	elif _fin and chapitre_construit == 2 and Jeu.a("chapitre_3"):  # (les archives n'ont pas encore de fin)
+	elif _fin and chapitre_construit == 3 and Jeu.a("chapitre_4"):
+		_ecran_fin_archives()
+	elif _fin and chapitre_construit == 2 and Jeu.a("chapitre_3"):
 		_ecran_fin_aile()
 	elif _fin and chapitre_construit == 1 and Jeu.a("chapitre_2"):
 		_ecran_fin()
@@ -425,6 +428,11 @@ func _reprendre() -> void:
 		archives.restaurer_etat()
 		Jeu.chrono_actif = true
 		_bloquer(false)
+		if Jeu.a("chapitre_4"):
+			_fin = true
+			interface.regler_fondu(1.0)
+			_ecran_fin_archives()
+			return
 		if Jeu.intro_terminee:
 			interface.fondre(1.0, 0.0, 2.0)
 			Jeu.dire(Jeu.objectif(), 4.0)
@@ -635,6 +643,38 @@ func _ecran_fin_aile() -> void:
 	interface.fondre(1.0, 0.82, 2.0)
 
 
+## Fin du chapitre 3 : le joueur est entré dans le vestibule du niveau -1. Une annonce, la note
+## laissée sur la porte du fond, puis l'image fond au noir et le rapport de consultation s'affiche.
+func _fin_archives() -> void:
+	if _fin:
+		return
+	_fin = true
+	if _intro_active:
+		_intro_active = false
+		Jeu.intro_terminee = true
+	haut_parleur.stop()
+	var tw := create_tween()
+	tw.tween_interval(0.8)
+	tw.tween_callback(func(): Jeu.afficher_sous_titre(Fin.ANNONCE_NIVEAU, 6.0))
+	tw.tween_interval(6.4)
+	tw.tween_callback(func(): Jeu.afficher_sous_titre(Fin.NOTE_VESTIBULE, 6.0))
+	tw.tween_interval(6.2)
+	tw.tween_callback(func():
+		_bloquer(true)
+		interface.fondre(0.0, 1.0, Fin.DUREE_FONDU))
+	tw.tween_interval(Fin.DUREE_FONDU + 0.3)
+	tw.tween_callback(_ecran_fin_archives)
+
+
+## Écran « Chapitre 3 terminé » avec le rapport de consultation des archives.
+func _ecran_fin_archives() -> void:
+	_bloquer(true)
+	interface.regler_fondu(1.0)
+	interface.ouvrir_ecran(Fin.TITRE_3, Fin.TEXTE_3,
+		[["Rejouer les archives", func(): recommencer()], ["Revenir à l'aile abandonnée", func(): aller_au_chapitre(2)], ["Revenir à la chambre 17", func(): aller_au_chapitre(1)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
+	interface.fondre(1.0, 0.82, 2.0)
+
+
 ## Le chapitre 2 n'est pas fini : on y entre seulement après avoir lu cet avertissement.
 func _proposer_aile() -> void:
 	interface.ouvrir_ecran(Fin.TITRE_AILE, Fin.TEXTE_AILE,
@@ -644,7 +684,7 @@ func _proposer_aile() -> void:
 ## Le chapitre 3 est en construction : on y entre après avoir lu cet avertissement (v26).
 func _proposer_archives() -> void:
 	interface.ouvrir_ecran(Fin.TITRE_ARCHIVES, Fin.TEXTE_ARCHIVES,
-		[["Visiter les archives", func(): aller_au_chapitre(3)], ["Retour au rapport d'exploration", func(): _ecran_fin_aile()]])
+		[["Entrer dans les archives", func(): aller_au_chapitre(3)], ["Retour au rapport d'exploration", func(): _ecran_fin_aile()]])
 
 
 ## Passe à un chapitre ouvert : l'état du chapitre quitté est gardé, puis le décor est reconstruit.

@@ -337,7 +337,11 @@ func objectif() -> String:
 	if chapitre == 3:
 		if a("chapitre_4"):
 			return "Le niveau -1 est ouvert. La suite arrivera dans une prochaine version."
-		return "Visiter les archives. Les énigmes de ce chapitre arrivent dans la prochaine version."
+		if a("a3_porte"):
+			return "Franchir la porte du niveau -1."
+		if a("a3_badge"):
+			return "Présenter le badge à la porte « SERVICE — NIVEAU -1 »."
+		return "Découvrir ce que les archives disent du patient 17."
 	if chapitre == 2:
 		if a("chapitre_3"):
 			return "Les archives sont ouvertes : continuer vers le chapitre 3."
@@ -629,8 +633,67 @@ func aides_table() -> Dictionary:
 	return [AIDES, AIDES_AILE, AIDES_ARCHIVES][chapitre - 1]
 
 
-## Aides des archives : elles arriveront avec les énigmes E17 à E24 (v27).
-const AIDES_ARCHIVES := {}
+## Aides des archives interdites (v27), énigmes E17 à E24. Les variantes « b » servent quand une
+## étape est à moitié faite : on ne demande jamais de refaire ce qui est déjà fait.
+const AIDES_ARCHIVES := {
+	"E17": ["La recherche vient de finir.", "Suis le bruit de l'imprimante, à la réception.", "Prends le ticket dans le bac de l'imprimante."],
+	"E18": ["Il faut localiser les dossiers.", "Regarde le terminal du catalogue, à la réception.", "Glisse le ticket dans le lecteur du catalogue, puis appuie sur RECHERCHER."],
+	"E19": ["Les casiers sont identifiés.", "Casiers R2, S4 et T1, dans la salle des dossiers.", "Récupère les dossiers encore manquants."],
+	"E20": ["Un nom ne suffit pas.", "La table de comparaison a trois supports.", "Pose les trois dossiers sur les supports, puis appuie sur COMPARER."],
+	"E20b": ["La comparaison est faite.", "Regarde ce qui est sorti sur la table.", "Prends le rapport de comparaison sur la table de la salle des dossiers."],
+	"E21": ["Une copie de contrôle existe.", "Cherche dans le tiroir du meuble de la salle audio.", "Mets la cassette dans le lecteur de bandes, puis appuie sur LECTURE."],
+	"E22": ["Il manque l'état de référence.", "L'appareil de la salle de consultation a deux logements.", "Insère le rapport et la bande (éjecte-la du lecteur de la salle audio), puis appuie sur CONSULTER."],
+	"E22b": ["L'appareil a retrouvé la référence.", "Le sélecteur change l'état de la salle. Lis la plaque du registre dans chaque état.", "Mets le sélecteur sur AVANT, puis appuie sur RELEVER, à droite du lutrin."],
+	"E22c": ["La trace est éditée.", "Regarde dans le bac, à droite du lutrin.", "Prends la trace de consultation dans le bac de la salle de consultation."],
+	"E23": ["La trace autorise une vérification.", "L'armoire de l'administration a un boîtier sur le mur.", "Glisse la trace dans le lecteur du boîtier, tape 2406, puis OK."],
+	"E23b": ["L'armoire est ouverte.", "Regarde sur sa tablette.", "Prends le badge SERVICE / NIVEAU -1 dans l'armoire de l'administration."],
+	"E24": ["Le niveau inférieur est accessible.", "La porte « SERVICE — NIVEAU -1 » est au fond du couloir, au sud.", "Présente le badge au lecteur, à côté de la porte."],
+	"E24b": ["La porte est ouverte.", "Le passage est devant toi.", "Franchis le seuil du vestibule."],
+}
+const DOSSIERS_ARCHIVES := [["a3_d31", "casier R2 (dossier R-17)"], ["a3_d32", "casier S4 (dossier S-17)"], ["a3_d33", "casier T1 (dossier T-17)"]]
+
+
+## Étape des archives à aider. Deux pistes se mènent dans l'ordre que l'on veut : les dossiers
+## (ticket, catalogue, casiers, table) et la bande (cassette, lecteur). L'aide suit celle qui est
+## commencée ; les deux sont exigées au moment de la consultation.
+func _etape_archives() -> String:
+	if a("chapitre_4"):
+		return ""
+	if a("a3_porte"):
+		return "E24b"
+	if a("a3_badge"):
+		return "E24"
+	if a("a3_armoire"):
+		return "E23b"
+	if a("a3_trace"):
+		return "E23" if a("a3_trace_prise") else "E22c"
+	if a("a3_consultation"):
+		return "E22b"
+	var dossiers := "E17"
+	if a("a3_comparaison"):
+		dossiers = "" if a("a3_rapport") else "E20b"
+	elif a("a3_catalogue"):
+		dossiers = "E20" if a("a3_d31") and a("a3_d32") and a("a3_d33") else "E19"
+	elif a("a3_ticket"):
+		dossiers = "E18"
+	var bande := "" if a("a3_bande_lue") else "E21"
+	if dossiers == "":
+		return bande if bande != "" else "E22"
+	if bande != "" and a("a3_cassette") and not a("a3_ticket"):
+		return bande
+	return dossiers
+
+
+## Texte d'une aide. La troisième aide des casiers nomme seulement les dossiers qui manquent.
+func texte_aide(e: String, n: int) -> String:
+	if chapitre == 3 and e == "E19" and n == 2:
+		var manque := []
+		for d in DOSSIERS_ARCHIVES:
+			if not a(d[0]):
+				manque.append(d[1])
+		if not manque.is_empty():
+			return "Ouvre et vide : %s." % ", ".join(PackedStringArray(manque))
+	return aides_table()[e][n]
 
 
 ## Étape de l'aile à aider. Deux pistes se mènent dans l'ordre que l'on veut : le badge de service
@@ -672,7 +735,7 @@ func _etape_aile() -> String:
 
 func etape_courante() -> String:
 	if chapitre == 3:
-		return ""
+		return _etape_archives()
 	if chapitre == 2:
 		return _etape_aile()
 	if a("porte_deverrouillee"):
@@ -713,7 +776,7 @@ func demander_aide() -> String:
 	# niveau_aide = nombre d'aides déjà vues (0 à 3) ; la 3e reste lisible ensuite.
 	var vues: int = clampi(int(niveau_aide.get(e, 0)), 0, 3)
 	var n: int = mini(vues, 2)
-	var texte: String = aides_table()[e][n]
+	var texte: String = texte_aide(e, n)
 	niveau_aide[e] = maxi(vues, n + 1)
 	carnet_change.emit()
 	demander_sauvegarde()
@@ -726,7 +789,7 @@ func aides_vues() -> Array:
 		return []
 	var r := []
 	for i in range(clampi(int(niveau_aide.get(e, 0)), 0, 3)):
-		r.append(aides_table()[e][i])
+		r.append(texte_aide(e, i))
 	return r
 
 
@@ -1279,6 +1342,15 @@ func _appliquer_bloc(d: Dictionary) -> void:
 			drapeaux.erase("grille_ouverte")
 		if a("chapitre_3") and not a("grille_ouverte"):
 			drapeaux.erase("chapitre_3")
+	elif chapitre == 3:
+		# Archives (v27) : chaque étape validée demande la précédente. La consultation demande
+		# la comparaison des dossiers et l'écoute de la bande.
+		var chaine := [["a3_comparaison", ["a3_catalogue"]], ["a3_consultation", ["a3_comparaison", "a3_bande_lue"]],
+			["a3_trace", ["a3_consultation"]], ["a3_armoire", ["a3_trace"]], ["a3_porte", ["a3_armoire"]], ["chapitre_4", ["a3_porte"]]]
+		for c in chaine:
+			for avant in c[1]:
+				if a(c[0]) and not a(avant):
+					drapeaux.erase(c[0])
 	notes = d.get("notes", [])
 	preuves = d.get("optional_evidence", [])
 	intro_terminee = bool(d.get("intro_finished", false))

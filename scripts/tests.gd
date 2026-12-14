@@ -69,7 +69,7 @@ func _groupes() -> Array:
 		["meubles", _meubles_3d], ["lumiere", _lumiere_et_sons], ["gestes", _gestes_vr],
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
-		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26],
+		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives],
 	]
 
 
@@ -3376,6 +3376,8 @@ func _essayer(cible: Node, tenu: Objet = null) -> String:
 	_dernier_message = ""
 	if Jeu.niveau is Aile and (Jeu.niveau as Aile).enigmes != null:
 		(Jeu.niveau as Aile).enigmes._dernier_refus = -10.0
+	if Jeu.niveau is Archives and (Jeu.niveau as Archives).enigmes != null:
+		(Jeu.niveau as Archives).enigmes._dernier_refus = -10.0
 	Interaction.utiliser_sur(cible, tenu)
 	return _dernier_message
 
@@ -4499,7 +4501,7 @@ func _archives_v26() -> void:
 	m.changer_page("aides")
 	for en in m.entrees():
 		textes += str(en.get("texte", "")) + "\n"
-	ok(textes.contains("Visiter les archives") and textes.contains("prochaine version") and Jeu.etape_courante() == "" and Jeu.titre_bilan() == "Rapport de consultation — Archives", "AR12 carnet des archives : l'objectif dit que les énigmes arrivent, aucune aide à donner pour l'instant")
+	ok(textes.contains("patient 17") and not textes.contains("prochaine version") and Jeu.etape_courante() == "E17" and Jeu.titre_bilan() == "Rapport de consultation — Archives", "AR12 carnet des archives : l'objectif parle du patient 17, la première aide est celle du ticket (v27)")
 	# La vraie scène principale : de l'écran de fin de l'aile vers les archives.
 	Jeu.changer_chapitre(2)
 	Jeu.reprise_directe = false
@@ -4507,13 +4509,13 @@ func _archives_v26() -> void:
 	var ecran: FauxEcran = p.interface
 	p._ecran_fin_aile()
 	var fin_aile: Array = ecran.noms()
-	ecran.appuyer("Visiter le chapitre 3")
+	ecran.appuyer("Jouer le chapitre 3")
 	var avertissement: bool = ecran.titre == Fin.TITRE_ARCHIVES and ecran.texte.contains("en construction") and ecran.texte.contains("gardés")
 	ecran.appuyer("Retour au rapport")
 	var revenu: bool = ecran.titre == Fin.TITRE_2
-	ecran.appuyer("Visiter le chapitre 3")
-	ecran.appuyer("Visiter les archives")
-	ok(fin_aile.has(Fin.BOUTON_ARCHIVES) and fin_aile.has("Rejouer l'aile abandonnée") and fin_aile.has("Revenir à la chambre 17") and avertissement and revenu and p.recharges == 1 and Jeu.chapitre == 3 and Jeu.reprise_directe, "AR13 écran de fin de l'aile : « Visiter le chapitre 3 » prévient qu'il est en construction, puis y conduit")
+	ecran.appuyer("Jouer le chapitre 3")
+	ecran.appuyer("Entrer dans les archives")
+	ok(fin_aile.has(Fin.BOUTON_ARCHIVES) and fin_aile.has("Rejouer l'aile abandonnée") and fin_aile.has("Revenir à la chambre 17") and avertissement and revenu and p.recharges == 1 and Jeu.chapitre == 3 and Jeu.reprise_directe, "AR13 écran de fin de l'aile : « Jouer le chapitre 3 » prévient qu'il est en construction, puis y conduit")
 	Jeu.reprise_directe = false
 	p.queue_free()
 	# --- Les lieux ---
@@ -4524,7 +4526,7 @@ func _archives_v26() -> void:
 		var centre := Vector3(c.x, 0, c.y)
 		zones_ok = zones_ok and Archives.nom_zone(centre) == z and a.dans_limites(centre + Vector3(0, 1, 0)) and a.lampes.has(z)
 		zones_ok = zones_ok and (a.lampes[z][0] as OmniLight3D).light_cull_mask == (int(Archives.COUCHES[z]) | 3)
-	ok(zones_ok and a.get_node_or_null("Decor_couloir_0") != null and Jeu.objets.is_empty(), "AR14 huit lieux construits, chacun avec sa lumière qui n'éclaire que lui")
+	ok(zones_ok and a.get_node_or_null("Decor_couloir_0") != null and Jeu.objets.size() == 8 and a.enigmes != null, "AR14 huit lieux construits, chacun avec sa lumière qui n'éclaire que lui ; les huit objets des énigmes existent (v27)")
 	var permis := true
 	for z in ["sas", "couloir", "reception", "dossiers", "administration", "audio", "consultation"]:
 		var r: Rect2 = Archives.ZONES[z]
@@ -4570,6 +4572,278 @@ func _archives_v26() -> void:
 			q.collision_mask = Interaction.MASQUE_MONDE
 			libre = libre and espace.intersect_point(q, 1).is_empty()
 	ok(libre, "AR20 les cinq portes ouvertes sont dégagées sur toute leur largeur utile")
+	a.queue_free()
+	Jeu.niveau = null
+	Jeu.en_vr = vr_avant
+	await get_tree().process_frame
+	Jeu.nouvelle_partie()
+	_effacer_sauvegardes()
+
+
+# =========================================================================
+# Chapitre 3 : les énigmes des archives, E17 à E24 (v27)
+# =========================================================================
+
+## Des archives neuves, dans une partie où la chambre 17 et l'aile sont terminées.
+func _archives_neuves() -> Archives:
+	_partie_aile_finie()
+	Jeu.changer_chapitre(3)
+	Jeu.reprise_directe = false
+	return await _nouvelles_archives()
+
+
+## Relit la sauvegarde comme après un redémarrage du jeu, dans des archives reconstruites.
+func _archives_relues(a: Archives) -> Archives:
+	a.queue_free()
+	await get_tree().process_frame
+	Jeu.nouvelle_partie()
+	Jeu.appliquer_donnees(Jeu.examiner_sauvegarde()["donnees"])
+	var b := await _nouvelles_archives()
+	b.restaurer_etat()
+	await _images_physiques(3)
+	return b
+
+
+func _taper(e: EnigmesArchives, suite: Array) -> void:
+	for v in suite:
+		e.appuyer_touche(str(v), null)
+
+
+func _enigmes_archives() -> void:
+	print("-- Les archives interdites : les énigmes E17 à E24 (v27) --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	var a := await _archives_neuves()
+	var e: EnigmesArchives = a.enigmes
+	var fins := [0]
+	a.fin_chapitre.connect(func(): fins[0] += 1)
+	# --- Départ ---
+	var presents := true
+	for id in ["T31", "D31", "D32", "D33", "R31", "C31", "TR31", "B31"]:
+		presents = presents and obj(id) != null and obj(id).essentiel
+	var caches := true
+	for id in ["D31", "D32", "D33", "R31", "C31", "TR31", "B31"]:
+		caches = caches and not obj(id).actif and not obj(id).visible
+	ok(presents and caches and obj("T31").actif, "AE01 objets des archives : seul le ticket est visible au départ ; dossiers, rapport, cassette, trace et badge n'existent pas encore pour le joueur")
+	var niveaux := true
+	for etape in ["E17", "E18", "E19", "E20", "E20b", "E21", "E22", "E22b", "E22c", "E23", "E23b", "E24", "E24b"]:
+		var t: Array = Jeu.AIDES_ARCHIVES.get(etape, [])
+		niveaux = niveaux and t.size() == 3 and str(t[0]) != "" and str(t[1]) != "" and str(t[2]) != "" and t[0] != t[2]
+	ok(niveaux and Jeu.etape_courante() == "E17" and Jeu.objectif().contains("patient 17") and Jeu.demander_aide() == Jeu.AIDES_ARCHIVES["E17"][0], "AE02 aides : trois niveaux pour chaque étape, la première est celle du ticket")
+	var m := _essayer(e.portes_casiers[0])
+	var m2 := _essayer(e.bouton_rechercher)
+	ok(m.contains("verrouillé") and not e.casiers_ouverts[0] and m2.contains("sans ticket") and not Jeu.a("a3_catalogue") and a.dans_meuble_ferme(Vector3(27.7, 1.0, 1.78)), "AE03 trop tôt : casier verrouillé, le catalogue ne cherche rien sans ticket")
+	# --- E17, E18 : ticket, catalogue ---
+	var t31 := obj("T31")
+	t31.saisir(prise)
+	ok(Jeu.a("a3_ticket") and Jeu.a_note("T31") and Jeu.etape_courante() == "E18", "AE04 E17 ticket pris et lu : il est dans le carnet, l'aide passe au catalogue")
+	_essayer(e.fente_catalogue, t31)
+	ok(e.ticket_insere and t31.consomme and not Jeu.a("a3_catalogue") and a.ecran_catalogue.text.contains("RECHERCHER") and a.etat_pieces()["ticket_insere"] == true, "AE05 E18 le ticket glisse dans le lecteur : l'écran demande d'appuyer sur RECHERCHER")
+	_essayer(e.bouton_rechercher)
+	ok(Jeu.a("a3_catalogue") and Jeu.a_note("N31") and a.ecran_catalogue.text.contains("S4 : S-17") and Jeu.etape_courante() == "E19", "AE06 E18 RECHERCHER : le résultat s'affiche, va dans le carnet, l'aide passe aux casiers")
+	# --- E19 : casiers ---
+	_essayer(e.portes_casiers[0])
+	await attendre(0.9)
+	var d31 := obj("D31")
+	ok(e.casiers_ouverts[0] and e.casiers_degages[0] and d31.actif and d31.visible and not d31.enferme() and not obj("D32").actif and a.dans_meuble_ferme(Vector3(29.05, 1.0, 1.78)), "AE07 E19 le casier R2 s'ouvre : son dossier est accessible, les deux autres casiers sont encore fermés")
+	d31.saisir(prise)
+	var aide3 := Jeu.texte_aide("E19", 2)
+	ok(Jeu.a("a3_d31") and Jeu.a_note("D31") and EnigmesArchives.NOMS[0] == "Luc Varenne" and e.texte_dossier(0).contains("Luc Varenne") and e.texte_dossier(1).contains("Émile Dervaux") and e.texte_dossier(2).contains("Simon Lestang") and aide3.contains("S4") and aide3.contains("T1") and not aide3.contains("R2"), "AE08 E19 dossier R-17 pris et lu ; la troisième aide ne nomme que les casiers qui restent")
+	d31.lacher(false)
+	_essayer(e.portes_casiers[1])
+	_essayer(e.portes_casiers[2])
+	await attendre(0.9)
+	var d32 := obj("D32")
+	var d33 := obj("D33")
+	d32.saisir(prise)
+	d32.lacher(false)
+	d33.saisir(prise)
+	d33.lacher(false)
+	ok(Jeu.a("a3_d32") and Jeu.a("a3_d33") and Jeu.etape_courante() == "E20", "AE09 E19 les trois dossiers pris, l'aide passe à la table de comparaison")
+	# --- E20 : table de comparaison ---
+	m = _essayer(e.bouton_comparer)
+	ok(m.contains("Supports encore vides : 3") and not Jeu.a("a3_comparaison") and not obj("R31").actif, "AE10 E20 COMPARER sans dossier : rien, et le message dit combien il en manque")
+	_essayer(e.boutons_supports[0], d32)
+	ok(e.supports == ["D32", "", ""] and d32.consomme and not (e.boutons_supports[0] as Bouton).peut_recevoir(d31) and (e._dossiers_poses[0] as Node3D).visible and ((e._dossiers_poses[0] as Node3D).get_node("Cote") as Label3D).text == "S-17", "AE11 E20 un dossier se pose sur n'importe quel support ; un support occupé n'en prend pas un second")
+	m = _essayer(e.boutons_supports[0])
+	await _images_physiques(4)
+	ok(e.supports == ["", "", ""] and not d32.consomme and d32.actif and d32.visible and d32.global_position.distance_to(a.table_comparaison + Vector3(-0.45, 0.8, 0.12)) < 0.05 and m.contains("repris"), "AE12 E20 avant COMPARER, un dossier posé se reprend : il revient sur la table, devant son support")
+	_essayer(e.boutons_supports[2], d31)
+	_essayer(e.boutons_supports[0], d33)
+	m = _essayer(e.bouton_comparer)
+	ok(m.contains("Supports encore vides : 1") and a.etat_pieces()["supports"] == ["D33", "", "D31"], "AE13 E20 deux dossiers sur trois : COMPARER refuse encore, l'état de la table est prêt pour la sauvegarde")
+	_essayer(e.boutons_supports[1], d32)
+	_essayer(e.bouton_comparer)
+	var r31 := obj("R31")
+	m = _essayer(e.boutons_supports[1])
+	ok(Jeu.a("a3_comparaison") and r31.actif and r31.visible and e.supports == ["D33", "D32", "D31"] and m.contains("restent") and d32.consomme and Jeu.etape_courante() == "E20b", "AE14 E20 COMPARER, dans un ordre quelconque : le rapport sort, les dossiers restent sur la table")
+	r31.saisir(prise)
+	r31.lacher(false)
+	ok(Jeu.a("a3_rapport") and Jeu.a_note("R31") and EnigmesArchives.TEXTE_R31.contains("Identité non résolue") and Jeu.etape_courante() == "E21", "AE15 E20 rapport pris et lu : aucun nom n'est retenu, l'aide passe à la bande")
+	# --- E21 : cassette, lecteur de bandes ---
+	var c31 := obj("C31")
+	var fermee: bool = a.dans_meuble_ferme(c31.global_position) and not c31.actif
+	_essayer(e.tiroir_audio)
+	await attendre(0.6)
+	ok(fermee and e.tiroir_audio_ouvert and c31.actif and c31.visible and not c31.enferme(), "AE16 E21 la cassette est enfermée dans le tiroir de la salle audio ; tiroir ouvert, elle se prend")
+	c31.saisir(prise)
+	m = _essayer(e.bouton_lecture)
+	m2 = _essayer(e.logements[1], c31)
+	ok(Jeu.a("a3_cassette") and m.contains("à vide") and m2.contains("contrôlée") and not c31.consomme and not e.inseres[1], "AE17 E21 LECTURE sans bande : rien ; l'appareil de consultation refuse une bande pas encore écoutée, sans la garder")
+	_essayer(e.lecteur_bande, c31)
+	_essayer(e.bouton_lecture)
+	ok(e.cassette_au_lecteur and c31.consomme and Jeu.a("a3_bande_lue") and Jeu.a_note("N32") and EnigmesArchives.TEXTE_N32.contains("ne choisis aucun nom") and Jeu.etape_courante() == "E22", "AE18 E21 bande lue : la transcription est dans le carnet tout de suite, l'aide passe à la consultation")
+	# --- E22 : appareil de consultation ---
+	m = _essayer(e.bouton_consulter)
+	m2 = _essayer(e.selecteur)
+	var m3 := _essayer(e.bouton_relever)
+	ok(m.contains("rapport de comparaison et la bande 04") and m2.contains("ne répond pas") and m3.contains("aucune consultation") and not e.phase_avant and not Jeu.a("a3_trace"), "AE19 E22 trop tôt : CONSULTER dit ce qui manque, le sélecteur et RELEVER ne font rien")
+	_essayer(e.bouton_ejecter)
+	await _images_physiques(4)
+	ok(not e.cassette_au_lecteur and not c31.consomme and c31.actif and c31.global_position.distance_to(Vector3(26.4, 0.775, 10.45)) < 0.05, "AE20 E21 ÉJECTER : la cassette ressort sur le bureau, elle peut resservir")
+	m = _essayer(e.logements[0], c31)
+	_essayer(e.logements[0], r31)
+	ok(m.contains("attend le rapport") and not c31.consomme and e.inseres == [true, false] and r31.consomme, "AE21 E22 chaque logement n'accepte que son document ; le rapport est en place")
+	m = _essayer(e.logements[0])
+	await _images_physiques(4)
+	var repris: bool = e.inseres == [false, false] and not r31.consomme and r31.actif
+	_essayer(e.logements[0], r31)
+	_essayer(e.logements[1], c31)
+	ok(repris and e.inseres == [true, true] and a.etat_pieces()["lecteur_rapport"] == true and a.etat_pieces()["lecteur_bande"] == true and c31.consomme, "AE22 E22 avant CONSULTER, le rapport se reprend puis se remet ; les deux documents sont en place")
+	_essayer(e.bouton_consulter)
+	m = _essayer(e.logements[1])
+	ok(Jeu.a("a3_consultation") and m.contains("garde") and e.inseres == [true, true] and Jeu.etape_courante() == "E22b", "AE23 E22 CONSULTER : l'appareil garde le rapport et la bande, l'aide passe au sélecteur")
+	m = _essayer(e.bouton_relever)
+	ok(m.contains("effacé") and not Jeu.a("a3_trace") and e.texte_plaque().contains("code effacé") and e._texte_plaque.text.contains("code effacé") and not obj("TR31").actif, "AE24 E22 état APRÈS : la plaque dit « code effacé », RELEVER ne donne rien")
+	var lampe: OmniLight3D = a.lampes["consultation"][0]
+	var collisions_avant: int = a.monde.get_child_count()
+	_essayer(e.selecteur)
+	_essayer(e.plaque)
+	await attendre(EnigmesArchives.DUREE_PHASE + 0.3)
+	ok(e.phase_avant and e._texte_plaque.text.contains("2406") and Jeu.a_note("N33_avant") and a.etat_pieces()["phase"] == "AVANT" and lampe.light_color.is_equal_approx(EnigmesArchives.LUMIERE_AVANT) and a.monde.get_child_count() == collisions_avant, "AE25 E22 sélecteur sur AVANT : la plaque donne 2406, la lumière change en douceur, les murs et les collisions restent les mêmes")
+	_essayer(e.bouton_relever)
+	var tr := obj("TR31")
+	ok(Jeu.a("a3_trace") and tr.actif and tr.visible and EnigmesArchives.TEXTE_TR31.contains("2406") and Jeu.etape_courante() == "E22c", "AE26 E22 RELEVER en état AVANT : la trace sort dans le bac")
+	tr.saisir(prise)
+	_essayer(e.selecteur)
+	ok(Jeu.a("a3_trace_prise") and Jeu.a_note("TR31") and not e.phase_avant and Jeu.etape_courante() == "E23", "AE27 E22 trace prise ; on peut remettre le sélecteur sur APRÈS sans rien perdre, l'aide passe à l'armoire")
+	# --- E23 : armoire ---
+	var b31 := obj("B31")
+	m = _essayer(e.porte_armoire)
+	_dernier_message = ""
+	e._dernier_refus = -10.0
+	_taper(e, ["2", "4", "0", "6", "VALIDER"])
+	ok(m.contains("verrouillée") and _dernier_message.contains("d'abord la trace") and e.saisie == "" and not Jeu.a("a3_armoire") and not b31.actif and a.dans_meuble_ferme(b31.global_position), "AE28 E23 sans la trace, le bon code ne fait rien : le clavier demande la trace")
+	_essayer(e.lecteur_armoire, tr)
+	_taper(e, ["1", "2", "3", "4", "VALIDER"])
+	var refuse: bool = e.trace_inseree and tr.consomme and not Jeu.a("a3_armoire") and e.saisie == "" and e.ecran_armoire.text == "REFUSÉ"
+	_essayer(e.lecteur_armoire)
+	await _images_physiques(4)
+	ok(refuse and not e.trace_inseree and not tr.consomme and tr.actif, "AE29 E23 mauvais code : refusé, rien n'est bloqué ; la trace se reprend")
+	_essayer(e.lecteur_armoire, tr)
+	_taper(e, ["2", "4", "0", "6", "1"])
+	var quatre: bool = e.saisie == "2406"
+	_taper(e, ["EFFACER"])
+	var vide: bool = e.saisie == ""
+	_taper(e, ["2", "4", "0", "6", "VALIDER"])
+	await attendre(0.9)
+	ok(quatre and vide and Jeu.a("a3_armoire") and e.armoire_degagee and b31.actif and b31.visible and not b31.enferme() and e.ecran_armoire.text == "OUVERT" and Jeu.etape_courante() == "E23b", "AE30 E23 quatre chiffres au plus, EFFACER vide ; trace + 2406 + VALIDER : l'armoire s'ouvre, le badge est accessible")
+	# --- E24 : porte du niveau -1, seuil ---
+	var v: Vector2 = (Archives.ZONES["vestibule"] as Rect2).get_center()
+	m = _essayer(e.lecteur_porte)
+	ok(m.contains("Accès réservé") and not a.passage_vestibule and not a.destination_permise(Vector3(v.x, 0, v.y)) and not (a.bloqueurs["vestibule"] as CollisionShape3D).disabled, "AE31 E24 sans badge, la porte du niveau -1 reste fermée")
+	b31.saisir(prise)
+	ok(Jeu.a("a3_badge") and Jeu.etape_courante() == "E24" and Jeu.objectif().contains("badge"), "AE32 E23 badge pris : l'objectif et l'aide désignent la porte du niveau -1")
+	a.franchir_seuil()
+	_essayer(e.lecteur_porte, b31)
+	await attendre(EnigmesArchives.DUREE_PORTE + 0.4)
+	await _images_physiques(2)
+	ok(fins[0] == 0 and Jeu.a("a3_porte") and a.passage_vestibule and not b31.consomme and a.destination_permise(Vector3(v.x, 0, v.y)) and Jeu.etape_courante() == "E24b" and Jeu.objectif().contains("Franchir"), "AE33 E24 le badge ouvre la porte (il reste en main) ; rien ne finit avant d'avoir franchi le seuil")
+	b31.lacher(false)
+	var corps := _corps_test(Vector3(33.8, 0.0, 7.6))
+	await _images_physiques(2)
+	var p := await _marcher(corps, Vector3(0, 0, 2.0), 90)
+	corps.queue_free()
+	ok(p.z > 8.7 and fins[0] == 1 and a.chapitre_fini and Jeu.a("chapitre_4") and Jeu.a_note("N34") and Jeu.etape_courante() == "" and Jeu.chapitre_ouvert == 3, "AE34 E24 on entre à pied dans le vestibule (Z = %.2f) : le chapitre 3 se termine une seule fois, aucun chapitre 4 n'est ouvert" % p.z)
+	var noms_interdits := true
+	for txt in [EnigmesArchives.TEXTE_N32, EnigmesArchives.TEXTE_N34, EnigmesArchives.TEXTE_R31, Fin.ANNONCE_NIVEAU, Fin.NOTE_VESTIBULE, Fin.TEXTE_3]:
+		noms_interdits = noms_interdits and not txt.to_lower().contains("directeur") and not txt.to_lower().contains("docteur")
+	ok(noms_interdits and str(Jeu.lignes_bilan()[0]).begins_with("Durée") and Jeu.titre_bilan().contains("Archives"), "AE35 fin : rapport de consultation prêt ; aucun texte ne nomme le directeur ni l'auteur de la voix")
+	# --- Reprise d'une partie terminée ---
+	ok(Jeu.sauvegarder() and Archives.pieces_valides(a.etat_pieces()), "AE36 sauvegarde des archives terminées")
+	a = await _archives_relues(a)
+	e = a.enigmes
+	var consommes := true
+	for id in ["T31", "D31", "D32", "D33", "R31", "C31", "TR31"]:
+		consommes = consommes and obj(id).consomme
+	ok(a.chapitre_fini and a.passage_vestibule and e.armoire_degagee and e.casiers_ouverts == [true, true, true] and e.supports == ["D33", "D32", "D31"] and e.inseres == [true, true] and e.trace_inseree and consommes and obj("B31").actif and not obj("B31").consomme and not e.phase_avant, "AE37 reprise d'un chapitre terminé : portes, casiers, table, appareil et armoire dans leur état final ; rien en double, le badge est toujours là")
+	# La vraie scène principale : écran de fin du chapitre 3.
+	var pr := _principal_essai(3)
+	var ecran: FauxEcran = pr.interface
+	pr._ecran_fin_archives()
+	var noms: Array = ecran.noms()
+	ok(ecran.titre == Fin.TITRE_3 and noms.has("Rejouer les archives") and noms.has("Revenir à l'aile abandonnée") and noms.has("Revenir à la chambre 17") and noms.has("Quitter") and Fin.SUITE_3.contains("Chapitre 4"), "AE38 écran « Chapitre 3 terminé » : rejouer, revenir aux deux autres chapitres, quitter ; le chapitre 4 est seulement annoncé")
+	pr.queue_free()
+	a.queue_free()
+	await get_tree().process_frame
+	# --- Autre ordre, et sauvegarde en cours de route ---
+	a = await _archives_neuves()
+	e = a.enigmes
+	e.ouvrir_tiroir_audio(true, false)
+	obj("C31").saisir(prise)
+	ok(Jeu.etape_courante() == "E21" and not Jeu.a("a3_ticket"), "AE39 autre ordre : commencer par la cassette, l'aide suit la piste de la bande")
+	_essayer(e.lecteur_bande, obj("C31"))
+	obj("T31").saisir(prise)
+	_essayer(e.fente_catalogue, obj("T31"))
+	ok(Jeu.sauvegarder(), "AE40 sauvegarde en cours de route (ticket dans le lecteur, cassette dans le lecteur de bandes, tiroir ouvert)")
+	a = await _archives_relues(a)
+	e = a.enigmes
+	ok(e.ticket_insere and obj("T31").consomme and not Jeu.a("a3_catalogue") and e.cassette_au_lecteur and obj("C31").consomme and e.tiroir_audio_ouvert and a.ecran_catalogue.text.contains("RECHERCHER") and not Jeu.a("a3_bande_lue"), "AE41 reprise : le ticket et la cassette sont où on les avait laissés, rien n'est validé à la place du joueur")
+	_essayer(e.bouton_rechercher)
+	_essayer(e.bouton_lecture)
+	_essayer(e.portes_casiers[2])
+	await attendre(0.9)
+	obj("D33").saisir(prise)
+	_essayer(e.boutons_supports[1], obj("D33"))
+	ok(Jeu.etape_courante() == "E19" and Jeu.texte_aide("E19", 2).contains("R2") and not Jeu.texte_aide("E19", 2).contains("T1") and Jeu.sauvegarder(), "AE42 un dossier sur trois posé : l'aide réclame encore les deux autres casiers")
+	a = await _archives_relues(a)
+	e = a.enigmes
+	ok(e.supports == ["", "D33", ""] and obj("D33").consomme and e.casiers_ouverts == [false, false, true] and not obj("D31").actif and Jeu.a("a3_bande_lue") and e.cassette_au_lecteur and not Jeu.a("a3_comparaison"), "AE43 reprise : le dossier posé est sur son support (pas en double), les casiers fermés le sont restés")
+	_essayer(e.boutons_supports[1])
+	await _images_physiques(4)
+	ok(e.supports == ["", "", ""] and not obj("D33").consomme and obj("D33").actif, "AE44 après reprise, le dossier posé se reprend toujours")
+	# --- Fichiers abîmés ---
+	var bon := {"ticket_insere": true, "casiers": [true, false, true], "supports": ["D32", "", "D31"], "tiroir_audio": false, "lecteur_audio": true, "lecteur_rapport": false, "lecteur_bande": false, "phase": "AVANT", "trace_inseree": false}
+	var refus := not Archives.pieces_valides({"supports": ["D31", "D31", ""]}) and not Archives.pieces_valides({"supports": ["D31", ""]}) and not Archives.pieces_valides({"supports": ["X", "", ""]}) and not Archives.pieces_valides({"supports": [1, 2, 3]}) and not Archives.pieces_valides({"phase": "PENDANT"}) and not Archives.pieces_valides({"phase": 1}) and not Archives.pieces_valides({"casiers": [true]}) and not Archives.pieces_valides({"casiers": [1, 0, 1]}) and not Archives.pieces_valides({"trace_inseree": "oui"}) and not Archives.pieces_valides([1])
+	ok(Archives.pieces_valides(bon) and Archives.pieces_valides({}) and refus, "AE45 état des énigmes abîmé dans le fichier : refusé (supports en double, phase inconnue, casiers, lecteurs)")
+	Jeu._appliquer_bloc({"flags": {"a3_comparaison": true, "a3_consultation": true, "a3_trace": true, "a3_armoire": true, "a3_porte": true, "chapitre_4": true}})
+	var prudent: bool = not Jeu.a("a3_comparaison") and not Jeu.a("a3_consultation") and not Jeu.a("a3_trace") and not Jeu.a("a3_armoire") and not Jeu.a("a3_porte") and not Jeu.a("chapitre_4")
+	Jeu._appliquer_bloc({"flags": {"a3_catalogue": true, "a3_comparaison": true, "a3_consultation": true, "a3_trace": true}})
+	ok(prudent and Jeu.a("a3_comparaison") and not Jeu.a("a3_consultation") and not Jeu.a("a3_trace"), "AE46 drapeaux qui se contredisent : pas de comparaison sans catalogue, pas de consultation sans bande écoutée, pas de fin sans porte")
+	# Un état de pièces incohérent avec les drapeaux est ramené en arrière, sans rien perdre.
+	Jeu._appliquer_bloc({"flags": {"a3_ticket": true, "a3_catalogue": true}, "room_state": {"lecteur_rapport": true, "lecteur_bande": true, "phase": "AVANT", "trace_inseree": true, "supports": ["D31", "", ""]}})
+	a.queue_free()
+	await get_tree().process_frame
+	a = await _nouvelles_archives()
+	a.restaurer_etat()
+	e = a.enigmes
+	ok(e.inseres == [false, false] and not e.phase_avant and not e.trace_inseree and e.supports == ["D31", "", ""] and obj("D31").consomme and not obj("R31").actif and not obj("TR31").actif and obj("T31").consomme, "AE47 état de pièces en avance sur les drapeaux : ramené à l'état cohérent (rien dans l'appareil, salle en état APRÈS, pas de trace)")
+	# --- Arriver dans le vestibule par téléportation ---
+	for d in ["a3_bande_lue", "a3_comparaison", "a3_consultation", "a3_trace", "a3_armoire"]:
+		Jeu.poser(d)
+	e.ouvrir_porte(false)
+	await _images_physiques(2)
+	var avant_fin: bool = not a.chapitre_fini and a.destination_permise(Vector3(v.x, 0, v.y))
+	var corps2 := _corps_test(Vector3(v.x, 0.0, v.y))
+	await _images_physiques(4)
+	corps2.queue_free()
+	ok(avant_fin and a.chapitre_fini and Jeu.a("chapitre_4"), "AE48 arriver dans le vestibule par téléportation termine aussi le chapitre")
 	a.queue_free()
 	Jeu.niveau = null
 	Jeu.en_vr = vr_avant

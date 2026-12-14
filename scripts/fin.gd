@@ -22,13 +22,15 @@ const TEXTE_AILE := "Toutes les issues sont fermées, sauf une porte sur le côt
 # Fin du chapitre 2 (v22)
 const TITRE_2 := "Chapitre 2 terminé"
 const TEXTE_2 := "La grille des archives est ouverte. Quelque part devant toi, une machine cherche le dossier du patient 17."
-const SUITE_2 := "La suite : le chapitre 3, les archives interdites. Ses lieux se visitent déjà."
-## Passage au chapitre 3 (v26) : ses lieux se visitent, ses énigmes arrivent avec la version suivante.
-const BOUTON_ARCHIVES := "Visiter le chapitre 3 (en construction)"
+const SUITE_2 := "La suite : le chapitre 3, les archives interdites. Il se joue déjà jusqu'au bout."
+## Passage au chapitre 3 (v26 : les lieux ; v27 : les énigmes ; preuves, gags et voix ensuite).
+const BOUTON_ARCHIVES := "Jouer le chapitre 3 (en construction)"
 const TITRE_ARCHIVES := "Chapitre 3 : les archives interdites"
-const TEXTE_ARCHIVES := "Ce chapitre est en construction : tu peux déjà parcourir les lieux, les énigmes arriveront avec la prochaine version. Ton exploration de l'aile et son rapport sont gardés : tu pourras y revenir par le menu Partie."
+const TEXTE_ARCHIVES := "Ce chapitre est en construction : ses huit énigmes se jouent jusqu'à la fin, mais il lui manque encore ses preuves, ses gags et ses voix. Ton exploration de l'aile et son rapport sont gardés : tu pourras y revenir par le menu Partie."
 const INTRO_ARCHIVES := "[Quelque part devant toi, une imprimante termine son travail]"
-# Fin du chapitre 3 (elle servira avec les énigmes).
+# Fin du chapitre 3 (v27)
+const ANNONCE_NIVEAU := "Haut-parleur : « Accès au niveau inférieur autorisé. Les originaux ne sont pas conservés ici. »"
+const NOTE_VESTIBULE := "Sur la porte du fond, quelqu'un a écrit : « Si tu veux savoir qui tu es, ne crois aucun de ces trois dossiers. »"
 const TITRE_3 := "Chapitre 3 terminé"
 const TEXTE_3 := "Le niveau inférieur est ouvert. Les originaux ne sont pas conservés ici."
 const SUITE_3 := "Chapitre 4 : à venir dans une prochaine version."

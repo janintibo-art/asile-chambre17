@@ -384,7 +384,72 @@ func _enigmes(a: Aile) -> void:
 	await capturer("e16_fin_du_chapitre_2", n)
 
 
-## Les archives interdites (avec --chapitre=3) : images v01 à v12, puis le plan vu de dessus.
+## Les énigmes des archives (v27), E17 à E24 : chaque étape dans son état, puis l'écran de fin.
+func _enigmes_archives(a: Archives) -> void:
+	var e: EnigmesArchives = a.enigmes
+	var n := 10
+	vue(Vector3(23.6, 1.3, 2.9), Vector3(23.1, 0.8, 2.05), 55.0)
+	await capturer("g01_ticket_dans_le_bac", n)
+	e.inserer_ticket(null, false)
+	vue(Vector3(25.7, 1.35, 2.9), Vector3(25.7, 0.85, 1.85), 55.0)
+	await capturer("g02_catalogue_ticket_lu", n)
+	e.valider_catalogue(false)
+	await capturer("g03_catalogue_resultat", n)
+	vue(Vector3(29.05, 1.5, 3.7), Vector3(29.05, 1.1, 2.0))
+	await capturer("g04_casiers_liberes", n)
+	for i in 3:
+		e.ouvrir_casier(i, false)
+	await capturer("g05_casiers_ouverts", n)
+	vue(Vector3(28.0, 1.4, 2.9), Vector3(27.7, 1.0, 1.8), 55.0)
+	await capturer("g06_dossier_dans_son_casier", n)
+	e.placer_dossier(0, Jeu.objets["D32"], false)
+	e.placer_dossier(2, Jeu.objets["D31"], false)
+	vue(Vector3(29.04, 1.5, 5.3), Vector3(29.04, 0.85, 4.3), 55.0)
+	await capturer("g07_table_deux_dossiers", n)
+	e.valider_comparaison(false)
+	await capturer("g08_table_rapport_sorti", n)
+	e.ouvrir_tiroir_audio(true, false)
+	vue(Vector3(23.7, 1.3, 10.5), Vector3(23.0, 0.6, 10.0), 55.0)
+	await capturer("g09_tiroir_de_la_salle_audio", n)
+	e.inserer_cassette(null, false)
+	vue(Vector3(26.0, 1.25, 10.2), Vector3(26.75, 0.85, 10.2), 55.0)
+	await capturer("g10_lecteur_de_bandes", n)
+	Jeu.poser("a3_bande_lue")
+	e.cassette_au_lecteur = false
+	e._cassette_lecteur.visible = false
+	vue(Vector3(28.7, 1.55, 10.6), Vector3(27.75, 1.0, 10.6), 55.0)
+	await capturer("g11_appareil_de_consultation_vide", n)
+	e.inserer_console(0, null, false)
+	e.inserer_console(1, null, false)
+	e.valider_consultation(false)
+	await capturer("g12_appareil_rapport_et_bande", n)
+	vue(Vector3(31.2, 1.62, 9.2), Vector3(28.6, 1.0, 12.0))
+	await capturer("g13_salle_etat_apres", n)
+	vue(Vector3(29.4, 1.5, 11.6), Vector3(29.4, 1.4, 12.8), 55.0)
+	await capturer("g14_plaque_etat_apres", n)
+	e.regler_phase(true, false)
+	e.editer_trace(false)
+	await capturer("g15_plaque_etat_avant_et_trace", n)
+	vue(Vector3(31.2, 1.62, 9.2), Vector3(28.6, 1.0, 12.0))
+	await capturer("g16_salle_etat_avant", n)
+	vue(Vector3(32.5, 1.4, 3.7), Vector3(31.5, 1.25, 3.45), 55.0)
+	await capturer("g17_boitier_de_l_armoire", n)
+	e.ouvrir_armoire(false)
+	vue(Vector3(33.0, 1.4, 3.1), Vector3(31.9, 1.0, 2.78), 55.0)
+	await capturer("g18_armoire_ouverte", n)
+	e.ouvrir_porte(false)
+	vue(Vector3(32.4, 1.62, 7.1), Vector3(33.8, 1.3, 9.6))
+	await capturer("g19_porte_du_niveau_moins_1_ouverte", n)
+	# Fin du chapitre 3 : la vraie scène de fin (annonce, note, fondu), puis l'écran du rapport.
+	Jeu.duree_jeu = 2100.0
+	a.franchir_seuil()
+	await get_tree().create_timer(19.5).timeout
+	principal.interface.visible = true
+	await capturer("g20_fin_du_chapitre_3", n)
+
+
+## Les archives interdites (avec --chapitre=3) : images v01 à v12, le plan vu de dessus, puis les
+## énigmes g01 à g20 (--enigmes : les énigmes seules).
 func _archives() -> void:
 	var a: Archives = principal.archives
 	var ui: CanvasLayer = principal.interface
@@ -398,6 +463,10 @@ func _archives() -> void:
 	cam.current = true
 	cam.near = 0.02
 	await get_tree().create_timer(1.0).timeout
+	if OS.get_cmdline_user_args().has("--enigmes"):
+		await _enigmes_archives(a)
+		print("captures terminées")
+		return
 	vue(Vector3(20.6, 1.62, 7.2), Vector3(24.0, 1.4, 7.2))
 	await capturer("v01_arrivee_dans_le_sas", 40)
 	vue(Vector3(21.3, 1.62, 7.5), Vector3(19.7, 1.1, 7.1))
@@ -435,6 +504,12 @@ func _archives() -> void:
 	cam.global_position = Vector3(27.8, 12.0, 7.15)
 	cam.rotation_degrees = Vector3(-90, 0, 0)
 	await capturer("v13_plan_vu_de_dessus")
+	for n in a.get_children():
+		if n is MeshInstance3D:
+			(n as MeshInstance3D).visible = true
+	soleil.queue_free()
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	await _enigmes_archives(a)
 	print("captures terminées")
 
 
