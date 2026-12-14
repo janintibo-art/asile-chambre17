@@ -215,7 +215,12 @@ func destination_valide(p: Vector3) -> bool:
 	qs.shape = forme
 	qs.transform = Transform3D(Basis(), p + Vector3(0, 0.75, 0))
 	qs.collision_mask = Interaction.MASQUE_MONDE
-	return get_world_3d().direct_space_state.intersect_shape(qs, 1).is_empty() and Chambre.destination_permise(p)
+	if not get_world_3d().direct_space_state.intersect_shape(qs, 1).is_empty():
+		return false
+	# Chaque décor dit où l'on a le droit d'arriver (jamais derrière une porte fermée).
+	if Jeu.niveau is Aile and is_instance_valid(Jeu.niveau):
+		return (Jeu.niveau as Aile).destination_permise(p)
+	return Chambre.destination_permise(p)
 
 
 func annuler_visee() -> void:

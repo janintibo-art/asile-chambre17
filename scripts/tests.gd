@@ -69,7 +69,7 @@ func _groupes() -> Array:
 		["meubles", _meubles_3d], ["lumiere", _lumiere_et_sons], ["gestes", _gestes_vr],
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
-		["audit4", _audit_v20],
+		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee],
 	]
 
 
@@ -2995,3 +2995,377 @@ func _n12_photo() -> void:
 	ok(avant_miroir and dans_la_main and reposee, "N12e la photographie ne change qu'une fois reposée après la lecture du miroir, jamais dans la main")
 	Jeu.nouvelle_partie()
 	await attendre(0.15)
+
+
+# =========================================================================
+# Version 21 : campagne à plusieurs chapitres, et l'aile abandonnée (chapitre 2)
+# (Ces tests utilisent directement les nouveautés de la v21 : ils ne tournent pas sur une
+# version plus ancienne.)
+# =========================================================================
+
+## Reçoit ce que le menu demande à la scène principale.
+class FauxPrincipal:
+	extends Node
+	var demandes: Array = []
+	func aller_au_chapitre(n: int) -> void:
+		demandes.append(n)
+	func fermer_menu() -> void:
+		pass
+	func recommencer() -> void:
+		demandes.append("recommencer")
+	func quitter() -> void:
+		pass
+	func recentrer() -> void:
+		pass
+	func recalibrer_hauteur() -> void:
+		pass
+
+
+func _textes_boutons(entrees: Array) -> Array:
+	var r := []
+	for e in entrees:
+		if e["type"] == "bouton":
+			r.append(e["texte"])
+	return r
+
+
+func _presser(entrees: Array, debut: String) -> bool:
+	for e in entrees:
+		if e["type"] == "bouton" and str(e["texte"]).begins_with(debut):
+			(e["action"] as Callable).call()
+			return true
+	return false
+
+
+const SAUVEGARDE_V20_FINIE := '{"schema_version": 1, "flags": {"cle": true, "porte_deverrouillee": true, "porte_ouverte": true, "chapitre_2": true}, "essential_object_locations": {}, "notes": [{"id": "N01", "titre": "Lettre", "texte": "x"}], "optional_evidence": ["N01"], "aides": {"E01": 2}, "betises": ["poulet"], "duree": 754.2, "checkpoint": "chapitre_2", "intro_finished": true, "bilan": {"duree": 754.2, "aides": 2, "preuves": 1, "preuves_total": 4, "betises": 1, "betises_total": 5}}'
+
+
+func _campagne() -> void:
+	print("-- Campagne : plusieurs chapitres (v21) --")
+	_effacer_sauvegardes()
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	Jeu.objets = {}
+	Jeu.source_pieces = Callable()
+	Jeu.nouvelle_partie()
+	ok(Jeu.chapitre == 1 and Jeu.chapitre_ouvert == 1 and Jeu.blocs.is_empty(), "C01 nouvelle partie : chapitre 1, le chapitre 2 est fermé")
+	ok(not Jeu.changer_chapitre(2) and Jeu.chapitre == 1, "C02 on ne peut pas aller dans l'aile avant d'être sorti de la chambre 17")
+	ok(Jeu.sauvegarder() and not Jeu.examiner_sauvegarde()["donnees"].has("campagne"), "C03 partie en cours dans la chambre : le fichier reste au format d'avant (pas de bloc campagne)")
+	# Sauvegardes de la version 20
+	_ecrire(Jeu.CHEMIN_SAUVEGARDE, SAUVEGARDE_V20_FINIE)
+	var ex := Jeu.examiner_sauvegarde()
+	ok(ex["statut"] == "ok" and Jeu.chapitre_de(ex["donnees"]) == 1, "C04 sauvegarde de la version 20 (chambre terminée) : lue telle quelle, chapitre 1")
+	Jeu.appliquer_donnees(ex["donnees"])
+	var bilan_avant := Jeu.bilan()
+	ok(Jeu.chapitre == 1 and Jeu.chapitre_ouvert == 2 and Jeu.a("chapitre_2") and int(bilan_avant["betises"]) == 1 and is_equal_approx(float(bilan_avant["duree"]), 754.2), "C05 ancienne partie terminée : le chapitre 2 est ouvert, le rapport de sortie est intact")
+	_ecrire(Jeu.CHEMIN_SAUVEGARDE, '{"schema_version": 1, "flags": {"cle": true, "porte_deverrouillee": true}}')
+	Jeu.appliquer_donnees(Jeu.examiner_sauvegarde()["donnees"])
+	ok(Jeu.chapitre == 1 and Jeu.chapitre_ouvert == 1, "C06 ancienne partie non terminée : le chapitre 2 reste fermé")
+	# Sortie de la chambre en cours de partie
+	Jeu.nouvelle_partie()
+	Jeu.poser("porte_deverrouillee")
+	Jeu.poser("porte_ouverte")
+	Jeu.ajouter_note("N02", "Dossier", "y")
+	Jeu.duree_jeu = 300.0
+	Jeu.figer_bilan()
+	Jeu.poser("chapitre_2")
+	ok(Jeu.chapitre_ouvert == 2, "C07 passer le seuil de la chambre ouvre le chapitre 2")
+	var bilan17 := Jeu.bilan()
+	ok(Jeu.changer_chapitre(2) and Jeu.chapitre == 2, "C08 passage au chapitre 2 accepté")
+	ok(Jeu.drapeaux.is_empty() and Jeu.notes.is_empty() and Jeu.duree_jeu == 0.0 and Jeu.bilan_fige.is_empty() and Jeu.point_controle == "aile_entree", "C09 l'aile commence avec un état neuf (rien de la chambre ne s'y mélange)")
+	ok(Jeu.objectif() == "Explorer l'aile abandonnée." and Jeu.etape_courante() == "", "C10 objectif de l'aile, et pas d'aide de la chambre 17 dans l'aile")
+	var fichier: Dictionary = Jeu.examiner_sauvegarde()["donnees"]
+	var racine_ok: bool = fichier.get("flags", {}).get("chapitre_2", false) == true and fichier.has("bilan") and int(fichier["bilan"]["preuves"]) == int(bilan17["preuves"])
+	ok(Jeu.examiner_sauvegarde()["statut"] == "ok" and racine_ok and Jeu.chapitre_de(fichier) == 2, "C11 fichier écrit au changement : la chambre terminée reste à la racine, le chapitre en cours est le 2")
+	# Progression dans l'aile, relue après un redémarrage
+	Jeu.poser("aile_porte_laterale")
+	Jeu.duree_jeu = 42.0
+	Jeu.intro_terminee = true
+	ok(Jeu.sauvegarder(), "C12 sauvegarde dans l'aile")
+	Jeu.nouvelle_partie()
+	Jeu.appliquer_donnees(Jeu.examiner_sauvegarde()["donnees"])
+	ok(Jeu.chapitre == 2 and Jeu.chapitre_ouvert == 2 and Jeu.a("aile_porte_laterale") and not Jeu.a("chapitre_2") and is_equal_approx(Jeu.duree_jeu, 42.0) and Jeu.intro_terminee, "C13 reprise dans l'aile : chapitre 2, sa porte ouverte, sa durée")
+	ok(Jeu.blocs.has(1) and Jeu.blocs[1].get("flags", {}).get("chapitre_2", false) == true, "C14 la chambre 17 terminée est gardée pendant qu'on est dans l'aile")
+	# Retour à la chambre 17
+	ok(Jeu.changer_chapitre(1) and Jeu.chapitre == 1 and Jeu.a("chapitre_2") and not Jeu.a("aile_porte_laterale"), "C15 retour à la chambre 17 : ses drapeaux reviennent, ceux de l'aile n'y sont pas")
+	var bilan_retour := Jeu.bilan()
+	ok(is_equal_approx(float(bilan_retour["duree"]), 300.0) and int(bilan_retour["preuves"]) == int(bilan17["preuves"]) and Jeu.a_note("N02"), "C16 le rapport de sortie et le carnet de la chambre sont les mêmes au retour")
+	# Rejouer la chambre ne referme pas le chapitre 2 et ne touche pas à l'aile
+	Jeu.recommencer_chapitre()
+	Jeu.sauvegarder()
+	ok(Jeu.chapitre == 1 and Jeu.drapeaux.is_empty() and Jeu.chapitre_ouvert == 2 and Jeu.blocs.has(2), "C17 rejouer la chambre 17 : elle repart de zéro, le chapitre 2 reste ouvert et gardé")
+	Jeu.appliquer_donnees(Jeu.examiner_sauvegarde()["donnees"])
+	ok(Jeu.chapitre == 1 and Jeu.chapitre_ouvert == 2 and Jeu.changer_chapitre(2) and Jeu.a("aile_porte_laterale") and is_equal_approx(Jeu.duree_jeu, 42.0), "C18 après relecture, on retrouve l'aile comme on l'avait laissée")
+	# Recommencer l'aile ne touche pas à la chambre
+	Jeu.changer_chapitre(1)
+	Jeu.poser("cle")
+	Jeu.changer_chapitre(2)
+	Jeu.recommencer_chapitre()
+	Jeu.sauvegarder()
+	ok(Jeu.chapitre == 2 and Jeu.drapeaux.is_empty() and Jeu.blocs[1].get("flags", {}).get("cle", false) == true, "C19 recommencer l'aile : elle repart de zéro, la chambre 17 en cours est gardée")
+	# Menu Partie
+	var faux := FauxPrincipal.new()
+	add_child(faux)
+	var m := Menu.new(faux)
+	m.changer_page("partie")
+	var boutons := _textes_boutons(m.entrees())
+	ok(boutons.has("Recommencer l'aile abandonnée") and boutons.has("Revenir à la chambre 17"), "C20 menu Partie dans l'aile : recommencer l'aile, revenir à la chambre 17")
+	_presser(m.entrees(), "Revenir à la chambre 17")
+	var confirme := _textes_boutons(m.entrees())
+	var rien_encore: bool = faux.demandes.is_empty()
+	_presser(m.entrees(), "Confirmer : quitter ce chapitre")
+	ok(rien_encore and confirme.has("Annuler") and faux.demandes == [1], "C21 changer de chapitre demande une confirmation, puis part vers le chapitre 1")
+	Jeu.nouvelle_partie()
+	m.changer_page("partie")
+	boutons = _textes_boutons(m.entrees())
+	var sans_aile := true
+	for t in boutons:
+		if str(t).contains("aile"):
+			sans_aile = false
+	ok(sans_aile and boutons.has("Recommencer la chambre 17"), "C22 nouvelle partie : le menu ne propose pas l'aile tant qu'elle est fermée")
+	Jeu.chapitre_ouvert = 2
+	ok(_textes_boutons(m.entrees()).has("Aller à l'aile abandonnée (en construction)"), "C23 chapitre 2 ouvert : le menu de la chambre le propose, marqué « en construction »")
+	faux.queue_free()
+	ok(Fin.BOUTON_AILE.contains("en construction") and Fin.TEXTE_AILE.contains("rien à résoudre"), "C24 écran de fin : le passage au chapitre 2 prévient qu'il est en construction")
+	# Tout recommencer
+	Jeu.nouvelle_partie()
+	Jeu.sauvegarder()
+	ok(Jeu.chapitre == 1 and Jeu.chapitre_ouvert == 1 and Jeu.blocs.is_empty() and not Jeu.examiner_sauvegarde()["donnees"].has("campagne"), "C25 nouvelle partie : plus rien de l'aile, chapitre 2 refermé")
+	# Fichiers abîmés ou modifiés à la main
+	var bonne := '{"schema_version": 1, "flags": {"cle": true}}'
+	_ecrire(Jeu.CHEMIN_PRECEDENTE, bonne)
+	var finie := '"schema_version": 1, "flags": {"porte_deverrouillee": true, "porte_ouverte": true, "chapitre_2": true}'
+	for cas in [
+		['{%s, "campagne": {"chapitre": 2, "ouvert": 1}}' % finie, "chapitre en cours pas ouvert"],
+		['{%s, "campagne": {"chapitre": 3, "ouvert": 3}}' % finie, "chapitre inconnu"],
+		['{%s, "campagne": {"chapitre": 1.5, "ouvert": 2}}' % finie, "chapitre qui n'est pas un nombre entier"],
+		['{%s, "campagne": [2, 2]}' % finie, "campagne qui n'est pas un dictionnaire"],
+		['{%s, "campagne": {"chapitre": 2, "ouvert": 2, "aile": {"schema_version": 1, "flags": {"aile_porte_laterale": "oui"}}}}' % finie, "drapeau de l'aile qui n'est pas vrai/faux"],
+		['{%s, "campagne": {"chapitre": 2, "ouvert": 2, "aile": {"schema_version": 1, "flags": {}, "duree": -5}}}' % finie, "durée négative dans l'aile"],
+		['{%s, "campagne": {"chapitre": 2, "ouvert": 2, "aile": {"schema_version": 1, "flags": {}, "room_state": [1]}}}' % finie, "état de l'aile qui n'est pas un dictionnaire"],
+	]:
+		_ecrire(Jeu.CHEMIN_SAUVEGARDE, cas[0])
+		ok(Jeu.examiner_sauvegarde()["statut"] == "precedente", "C26 fichier refusé (%s) : la copie précédente est proposée" % cas[1])
+	_ecrire(Jeu.CHEMIN_SAUVEGARDE, '{%s, "campagne": {"chapitre": 2, "ouvert": 2}}' % finie)
+	var ex2 := Jeu.examiner_sauvegarde()
+	Jeu.appliquer_donnees(ex2["donnees"])
+	ok(ex2["statut"] == "ok" and Jeu.chapitre == 2 and Jeu.drapeaux.is_empty() and Jeu.blocs.has(1), "C27 chapitre 2 en cours sans état de l'aile : accepté, l'aile commence à zéro")
+	# Les places des objets de la chambre sont gardées pendant la visite de l'aile
+	_effacer_sauvegardes()
+	await nouvelle_chambre()
+	Interaction.utiliser_sur(ch.matelas, null)
+	await attendre(1.0)
+	var k := obj("K01")
+	k.saisir(prise)
+	k.lacher(false)
+	k.global_position = Vector3(3.0, 0.9, 2.2)
+	k.freeze = true
+	Jeu.poser("porte_deverrouillee")
+	Jeu.poser("porte_ouverte")
+	Jeu.poser("chapitre_2")
+	Jeu.changer_chapitre(2)
+	var place17: Dictionary = Jeu.blocs[1].get("essential_object_locations", {})
+	var garde: bool = place17.has("K01") and absf(float(place17["K01"]["pos"][0]) - 3.0) < 0.05
+	Jeu.changer_chapitre(1)
+	var revenu: bool = Jeu.etats_objets.has("K01") and absf(float(Jeu.etats_objets["K01"]["pos"][0]) - 3.0) < 0.05
+	var relu: Dictionary = Jeu.examiner_sauvegarde()["donnees"].get("essential_object_locations", {})
+	ok(garde and revenu and relu.has("K01"), "C28 la clé déplacée dans la chambre garde sa place pendant et après la visite de l'aile")
+	Jeu.nouvelle_partie()
+	_effacer_sauvegardes()
+
+
+func _nouvelle_aile() -> Aile:
+	var a := Aile.new()
+	add_child(a)
+	Jeu.niveau = a
+	await get_tree().process_frame
+	await _images_physiques(2)
+	return a
+
+
+## Fait marcher un corps tout droit pendant n images physiques ; renvoie sa position.
+func _marcher(corps: CharacterBody3D, vitesse: Vector3, n: int) -> Vector3:
+	for k in n:
+		corps.velocity = vitesse
+		corps.move_and_slide()
+		await get_tree().physics_frame
+	return corps.global_position
+
+
+func _aile_abandonnee() -> void:
+	print("-- L'aile abandonnée : les lieux (v21) --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	_effacer_sauvegardes()
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	Jeu.nouvelle_partie()
+	Jeu.chapitre_ouvert = 2
+	Jeu.chapitre = 2
+	Jeu.recommencer_chapitre()
+	var a := await _nouvelle_aile()
+	# Plan
+	var chambre17 := Rect2(0, 0, Chambre.L, Chambre.P).grow(Chambre.E - 0.01)
+	var noms: Array = Aile.ZONES.keys()
+	var chevauchements := []
+	for i in noms.size():
+		var r: Rect2 = Aile.ZONES[noms[i]]
+		if r.intersects(chambre17):
+			chevauchements.append(noms[i] + " / chambre 17")
+		for j in range(i + 1, noms.size()):
+			if r.intersects(Aile.ZONES[noms[j]]):
+				chevauchements.append("%s / %s" % [noms[i], noms[j]])
+	ok(chevauchements.is_empty(), "L01 aucun lieu n'en recouvre un autre, ni la chambre 17 (%s)" % ", ".join(PackedStringArray(chevauchements)))
+	var largeurs_ok := true
+	for n in ["couloir_rouge", "couloir"]:
+		var r: Rect2 = Aile.ZONES[n]
+		if minf(r.size.x, r.size.y) < 1.1:
+			largeurs_ok = false
+	ok(largeurs_ok and Aile.L_PORTE >= 1.05 and Aile.L_PORTE <= 1.15, "L02 couloirs d'au moins 1,10 m, portes de 1,05 à 1,15 m")
+	var avant := -Basis(Vector3.UP, Aile.CAP_DEPART).z
+	ok(Aile.nom_zone(Aile.DEPART) == "couloir_rouge" and avant.x > 0.99, "L03 arrivée dans le couloir rouge, face à la porte latérale (mur est)")
+	var plaques := []
+	for n in a.find_children("Plaque_*", "Label3D", false, false):
+		plaques.append((n as Label3D).text)
+	var attendues := ["CHAMBRE 17", "AILE B", "POSTE DES INFIRMIERS", "CHAMBRE 16", "LOCAL TECHNIQUE", "SANITAIRES", "CHAMBRE 18", "CHAMBRE 19", "CHAMBRE 20", "ARCHIVES"]
+	var manquantes := []
+	for p in attendues:
+		if not plaques.has(p):
+			manquantes.append(p)
+	ok(manquantes.is_empty(), "L04 une plaque lisible au-dessus de chaque porte et de la grille (%s)" % ", ".join(PackedStringArray(manquantes)))
+	# Lumière : chaque lampe n'éclaire que son lieu, chaque morceau de décor appartient à un seul lieu
+	var max_lampes := 0
+	for z in Aile.COUCHES:
+		var n_lampes := 0
+		for l in a.lumieres.get_children():
+			if (l as Light3D).light_cull_mask & int(Aile.COUCHES[z]) != 0:
+				n_lampes += 1
+		max_lampes = maxi(max_lampes, n_lampes)
+	var decors_ok := true
+	var n_decors := 0
+	for n in a.get_children():
+		if n is MeshInstance3D and String(n.name).begins_with("Decor_"):
+			n_decors += 1
+			if not Aile.COUCHES.values().has((n as MeshInstance3D).layers):
+				decors_ok = false
+	ok(max_lampes >= 1 and max_lampes <= 4 and decors_ok and n_decors > 8, "L05 lumière par lieu : au plus %d lampes sur un même lieu, %d morceaux de décor chacun dans un seul lieu" % [max_lampes, n_decors])
+	# Porte latérale fermée
+	var corps := _corps_test(Vector3(2.8, 0.0, 7.2))
+	await _images_physiques(3)
+	var p := await _marcher(corps, Vector3(2.0, 0, 0), 90)
+	ok(p.x < 3.9 and not a.passage_lateral, "L06 porte latérale fermée : on ne passe pas (X = %.2f)" % p.x)
+	ok(a.destination_permise(Vector3(2.8, 0, 6.0)) and not a.destination_permise(Vector3(7.0, 0, 7.2)) and not a.destination_permise(Vector3(4.09, 0, 7.2)), "L07 porte fermée : téléportation permise dans le couloir rouge, refusée derrière la porte et sur son seuil")
+	ok(not a.destination_permise(Vector3(2.8, 0, 2.0)) and not a.destination_permise(Vector3(2.8, 0, 9.3)) and not a.destination_permise(Vector3(1.0, 0, 7.0)), "L08 jamais de téléportation dans la chambre 17, derrière la sortie condamnée ou dans un mur")
+	# Elle s'ouvre : on ne passe que lorsqu'elle est assez ouverte
+	_dernier_message = ""
+	Interaction.utiliser_sur(a.vantaux["laterale"], null)
+	await attendre(0.3)
+	corps.global_position = Vector3(3.6, 0.0, 7.2)
+	p = await _marcher(corps, Vector3(2.0, 0, 0), 20)
+	ok(Jeu.a("aile_porte_laterale") and not a.passage_lateral and p.x < 3.9 and not a.destination_permise(Vector3(7.0, 0, 7.2)), "L09 porte en train de s'ouvrir : ni marche ni téléportation à travers")
+	await attendre(Aile.DUREE_PORTE)
+	p = await _marcher(corps, Vector3(2.0, 0, 0), 60)
+	var angle := fposmod((a.vantaux["laterale"] as Node3D).rotation_degrees.y, 360.0)
+	ok(a.passage_lateral and p.x > 4.6 and absf(angle - 5.0) < 0.5 and a.lumiere_laterale.visible, "L10 porte ouverte : on entre dans le couloir principal (X = %.2f), voyant vert allumé" % p.x)
+	# Chaque pièce ouverte se visite à pied ; le local technique, la grille et les portes condamnées arrêtent
+	var trajets := [
+		["poste", Vector3(8.6, 0, 7.2), Vector3(0, 0, -2.0), true],
+		["chambre_16", Vector3(13.0, 0, 7.2), Vector3(0, 0, -2.0), true],
+		["sanitaires", Vector3(7.2, 0, 7.2), Vector3(0, 0, 2.0), true],
+		["chambre_18", Vector3(11.4, 0, 7.2), Vector3(0, 0, 2.0), true],
+		["local_technique", Vector3(17.1, 0, 7.2), Vector3(0, 0, -2.0), false],
+		["chambre 19 condamnée", Vector3(15.05, 0, 7.2), Vector3(0, 0, 2.0), false],
+		["chambre 20 condamnée", Vector3(17.75, 0, 7.2), Vector3(0, 0, 2.0), false],
+		["archives", Vector3(18.5, 0, 7.2), Vector3(2.0, 0, 0), false],
+	]
+	var erreurs := []
+	for t in trajets:
+		corps.global_position = t[1]
+		await _images_physiques(2)
+		p = await _marcher(corps, t[2], 80)
+		var zone := Aile.nom_zone(p)
+		var entre: bool = zone != "couloir" and not (zone == "" and p.distance_to(t[1]) < 1.6)
+		if entre != t[3]:
+			erreurs.append("%s (arrivé en %.1f ; %.1f, %s)" % [t[0], p.x, p.z, zone])
+	ok(erreurs.is_empty(), "L11 à pied : poste, chambres 16 et 18, sanitaires ouverts ; local technique, portes condamnées et grille fermés (%s)" % ", ".join(PackedStringArray(erreurs)))
+	corps.global_position = Vector3(2.8, 0.0, 7.2)
+	p = await _marcher(corps, Vector3(0, 0, -2.0), 80)
+	var nord := p.z
+	corps.global_position = Vector3(2.8, 0.0, 7.2)
+	p = await _marcher(corps, Vector3(0, 0, 2.0), 80)
+	ok(nord > 5.0 and p.z < 8.5, "L12 couloir rouge : la porte de la chambre 17 et la sortie de secours ne s'ouvrent plus (Z %.2f à %.2f)" % [nord, p.z])
+	corps.queue_free()
+	# Téléportation, porte ouverte
+	var permis := true
+	for q in [Vector3(7.0, 0, 7.2), Vector3(8.6, 0, 3.0), Vector3(13.0, 0, 3.0), Vector3(7.2, 0, 10.5), Vector3(11.4, 0, 10.5), Vector3(8.6, 0, 5.91), Vector3(4.09, 0, 7.2), Vector3(19.3, 0, 7.2)]:
+		if not a.destination_permise(q):
+			permis = false
+	var interdit := true
+	for q in [Vector3(17.1, 0, 3.0), Vector3(17.1, 0, 5.91), Vector3(20.5, 0, 7.2), Vector3(19.69, 0, 7.2), Vector3(15.05, 0, 8.49), Vector3(15.0, 0, 10.0), Vector3(11.0, 0, 3.0)]:
+		if a.destination_permise(q):
+			interdit = false
+	ok(permis and interdit, "L13 téléportation : couloir, pièces ouvertes et seuils permis ; local technique, archives, grille, portes condamnées et murs refusés")
+	# Le vrai joueur VR suit les règles de l'aile
+	var itf := FausseInterfaceJeu.new()
+	add_child(itf)
+	var jv := JoueurVR.new()
+	jv.interface = itf
+	jv.position_depart = Aile.DEPART
+	jv.cap_depart = Aile.CAP_DEPART
+	add_child(jv)
+	var n_img := 0
+	while not jv.est_place() and n_img < 90:
+		await get_tree().physics_frame
+		n_img += 1
+	var vr_ok: bool = jv.destination_valide(Vector3(7.4, 0, 4.6)) and not jv.destination_valide(Vector3(8.6, 0, 3.3)) and not jv.destination_valide(Vector3(20.5, 0, 7.2)) and not jv.destination_valide(Vector3(17.1, 0, 3.0)) and not jv.destination_valide(Vector3(2.8, 0, 2.0))
+	ok(jv.est_place() and vr_ok, "L14 joueur VR : il peut se téléporter dans le poste, jamais sur le bureau, derrière la grille, dans le local technique ni dans la chambre 17")
+	jv.queue_free()
+	itf.queue_free()
+	# Ce que disent les portes fermées
+	var messages := []
+	for nom in ["local_technique", "chambre_17", "chambre_19"]:
+		_dernier_message = ""
+		Interaction.utiliser_sur(a.vantaux[nom], null)
+		messages.append(_dernier_message)
+	_dernier_message = ""
+	Interaction.utiliser_sur(a.grille, null)
+	messages.append(_dernier_message)
+	ok(str(messages[0]).contains("badge de maintenance") and str(messages[1]).contains("chambre 17") and str(messages[2]).contains("Condamnée") and str(messages[3]).contains("lecteur de badge"), "L15 chaque porte fermée dit pourquoi : badge, chambre refermée, condamnée, lecteur éteint")
+	ok((a.bloqueurs["local_technique"] as CollisionShape3D).disabled == false and (a.bloqueurs["grille"] as CollisionShape3D).disabled == false, "L16 essayer une porte fermée ne l'ouvre pas")
+	# Objets, mesures
+	ok(a.dans_limites(Vector3(8.6, 1.0, 3.0)) and not a.dans_limites(Vector3(8.6, -2.0, 3.0)) and not a.dans_limites(Vector3(30.0, 1.0, 3.0)) and Aile.nom_zone(Vector3(8.6, 1.6, 3.0)) == "poste" and Aile.nom_zone(Vector3(17.0, 1.6, 7.0)) == "couloir", "L17 limites des objets et nom des lieux (pour les mesures)")
+	# Sauvegarde et reprise
+	Jeu.intro_terminee = true
+	ok(Jeu.sauvegarder() and Aile.pieces_valides(a.etat_pieces()), "L18 sauvegarde dans l'aile, porte ouverte")
+	a.queue_free()
+	await get_tree().process_frame
+	Jeu.nouvelle_partie()
+	Jeu.appliquer_donnees(Jeu.examiner_sauvegarde()["donnees"])
+	a = await _nouvelle_aile()
+	var ferme_avant: bool = not a.passage_lateral
+	a.restaurer_etat()
+	await _images_physiques(3)
+	corps = _corps_test(Vector3(3.2, 0.0, 7.2))
+	await _images_physiques(2)
+	p = await _marcher(corps, Vector3(2.0, 0, 0), 60)
+	ok(Jeu.chapitre == 2 and ferme_avant and a.passage_lateral and p.x > 4.6, "L19 reprise : la porte latérale est déjà ouverte, on passe (X = %.2f)" % p.x)
+	corps.queue_free()
+	# Aile neuve après « recommencer »
+	a.queue_free()
+	await get_tree().process_frame
+	Jeu.recommencer_chapitre()
+	a = await _nouvelle_aile()
+	a.restaurer_etat()
+	ok(not a.passage_lateral and not a.lumiere_laterale.visible and not Jeu.a("aile_porte_laterale"), "L20 recommencer l'aile : porte latérale refermée, voyant éteint")
+	a.signaler_porte_laterale(false)
+	ok(a.lumiere_laterale.visible and not a.passage_lateral, "L21 le loquet claque : le voyant s'allume, la porte reste à ouvrir")
+	ok(Sons.flux("voix_aile") != null and Aile.ANNONCE.contains("n'est pas autorisée"), "L22 la voix du haut-parleur de l'aile existe, avec son sous-titre")
+	a.queue_free()
+	Jeu.niveau = null
+	await get_tree().process_frame
+	Jeu.nouvelle_partie()
+	_effacer_sauvegardes()

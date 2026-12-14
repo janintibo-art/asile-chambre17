@@ -13,7 +13,11 @@ const VERROU := "[Un lourd verrou claque : la sortie est condamnée]"
 ## Écran de fin : titre, ce qui vient de se passer, puis (sous le rapport) la suite.
 const TITRE := "Chapitre 1 terminé"
 const TEXTE := "Tu es sorti de la chambre 17, mais toutes les issues viennent de se refermer. Il ne reste qu'un chemin : l'aile abandonnée."
-const SUITE := "La suite (chapitre 2, l'aile abandonnée) arrivera dans une prochaine version."
+const SUITE := "Le chapitre 2, l'aile abandonnée, est en construction : on peut déjà la visiter, ses énigmes arriveront dans une prochaine version."
+## Passage au chapitre 2 (v21) : le bouton de l'écran de fin, puis l'avertissement avant d'entrer.
+const BOUTON_AILE := "Chapitre 2 : l'aile abandonnée (en construction)"
+const TITRE_AILE := "Chapitre 2 en construction"
+const TEXTE_AILE := "L'aile abandonnée se visite déjà, mais il n'y a encore rien à résoudre. Ta sortie de la chambre 17 et son rapport sont gardés : tu pourras y revenir par le menu Partie."
 ## La sirène part d'abord, la voix un instant après.
 const DEBUT_VOIX := 0.6
 const DUREE_FONDU := 2.5

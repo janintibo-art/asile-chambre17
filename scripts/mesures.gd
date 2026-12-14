@@ -167,6 +167,8 @@ func _zone() -> String:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return ""
+	if Jeu.niveau is Aile and is_instance_valid(Jeu.niveau):
+		return Aile.nom_zone(cam.global_position)
 	return "couloir" if cam.global_position.z > 4.85 else "chambre"
 
 

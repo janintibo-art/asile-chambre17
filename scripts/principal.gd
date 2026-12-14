@@ -1,9 +1,15 @@
 extends Node3D
-## Scène principale : choisit VR ou écran, construit la chambre, gère l'introduction,
-## la reprise de sauvegarde, la fin du chapitre et les modes de test.
+## Scène principale : choisit VR ou écran, construit le décor du chapitre en cours (la chambre 17
+## ou l'aile abandonnée), gère l'introduction, la reprise de sauvegarde, la fin du chapitre,
+## le passage d'un chapitre à l'autre et les modes de test.
 ## L'édition « écran » (export avec la fonction personnalisée "ecran") ne lance jamais la VR.
 
+## Chapitre 1 : la chambre 17 (null dans l'aile abandonnée).
 var chambre: Chambre
+## Chapitre 2 : l'aile abandonnée (null dans la chambre 17).
+var aile: Aile
+## Chapitre dont le décor est construit : 1 ou 2.
+var chapitre_construit := 1
 var joueur: Node3D
 var interface: Node
 var menu: Menu
@@ -20,6 +26,8 @@ var captures_max := 99
 var _intro_active := false
 var _intro_t0 := 0.0
 var _intro_etape := 0
+## Fin de l'introduction de l'aile : un peu après la fin de la voix du haut-parleur.
+var _intro_fin_aile := 20.0
 var _fin := false
 
 
@@ -37,6 +45,7 @@ func _ready() -> void:
 			forcer_ecran = true
 		elif a.begins_with("--captures-max="):
 			captures_max = int(a.substr(15))
+	chapitre_construit = _chapitre_a_construire(args)
 	if mode_test:
 		var t: Node = load("res://scripts/tests.gd").new()
 		add_child(t)
@@ -172,23 +181,53 @@ func _appliquer_luminosite() -> void:
 
 # --- Construction ------------------------------------------------------------------------
 
+## Quel décor construire ? Celui du chapitre en cours dans la sauvegarde. Les captures montrent
+## la chambre 17, sauf avec « --chapitre=2 ».
+func _chapitre_a_construire(args: PackedStringArray) -> int:
+	for a in args:
+		if a.begins_with("--chapitre="):
+			return clampi(int(a.substr(11)), 1, Jeu.CHAPITRES)
+	# La scène vient d'être rechargée : la partie en mémoire dit où l'on est.
+	if Jeu.demarrage_direct or Jeu.reprise_directe:
+		return Jeu.chapitre
+	if mode_test or dossier_captures != "":
+		return 1
+	var ex := Jeu.examiner_sauvegarde()
+	if ex["statut"] == "ok" or ex["statut"] == "precedente":
+		return Jeu.chapitre_de(ex["donnees"])
+	return 1
+
+
 func _construire() -> void:
-	chambre = Chambre.new()
-	chambre.name = "Chambre17"
-	add_child(chambre)
-	chambre.fin_chapitre.connect(_fin_chapitre)
+	var depart := Chambre.DEPART
+	var cap := PI
 	haut_parleur = AudioStreamPlayer3D.new()
 	haut_parleur.bus = "Voix"
 	haut_parleur.unit_size = 8.0
 	haut_parleur.max_distance = 30.0
-	add_child(haut_parleur)
-	haut_parleur.position = Vector3(2.8, 2.5, 4.72)
+	if chapitre_construit == 2:
+		aile = Aile.new()
+		aile.name = "AileAbandonnee"
+		add_child(aile)
+		Jeu.niveau = aile
+		depart = Aile.DEPART
+		cap = Aile.CAP_DEPART
+		add_child(haut_parleur)
+		haut_parleur.position = Aile.HAUT_PARLEUR
+	else:
+		chambre = Chambre.new()
+		chambre.name = "Chambre17"
+		add_child(chambre)
+		Jeu.niveau = chambre
+		chambre.fin_chapitre.connect(_fin_chapitre)
+		add_child(haut_parleur)
+		haut_parleur.position = Vector3(2.8, 2.5, 4.72)
 	menu = Menu.new(self)
 	if Jeu.en_vr:
 		var jv := JoueurVR.new()
 		jv.name = "JoueurVR"
-		jv.position_depart = Chambre.DEPART
-		jv.cap_depart = PI
+		jv.position_depart = depart
+		jv.cap_depart = cap
 		add_child(jv)
 		var ivr := InterfaceVR.new(jv, menu, self)
 		jv.interface = ivr
@@ -199,12 +238,15 @@ func _construire() -> void:
 		var jp := JoueurPC.new()
 		jp.name = "JoueurPC"
 		add_child(jp)
-		jp.placer(Chambre.DEPART, PI)
+		jp.placer(depart, cap)
 		var ipc := InterfacePC.new(jp, menu, self)
 		jp.interface = ipc
 		add_child(ipc)
 		joueur = jp
 		interface = ipc
+	if chapitre_construit == 2:
+		# L'aile abandonnée (v21) : pas encore de fin ni de gags.
+		return
 	# Fin du chapitre (v19) : alerte dans le couloir, verrouillage des issues, puis rapport de sortie.
 	fin = Fin.new(chambre, interface, _bloquer, haut_parleur, joueur)
 	add_child(fin)
@@ -223,8 +265,14 @@ func _demarrer() -> void:
 	interface.regler_fondu(1.0)
 	_bloquer(true)
 	if Jeu.demarrage_direct:
+		# « Recommencer » : seul le chapitre en cours repart de zéro, l'autre est gardé.
 		Jeu.demarrage_direct = false
-		_nouvelle_partie()
+		_nouvelle_partie(false)
+		return
+	if Jeu.reprise_directe:
+		# Changement de chapitre : la partie en mémoire continue dans le décor tout juste construit.
+		Jeu.reprise_directe = false
+		_reprendre()
 		return
 	var ex := Jeu.examiner_sauvegarde()
 	match ex["statut"]:
@@ -244,6 +292,8 @@ func _demarrer() -> void:
 		_:
 			var d: Dictionary = ex["donnees"]
 			var texte := "Une partie est en cours."
+			if Jeu.chapitre_de(d) == 2:
+				texte = "Une partie est en cours dans l'aile abandonnée (chapitre 2, en construction)."
 			if ex["statut"] == "precedente":
 				texte = "La dernière sauvegarde était incomplète : la copie précédente sera utilisée."
 			interface.ouvrir_ecran("ASILE — Le Protocole 17" if Jeu.en_vr else "", texte,
@@ -270,18 +320,56 @@ func _bloquer_gag(oui: bool) -> void:
 	_bloquer(oui)
 
 
-func _nouvelle_partie() -> void:
+## tout : vrai pour une nouvelle partie (la campagne repart de zéro), faux pour recommencer
+## seulement le chapitre en cours.
+func _nouvelle_partie(tout := true) -> void:
 	interface.fermer_ecran()
-	Jeu.nouvelle_partie()
+	if tout:
+		Jeu.nouvelle_partie()
+	else:
+		Jeu.recommencer_chapitre()
 	Jeu.sauvegarder()
+	if Jeu.chapitre != chapitre_construit:
+		# Nouvelle partie demandée depuis l'aile : la chambre 17 doit être reconstruite.
+		_reconstruire()
+		return
 	Jeu.chrono_actif = true
 	_bloquer(false)
-	_lancer_intro()
+	if chapitre_construit == 2:
+		_lancer_intro_aile()
+	else:
+		_lancer_intro()
 
 
 func _continuer(d: Dictionary) -> void:
-	interface.fermer_ecran()
 	Jeu.appliquer_donnees(d)
+	if Jeu.chapitre != chapitre_construit:
+		# La sauvegarde relue n'est pas dans le chapitre construit (copie précédente utilisée).
+		_reconstruire()
+		return
+	_reprendre()
+
+
+## Recharge la scène pour construire le décor du chapitre en cours ; la partie en mémoire continue.
+func _reconstruire() -> void:
+	Jeu.en_pause = false
+	Jeu.reprise_directe = true
+	get_tree().reload_current_scene()
+
+
+## La partie en mémoire (Jeu) reprend dans le décor construit.
+func _reprendre() -> void:
+	interface.fermer_ecran()
+	if chapitre_construit == 2:
+		aile.restaurer_etat()
+		Jeu.chrono_actif = true
+		_bloquer(false)
+		if Jeu.intro_terminee:
+			interface.fondre(1.0, 0.0, 2.0)
+			Jeu.dire(Jeu.objectif(), 3.0)
+		else:
+			_lancer_intro_aile()
+		return
 	chambre.restaurer_etat()
 	Jeu.chrono_actif = true
 	_bloquer(false)
@@ -308,10 +396,48 @@ func _lancer_intro() -> void:
 	interface.fondre(1.0, 0.0, 7.0)
 
 
+## Arrivée dans l'aile abandonnée : le loquet de la porte latérale claque, puis le haut-parleur
+## remarque la présence du patient 17.
+func _lancer_intro_aile() -> void:
+	_intro_active = true
+	_intro_t0 = Jeu.temps()
+	_intro_etape = 0
+	interface.fondre(1.0, 0.0, 4.0)
+
+
+func _intro_aile(t: float) -> void:
+	match _intro_etape:
+		0:
+			if t > 3.5:
+				aile.signaler_porte_laterale()
+				Jeu.afficher_sous_titre("[Un loquet claque dans le mur de droite]", 3.0)
+				_intro_etape = 1
+		1:
+			if t > 8.0:
+				Sons.jouer("sfx_gresillement", haut_parleur.global_position, -10.0)
+				var flux := Sons.flux("voix_aile")
+				var duree := 11.0
+				if flux != null:
+					haut_parleur.stream = flux
+					haut_parleur.play()
+					duree = flux.get_length() + 0.5
+				Jeu.afficher_sous_titre(Aile.ANNONCE, duree)
+				_intro_fin_aile = t + duree + 0.5
+				_intro_etape = 2
+		2:
+			if t > _intro_fin_aile:
+				_intro_active = false
+				Jeu.intro_terminee = true
+				Jeu.demander_sauvegarde()
+
+
 func _process(_delta: float) -> void:
 	if not _intro_active:
 		return
 	var t := Jeu.temps() - _intro_t0
+	if chapitre_construit == 2:
+		_intro_aile(t)
+		return
 	match _intro_etape:
 		0:
 			if t > 9.0:
@@ -359,9 +485,21 @@ func _ecran_fin() -> void:
 	_bloquer(true)
 	interface.regler_fondu(1.0)
 	interface.ouvrir_ecran(Fin.TITRE, Fin.TEXTE,
-		[["Rejouer la chambre 17", func(): recommencer()], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
+		[["Rejouer la chambre 17", func(): recommencer()], [Fin.BOUTON_AILE, func(): _proposer_aile()], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
 	# Le décor revient dans la pénombre derrière le rapport (comme sur l'écran d'accueil).
 	interface.fondre(1.0, 0.82, 2.0)
+
+
+## Le chapitre 2 n'est pas fini : on y entre seulement après avoir lu cet avertissement.
+func _proposer_aile() -> void:
+	interface.ouvrir_ecran(Fin.TITRE_AILE, Fin.TEXTE_AILE,
+		[["Visiter l'aile abandonnée", func(): aller_au_chapitre(2)], ["Retour au rapport de sortie", func(): _ecran_fin()]])
+
+
+## Passe à un chapitre ouvert : l'état du chapitre quitté est gardé, puis le décor est reconstruit.
+func aller_au_chapitre(n: int) -> void:
+	if Jeu.changer_chapitre(n):
+		_reconstruire()
 
 
 # --- Actions des menus ---------------------------------------------------------------------------
@@ -371,7 +509,7 @@ func fermer_menu() -> void:
 
 
 func assembler_fragments() -> void:
-	if chambre.assembler_depuis_carnet():
+	if chambre != null and chambre.assembler_depuis_carnet():
 		Jeu.dire("Les fragments sont assemblés sur le bureau.", 3.0)
 
 
@@ -385,8 +523,9 @@ func recalibrer_hauteur() -> void:
 		(joueur as JoueurVR).recalibrer_hauteur()
 
 
+## Recommence le chapitre en cours ; l'autre chapitre et la campagne sont gardés.
 func recommencer() -> void:
-	Jeu.nouvelle_partie()
+	Jeu.recommencer_chapitre()
 	Jeu.sauvegarder()
 	Jeu.en_pause = false
 	Jeu.demarrage_direct = true

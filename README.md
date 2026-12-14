@@ -1,4 +1,4 @@
-# ASILE — Le Protocole 17 · Chapitre 1 : la chambre 17
+# ASILE — Le Protocole 17 · Chapitre 1 : la chambre 17 · Chapitre 2 : l'aile abandonnée (en construction)
 
 Escape game horrifique en réalité virtuelle pour **Meta Quest 3**, en trois versions :
 
@@ -11,7 +11,7 @@ Escape game horrifique en réalité virtuelle pour **Meta Quest 3**, en trois ve
 Raccourcis Windows : « ASILE (PC VR) » et « ASILE (PC Écran) ». Dans le casque : « ASILE ».
 La version PC Écran n'active jamais la VR (fonction d'export `ecran`, `xr/openxr/enabled.ecran=false`).
 
-Seule la **chambre 17** (chapitre 1) est construite pour l'instant : on la peaufine avant d'ouvrir la suite.
+La **chambre 17** (chapitre 1) est terminée. **L'aile abandonnée** (chapitre 2) est en construction : depuis la version 21, on peut la visiter après être sorti de la chambre (bouton « Chapitre 2 : l'aile abandonnée (en construction) » sur l'écran de fin, puis un avertissement). Il n'y a encore rien à y résoudre.
 
 ## Compilation
 
@@ -60,6 +60,16 @@ L'artefact `asile-2-pc-vr-et-outils` contient aussi les fichiers `.bat` de test 
   - Mesures : les images par seconde sont le nombre d'images divisé par la durée réelle de la fenêtre, « N/A » veut dire « non mesuré », et trois colonnes sont ajoutées à la fin du fichier (`image_p99_ms`, `images_lentes`, `fenetre_s`). Ce sont les chiffres du jeu : les images vraiment montrées par le casque se lisent dans les outils du casque.
   - Confort : réglage « Malaises adoucis » (voile léger, pas de vue qui penche sur écran, vibrations faibles, étourdissement plus court). Les gags restent et comptent toujours comme bêtises.
 - Photographie (v20) : la photo « 17 — avant » montre la vraie chambre, rangée, repeinte et éclairée par le jour, avec un ton sépia. Les deux images (`textures/photo_avant.png` et `textures/photo_avant_b.png`) sont fabriquées par `captures.gd` (option `--photos`) ; la seconde ne diffère que par la toile du tableau, devenue noire. Rien de ce qui sert aux énigmes n'est dans le cadre. Sans ces fichiers, `photo.gd` dessine une image simple, comme avant.
+- Campagne à plusieurs chapitres (v21) : `Jeu.chapitre` (1 ou 2), `Jeu.chapitre_ouvert`, `Jeu.changer_chapitre`, `Jeu.recommencer_chapitre`.
+  - Fichier de sauvegarde : la chambre 17 reste à la racine, exactement comme avant (les sauvegardes des versions précédentes se lisent sans changement, et une chambre déjà terminée ouvre le chapitre 2). La campagne est rangée sous la clé `campagne` : `chapitre` (en cours), `ouvert` (plus haut chapitre ouvert) et `aile` (l'état de l'aile, au même format qu'un chapitre). Tout est vérifié à la lecture ; un fichier incohérent est refusé et la copie précédente est proposée.
+  - Chaque chapitre garde son propre état (drapeaux, carnet, durée, objets, rapport). Passer de l'un à l'autre demande une confirmation (menu Partie) et ne perd rien. « Recommencer » ne remet à zéro que le chapitre en cours ; « Nouvelle partie » (écran d'accueil) remet tout à zéro.
+  - `principal.gd` construit le décor du chapitre en cours (`Chambre` ou `Aile`) et recharge la scène quand on change de chapitre.
+- L'aile abandonnée (v21, `scripts/aile.gd`) : couloir rouge du chapitre 1 (sortie condamnée, porte de la chambre 17 refermée), porte latérale qui se déverrouille à l'arrivée, couloir principal, poste des infirmiers, chambres 16 et 18, sanitaires, local technique verrouillé (lecteur de badge), deux portes condamnées, grille des archives fermée.
+  - Plan : repère de la chambre 17. Les pièces du nord sont décalées de 1,6 m vers l'est par rapport au plan de conception, qui les faisait recouvrir la chambre 17.
+  - Un lot de décor et une couche de rendu par lieu (`Aile.ZONES`, `Aile.COUCHES`) : chaque lampe n'éclaire que son lieu et chaque maillage ne reçoit que quelques lampes (important sur le Quest). Les murs ont une face par côté.
+  - Règles de déplacement : `Aile.destination_permise` (téléportation : jamais derrière une porte fermée ni derrière la grille), `Aile.dans_limites` (objets), `Aile.nom_zone` (mesures).
+  - Voix d'arrivée : `audio/voix_aile.ogg` (`voix.py aile`).
+  - À venir : énigmes E09 à E16, preuves, gags, rapport du chapitre 2, retour du courant.
 - Crédits et licences (v11) : `licences/CREDITS.txt`, `licences/GODOT_COPYRIGHT.txt` (licence MIT de Godot et composants tiers du moteur, tirée du moteur par `outils/licences/extraire.gd`) et `licences/AUTRES_LICENCES.txt` (greffon OpenXR, chargeurs OpenXR, voix, polices). Ils sont copiés à côté des jeux PC, dans les installateurs et à côté de l'APK. Dans le jeu : menu, onglet « Partie », boutons « Crédits » et « Licences ».
 
 ## Organisation
@@ -71,9 +81,10 @@ images/                  logo, icône (.png et .ico), écran de démarrage, icô
 textures/                les deux images de la photographie (v20, fabriquées par captures.gd --photos)
 scenes/main.tscn         scène de départ
 scripts/
-  principal.gd           démarrage, VR ou écran, introduction, fin du chapitre
+  principal.gd           démarrage, VR ou écran, décor du chapitre en cours, introduction, fin du chapitre, changement de chapitre
   chambre.gd             construction de la chambre 17 et logique des énigmes E01 à E08
-  jeu.gd                 état de la partie, sauvegarde, aides graduées, réglages, bêtises et rapport de sortie
+  aile.gd                chapitre 2 : construction de l'aile abandonnée (v21 : les lieux, sans énigmes)
+  jeu.gd                 état de la partie, campagne (chapitres), sauvegarde, aides graduées, réglages, bêtises et rapport de sortie
   sons.gd                sons 3D et ambiances
   joueur_vr.gd           joueur VR (déplacement, téléportation, rotation, mode assis)
   main_vr.gd             mains VR (prendre, lancer, viser, appuyer, vibrations)
@@ -90,14 +101,14 @@ scripts/
   objet.gd, lampe_uv.gd, photo.gd, interactif.gd, bouton.gd...  objets et éléments interactifs
   fab.gd                 matériaux procéduraux et regroupement des maillages
   tests.gd               tests automatiques (lancer avec -- --test ; un seul groupe avec --groupes=nom)
-  captures.gd            captures d'écran automatiques (-- --captures=dossier) et images de la photographie (--photos)
+  captures.gd            captures d'écran automatiques (-- --captures=dossier ; l'aile avec --chapitre=2) et images de la photographie (--photos)
   mesures.gd             mesures de performance en fichier CSV (réglage ou -- --mesures)
 shaders/                 peinture usée, carrelage, pluie, vitre, fondu, vignette
 audio/                   sons et ambiances (.ogg)
 outils/                  miroir Maven pour Gradle, fichiers .bat pour Windows
 outils/installateur/     script Inno Setup (asile.iss) et images des installateurs
 outils/sons/             sons.py : fabrique les sons dans audio/ (python3 -I outils/sons/sons.py [noms])
-                         voix.py : fabrique la voix de l'interphone (python3 -I outils/sons/voix.py pico, puis appels, puis alerte)
+                         voix.py : fabrique la voix de l'interphone (python3 -I outils/sons/voix.py pico, puis appels, puis alerte, puis aile)
 outils/licences/         extraire.gd : écrit licences/GODOT_COPYRIGHT.txt (à relancer si on change de version de Godot)
 licences/                crédits et textes des licences fournis avec le jeu
 outils/modeles/          meubles.py : fabrique les meubles et le décor en 3D avec Blender (python3 -I outils/modeles/meubles.py, module bpy 5.3)
@@ -112,6 +123,7 @@ godot --path . --xr-mode off -- --ecran          # jouer sur l'écran
 godot --headless --path . -- --test              # tests automatiques
 godot --headless --path . -- --test --groupes=audit4,manette  # seulement certains groupes de tests
 godot --path . --xr-mode off -- --captures=caps  # 22 captures
+godot --path . --xr-mode off -- --ecran --captures=caps_aile --chapitre=2  # 15 captures de l'aile abandonnée
 godot --path . --xr-mode off -- --ecran --mesures  # jouer en écrivant les mesures CSV
 godot --path . --xr-mode off -- --ecran --captures=textures --photos  # refaire les deux images de la photographie
 ```

@@ -26,6 +26,8 @@ const BETISES := {
 	"robinet": "A fait couler l'eau rouillée.",
 	"poulet": "A fait couiner le poulet en caoutchouc.",
 }
+## Bêtises de l'aile abandonnée : elles arriveront avec ses gags.
+const BETISES_AILE := {}
 
 var drapeaux: Dictionary = {}
 var notes: Array = []
@@ -49,6 +51,21 @@ var donnees_chargees: Dictionary = {}
 var etats_pieces: Dictionary = {}
 ## Fourni par la chambre : renvoie l'état de ses éléments au moment de sauvegarder.
 var source_pieces: Callable
+
+## Campagne (v21). Chapitre en cours : 1 (la chambre 17) ou 2 (l'aile abandonnée).
+## Tout ce qui précède (drapeaux, carnet, durée, objets...) est l'état du chapitre en cours.
+const CHAPITRES := 2
+var chapitre := 1
+## Plus haut chapitre ouvert : le 2 s'ouvre quand le joueur est sorti de la chambre 17.
+## Rejouer la chambre ne le referme pas.
+var chapitre_ouvert := 1
+## État gardé des chapitres qui ne sont pas en cours, au format de la sauvegarde.
+var blocs: Dictionary = {}
+## Le décor construit par la scène principale (Chambre ou Aile), ou null.
+var niveau: Node = null
+## La scène vient d'être rechargée pour changer de chapitre : la partie en mémoire continue
+## sans repasser par l'écran d'accueil.
+var reprise_directe := false
 
 var en_vr := false
 var mobile := false
@@ -202,6 +219,8 @@ func poser(drapeau: String) -> void:
 	if a(drapeau):
 		return
 	drapeaux[drapeau] = true
+	if drapeau == "chapitre_2" and chapitre == 1:
+		chapitre_ouvert = maxi(chapitre_ouvert, 2)
 	dernier_progres = _temps
 	drapeaux_changes.emit()
 	carnet_change.emit()
@@ -215,6 +234,8 @@ func demander_sauvegarde() -> void:
 # --- Carnet ---------------------------------------------------------------
 
 func objectif() -> String:
+	if chapitre == 2:
+		return "Explorer l'aile abandonnée."
 	if a("chapitre_2"):
 		return "Explorer l'aile abandonnée."
 	return "Trouver comment sortir de la chambre."
@@ -435,7 +456,8 @@ const AIDES := {
 
 
 func etape_courante() -> String:
-	if a("porte_deverrouillee"):
+	# Les aides de l'aile abandonnée arriveront avec ses énigmes.
+	if chapitre != 1 or a("porte_deverrouillee"):
 		return ""
 	# Si le joueur avance déjà par la voie directe (tableau, outil, panneau),
 	# l'aide suit cette voie au lieu de le renvoyer vers la clé et la lampe.
@@ -575,8 +597,10 @@ static func mode_essai(args: PackedStringArray) -> bool:
 
 # --- Sauvegarde -----------------------------------------------------------
 
-func sauvegarder() -> bool:
-	var objets_sauves := {}
+## L'état du chapitre en cours, au format de la sauvegarde.
+func bloc_courant() -> Dictionary:
+	# Décor pas encore construit (on vient de changer de chapitre) : les places relues sont gardées.
+	var objets_sauves: Dictionary = etats_objets if objets.is_empty() else {}
 	for id in objets:
 		var o = objets[id]
 		if not is_instance_valid(o) or not o.essentiel:
@@ -598,6 +622,34 @@ func sauvegarder() -> bool:
 		donnees["duree"] = snappedf(duree_jeu, 0.1)
 	if not bilan_fige.is_empty():
 		donnees["bilan"] = bilan_fige
+	return donnees
+
+
+## Le plus petit état valide d'un chapitre (chapitre jamais commencé).
+static func bloc_neuf() -> Dictionary:
+	return {"schema_version": SCHEMA, "flags": {}}
+
+
+## Le fichier complet : la chambre 17 reste à la racine, comme avant la version 21 (les anciennes
+## sauvegardes se lisent sans changement) ; la campagne et l'aile sont rangées sous « campagne ».
+func contenu_fichier() -> Dictionary:
+	var bloc := bloc_courant()
+	var racine := bloc
+	if chapitre != 1:
+		racine = (blocs.get(1, {}) as Dictionary).duplicate(true)
+		if not bloc_valide(racine, 1):
+			racine = bloc_neuf()
+	var campagne := {"chapitre": chapitre, "ouvert": chapitre_ouvert}
+	var aile: Dictionary = bloc if chapitre == 2 else blocs.get(2, {})
+	if not aile.is_empty():
+		campagne["aile"] = aile
+	if chapitre != 1 or chapitre_ouvert > 1 or campagne.has("aile"):
+		racine["campagne"] = campagne
+	return racine
+
+
+func sauvegarder() -> bool:
+	var donnees := contenu_fichier()
 	var texte := JSON.stringify(donnees, "\t")
 	var f := FileAccess.open(CHEMIN_TEMP, FileAccess.WRITE)
 	if f == null:
@@ -654,6 +706,35 @@ static func _nombre_fini(v) -> bool:
 
 ## Vérifie les types et les plages de toute la sauvegarde avant de l'utiliser.
 static func donnees_valides(d) -> bool:
+	if not bloc_valide(d, 1):
+		return false
+	return not d.has("campagne") or campagne_valide(d["campagne"])
+
+
+## La partie « campagne » du fichier (v21) : chapitre en cours, chapitre ouvert, état de l'aile.
+static func campagne_valide(c) -> bool:
+	if typeof(c) != TYPE_DICTIONARY:
+		return false
+	for cle in ["chapitre", "ouvert"]:
+		var v = c.get(cle, 1)
+		if not _nombre_fini(v) or float(v) != floorf(float(v)) or int(v) < 1 or int(v) > CHAPITRES:
+			return false
+	# On ne peut pas être dans un chapitre qui n'est pas ouvert.
+	if int(c.get("chapitre", 1)) > int(c.get("ouvert", 1)):
+		return false
+	return not c.has("aile") or bloc_valide(c["aile"], 2)
+
+
+## Chapitre en cours d'après une sauvegarde déjà validée (1 pour les sauvegardes d'avant la v21).
+static func chapitre_de(d: Dictionary) -> int:
+	var c = d.get("campagne", {})
+	if typeof(c) != TYPE_DICTIONARY:
+		return 1
+	return clampi(int(c.get("chapitre", 1)), 1, CHAPITRES)
+
+
+## L'état d'un chapitre : la chambre 17 (ch 1, racine du fichier) ou l'aile abandonnée (ch 2).
+static func bloc_valide(d, ch := 1) -> bool:
 	if typeof(d) != TYPE_DICTIONARY:
 		return false
 	var version = d.get("schema_version", -1)
@@ -714,8 +795,9 @@ static func donnees_valides(d) -> bool:
 	for k in aides:
 		if not _nombre_fini(aides[k]) or int(aides[k]) < 0 or int(aides[k]) > 3:
 			return false
-	# État des éléments de la chambre : chaque valeur est vérifiée (v20).
-	if not Chambre.pieces_valides(d.get("room_state", {})):
+	# État des éléments du décor : chaque valeur est vérifiée (v20).
+	var pieces = d.get("room_state", {})
+	if not (Chambre.pieces_valides(pieces) if ch == 1 else Aile.pieces_valides(pieces)):
 		return false
 	# Ajouts de la version 19 : absents des sauvegardes plus anciennes.
 	var liste_betises = d.get("betises", [])
@@ -818,20 +900,71 @@ func charger() -> String:
 
 
 func appliquer_donnees(d: Dictionary) -> void:
+	var campagne: Dictionary = d.get("campagne", {})
+	var chambre17 := d.duplicate(true)
+	chambre17.erase("campagne")
+	var aile: Dictionary = campagne.get("aile", {})
+	chapitre = chapitre_de(d)
+	chapitre_ouvert = clampi(int(campagne.get("ouvert", 1)), chapitre, CHAPITRES)
+	# Sauvegarde d'avant la version 21 : la chambre terminée ouvre le chapitre 2.
+	var drapeaux17: Dictionary = chambre17.get("flags", {})
+	if drapeaux17.get("chapitre_2", false) and drapeaux17.get("porte_ouverte", false) and drapeaux17.get("porte_deverrouillee", false):
+		chapitre_ouvert = maxi(chapitre_ouvert, 2)
+	blocs = {}
+	if chapitre == 2:
+		blocs[1] = chambre17
+		_appliquer_bloc(aile if not aile.is_empty() else bloc_neuf())
+	else:
+		if not aile.is_empty():
+			blocs[2] = aile.duplicate(true)
+		_appliquer_bloc(chambre17)
+	donnees_chargees = d
+
+
+## Change de chapitre : l'état du chapitre quitté est gardé, celui de l'autre est repris
+## (ou commencé), puis tout est sauvegardé. La scène principale reconstruit ensuite le décor.
+func changer_chapitre(n: int) -> bool:
+	if n == chapitre or n < 1 or n > chapitre_ouvert:
+		return false
+	blocs[chapitre] = bloc_courant().duplicate(true)
+	objets = {}
+	source_pieces = Callable()
+	chapitre = n
+	var b: Dictionary = blocs.get(n, {})
+	blocs.erase(n)
+	if b.is_empty():
+		_etat_neuf()
+	else:
+		_appliquer_bloc(b)
+	sauvegarder()
+	return true
+
+
+## Recommence seulement le chapitre en cours : l'autre chapitre et la campagne sont gardés.
+func recommencer_chapitre() -> void:
+	_etat_neuf()
+
+
+func _appliquer_bloc(d: Dictionary) -> void:
+	var fin := "chapitre_2" if chapitre == 1 else "chapitre_3"
 	drapeaux = {}
 	for k in d.get("flags", {}):
 		drapeaux[str(k)] = bool(d["flags"][k])
 	# Drapeaux qui se contredisent (fichier modifié ou abîmé) : on garde l'état le plus prudent.
 	# Une porte ne peut pas être ouverte sans avoir été déverrouillée, ni le chapitre terminé
 	# sans que la porte ait été ouverte (v20).
-	if a("porte_ouverte") and not a("porte_deverrouillee"):
-		drapeaux.erase("porte_ouverte")
-	if a("chapitre_2") and not a("porte_ouverte"):
-		drapeaux.erase("chapitre_2")
+	if chapitre == 1:
+		if a("porte_ouverte") and not a("porte_deverrouillee"):
+			drapeaux.erase("porte_ouverte")
+		if a("chapitre_2") and not a("porte_ouverte"):
+			drapeaux.erase("chapitre_2")
 	notes = d.get("notes", [])
 	preuves = d.get("optional_evidence", [])
 	intro_terminee = bool(d.get("intro_finished", false))
-	point_controle = str(d.get("checkpoint", "chambre17")) if a("chapitre_2") else "chambre17"
+	if chapitre == 1:
+		point_controle = str(d.get("checkpoint", "chambre17")) if a("chapitre_2") else "chambre17"
+	else:
+		point_controle = "aile_entree"
 	etats_objets = d.get("essential_object_locations", {})
 	niveau_aide = {}
 	var aides: Dictionary = d.get("aides", {})
@@ -839,27 +972,35 @@ func appliquer_donnees(d: Dictionary) -> void:
 		niveau_aide[str(k)] = clampi(int(aides[k]), 0, 3)
 	etats_pieces = d.get("room_state", {})
 	betises = []
+	var connues: Dictionary = BETISES if chapitre == 1 else BETISES_AILE
 	for x in d.get("betises", []):
-		if BETISES.has(x) and not betises.has(x):
+		if connues.has(x) and not betises.has(x):
 			betises.append(x)
 	# Partie commencée avant la version 19 : la durée n'a pas été mesurée.
 	duree_jeu = float(d["duree"]) if d.has("duree") and _nombre_fini(d["duree"]) else -1.0
 	# Partie terminée : le rapport de sortie tel qu'il a été figé au passage du seuil.
 	# (Sauvegarde d'avant la version 20 : la chambre le fige après avoir tout remis en place.)
 	bilan_fige = {}
-	if a("chapitre_2") and d.has("bilan") and bilan_valide(d["bilan"]):
+	if a(fin) and d.has("bilan") and bilan_valide(d["bilan"]):
 		bilan_fige = bilan_propre(d["bilan"])
 	_annonce_betise = -1.0
 	dernier_progres = _temps
-	donnees_chargees = d
 
 
+## Tout recommencer : la chambre 17 à zéro, et plus rien de l'aile abandonnée.
 func nouvelle_partie() -> void:
+	chapitre = 1
+	chapitre_ouvert = 1
+	blocs = {}
+	_etat_neuf()
+
+
+func _etat_neuf() -> void:
 	drapeaux = {}
 	notes = []
 	preuves = []
 	intro_terminee = false
-	point_controle = "chambre17"
+	point_controle = "chambre17" if chapitre == 1 else "aile_entree"
 	etats_objets = {}
 	etats_pieces = {}
 	niveau_aide = {}

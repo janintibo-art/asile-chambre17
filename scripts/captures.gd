@@ -1,5 +1,6 @@
 extends Node
-## Prend des captures d'écran de la chambre (lancé avec --captures=<dossier>).
+## Prend des captures d'écran de la chambre (lancé avec --captures=<dossier>),
+## ou de l'aile abandonnée (avec en plus --chapitre=2).
 
 var principal: Node
 var dossier := ""
@@ -37,6 +38,10 @@ func capturer(nom: String, images := 25) -> void:
 func _lancer() -> void:
 	DirAccess.make_dir_recursive_absolute(dossier)
 	Jeu.nouvelle_partie()
+	if principal.aile != null:
+		await _aile()
+		get_tree().quit()
+		return
 	var ch: Chambre = principal.chambre
 	var ui: CanvasLayer = principal.interface
 	ui.regler_fondu(0.0)
@@ -282,3 +287,65 @@ func _tirage(img: Image) -> Image:
 			c = c.darkened(rng.randf_range(0.0, 0.07))
 			r.set_pixel(x, y, Color(c.r, c.g, c.b))
 	return r
+
+
+## Visite de l'aile abandonnée (v21) : le couloir rouge, la porte latérale, le couloir principal
+## et chaque pièce. Vue de dessus en dernier, plafonds retirés, pour vérifier le plan.
+func _aile() -> void:
+	var a: Aile = principal.aile
+	var ui: CanvasLayer = principal.interface
+	ui.regler_fondu(0.0)
+	ui.visible = false
+	Jeu.chapitre_ouvert = 2
+	Jeu.chapitre = 2
+	Jeu.recommencer_chapitre()
+	cam = Camera3D.new()
+	add_child(cam)
+	cam.current = true
+	cam.near = 0.02
+	await get_tree().create_timer(1.0).timeout
+	vue(Vector3(2.8, 1.62, 6.6), Vector3(4.0, 1.4, 7.2))
+	await capturer("a01_arrivee_porte_laterale", 40)
+	vue(Vector3(2.8, 1.62, 7.6), Vector3(2.8, 1.3, 4.9))
+	await capturer("a02_porte_de_la_chambre_17")
+	vue(Vector3(2.8, 1.62, 5.6), Vector3(2.8, 1.5, 8.6))
+	await capturer("a03_sortie_condamnee")
+	a.signaler_porte_laterale(false)
+	vue(Vector3(2.2, 1.62, 6.2), Vector3(4.0, 1.5, 7.2))
+	await capturer("a04_voyant_vert")
+	a.ouvrir_porte_laterale(true)
+	await get_tree().create_timer(a.DUREE_PORTE + 0.4).timeout
+	vue(Vector3(2.3, 1.62, 7.2), Vector3(6.0, 1.4, 7.2))
+	await capturer("a05_porte_laterale_ouverte")
+	vue(Vector3(4.6, 1.62, 7.2), Vector3(19.6, 1.3, 7.2))
+	await capturer("a06_couloir_principal")
+	vue(Vector3(8.6, 1.62, 7.9), Vector3(8.6, 1.2, 3.0))
+	await capturer("a07_poste_des_infirmiers")
+	vue(Vector3(10.4, 1.62, 5.3), Vector3(7.2, 0.9, 2.6))
+	await capturer("a08_poste_bureau")
+	vue(Vector3(14.4, 1.62, 5.2), Vector3(11.8, 0.7, 2.4))
+	await capturer("a09_chambre_16")
+	vue(Vector3(15.6, 1.62, 7.6), Vector3(17.3, 1.4, 5.9))
+	await capturer("a10_local_technique_verrouille")
+	vue(Vector3(5.6, 1.62, 9.2), Vector3(9.3, 0.9, 10.6))
+	await capturer("a11_sanitaires")
+	vue(Vector3(10.0, 1.62, 9.1), Vector3(12.6, 0.7, 11.8))
+	await capturer("a12_chambre_18")
+	vue(Vector3(15.4, 1.62, 6.6), Vector3(16.6, 1.4, 8.5))
+	await capturer("a13_portes_condamnees")
+	vue(Vector3(17.2, 1.62, 7.2), Vector3(19.7, 1.4, 7.2))
+	await capturer("a14_grille_des_archives")
+	# Plan vu de dessus : plafonds cachés, lumière uniforme.
+	for n in a.get_children():
+		if n is MeshInstance3D and String(n.name).begins_with("Decor_") and (n as MeshInstance3D).material_override == Fab.m_plafond():
+			(n as MeshInstance3D).visible = false
+	var soleil := DirectionalLight3D.new()
+	soleil.rotation_degrees = Vector3(-90, 0, 0)
+	soleil.light_energy = 1.2
+	add_child(soleil)
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 13.5
+	cam.global_position = Vector3(11.6, 12.0, 7.2)
+	cam.rotation_degrees = Vector3(-90, 0, 0)
+	await capturer("a15_plan_vu_de_dessus")
+	print("captures terminées")

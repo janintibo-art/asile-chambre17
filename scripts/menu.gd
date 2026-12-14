@@ -9,6 +9,8 @@ const ONGLETS := [["carnet", "Carnet"], ["aides", "Aides"], ["confort", "Confort
 var principal: Node
 var page := "carnet"
 var _confirmer := false
+## Confirmation avant de passer à l'autre chapitre (v21).
+var _confirmer_chapitre := false
 
 
 func _init(p: Node) -> void:
@@ -18,6 +20,7 @@ func _init(p: Node) -> void:
 func changer_page(nom: String) -> void:
 	page = nom
 	_confirmer = false
+	_confirmer_chapitre = false
 
 
 func onglets() -> Array:
@@ -113,7 +116,7 @@ func _aides() -> Array:
 	r.append(_titre("Aide graduée"))
 	var etape := Jeu.etape_courante()
 	if etape == "":
-		r.append(_texte("Plus rien à résoudre dans cette chambre."))
+		r.append(_texte("Les aides de l'aile abandonnée arriveront avec ses énigmes." if Jeu.chapitre == 2 else "Plus rien à résoudre dans cette chambre."))
 		return r
 	if Jeu.aide_disponible():
 		var niveau: int = Jeu.niveau_aide.get(etape, 0)
@@ -287,7 +290,15 @@ func _partie() -> Array:
 		r.append(_bouton("Confirmer : tout recommencer ?", func(): principal.recommencer()))
 		r.append(_bouton("Annuler", func(): _confirmer = false))
 	else:
-		r.append(_bouton("Recommencer la chambre 17", func(): _confirmer = true))
+		r.append(_bouton("Recommencer l'aile abandonnée" if Jeu.chapitre == 2 else "Recommencer la chambre 17", func(): _confirmer = true))
+	# Autre chapitre (v21) : proposé seulement s'il est ouvert, et après confirmation.
+	var autre := 1 if Jeu.chapitre == 2 else 2
+	if autre <= Jeu.chapitre_ouvert:
+		if _confirmer_chapitre:
+			r.append(_bouton("Confirmer : quitter ce chapitre ? (il est gardé)", func(): principal.aller_au_chapitre(autre)))
+			r.append(_bouton("Annuler", func(): _confirmer_chapitre = false))
+		else:
+			r.append(_bouton("Revenir à la chambre 17" if autre == 1 else "Aller à l'aile abandonnée (en construction)", func(): _confirmer_chapitre = true))
 	r.append(_bouton("Quitter le jeu", func(): principal.quitter()))
 	r.append(_texte("La partie est sauvegardée automatiquement après chaque étape."))
 	r.append(_titre("À propos"))
@@ -307,7 +318,7 @@ const COPYRIGHT_VENDORS := "Copyright (c) 2022-present Godot XR contributors (se
 static func texte_credits() -> String:
 	var v: Dictionary = Engine.get_version_info()
 	return "\n".join([
-		"ASILE — Le Protocole 17. Chapitre 1 : la chambre 17.",
+		"ASILE — Le Protocole 17. Chapitre 1 : la chambre 17. Chapitre 2 : l'aile abandonnée (en construction).",
 		"Un jeu gratuit de janintibo-art.",
 		"",
 		"Moteur : Godot Engine %d.%d.%d, licence MIT (godotengine.org)." % [v["major"], v["minor"], v["patch"]],

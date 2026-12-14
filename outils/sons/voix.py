@@ -5,6 +5,7 @@ Usage :
   python3 -I outils/sons/voix.py pico   [sortie.ogg]   voix Pico TTS (SVOX, Apache 2.0), paquet libttspico-utils
   python3 -I outils/sons/voix.py appels                réponses de l'interphone à la sonnette (v16) : audio/voix_appel_1.ogg à 3
   python3 -I outils/sons/voix.py alerte                annonce de la fin du chapitre (v19) : audio/voix_alerte.ogg
+  python3 -I outils/sons/voix.py aile                  arrivée dans l'aile abandonnée (v21) : audio/voix_aile.ogg
   python3 -I outils/sons/voix.py espeak [sortie.ogg]   voix eSpeak NG (sans MBROLA)
   python3 -I outils/sons/voix.py fichier.wav [sortie.ogg]  une voix déjà enregistrée (avec l'accord écrit de la personne)
 
@@ -130,6 +131,11 @@ def ecrire(x, chemin):
                         "-fflags", "+bitexact", "-map_metadata", "-1", chemin], check=True)
 
 
+# Arrivée dans l'aile abandonnée (v21, réplique V21 du dossier du chapitre 2).
+AILE = [("Patient dix-sept.", 600), ("Votre présence dans cette aile n'est pas autorisée.", 450),
+        ("Veuillez regagner votre chambre.", 900), ("Si vous vous souvenez encore de son emplacement.", 0)]
+
+
 def fabriquer(phrases, sortie, graine):
     rng = np.random.default_rng(zlib.crc32(graine.encode()))
     with tempfile.TemporaryDirectory() as d:
@@ -151,6 +157,9 @@ def main():
         return
     if source == "alerte":
         fabriquer(ALERTE, os.path.join(PROJET, "audio", "voix_alerte.ogg"), "voix_alerte")
+        return
+    if source == "aile":
+        fabriquer(AILE, os.path.join(PROJET, "audio", "voix_aile.ogg"), "voix_aile")
         return
     sortie = sys.argv[2] if len(sys.argv) > 2 else os.path.join(PROJET, "audio", "voix_patient17.ogg")
     rng = np.random.default_rng(zlib.crc32(b"voix_patient17"))
