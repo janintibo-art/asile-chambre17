@@ -69,7 +69,7 @@ func _groupes() -> Array:
 		["meubles", _meubles_3d], ["lumiere", _lumiere_et_sons], ["gestes", _gestes_vr],
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
-		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile],
+		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile],
 	]
 
 
@@ -3126,9 +3126,9 @@ func _campagne() -> void:
 			sans_aile = false
 	ok(sans_aile and boutons.has("Recommencer la chambre 17"), "C22 nouvelle partie : le menu ne propose pas l'aile tant qu'elle est fermée")
 	Jeu.chapitre_ouvert = 2
-	ok(_textes_boutons(m.entrees()).has("Aller à l'aile abandonnée (en construction)"), "C23 chapitre 2 ouvert : le menu de la chambre le propose, marqué « en construction »")
+	ok(_textes_boutons(m.entrees()).has("Aller à l'aile abandonnée"), "C23 chapitre 2 ouvert : le menu de la chambre le propose")
 	faux.queue_free()
-	ok(Fin.BOUTON_AILE.contains("en construction") and Fin.TEXTE_AILE.contains("ne sont pas encore là") and Fin.TEXTE_AILE.contains("gardés"), "C24 écran de fin : le passage au chapitre 2 prévient qu'il est en construction")
+	ok(Fin.BOUTON_AILE.contains("chapitre 2") and Fin.TEXTE_AILE.contains("gardés"), "C24 écran de fin : le passage au chapitre 2 dit que la chambre 17 et son rapport sont gardés")
 	# Tout recommencer
 	Jeu.nouvelle_partie()
 	Jeu.sauvegarder()
@@ -3610,6 +3610,98 @@ func _enigmes_aile() -> void:
 	var prudent: bool = not Jeu.a("courant") and not Jeu.a("liaison") and not Jeu.a("grille_ouverte") and not Jeu.a("chapitre_3") and Jeu.a("module_1")
 	Jeu._appliquer_bloc({"flags": {"module_1": true, "module_2": true, "module_3": true, "courant": true, "grille_ouverte": true, "chapitre_3": true}})
 	ok(prudent and Jeu.a("courant") and not Jeu.a("grille_ouverte") and not Jeu.a("chapitre_3"), "Q49 drapeaux qui se contredisent : pas de courant sans les trois modules, pas de grille ouverte sans liaison, pas de fin sans grille")
+	a.queue_free()
+	Jeu.niveau = null
+	await get_tree().process_frame
+	Jeu.nouvelle_partie()
+	_effacer_sauvegardes()
+
+
+func _extras_aile() -> void:
+	print("-- L'aile abandonnée : preuves, gags et décor (v23) --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	_effacer_sauvegardes()
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	var a := await _aile_neuve()
+	var x: ExtrasAile = a.extras
+	var e: EnigmesAile = a.enigmes
+	var presents := true
+	for id in ["P21", "C22", "PH2", "T21", "GB1", "GB2", "GB3"]:
+		presents = presents and obj(id) != null
+	ok(presents and Jeu.PREUVES_AILE.size() == 4 and Jeu.BETISES_AILE.size() == 4 and not obj("GB1").actif and x.gobelets_sortis() == 0, "R01 l'aile a quatre preuves et quatre bêtises possibles ; les gobelets sont encore dans le distributeur")
+	var lignes := Jeu.lignes_bilan()
+	ok(lignes.has("Preuves trouvées : 0 sur 4") and lignes.has("Bêtises : 0 sur 4") and str(lignes[lignes.size() - 1]).contains("Le patient observe."), "R02 rapport au départ : 0 preuve, 0 bêtise, « Le patient observe. »")
+	ok(Jeu.etape_courante() == "E09", "R03 rien de facultatif ne change l'aide du départ")
+	# --- Preuves ---
+	obj("P21").saisir(prise)
+	ok(Jeu.a_note("P21") and Jeu.preuves.has("P21") and ExtrasAile.TEXTE_P21.contains("NE PAS DÉPLACER"), "R04 P21 la liste des lits, prise sur le bureau, est une preuve")
+	_essayer(x.bon)
+	ok(Jeu.a_note("P24") and Jeu.preuves.has("P24"), "R05 P24 le bon de transfert, lu au mur, est une preuve")
+	_essayer(x.cadre)
+	ok(Jeu.a_note("N28") and not Jeu.a_note("P23") and not Jeu.preuves.has("P23"), "R06 P23 une seule photographie ne suffit pas")
+	obj("PH2").saisir(prise)
+	_essayer(x.cadre)
+	ok(Jeu.a_note("N29") and Jeu.a_note("P23") and Jeu.preuves.count("P23") == 1, "R07 P23 les deux photographies vues : la comparaison est une preuve, comptée une seule fois")
+	var k7 := obj("C22")
+	k7.saisir(prise)
+	var m := _essayer(x.magnetophone, k7)
+	ok(Jeu.a_note("N27") and m.contains("sans courant") and not Jeu.a_note("P22") and not k7.consomme, "R08 P22 sans courant, le magnétophone ne tourne pas ; la cassette reste en main")
+	for i in 3:
+		e.placer_module(i, obj(EnigmesAile.MODULES[i]), false)
+	e.retablir_courant(false)
+	_essayer(x.magnetophone, k7)
+	ok(Jeu.a_note("P22") and Jeu.preuves.has("P22") and not k7.consomme and Sons.flux("voix_cassette") != null and ExtrasAile.SOUS_TITRE_P22.contains("ne vous souvenez plus") and not x.magnetophone.peut_recevoir(k7), "R09 P22 avec le courant : la cassette est écoutée (voix et texte), elle reste en main, pas deux lectures à la fois")
+	lignes = Jeu.lignes_bilan()
+	ok(lignes.has("Preuves trouvées : 4 sur 4") and str(lignes[lignes.size() - 1]).contains("pas destinés"), "R10 quatre preuves : l'avis du personnel le dit")
+	# --- Gags ---
+	var t := obj("T21")
+	t.saisir(prise)
+	m = _essayer(x.feuille, t)
+	ok(x.tampons == 1 and Jeu.betises.has("tampon") and m.contains("Même le papier") and not t.consomme and (x._marques[0] as Node3D).visible, "R11 G21 un coup de tampon : « ABSENT » sur la feuille, bêtise notée")
+	for i in 8:
+		x._dernier_tampon = -10.0
+		_essayer(x.feuille, t)
+	ok(x.tampons == ExtrasAile.MAX_TAMPONS and Jeu.betises.count("tampon") == 1, "R12 G21 on peut tamponner encore (six marques au plus), la bêtise n'est comptée qu'une fois")
+	m = _essayer(x.distributeur)
+	ok(x.gobelets_sortis() == 1 and obj("GB1").actif and Jeu.betises.has("gobelets") and m.contains("démissionné"), "R13 G22 le distributeur lâche un gobelet, bêtise notée")
+	for i in 4:
+		m = _essayer(x.distributeur)
+	var nb := 0
+	for id in Jeu.objets:
+		if str(id).begins_with("GB"):
+			nb += 1
+	await _images_physiques(90)
+	ok(x.gobelets_sortis() == 3 and nb == 3 and m.contains("vide") and obj("GB1").global_position.y < 0.4, "R14 G22 trois gobelets au plus, tombés par terre ; ensuite le distributeur est vide")
+	_essayer(x.chasse)
+	var fin_chasse := x._fin_chasse
+	_essayer(x.chasse)
+	ok(Jeu.betises.has("chasse") and is_equal_approx(fin_chasse, x._fin_chasse) and Sons.flux("sfx_chasse") != null, "R15 G23 la chasse d'eau : bêtise notée, pas deux chasses à la fois")
+	e.liaison = false
+	_essayer(x.combine)
+	var fin_combine := x._fin_combine
+	_essayer(x.combine)
+	ok(Jeu.betises.has("combine") and is_equal_approx(fin_combine, x._fin_combine) and Sons.flux("voix_combine") != null, "R16 G24 le combiné hors liaison : la voix répond, sans se répéter par-dessus elle-même")
+	e.brancher(0, null, false)
+	e.brancher(1, null, false)
+	e.etablir_liaison(false)
+	m = _essayer(x.combine)
+	ok(m.contains("liaison") and e.liaison, "R17 G24 après la liaison, le combiné ne fait plus le gag")
+	lignes = Jeu.lignes_bilan()
+	ok(lignes.has("Bêtises : 4 sur 4") and Jeu.betises_trouvees().size() == 4, "R18 quatre bêtises dans le rapport et dans le carnet")
+	Jeu.preuves = []
+	ok(str(Jeu.lignes_bilan()[4]).contains("regrette"), "R19 beaucoup de bêtises sans toutes les preuves : le personnel regrette de ne pas avoir rangé")
+	Jeu.preuves = ["P21", "P22", "P23", "P24"]
+	# --- Sauvegarde et reprise ---
+	ok(Jeu.sauvegarder() and Aile.pieces_valides(a.etat_pieces()) and a.etat_pieces()["tampons"] == 6, "R20 sauvegarde avec preuves et gags")
+	a = await _aile_relue(a)
+	x = a.extras
+	ok(x.tampons == 6 and (x._marques[5] as Node3D).visible and x.gobelets_sortis() == 3 and obj("GB1").global_position.y < 0.4 and Jeu.preuves.size() == 4 and Jeu.betises.size() == 4 and Jeu.a_note("P23") and a.enigmes.liaison, "R21 reprise : marques du tampon, gobelets par terre, preuves et bêtises retrouvés")
+	ok(_essayer(x.distributeur).contains("vide"), "R22 reprise : le distributeur ne redonne pas de gobelets")
+	ok(Aile.pieces_valides({"tampons": 3}) and not Aile.pieces_valides({"tampons": 9}) and not Aile.pieces_valides({"tampons": 2.5}) and not Aile.pieces_valides({"tampons": "x"}) and Aile.pieces_valides({"gobelets": 3}) and not Aile.pieces_valides({"gobelets": 4}) and not Aile.pieces_valides({"gobelets": -1}), "R23 nombre de coups de tampon ou de gobelets abîmé dans le fichier : refusé")
 	a.queue_free()
 	Jeu.niveau = null
 	await get_tree().process_frame

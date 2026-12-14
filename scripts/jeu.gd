@@ -26,10 +26,15 @@ const BETISES := {
 	"robinet": "A fait couler l'eau rouillée.",
 	"poulet": "A fait couiner le poulet en caoutchouc.",
 }
-## Bêtises de l'aile abandonnée : elles arriveront avec ses gags.
-const BETISES_AILE := {}
-## Preuves facultatives de l'aile abandonnée : elles arriveront avec son décor.
-const PREUVES_AILE := []
+## Bêtises de l'aile abandonnée (v23).
+const BETISES_AILE := {
+	"tampon": "A tamponné « ABSENT » sur la feuille de service.",
+	"gobelets": "A fait tomber les gobelets du distributeur.",
+	"chasse": "A tiré la chasse d'eau, pour voir.",
+	"combine": "A décroché le combiné d'un standard fermé.",
+}
+## Preuves facultatives de l'aile abandonnée (v23) : liste des lits, cassette, photographies, bon de transfert.
+const PREUVES_AILE := ["P21", "P22", "P23", "P24"]
 
 var drapeaux: Dictionary = {}
 var notes: Array = []

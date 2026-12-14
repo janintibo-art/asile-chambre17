@@ -291,6 +291,40 @@ func _tirage(img: Image) -> Image:
 
 ## Visite de l'aile abandonnée (v21) : le couloir rouge, la porte latérale, le couloir principal
 ## et chaque pièce. Vue de dessus en dernier, plafonds retirés, pour vérifier le plan.
+## Preuves, gags et décor facultatifs de l'aile (v23).
+func _extras(a: Aile) -> void:
+	var x: ExtrasAile = a.extras
+	var n := 10
+	vue(Vector3(8.0, 1.45, 4.3), Vector3(8.62, 0.78, 3.3), 55.0)
+	await capturer("x01_bureau_du_poste", n)
+	for i in 3:
+		x.tamponner(false)
+	vue(Vector3(8.2, 1.25, 3.95), Vector3(8.5, 0.76, 3.5), 50.0)
+	await capturer("x02_feuille_tamponnee_et_tasse", n)
+	vue(Vector3(8.45, 1.2, 3.35), Vector3(8.75, 0.78, 3.0), 50.0)
+	await capturer("x03_liste_des_lits_et_magnetophone", n)
+	vue(Vector3(10.0, 1.4, 2.5), Vector3(10.1, 1.2, 1.5), 55.0)
+	await capturer("x04_combine_du_standard", n)
+	vue(Vector3(12.4, 1.62, 4.6), Vector3(14.4, 0.8, 2.9))
+	await capturer("x05_chambre_16_valise_et_affiche", n)
+	vue(Vector3(11.6, 1.62, 10.3), Vector3(12.75, 0.65, 11.4), 60.0)
+	await capturer("x06_chambre_18_valise_cassette_enveloppe", n)
+	vue(Vector3(10.3, 1.5, 9.6), Vector3(9.49, 1.5, 9.6), 50.0)
+	await capturer("x07_photographie_encadree", n)
+	vue(Vector3(12.55, 1.1, 11.5), Vector3(12.77, 0.63, 11.77), 45.0)
+	await capturer("x08_photographie_de_l_enveloppe", n)
+	x.servir_gobelet(false)
+	x.servir_gobelet(false)
+	await get_tree().create_timer(2.0).timeout
+	vue(Vector3(6.6, 1.62, 9.3), Vector3(9.2, 0.9, 10.6))
+	await capturer("x09_sanitaires_miroirs_distributeur", n)
+	vue(Vector3(7.3, 1.62, 10.6), Vector3(5.65, 0.5, 12.4))
+	await capturer("x10_toilettes", n)
+	a.enigmes.ouvrir_local(false)
+	vue(Vector3(17.7, 1.45, 2.5), Vector3(17.86, 1.42, 1.5), 50.0)
+	await capturer("x11_bon_de_transfert", n)
+
+
 ## Les énigmes de l'aile (v22), dans l'ordre du chemin le plus simple.
 func _enigmes(a: Aile) -> void:
 	var e: EnigmesAile = a.enigmes
@@ -364,6 +398,11 @@ func _aile() -> void:
 		await _enigmes(a)
 		print("captures terminées")
 		return
+	if OS.get_cmdline_user_args().has("--extras"):
+		a.ouvrir_porte_laterale(false)
+		await _extras(a)
+		print("captures terminées")
+		return
 	vue(Vector3(2.8, 1.62, 6.6), Vector3(4.0, 1.4, 7.2))
 	await capturer("a01_arrivee_porte_laterale", 40)
 	vue(Vector3(2.8, 1.62, 7.6), Vector3(2.8, 1.3, 4.9))
@@ -395,6 +434,7 @@ func _aile() -> void:
 	await capturer("a13_portes_condamnees")
 	vue(Vector3(17.2, 1.62, 7.2), Vector3(19.7, 1.4, 7.2))
 	await capturer("a14_grille_des_archives")
+	await _extras(a)
 	await _enigmes(a)
 	# Plan vu de dessus : plafonds cachés, lumière uniforme.
 	for n in a.get_children():

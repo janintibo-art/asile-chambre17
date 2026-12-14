@@ -658,7 +658,7 @@ func retablir_courant(avec_animation: bool) -> void:
 			var lampe: OmniLight3D = l
 			if not _energies.has(lampe):
 				_energies[lampe] = lampe.light_energy
-			cibles.append([lampe, float(_energies[lampe]) * 2.3, lampe.light_color.lerp(Color("#e2ede8"), 0.6)])
+			cibles.append([lampe, float(_energies[lampe]) * 2.3, lampe.light_color.lerp(Color("#f3e3c4") if zone == "poste" else Color("#e2ede8"), 0.6)])
 	if not avec_animation:
 		for c in cibles:
 			(c[0] as OmniLight3D).light_energy = c[1]

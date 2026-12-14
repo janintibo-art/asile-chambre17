@@ -69,6 +69,8 @@ signal fin_chapitre
 
 ## Énigmes E09 à E16 (v22).
 var enigmes: EnigmesAile
+## Preuves, gags et décor facultatifs (v23).
+var extras: ExtrasAile
 ## Lampes de secours de chaque lieu (le courant revenu, elles éclairent davantage).
 var lampes: Dictionary = {}
 ## Où sont posés les meubles qui servent aux énigmes (repère de leur modèle vers le monde).
@@ -129,6 +131,10 @@ func _ready() -> void:
 	enigmes.name = "Enigmes"
 	add_child(enigmes)
 	enigmes.construire()
+	extras = ExtrasAile.new(self)
+	extras.name = "Extras"
+	add_child(extras)
+	extras.construire()
 	for z in ZONES:
 		(lots[z] as Fab.Lot).valider(self, "Decor_" + z, COUCHES[z])
 	Sons.ambiance(self, "amb_couloir", Vector3(2.8, 1.5, 7.0), -8.0, 3.0, "Couloir")
@@ -756,11 +762,14 @@ func dans_limites(p: Vector3) -> bool:
 ## (« aile_porte_laterale », « courant »...) ; ici, ce que les drapeaux ne disent pas :
 ## la position des molettes de la boîte et les prises du standard.
 func etat_pieces() -> Dictionary:
-	return enigmes.etat_pieces() if enigmes != null else {}
+	var d: Dictionary = enigmes.etat_pieces() if enigmes != null else {}
+	if extras != null:
+		d.merge(extras.etat_pieces())
+	return d
 
 
 static func pieces_valides(d) -> bool:
-	return EnigmesAile.pieces_valides(d)
+	return EnigmesAile.pieces_valides(d) and ExtrasAile.pieces_valides(d)
 
 
 ## Remet l'aile dans l'état de la partie relue.
@@ -770,6 +779,7 @@ func restaurer_etat() -> void:
 	if Jeu.a("aile_porte_laterale"):
 		ouvrir_porte_laterale(false)
 	enigmes.restaurer_etat()
+	extras.restaurer_etat()
 	if Jeu.a("chapitre_3"):
 		chapitre_fini = true
 		Jeu.figer_bilan()

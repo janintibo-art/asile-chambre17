@@ -1,4 +1,4 @@
-# ASILE — Le Protocole 17 · Chapitre 1 : la chambre 17 · Chapitre 2 : l'aile abandonnée (en construction)
+# ASILE — Le Protocole 17 · Chapitre 1 : la chambre 17 · Chapitre 2 : l'aile abandonnée
 
 Escape game horrifique en réalité virtuelle pour **Meta Quest 3**, en trois versions :
 
@@ -11,7 +11,7 @@ Escape game horrifique en réalité virtuelle pour **Meta Quest 3**, en trois ve
 Raccourcis Windows : « ASILE (PC VR) » et « ASILE (PC Écran) ». Dans le casque : « ASILE ».
 La version PC Écran n'active jamais la VR (fonction d'export `ecran`, `xr/openxr/enabled.ecran=false`).
 
-La **chambre 17** (chapitre 1) est terminée. **L'aile abandonnée** (chapitre 2) est en construction : depuis la version 21, on y entre après être sorti de la chambre (bouton « Chapitre 2 : l'aile abandonnée (en construction) » sur l'écran de fin, puis un avertissement). Depuis la version 22, ses huit énigmes (E09 à E16) se jouent du début à la fin, jusqu'à la grille des archives. Il manque encore le décor détaillé, les preuves, les gags et la voix de la cassette (version 23).
+La **chambre 17** (chapitre 1) et **l'aile abandonnée** (chapitre 2) se jouent en entier. On entre dans l'aile après être sorti de la chambre (bouton « Continuer : chapitre 2, l'aile abandonnée » sur l'écran de fin). Le chapitre 2 a huit énigmes (E09 à E16), quatre preuves et quatre gags facultatifs, et son propre rapport. Le chapitre 3 n'existe pas encore.
 
 ## Compilation
 
@@ -76,7 +76,13 @@ L'artefact `asile-2-pc-vr-et-outils` contient aussi les fichiers `.bat` de test 
   - Aides graduées de l'aile : `Jeu.AIDES_AILE` (trois niveaux par énigme). Fin : `Aile.franchir_seuil`, `principal._fin_aile`, écran « Chapitre 2 terminé » avec le rapport d'exploration (durée, aides, avis), chapitre 3 annoncé.
   - Voix : `audio/voix_liaison.ogg` (`voix.py liaison`) et `audio/voix_archives.ogg` (`voix.py archives`).
   - Images de contrôle : `--captures=dossier --chapitre=2` (les lieux, puis les énigmes e01 à e16 ; `--enigmes` pour les énigmes seules). Tests : groupe `enigmes`.
-  - À venir (v23) : décor détaillé, preuves, gags, voix de la cassette, rapport complet.
+- Preuves, gags et décor de l'aile (v23, `scripts/aile_extras.gd`, classe `ExtrasAile`) : rien ici ne bloque la progression.
+  - Preuves (`Jeu.PREUVES_AILE`) : P21 liste des lits (bureau du poste), P22 cassette « 03:17 » (valise de la chambre 18, à écouter sur le magnétophone du poste une fois le courant revenu ; le texte s'affiche toujours), P23 deux photographies de la chambre 18 (cadre au mur et enveloppe sur le lit : la preuve est notée quand les deux ont été vues), P24 bon de transfert (local technique).
+  - Gags (`Jeu.BETISES_AILE`) : tampon ABSENT sur la feuille de service (six marques au plus), distributeur de gobelets (trois gobelets au plus), chasse d'eau solennelle (moins forte avec « Malaises adoucis »), combiné du standard hors liaison (jamais par-dessus la voix de la liaison).
+  - Décor : tasse de café qui fume encore (vapeur coupée à plus de 5 m), valises, miroirs, affiche du règlement, toilettes ; lumière un peu plus chaude au poste quand le courant revient.
+  - Rapport d'exploration : durée, aides, preuves sur 4, bêtises sur 4, avis du personnel.
+  - Sons : `sfx_imprimante`, `sfx_chasse`, `sfx_tampon`, `sfx_distributeur` (`sons.py`), `voix_combine` et `voix_cassette` (`voix.py combine`, `voix.py cassette` : la voix française de Pico descendue et ralentie pour faire une voix d'homme fatigué sur une vieille bande).
+  - Sauvegarde : seuls les objets essentiels gardent leur place exacte ; le nombre de coups de tampon et de gobelets sortis est gardé dans `room_state`. Images de contrôle x01 à x11 (`--extras` pour elles seules). Tests : groupe `extras`.
 - Crédits et licences (v11) : `licences/CREDITS.txt`, `licences/GODOT_COPYRIGHT.txt` (licence MIT de Godot et composants tiers du moteur, tirée du moteur par `outils/licences/extraire.gd`) et `licences/AUTRES_LICENCES.txt` (greffon OpenXR, chargeurs OpenXR, voix, polices). Ils sont copiés à côté des jeux PC, dans les installateurs et à côté de l'APK. Dans le jeu : menu, onglet « Partie », boutons « Crédits » et « Licences ».
 
 ## Organisation
@@ -92,6 +98,7 @@ scripts/
   chambre.gd             construction de la chambre 17 et logique des énigmes E01 à E08
   aile.gd                chapitre 2 : construction de l'aile abandonnée (les lieux, les portes, la grille, la fin)
   aile_enigmes.gd        chapitre 2 : énigmes E09 à E16 (v22)
+  aile_extras.gd         chapitre 2 : preuves, gags et décor facultatifs (v23)
   jeu.gd                 état de la partie, campagne (chapitres), sauvegarde, aides graduées, réglages, bêtises et rapport de sortie
   sons.gd                sons 3D et ambiances
   joueur_vr.gd           joueur VR (déplacement, téléportation, rotation, mode assis)

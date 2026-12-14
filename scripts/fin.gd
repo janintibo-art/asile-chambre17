@@ -13,11 +13,11 @@ const VERROU := "[Un lourd verrou claque : la sortie est condamnée]"
 ## Écran de fin : titre, ce qui vient de se passer, puis (sous le rapport) la suite.
 const TITRE := "Chapitre 1 terminé"
 const TEXTE := "Tu es sorti de la chambre 17, mais toutes les issues viennent de se refermer. Il ne reste qu'un chemin : l'aile abandonnée."
-const SUITE := "Le chapitre 2, l'aile abandonnée, est en construction : ses énigmes se jouent déjà, son décor et ses gags arriveront plus tard."
+const SUITE := "La suite t'attend derrière la porte latérale : le chapitre 2, l'aile abandonnée."
 ## Passage au chapitre 2 (v21) : le bouton de l'écran de fin, puis l'avertissement avant d'entrer.
-const BOUTON_AILE := "Chapitre 2 : l'aile abandonnée (en construction)"
-const TITRE_AILE := "Chapitre 2 en construction"
-const TEXTE_AILE := "L'aile abandonnée se joue déjà jusqu'à la grille des archives, mais son décor, ses preuves et ses gags ne sont pas encore là. Ta sortie de la chambre 17 et son rapport sont gardés : tu pourras y revenir par le menu Partie."
+const BOUTON_AILE := "Continuer : chapitre 2, l'aile abandonnée"
+const TITRE_AILE := "Chapitre 2 : l'aile abandonnée"
+const TEXTE_AILE := "Toutes les issues sont fermées, sauf une porte sur le côté du couloir. Ta sortie de la chambre 17 et son rapport sont gardés : tu pourras y revenir par le menu Partie."
 
 # Fin du chapitre 2 (v22)
 const TITRE_2 := "Chapitre 2 terminé"

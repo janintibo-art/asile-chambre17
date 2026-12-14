@@ -659,6 +659,90 @@ def sfx_verrou_issue():
 	ecrire("sfx_verrou_issue", reverb(passe_bas(x, 6000), 1.8, 0.4, 2600))
 
 
+# --- Aile abandonnée (v23) ------------------------------------------------------------------
+
+@son
+def sfx_imprimante():
+	"""Une vieille imprimante à aiguilles se met en route derrière la grille : moteur, puis lignes frappées."""
+	d = 4.2
+	x = np.zeros(int(d * SR))
+	tt = t(d)
+	moteur = 0.10 * np.sign(np.sin(2 * np.pi * 96 * tt)) * np.minimum(1.0, tt / 0.5)
+	x += passe_bas(moteur, 900)
+	p = 0.7
+	for ligne in range(5):
+		duree = rng.uniform(0.38, 0.55)
+		n = int(duree * SR)
+		frappe = np.zeros(n)
+		pas = int(SR / rng.uniform(150, 175))
+		for i in range(0, n - 200, pas):
+			if rng.random() < 0.8:
+				frappe[i:i + 120] += passe_haut(rng.standard_normal(120), 1800) * np.exp(-np.arange(120) / 25.0)
+		poser(x, resonance(frappe, 2300, 3) * 0.5 + frappe * 0.25, p)
+		p += duree
+		# Retour du chariot et avance du papier.
+		retour = passe_bande(bruit(0.16), 500, 2500) * enveloppe(int(0.16 * SR), 0.01, 0.1)
+		poser(x, retour * 0.35, p)
+		p += 0.2
+	x *= enveloppe(len(x), 0.02, 0.5)
+	ecrire("sfx_imprimante", reverb(passe_bas(x, 5000), 0.7, 0.3, 2400))
+
+
+@son
+def sfx_chasse():
+	"""Une chasse d'eau bien trop solennelle, puis une seule goutte."""
+	d = 7.0
+	x = np.zeros(int(d * SR))
+	# Le levier.
+	poser(x, partiels([420, 950, 1900], 0.25, [0.06, 0.03, 0.02], [1.0, 0.5, 0.3]) * 0.5, 0.0)
+	# La trombe : un grondement qui enfle, tourne et s'en va par le fond.
+	n = int(4.2 * SR)
+	tr = np.linspace(0, 1, n)
+	forme = np.minimum(1.0, tr / 0.08) * (1 - tr) ** 1.3
+	eau = passe_bande(bruit(4.2), 180, 5200) * forme
+	grave = passe_bas(bruit(4.2), 140, 3) * forme * 5.0
+	tourbillon = 1.0 + 0.35 * np.sin(2 * np.pi * np.cumsum(np.linspace(2.5, 9.0, n)) / SR)
+	poser(x, (eau + grave) * tourbillon, 0.15)
+	# Dernier gargouillis.
+	for _ in range(14):
+		b = t(0.05)
+		fb = rng.uniform(120, 420)
+		bulle = np.sin(2 * np.pi * np.cumsum(np.linspace(fb, fb * 2.0, len(b))) / SR) * decroissance(len(b), 0.015)
+		poser(x, bulle * rng.uniform(0.3, 0.7), rng.uniform(3.6, 4.6))
+	x = x / (np.max(np.abs(x)) + 1e-9)
+	# Le silence, puis la goutte solitaire.
+	g = t(0.09)
+	goutte = np.sin(2 * np.pi * np.cumsum(np.linspace(1500, 780, len(g))) / SR) * decroissance(len(g), 0.02)
+	poser(x, goutte * 0.5, 6.1)
+	ecrire("sfx_chasse", reverb(x, 1.6, 0.35, 3000))
+
+
+@son
+def sfx_tampon():
+	"""Un coup de tampon bien appuyé sur une feuille."""
+	x = np.zeros(int(0.35 * SR))
+	coup = passe_bas(bruit(0.2), 320, 3) * decroissance(int(0.2 * SR), 0.03)
+	poser(x, coup / np.max(np.abs(coup)), 0.0)
+	poser(x, partiels([180, 410], 0.2, [0.05, 0.03], [0.6, 0.3]), 0.0)
+	poser(x, passe_haut(bruit(0.05), 2500) * decroissance(int(0.05 * SR), 0.006) * 0.25, 0.004)
+	ecrire("sfx_tampon", x)
+
+
+@son
+def sfx_distributeur():
+	"""Le vieux distributeur de gobelets : ressort, raclement, et le gobelet qui tombe de travers."""
+	x = np.zeros(int(0.9 * SR))
+	tt = t(0.3)
+	ressort = np.sin(2 * np.pi * np.cumsum(np.linspace(260, 720, len(tt))) / SR) * decroissance(len(tt), 0.11)
+	ressort *= 1 + 0.5 * np.sin(2 * np.pi * 38 * tt)
+	poser(x, ressort * 0.6, 0.0)
+	racle = passe_bande(bruit(0.22), 900, 4200) * enveloppe(int(0.22 * SR), 0.02, 0.12)
+	poser(x, racle * 0.4, 0.16)
+	poc = partiels([520, 1340], 0.15, [0.03, 0.015], [1.0, 0.4])
+	poser(x, poc * 0.7, 0.42)
+	ecrire("sfx_distributeur", x)
+
+
 def main():
 	noms = sys.argv[1:] or list(SONS)
 	inconnus = [n for n in noms if n not in SONS]

@@ -294,7 +294,7 @@ func _demarrer() -> void:
 			var d: Dictionary = ex["donnees"]
 			var texte := "Une partie est en cours."
 			if Jeu.chapitre_de(d) == 2:
-				texte = "Une partie est en cours dans l'aile abandonnée (chapitre 2, en construction)."
+				texte = "Une partie est en cours dans l'aile abandonnée (chapitre 2)."
 			if ex["statut"] == "precedente":
 				texte = "La dernière sauvegarde était incomplète : la copie précédente sera utilisée."
 			interface.ouvrir_ecran("ASILE — Le Protocole 17" if Jeu.en_vr else "", texte,
@@ -520,9 +520,9 @@ func _fin_aile() -> void:
 		Jeu.afficher_sous_titre(Fin.ANNONCE_ARCHIVES, duree))
 	tw.tween_interval(duree + 0.4)
 	tw.tween_callback(func():
-		Sons.jouer("sfx_gresillement", haut_parleur.global_position, -8.0, 0.6)
-		Jeu.afficher_sous_titre(Fin.IMPRIMANTE, 3.0))
-	tw.tween_interval(2.2)
+		Sons.jouer("sfx_imprimante", Vector3(Aile.GRILLE.x + 1.6, 1.0, Aile.GRILLE.z), -4.0)
+		Jeu.afficher_sous_titre(Fin.IMPRIMANTE, 4.5))
+	tw.tween_interval(4.2)
 	tw.tween_callback(func():
 		_bloquer(true)
 		interface.fondre(0.0, 1.0, Fin.DUREE_FONDU))

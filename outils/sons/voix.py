@@ -8,6 +8,8 @@ Usage :
   python3 -I outils/sons/voix.py aile                  arrivée dans l'aile abandonnée (v21) : audio/voix_aile.ogg
   python3 -I outils/sons/voix.py liaison               le standard répond (v22) : audio/voix_liaison.ogg
   python3 -I outils/sons/voix.py archives              entrée dans les archives (v22) : audio/voix_archives.ogg
+  python3 -I outils/sons/voix.py combine               le combiné du standard (v23) : audio/voix_combine.ogg
+  python3 -I outils/sons/voix.py cassette              la cassette 03:17 (v23) : audio/voix_cassette.ogg
   python3 -I outils/sons/voix.py espeak [sortie.ogg]   voix eSpeak NG (sans MBROLA)
   python3 -I outils/sons/voix.py fichier.wav [sortie.ogg]  une voix déjà enregistrée (avec l'accord écrit de la personne)
 
@@ -145,6 +147,50 @@ LIAISON = [("Liaison archives établie.", 500), ("Identification du personnel re
 ARCHIVES = [("Accès autorisé.", 700), ("Dossier du patient dix-sept.", 500), ("En cours de recherche.", 0)]
 
 
+# Le combiné du standard, décroché sans liaison (v23, gag G24 du dossier).
+COMBINE = [("Service fermé.", 350), ("Pour cause de service fermé.", 0)]
+
+# La cassette « 03:17 — B — copie privée » (v23, preuve P22 du dossier).
+CASSETTE = [("Les résultats ne correspondent pas aux dossiers.", 900), ("N'ouvrez pas les archives sans moi.", 1100),
+            ("S'ils vous demandent qui a enregistré ce message.", 700), ("Dites que vous ne vous souvenez plus.", 0)]
+
+
+def cassette(sortie):
+    """Une voix d'homme fatigué sur une vieille bande. Pico n'a qu'une voix de femme en français :
+    elle est descendue d'une quarte et ralentie, puis passée dans un magnétophone usé
+    (pleurage, souffle, bande étroite). Ce n'est donc pas la voix du haut-parleur."""
+    rng = np.random.default_rng(zlib.crc32(b"voix_cassette"))
+    with tempfile.TemporaryDirectory() as d:
+        brut = os.path.join(d, "brut.wav")
+        grave = os.path.join(d, "grave.wav")
+        synthese_pico(brut, CASSETTE)
+        sr = 16000
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", brut, "-af",
+                        "aresample=%d,asetrate=%d,aresample=%d,atempo=1.22" % (sr, int(sr * 0.74), sr), grave], check=True)
+        voix = lire(grave)
+    idx = np.where(np.abs(voix) > 0.02)[0]
+    voix = voix[max(0, idx[0] - 400): idx[-1] + 2000]
+    n = len(voix)
+    tt = np.arange(n) / SR
+    # Pleurage : la bande ne défile pas tout à fait régulièrement.
+    retard = 0.0016 * np.sin(2 * np.pi * 0.7 * tt) + 0.0005 * np.sin(2 * np.pi * 6.3 * tt + 1.0)
+    voix = np.interp(np.arange(n) + retard * SR, np.arange(n), voix)
+    voix = passe_bande(voix, 180, 3400, 3)
+    voix = np.tanh(voix * 2.2) / 2.2
+    tete = int(0.9 * SR)
+    queue = int(1.2 * SR)
+    x = np.concatenate([np.zeros(tete), voix, np.zeros(queue)])
+    souffle = passe_bande(rng.standard_normal(len(x)), 1500, 7000, 2)
+    x = x / (np.max(np.abs(x)) + 1e-9) + souffle / np.max(np.abs(souffle)) * 0.035
+    # La touche LECTURE au début, l'arrêt à la fin.
+    for pos in (int(0.05 * SR), len(x) - int(0.35 * SR)):
+        m = int(0.03 * SR)
+        x[pos:pos + m] += rng.standard_normal(m) * np.exp(-np.arange(m) / (0.004 * SR)) * 0.5
+    x = x / np.max(np.abs(x)) * 0.85
+    ecrire(x, sortie)
+    print("%s : %.1f s" % (sortie, len(x) / SR))
+
+
 def fabriquer(phrases, sortie, graine):
     rng = np.random.default_rng(zlib.crc32(graine.encode()))
     with tempfile.TemporaryDirectory() as d:
@@ -169,6 +215,12 @@ def main():
         return
     if source == "aile":
         fabriquer(AILE, os.path.join(PROJET, "audio", "voix_aile.ogg"), "voix_aile")
+        return
+    if source == "combine":
+        fabriquer(COMBINE, os.path.join(PROJET, "audio", "voix_combine.ogg"), "voix_combine")
+        return
+    if source == "cassette":
+        cassette(os.path.join(PROJET, "audio", "voix_cassette.ogg"))
         return
     if source == "liaison":
         fabriquer(LIAISON, os.path.join(PROJET, "audio", "voix_liaison.ogg"), "voix_liaison")

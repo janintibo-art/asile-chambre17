@@ -68,6 +68,22 @@ func _carnet() -> Array:
 	r.append(_texte(Jeu.objectif()))
 	r.append(_titre("Objets essentiels"))
 	var objets := []
+	if Jeu.chapitre == 2:
+		# Aile abandonnée : ce que l'on a pris et qui n'a pas encore servi (les badges restent).
+		if Jeu.a("k21") and not Jeu.a("casier_ouvert"):
+			objets.append("Clé du casier 2")
+		if Jeu.a("b21"):
+			objets.append("Badge SERVICE B")
+		if Jeu.a("b22"):
+			objets.append("Badge MAINTENANCE")
+		var modules := 0
+		for k in 3:
+			if Jeu.a("m2%d" % (k + 1)) and not Jeu.a("module_%d" % (k + 1)):
+				modules += 1
+		if modules > 0:
+			objets.append("Modules du tableau à placer : %d" % modules)
+		if Jeu.a("c21") and not Jeu.a("liaison"):
+			objets.append("Cordon C21")
 	if Jeu.a("cle") and not Jeu.a("tiroir_ouvert"):
 		objets.append("Petite clé")
 	if Jeu.a("uv"):
@@ -101,7 +117,7 @@ func _carnet() -> Array:
 		r.append(_bouton("Assembler les fragments sur le bureau", func(): principal.assembler_fragments()))
 	# Bêtises (v19) : la rubrique n'apparaît qu'à la première bêtise, pour garder la surprise.
 	if not Jeu.betises.is_empty():
-		r.append(_titre("Bêtises : %d sur %d" % [Jeu.betises.size(), Jeu.BETISES.size()]))
+		r.append(_titre("Bêtises : %d sur %d" % [Jeu.betises.size(), Jeu.betises_de(Jeu.chapitre).size()]))
 		var lignes := []
 		for phrase in Jeu.betises_trouvees():
 			lignes.append("• " + str(phrase))
@@ -298,7 +314,7 @@ func _partie() -> Array:
 			r.append(_bouton("Confirmer : quitter ce chapitre ? (il est gardé)", func(): principal.aller_au_chapitre(autre)))
 			r.append(_bouton("Annuler", func(): _confirmer_chapitre = false))
 		else:
-			r.append(_bouton("Revenir à la chambre 17" if autre == 1 else "Aller à l'aile abandonnée (en construction)", func(): _confirmer_chapitre = true))
+			r.append(_bouton("Revenir à la chambre 17" if autre == 1 else "Aller à l'aile abandonnée", func(): _confirmer_chapitre = true))
 	r.append(_bouton("Quitter le jeu", func(): principal.quitter()))
 	r.append(_texte("La partie est sauvegardée automatiquement après chaque étape."))
 	r.append(_titre("À propos"))
@@ -318,7 +334,7 @@ const COPYRIGHT_VENDORS := "Copyright (c) 2022-present Godot XR contributors (se
 static func texte_credits() -> String:
 	var v: Dictionary = Engine.get_version_info()
 	return "\n".join([
-		"ASILE — Le Protocole 17. Chapitre 1 : la chambre 17. Chapitre 2 : l'aile abandonnée (en construction).",
+		"ASILE — Le Protocole 17. Chapitre 1 : la chambre 17. Chapitre 2 : l'aile abandonnée.",
 		"Un jeu gratuit de janintibo-art.",
 		"",
 		"Moteur : Godot Engine %d.%d.%d, licence MIT (godotengine.org)." % [v["major"], v["minor"], v["patch"]],
