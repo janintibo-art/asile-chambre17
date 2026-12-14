@@ -109,6 +109,8 @@ var bloqueurs: Dictionary = {}
 var passage_labo := false
 ## Les énigmes E25 à E32 (v32).
 var enigmes: EnigmesSousSol
+## Le combat fictif (v34) : santé, dégâts, difficulté. Créé avant les énigmes.
+var combat: CombatManager
 ## Tout ce qui est après la barrière, et le monte-charge seul : ils déclenchent les rencontres.
 var zone_secteur: Area3D
 var zone_monte_charge: Area3D
@@ -173,6 +175,9 @@ func _ready() -> void:
 	_seuil()
 	_zones_rencontres()
 	_lumieres()
+	combat = CombatManager.new(self)
+	combat.name = "Combat"
+	add_child(combat)
 	enigmes = EnigmesSousSol.new(self)
 	enigmes.name = "Enigmes"
 	add_child(enigmes)
@@ -923,6 +928,8 @@ func arreter_narration() -> void:
 		_tween_ascenseur.kill()
 	if enigmes != null:
 		enigmes.arreter_tout()
+	if combat != null:
+		combat.arreter()
 
 
 func etat_pieces() -> Dictionary:

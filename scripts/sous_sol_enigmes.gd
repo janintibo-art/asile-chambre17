@@ -14,8 +14,8 @@ extends Node3D
 ##        pupitre du renfoncement protégé (HEXAGONE puis ÉTOILE) ;
 ##   E32  A41 au lecteur du sas : la porte s'ouvre ; franchir le sas termine le chapitre
 ##        (dans sous_sol.gd).
-## v32 : les deux rencontres sont provisoires et ne font jamais de mal ; elles se résolvent par
-## un bouton. Le combat viendra avec son prototype (v33). Rien ne se perd : un module posé se
+## v34 : chaque rencontre devient une Rencontre (rencontre.gd) du combat fictif (combat.gd) ; elle
+## se résout toujours sans se battre (CALMER, contournement) ou au bâton. Rien ne se perd : un module posé se
 ## reprend tant que MARCHE n'a pas réussi ; la clé ne sert qu'une fois ; A41 n'est jamais consommée.
 
 const TITRE_N42 := "Plaque du pupitre de simulation"
@@ -127,6 +127,10 @@ var saisie_bypass: Array = []
 var lecteur: Bouton
 var voyant_lecteur: MeshInstance3D
 var methodes := {}
+## Les rencontres en cours (v34) : machines à états du combat fictif.
+var rencontre_d41: Rencontre
+var rencontre_g41: Rencontre
+var _signal_d41: MeshInstance3D
 var _dernier_refus := -10.0
 ## Sons ponctuels des rencontres en cours : coupés quand elles se terminent ou à la fin.
 var _sons_rencontres: Array = []
@@ -589,6 +593,9 @@ func _presence_d41() -> void:
 	_piece(d41, z, Vector3(0.1, 0.95, 0.1), Vector3(-0.3, 0.95, 0.05), combinaison, Vector3(0, 0, -12))
 	_piece(d41, z, Vector3(0.1, 0.45, 0.1), Vector3(0.28, 1.25, 0.0), combinaison, Vector3(0, 0, 30))
 	_piece(d41, z, Vector3(0.24, 0.3, 0.24), Vector3(0.06, 1.68, 0), peau, Vector3(0, 0, 14))
+	# Signal d'attaque (v34) : une lueur ambrée au-dessus de la tête, sans clignotement.
+	_signal_d41 = _piece(d41, z, Vector3(0.3, 0.04, 0.3), Vector3(0.06, 1.95, 0), Fab.emissif("signal_d41", Color("#e8a33a"), 2.2))
+	_signal_d41.visible = false
 	for i in POSITIONS_D41.size():
 		var trappe := Fab.boite(sous_sol, Vector3(0.9 if i == 0 else 0.6, 0.01, 0.9 if i == 0 else 0.6), POSITIONS_D41[i] + Vector3(0, 0.006, 0), Fab.simple("trappe", Color("#3a3d39"), 0.6, 0.4))
 		trappe.layers = SousSol.COUCHES[z]
@@ -617,6 +624,26 @@ static func position_sure_d41(joueur: Vector3) -> Vector3:
 	return Vector3.INF
 
 
+func _lancer_rencontre_d41() -> void:
+	if etat_d41 != "active" or rencontre_d41 != null or sous_sol.combat == null:
+		return
+	rencontre_d41 = Rencontre.new(ProfilEnnemi.d41(), sous_sol.combat, d41)
+	rencontre_d41.fn_resoudre = func(m: String): try_resolve("d41", m)
+	rencontre_d41.fn_signal = func(oui: bool): _signal_d41.visible = oui
+	sous_sol.add_child(rencontre_d41)
+
+
+func _lancer_rencontre_g41() -> void:
+	if etat_g41 != "actif" or rencontre_g41 != null or sous_sol.combat == null:
+		return
+	rencontre_g41 = Rencontre.new(ProfilEnnemi.g41(), sous_sol.combat, g41)
+	rencontre_g41.hauteur_cible = 1.3
+	rencontre_g41.fn_resoudre = func(m: String): try_resolve("g41", m)
+	rencontre_g41.fn_signal = func(oui: bool):
+		_oeil_g41.material_override = Fab.emissif("oeil_attaque", Color("#e0582c"), 3.2) if oui else Fab.emissif("oeil_actif", Color("#e8b33a"), 2.6)
+	sous_sol.add_child(rencontre_g41)
+
+
 ## Après le signal : apparaître si une position sûre existe (vérifié à chaque image).
 func _apparaitre_d41() -> void:
 	var p := position_sure_d41(sous_sol.position_joueur())
@@ -628,6 +655,8 @@ func _apparaitre_d41() -> void:
 	d41.position = p - Vector3(0, 1.9, 0)
 	_tween_d41 = create_tween()
 	_tween_d41.tween_property(d41, "position", p, 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	# Une fois sortie de sa trappe, la présence se déplace (combat fictif, v34).
+	_tween_d41.tween_callback(_lancer_rencontre_d41)
 	_sons_rencontres.append(Sons.jouer("sfx_trappe", p + Vector3(0, 0.3, 0), -4.0))
 	_montrer_refuge()
 
@@ -752,6 +781,11 @@ func _resoudre_d41(methode: String, avec_animation: bool) -> void:
 	Jeu.poser("s4_d41_resolu")
 	if _tween_d41 != null and _tween_d41.is_valid():
 		_tween_d41.kill()
+	if rencontre_d41 != null:
+		rencontre_d41.retirer()
+	_signal_d41.visible = false
+	# La trappe la plus proche de l'endroit où elle se trouve.
+	position_d41 = Vector3(d41.position.x, 0, d41.position.z)
 	_couper_sons_rencontres()
 	if avec_animation:
 		Sons.jouer("sfx_touche", bouton_calmer.global_position)
@@ -759,7 +793,7 @@ func _resoudre_d41(methode: String, avec_animation: bool) -> void:
 		_tween_d41 = create_tween()
 		_tween_d41.tween_property(d41, "position", position_d41 - Vector3(0, 1.9, 0), DUREE_RETRAIT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 		_tween_d41.tween_callback(func(): d41.visible = false)
-		Jeu.dire("La présence se retire derrière une trappe. Le boîtier de contrôle se déverrouille.", 4.0)
+		Jeu.dire("La présence se retire. Le boîtier de contrôle se déverrouille." if methode == "calmer" else "La présence est neutralisée : elle s'effondre et se retire. Le boîtier de contrôle se déverrouille.", 4.0)
 		if _ecran_voulu_ferme:
 			fermer_ecran_refuge(false)
 		Jeu.point_controle = "s4_d41"
@@ -955,12 +989,14 @@ func _resoudre_g41(methode: String, avec_son: bool) -> void:
 	etat_g41 = "desactive"
 	saisie_bypass = []
 	methodes["g41"] = methode
+	if rencontre_g41 != null:
+		rencontre_g41.retirer()
 	Jeu.poser("s4_g41_resolu")
 	_couper_sons_rencontres()
 	_montrer_gardien()
 	if avec_son:
 		Sons.jouer("sfx_succes", POSITION_G41 + Vector3(0, 1.5, 0), -6.0)
-		Jeu.dire("Gardien désactivé. La voie du sas est autorisée.", 3.5)
+		Jeu.dire("Gardien désactivé. La voie du sas est autorisée." if methode == "contournement" else "Gardien neutralisé : il s'éteint. La voie du sas est autorisée.", 3.5)
 		Jeu.point_controle = "s4_gardien"
 		Jeu.demander_sauvegarde()
 
@@ -969,10 +1005,15 @@ func _process(delta: float) -> void:
 	_t += delta
 	if etat_d41 == "annonce" and _t - _annonce_d41 >= DELAI_D41:
 		_apparaitre_d41()
-	# Le Gardien actif balaie la salle de son œil, lentement ; la présence ondule à peine.
-	if etat_g41 == "actif" and g41 != null:
+	if etat_g41 == "actif" and rencontre_g41 == null and g41_menacant():
+		_lancer_rencontre_g41()
+	if rencontre_g41 != null and etat_g41 == "actif":
+		for i in _charges_g41.size():
+			(_charges_g41[i] as MeshInstance3D).visible = i < rencontre_g41.charges
+	# Le Gardien au repos d'accueil balaie la salle de son œil ; la présence ondule à peine.
+	if etat_g41 == "actif" and g41 != null and rencontre_g41 == null:
 		g41.rotation_degrees.y = sin(_t * 0.6) * 28.0
-	if etat_d41 == "active" and d41 != null and d41.visible:
+	if etat_d41 == "active" and d41 != null and d41.visible and rencontre_d41 == null:
 		d41.rotation_degrees.y = sin(_t * 0.9) * 8.0
 
 
@@ -1044,6 +1085,8 @@ func dans_meuble_ferme(p: Vector3) -> bool:
 ## animations et leurs sons aussi (pas l'ambiance du niveau).
 func arreter_tout() -> void:
 	set_process(false)
+	if sous_sol.combat != null:
+		sous_sol.combat.arreter()
 	for tw in [_tween_d41, _tween_ecran]:
 		if tw != null and (tw as Tween).is_valid():
 			(tw as Tween).kill()

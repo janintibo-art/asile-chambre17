@@ -544,6 +544,10 @@ func _sous_sol() -> void:
 	cam.current = true
 	cam.near = 0.02
 	await get_tree().create_timer(1.0).timeout
+	if OS.get_cmdline_user_args().has("--combat"):
+		await _sous_sol_combat(a)
+		print("captures terminées")
+		return
 	if OS.get_cmdline_user_args().has("--enigmes"):
 		await _sous_sol_enigmes(a)
 		print("captures terminées")
@@ -607,6 +611,8 @@ func _sous_sol() -> void:
 ## Les énigmes du sous-sol (v32, --chapitre=4 --enigmes) : t01 à t12, dans l'ordre de la partie.
 func _sous_sol_enigmes(a: SousSol) -> void:
 	var e: EnigmesSousSol = a.enigmes
+	# v34 : les rencontres restent immobiles et n'attaquent pas pendant ces vues.
+	a.combat.fn_actif = func() -> bool: return false
 	e.ouvrir_tiroir(true, false)
 	vue(Vector3(3.2, 1.5, 5.6), Vector3(3.2, 0.55, 4.8))
 	await capturer("t01_tiroir_de_service_et_cle", 40)
@@ -654,6 +660,51 @@ func _sous_sol_enigmes(a: SousSol) -> void:
 	e.ouvrir_sas(false)
 	vue(Vector3(19.6, 1.62, 6.6), Vector3(22.6, 1.2, 6.2))
 	await capturer("t13_lecteur_et_sas_ouvert")
+
+
+## Le combat fictif du sous-sol (v34, --chapitre=4 --combat) : c01 à c04.
+func _sous_sol_combat(a: SousSol) -> void:
+	var e: EnigmesSousSol = a.enigmes
+	a.combat.fn_actif = func() -> bool: return false
+	e.ouvrir_tiroir(true, false)
+	Jeu.poser("s4_cle")
+	e.ouvrir_maintenance(null, false)
+	Jeu.poser("s4_m41")
+	Jeu.poser("s4_m42")
+	e.placer_module(0, Jeu.objets["M41"], false)
+	e.placer_module(1, Jeu.objets["M42"], false)
+	e.valider_courant(false)
+	e.valider_confinement(false)
+	e.declencher_d41()
+	await get_tree().create_timer(EnigmesSousSol.DELAI_D41 + 2.2).timeout
+	var r: Rencontre = e.rencontre_d41
+	r.set_physics_process(false)
+	r.corps.position = Vector3(18.0, 0, 2.0)
+	r.corps.rotation.y = atan2(-(18.9 - 18.0), -(3.3 - 2.0))
+	r.fn_signal.call(true)
+	vue(Vector3(18.9, 1.62, 3.3), Vector3(18.0, 1.3, 2.0))
+	await capturer("c01_presence_anticipation_signal_ambre", 40)
+	r.fn_signal.call(false)
+	# Le refuge s'ouvre au sud : la présence attend devant, sans y entrer.
+	r.corps.position = Vector3(19.7, 0, 3.1)
+	r.corps.rotation.y = atan2(-(20.0 - 19.7), -(0.9 - 3.1))
+	vue(Vector3(20.0, 1.05, 0.9), Vector3(19.7, 1.0, 3.1))
+	await capturer("c02_depuis_le_refuge_la_presence_reste_dehors")
+	e.try_resolve("d41", "combat")
+	await get_tree().create_timer(2.0).timeout
+	e.ouvrir_boitier(false)
+	Jeu.poser("s4_a41")
+	(Jeu.objets["A41"] as Objet).activer_objet(false)
+	e.declencher_g41()
+	await get_tree().create_timer(EnigmesSousSol.DELAI_G41 + 0.5).timeout
+	if e.rencontre_g41 != null:
+		e.rencontre_g41.fn_signal.call(true)
+	vue(Vector3(19.5, 1.62, 8.6), Vector3(17.6, 1.3, 11.3))
+	await capturer("c03_gardien_prepare_une_attaque")
+	principal.interface.visible = true
+	principal.call("_ecran_defaite")
+	await get_tree().create_timer(1.0).timeout
+	await capturer("c04_ecran_de_defaite")
 
 
 ## Les archives interdites (avec --chapitre=3) : images v01 à v12, le plan vu de dessus, puis les

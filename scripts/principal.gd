@@ -276,6 +276,8 @@ func _construire() -> void:
 		add_child(ipc)
 		joueur = jp
 		interface = ipc
+	if sous_sol != null:
+		_brancher_combat()
 	if chapitre_construit >= 2:
 		# L'aile abandonnée, les archives et le sous-sol : ni alerte de fin de chambre, ni malaises.
 		return
@@ -807,6 +809,65 @@ func _ecran_fin_sous_sol() -> void:
 	interface.ouvrir_ecran(Fin.TITRE_4, Fin.TEXTE_4,
 		[["Rejouer le sous-sol", func(): recommencer()], ["Revenir aux archives", func(): aller_au_chapitre(3)], ["Revenir à l'aile abandonnée", func(): aller_au_chapitre(2)], ["Revenir à la chambre 17", func(): aller_au_chapitre(1)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
 	interface.fondre(1.0, 0.82, 2.0)
+
+
+# --- Combat fictif du sous-sol (v34) ----------------------------------------------------
+
+var _defaite := false
+
+
+func _brancher_combat() -> void:
+	var c := sous_sol.combat
+	c.vr = Jeu.en_vr
+	c.fn_actif = func() -> bool: return not _fin and not _defaite and Interaction.monde_actif(joueur, interface)
+	c.fn_defense = func() -> bool: return joueur != null and joueur.has_method("defense_active") and joueur.defense_active()
+	c.defaite.connect(_defaite_sous_sol)
+	c.touche.connect(_retour_touche)
+
+
+## Un coup reçu ou paré se sent : vibration (manette ou mains), jamais de caméra qui bouge.
+func _retour_touche(_degats: float, pare: bool) -> void:
+	var force := 0.25 if pare else 0.6
+	if joueur is JoueurVR:
+		for m in [(joueur as JoueurVR).main_g, (joueur as JoueurVR).main_d]:
+			if m != null:
+				m.vibrer(force, 0.12)
+	else:
+		Manette.vibrer(force, 0.15)
+
+
+## Santé à zéro : tout s'arrête, fondu, puis le choix de reprendre (jamais de partie perdue).
+func _defaite_sous_sol() -> void:
+	if _fin or _defaite:
+		return
+	_defaite = true
+	sous_sol.arreter_narration()
+	_bloquer(true)
+	interface.fermer_menu()
+	interface.fondre(0.0, 1.0, 1.2)
+	var tw := create_tween()
+	tw.tween_interval(1.3)
+	tw.tween_callback(_ecran_defaite)
+
+
+func _ecran_defaite() -> void:
+	interface.regler_fondu(1.0)
+	interface.ouvrir_ecran(Fin.TITRE_DEFAITE, Fin.TEXTE_DEFAITE,
+		[[Fin.BOUTON_REPRENDRE, func(): reprendre_apres_defaite(false)],
+		[Fin.BOUTON_EXPLORATION, func(): reprendre_apres_defaite(true)],
+		["Quitter", func(): quitter()]])
+
+
+## Reprise après une défaite : la partie en mémoire (progression durable) est écrite si possible,
+## puis le décor est reconstruit ; la rencontre non résolue repart de zéro, la santé est pleine.
+func reprendre_apres_defaite(exploration: bool) -> void:
+	if exploration:
+		Jeu.regler("difficulte", "exploration")
+	var ecrit := Jeu.sauvegarder()
+	Jeu.appliquer_donnees(Jeu.contenu_fichier())
+	if not ecrit:
+		Jeu.dire(Fin.TEXTE_DEFAITE_SANS_ECRITURE, 6.0)
+	_reconstruire()
 
 
 ## Avant le chapitre 4 : il se visite seulement en v31 ; les archives sont gardées.

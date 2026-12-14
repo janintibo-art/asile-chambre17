@@ -42,6 +42,12 @@ const INTRO_SOUS_SOL := "[Les portes de l'ascenseur s'ouvrent sur le niveau -1]"
 # Fin du chapitre 4 (pas encore jouable en v31)
 const TITRE_4 := "Chapitre 4 terminé"
 const TEXTE_4 := "Le laboratoire L-04 est ouvert."
+## Défaite dans le sous-sol (combat fictif, v34) : rien n'est perdu de ce qui a été résolu.
+const TITRE_DEFAITE := "Tu as dû battre en retraite"
+const TEXTE_DEFAITE := "Tu reprends au dernier point sûr. Les énigmes résolues, les objets trouvés et les rencontres déjà passées sont gardés ; la rencontre en cours recommence."
+const TEXTE_DEFAITE_SANS_ECRITURE := "Tu reprends au dernier point sûr. La sauvegarde n'a pas pu être écrite pour l'instant : ta progression est gardée en mémoire et le jeu réessaiera à la prochaine étape."
+const BOUTON_REPRENDRE := "Reprendre au dernier point sûr"
+const BOUTON_EXPLORATION := "Passer en mode exploration et reprendre"
 const SUITE_4 := "Chapitre 5 : à venir dans une prochaine version."
 const ANNONCE_ARCHIVES := "Haut-parleur : « Accès autorisé. Dossier du patient 17… en cours de recherche. »"
 const IMPRIMANTE := "[Derrière la grille, une imprimante se met en route]"

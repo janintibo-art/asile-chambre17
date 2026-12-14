@@ -74,6 +74,26 @@ func _ready() -> void:
 
 
 ## Place le joueur pour que ses yeux soient à « pos » (au sol) et qu'il regarde vers « cap ».
+## Distance maximale devant le visage où le bâton tenu protège (combat fictif, v34).
+const PORTEE_DEFENSE := 0.6
+
+
+## Combat fictif du sous-sol (v34) : le bâton de service tenu devant soi (moins de 60 cm
+## devant le casque) protège ; en mode Assisté, le tenir suffit.
+func defense_active() -> bool:
+	for m in [main_g, main_d]:
+		if m == null or m.tenu == null or m.tenu.id_objet != "O41":
+			continue
+		if CombatManager.difficulte() == "assiste":
+			return true
+		if camera == null:
+			continue
+		var rel: Vector3 = camera.global_transform.affine_inverse() * m.tenu.global_position
+		if rel.z < 0.0 and rel.length() <= PORTEE_DEFENSE:
+			return true
+	return false
+
+
 func placer(pos: Vector3, cap: float) -> void:
 	var cl := camera.transform
 	var avant := -cl.basis.z

@@ -138,6 +138,13 @@ L'artefact `asile-2-pc-vr-et-outils` contient aussi les fichiers `.bat` de test 
   - `try_resolve(id, methode)` : première résolution valide seulement (rencontre active, méthode permise : D41 calmer/combat, G41 contournement/combat, chapitre en cours) ; `restore_resolved` à la relecture, sans son. Les méthodes sont figées dans le rapport (`bilan.rencontres`, `Jeu.rencontres_propres` ; un rapport de la v32 devient « calmée, contournée »). Tweens et sons des rencontres coupés à la résolution et à l'arrêt.
   - Meubles : la clé et l'autorisation n'apparaissent qu'une fois le tiroir sorti / la porte du boîtier assez ouverte ; `dans_meuble_ferme` d'après l'ouverture réelle et des volumes finis ; un nouveau clic remplace l'animation en cours. Façade du tiroir en double retirée.
   - Tests : groupe `audit8` (B01–B25).
+- Prototype de combat fictif du sous-sol (v34, audit n°8 lot B). Chaque rencontre reste résoluble sans combat (CALMER, contournement) ; aucun ennemi dans les chapitres 1 à 3. Valeurs de départ à régler au casque.
+  - `scripts/combat.gd` (classe `CombatManager`, créée par `SousSol._ready`) : santé 100, un coup = un évènement à identifiant unique (compté une fois, borné à 50), 0,8 s d'immunité, 1 s sans attaque au retour d'une pause. Jamais de dégât en zone sûre (refuge, renfoncement, couloir sûr), en pause, dans un menu, une lecture ou un écran, après la fin du chapitre, ni en mode Exploration. À 0 : tout s'arrête, écran « Reprendre au dernier point sûr / Passer en mode exploration et reprendre / Quitter » (`Principal._defaite_sous_sol`, `reprendre_apres_defaite`) ; la progression est gardée, la rencontre non résolue repart de zéro.
+  - `scripts/profil_ennemi.gd` (classe `ProfilEnnemi`, Resource) : D41 `enc_d41` 3 charges, 12 de dégâts, anticipation 1,2 s, portée 1,4 m, ne quitte pas le confinement et n'entre jamais dans le refuge ; G41 `enc_g41` 3 charges, 18, 1,5 s, immobile, n'atteint pas le renfoncement.
+  - `scripts/rencontre.gd` (classe `Rencontre`) : machine à états (APPROCHE, ANTICIPATION, RECUPERATION, NEUTRALISE, RETRAIT, ARRET), réflexion 12 fois par seconde ; signal visible avant chaque coup (lampe ambre de la présence, œil orange du Gardien) ; portée vérifiée au moment du coup, jamais à travers un mur. Frapper : bâton O41 sur la cible (`Bouton` « Cible », couche des interactifs, ne bloque pas le corps) ; en VR le bâton entre dans la cible et doit en ressortir, sur PC clic en visant ; 0,45 s entre deux coups ; 3 coups = `try_resolve(id, "combat")`.
+  - Défense : sur PC, bâton en main et C (ou RB) maintenu ; en VR, bâton tenu à moins de 60 cm devant le casque ; en Assisté, tenir le bâton suffit (`defense_active` des joueurs). Vibration à chaque coup reçu ou paré ; la caméra ne bouge jamais.
+  - Difficulté (`Jeu.reglages.difficulte`, onglet Confort) : exploration (aucune attaque), assisté (dégâts ÷ 2, anticipation × 2), normal, difficile (dégâts × 1,5, anticipation × 0,85, jamais moins de 0,8 s). Elle ne change pas en pleine rencontre hors d'une zone sûre. Le carnet montre la santé.
+  - Images de contrôle : `-- --ecran --captures=dossier --chapitre=4 --combat` (c01 à c04). Tests : groupe `combat` (CB01–CB26).
 - Crédits et licences (v11) : `licences/CREDITS.txt`, `licences/GODOT_COPYRIGHT.txt` (licence MIT de Godot et composants tiers du moteur, tirée du moteur par `outils/licences/extraire.gd`) et `licences/AUTRES_LICENCES.txt` (greffon OpenXR, chargeurs OpenXR, voix, polices). Ils sont copiés à côté des jeux PC, dans les installateurs et à côté de l'APK. Dans le jeu : menu, onglet « Partie », boutons « Crédits » et « Licences ».
 
 ## Organisation
@@ -156,6 +163,7 @@ scripts/
   aile_extras.gd         chapitre 2 : preuves, gags et décor facultatifs (v23)
   archives.gd            chapitre 3 : les archives interdites (archives_enigmes.gd, archives_extras.gd)
   sous_sol.gd            chapitre 4 : le sous-sol, les lieux (v31) ; énigmes dans sous_sol_enigmes.gd (v32)
+  combat.gd              chapitre 4 : combat fictif (santé, dégâts, difficulté), rencontre.gd, profil_ennemi.gd (v34)
   jeu.gd                 état de la partie, campagne (chapitres), sauvegarde, aides graduées, réglages, bêtises et rapport de sortie
   sons.gd                sons 3D et ambiances
   joueur_vr.gd           joueur VR (déplacement, téléportation, rotation, mode assis)

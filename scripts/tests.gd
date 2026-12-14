@@ -70,7 +70,7 @@ func _groupes() -> Array:
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
 		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
-		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33],
+		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34],
 	]
 
 
@@ -3992,6 +3992,14 @@ class FauxEcran:
 		pass
 	func fondre(_a: float, _b: float, _c: float) -> void:
 		pass
+	func fermer_menu() -> void:
+		pass
+	func menu_ouvert() -> bool:
+		return false
+	func lecture_ouverte() -> bool:
+		return false
+	func ecran_bloquant() -> bool:
+		return ouvert
 	func noms() -> Array:
 		var r := []
 		for b in boutons:
@@ -6190,8 +6198,10 @@ func _sous_sol_v32() -> void:
 	await _marcher(corps, Vector3(2.0, 0, 0), 60)
 	var col_d41 := true
 	for c in e.d41.find_children("*", "CollisionObject3D", true, false):
-		col_d41 = false
-	ok(sous_titres.count(EnigmesSousSol.V43) == 1 and col_d41, "SE12 la présence ne se déclenche qu'une fois, et elle n'a aucune collision (elle ne bloque jamais un passage)")
+		# v34 : seule la cible du bâton (couche des interactifs) est permise ; rien ne bloque le corps.
+		if (c as CollisionObject3D).collision_layer & 1:
+			col_d41 = false
+	ok(sous_titres.count(EnigmesSousSol.V43) == 1 and col_d41, "SE12 la présence ne se déclenche qu'une fois, et rien en elle ne bloque le corps (seule la cible du bâton, v34) : elle ne bloque jamais un passage")
 	var m12b := _essayer(e.bouton_calmer)
 	var hors_refuge: bool = m12b.contains("refuge") and not Jeu.a("s4_d41_resolu")
 	corps.global_position = Vector3(20.0, 0, 1.2)
@@ -6600,3 +6610,354 @@ func _audit_v33() -> void:
 	Jeu.sous_titre.disconnect(noter_st)
 	Jeu.en_vr = vr_avant
 	await get_tree().process_frame
+
+
+# =========================================================================
+# v34 : prototype de combat du sous-sol (audit n°8, lot B)
+# =========================================================================
+
+## Un sous-sol jusqu'à la barrière, la présence sortie de sa trappe et sa rencontre lancée.
+func _sous_sol_d41_active() -> SousSol:
+	var s := await _sous_sol_jusqu_barriere()
+	await _faire_apparaitre_d41(s.enigmes)
+	await attendre(1.9)
+	return s
+
+
+func _combat_v34() -> void:
+	print("-- Combat fictif du sous-sol : santé, rencontres, difficulté, défaite (v34) --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	Jeu.regler("difficulte", "normal")
+	# --- Profils et difficulté ---
+	var pd := ProfilEnnemi.d41()
+	var pg := ProfilEnnemi.g41()
+	ok(pd.id == "enc_d41" and pd.charges == 3 and is_equal_approx(pd.degats, 12.0) and is_equal_approx(pd.anticipation, 1.2) and pg.id == "enc_g41" and pg.charges == 3 and is_equal_approx(pg.degats, 18.0) and is_equal_approx(pg.anticipation, 1.5) and pg.vitesse == 0.0, "CB01 profils : présence 3 charges, 12 de dégâts, 1,2 s d'anticipation ; Gardien 3 charges, 18, 1,5 s, immobile")
+	var facteurs := []
+	for d in Jeu.CHOIX["difficulte"]:
+		Jeu.regler("difficulte", d)
+		facteurs.append([CombatManager.attaques_permises(), CombatManager.facteur_degats(), CombatManager.anticipation_pour(pd)])
+	var rapide := ProfilEnnemi.d41()
+	rapide.anticipation = 0.5
+	var mini := CombatManager.anticipation_pour(rapide)
+	Jeu.regler("difficulte", "turbo")
+	var inconnue := CombatManager.difficulte() == "normal"
+	Jeu.regler("difficulte", "normal")
+	ok(not facteurs[0][0] and facteurs[1][0] and is_equal_approx(facteurs[1][1], 0.5) and is_equal_approx(facteurs[1][2], 2.4) and is_equal_approx(facteurs[2][1], 1.0) and is_equal_approx(facteurs[2][2], 1.2) and is_equal_approx(facteurs[3][1], 1.5) and is_equal_approx(facteurs[3][2], 1.02) and is_equal_approx(mini, CombatManager.ANTICIPATION_MIN) and inconnue, "CB02 difficultés : Exploration sans attaque, Assisté dégâts ÷2 et anticipation ×2, Difficile ×1,5 et ×0,85, jamais moins de 0,8 s ; une valeur inconnue redevient « normal »")
+	# --- Dégâts reçus ---
+	var s := await _sous_sol_jusqu_barriere()
+	var c: CombatManager = s.combat
+	var corps := _corps_test(Vector3(18.8, 0, 2.4))
+	await _images_physiques(4)
+	var expose: bool = not SousSol.zone_sure(s.position_joueur())
+	var a1 := c.recevoir({"id": "x1", "degats": 12.0})
+	var a2 := c.recevoir({"id": "x1", "degats": 12.0})
+	var a3 := c.recevoir({"id": "x2", "degats": 12.0})
+	ok(expose and a1 and not a2 and not a3 and is_equal_approx(c.sante, 88.0) and c.degats_recus == 1, "CB03 un coup = un évènement unique : le même identifiant n'est compté qu'une fois ; 0,8 s d'immunité après un coup")
+	c._t += CombatManager.IMMUNITE + 0.01
+	var enorme := c.recevoir({"id": "x3", "degats": 1000.0})
+	c._t += CombatManager.IMMUNITE + 0.01
+	var bizarre := c.recevoir({"id": "x4", "degats": "beaucoup"})
+	ok(enorme and is_equal_approx(c.sante, 88.0 - CombatManager.DEGATS_MAX) and bizarre and is_equal_approx(c.sante, 88.0 - CombatManager.DEGATS_MAX), "CB04 dégâts bornés (50 au plus), une valeur illisible ne fait rien")
+	c.sante = CombatManager.SANTE_MAX
+	var refus := []
+	corps.global_position = Vector3(20.0, 0, 1.2)
+	await _images_physiques(4)
+	c._t += 2.0
+	refus.append(c.recevoir({"id": "y1", "degats": 12.0}))
+	corps.global_position = Vector3(18.8, 0, 2.4)
+	await _images_physiques(4)
+	Jeu.en_pause = true
+	c._t += 2.0
+	refus.append(c.recevoir({"id": "y2", "degats": 12.0}))
+	Jeu.en_pause = false
+	c.fn_actif = func() -> bool: return false
+	refus.append(c.recevoir({"id": "y3", "degats": 12.0}))
+	c.fn_actif = Callable()
+	Jeu.regler("difficulte", "exploration")
+	refus.append(c.recevoir({"id": "y4", "degats": 12.0}))
+	Jeu.regler("difficulte", "normal")
+	s.chapitre_fini = true
+	refus.append(c.recevoir({"id": "y5", "degats": 12.0}))
+	s.chapitre_fini = false
+	ok(refus == [false, false, false, false, false] and is_equal_approx(c.sante, 100.0), "CB05 aucun dégât en zone sûre (refuge), en pause, dans un menu ou un écran, en mode Exploration, ni après la fin du chapitre")
+	# Retour de pause : une seconde sans attaque.
+	Jeu.en_pause = true
+	await _images_physiques(3)
+	Jeu.en_pause = false
+	await _images_physiques(3)
+	var pendant_grace := c.recevoir({"id": "y6", "degats": 12.0})
+	await attendre(CombatManager.GRACE_REPRISE + 0.1)
+	c._t += CombatManager.IMMUNITE
+	var apres_grace := c.recevoir({"id": "y7", "degats": 12.0})
+	ok(not pendant_grace and apres_grace and is_equal_approx(c.sante, 88.0), "CB06 au retour d'une pause, 1 s sans attaque ; ensuite les coups comptent de nouveau")
+	c.fn_defense = func() -> bool: return true
+	c._t += 2.0
+	var pare := c.recevoir({"id": "y8", "degats": 12.0})
+	c.fn_defense = Callable()
+	ok(pare and is_equal_approx(c.sante, 88.0) and c.coups_pares == 1, "CB07 le bâton tenu en protection pare le coup : aucun dégât")
+	var defaites := [0]
+	c.defaite.connect(func(): defaites[0] += 1)
+	for k in 12:
+		c._t += 1.0
+		c.recevoir({"id": "z%d" % k, "degats": 12.0})
+	c._t += 1.0
+	var apres := c.recevoir({"id": "zz", "degats": 12.0})
+	ok(c.vaincu and c.sante == 0.0 and defaites[0] == 1 and not apres and not c.peut_agir(), "CB08 à 0 de santé : une seule défaite, plus aucun coup ni action de combat")
+	corps.queue_free()
+	s.queue_free()
+	await get_tree().process_frame
+	# --- La présence D-41 ---
+	s = await _sous_sol_d41_active()
+	c = s.combat
+	var e: EnigmesSousSol = s.enigmes
+	var r: Rencontre = e.rencontre_d41
+	var lancee: bool = r != null and c.rencontres.get("enc_d41") == r and r.cible != null and r.active()
+	var interdits_ok := true
+	for q in [Vector3(20.0, 0, 1.2), Vector3(19.2, 0, 0.6), Vector3(20.9, 0, 1.9), Vector3(18.6, 0, 1.0), Vector3(21.4, 0, 2.6)]:
+		var pp := r.point_permis(q)
+		for z in r.profil.interdits:
+			interdits_ok = interdits_ok and not (z as Rect2).has_point(Vector2(pp.x, pp.z))
+		interdits_ok = interdits_ok and r.profil.zone.grow(0.01).has_point(Vector2(pp.x, pp.z)) and not SousSol.zone_sure(pp)
+	ok(lancee and interdits_ok, "CB09 la présence sortie de sa trappe devient une rencontre ; elle ne va jamais dans le refuge ni hors du confinement")
+	# Elle attaque un joueur exposé à portée, après un signal visible.
+	corps = _corps_test(Vector3(17.6, 0, 2.2))
+	await _images_physiques(4)
+	var signal_vu := false
+	for i in 60:
+		await attendre(0.1)
+		signal_vu = signal_vu or e._signal_d41.visible
+		if c.degats_recus > 0:
+			break
+	ok(signal_vu and c.degats_recus == 1 and is_equal_approx(c.sante, 88.0) and r.attaques >= 1, "CB10 exposé et à portée : signal d'anticipation visible, puis un coup de 12")
+	# Dans le refuge : jamais d'attaque.
+	corps.global_position = Vector3(20.0, 0, 1.2)
+	await _images_physiques(4)
+	var sante_refuge := c.sante
+	await attendre(3.0)
+	ok(is_equal_approx(c.sante, sante_refuge) and r.etat != "ANTICIPATION" and not e._signal_d41.visible, "CB11 dans le refuge : aucune attaque, pas d'anticipation")
+	# Un mur entre les deux : pas de coup.
+	var mur := StaticBody3D.new()
+	mur.collision_layer = 1
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(0.1, 3.0, 3.0)
+	cs.shape = bx
+	mur.add_child(cs)
+	s.add_child(mur)
+	var j := Vector3(18.0, 0, 2.0)
+	mur.global_position = Vector3(17.55, 1.5, 2.0)
+	r.set_physics_process(false)
+	r.corps.position = Vector3(17.0, 0, 2.0)
+	await _images_physiques(3)
+	var bloque := not r._a_portee(j)
+	mur.global_position = Vector3(30, 1.5, 30)
+	await _images_physiques(3)
+	var libre := r._a_portee(j)
+	mur.queue_free()
+	r.set_physics_process(true)
+	ok(bloque and libre, "CB12 jamais d'attaque à travers un mur : la portée exige une ligne libre")
+	# Exploration : la présence reste, mais n'attaque jamais.
+	Jeu.regler("difficulte", "exploration")
+	corps.global_position = Vector3(17.6, 0, 2.2)
+	await _images_physiques(4)
+	var n_avant := c.degats_recus
+	var sig := false
+	for i in 30:
+		await attendre(0.1)
+		sig = sig or e._signal_d41.visible
+	Jeu.regler("difficulte", "normal")
+	ok(c.degats_recus == n_avant and not sig and r.active(), "CB13 mode Exploration : la présence reste là mais n'attaque jamais (pas de signal)")
+	# Pause pendant l'anticipation : elle s'annule.
+	corps.global_position = Vector3(20.0, 0, 1.2)
+	await _images_physiques(4)
+	r.etat = "APPROCHE"
+	corps.global_position = Vector3(17.6, 0, 2.2)
+	await _images_physiques(2)
+	var anticipe := false
+	for i in 30:
+		await attendre(0.05)
+		if r.etat == "ANTICIPATION":
+			anticipe = true
+			break
+	Jeu.en_pause = true
+	await attendre(0.3)
+	var annulee: bool = r.etat != "ANTICIPATION" and not e._signal_d41.visible
+	var n_pause := c.degats_recus
+	await attendre(1.5)
+	var rien_en_pause := c.degats_recus == n_pause
+	Jeu.en_pause = false
+	ok(anticipe and annulee and rien_en_pause, "CB14 une pause pendant l'anticipation l'annule : aucun coup ne part pendant la pause")
+	# Frapper : trois coups, délai de l'outil (après la seconde de grâce qui suit la pause).
+	corps.global_position = Vector3(20.0, 0, 1.2)
+	await attendre(CombatManager.GRACE_REPRISE + 0.1)
+	var o41 := obj("O41")
+	o41.saisir(prise)
+	await _images_physiques(2)
+	var invite_ok: bool = r.cible.invite(o41).contains("Frapper")
+	var h1: bool = r.cible.peut_recevoir(o41)
+	r.cible.recevoir(o41)
+	var h2: bool = r.cible.peut_recevoir(o41)
+	r.cible.recevoir(o41)
+	var charges_1 := r.charges
+	await attendre(Rencontre.DELAI_OUTIL + 0.1)
+	r.cible.recevoir(o41)
+	await attendre(Rencontre.DELAI_OUTIL + 0.1)
+	r.cible.recevoir(o41)
+	await _images_physiques(2)
+	ok(invite_ok and h1 and not h2 and charges_1 == 2 and r.etat == "NEUTRALISE" and Jeu.a("s4_d41_resolu") and e.methodes.get("d41") == "combat" and e.etat_d41 == "resolue" and not r.cible.peut_recevoir(o41) and r.cible.collision_layer == 0, "CB15 trois coups de bâton, au moins 0,45 s entre deux : la présence est neutralisée, méthode « combat », sa cible disparaît")
+	ok(not e.try_resolve("d41", "calmer") and e.methodes.get("d41") == "combat" and Jeu.point_controle == "s4_d41", "CB16 neutralisée puis CALMER : rien ne change, une seule résolution ; point de reprise « après la présence »")
+	o41.lacher(false)
+	corps.queue_free()
+	s.queue_free()
+	await get_tree().process_frame
+	# VR : le bâton doit ressortir de la cible entre deux coups.
+	s = await _sous_sol_d41_active()
+	c = s.combat
+	e = s.enigmes
+	r = e.rencontre_d41
+	c.vr = true
+	r.set_physics_process(true)
+	o41 = obj("O41")
+	o41.saisir(prise)
+	var avant_prise := prise.global_position
+	prise.global_position = r.cible.position_reception()
+	await _images_physiques(3)
+	var v1 := r.frapper(o41)
+	c._t += 1.0
+	await _images_physiques(3)
+	var v2 := r.frapper(o41)
+	prise.global_position = r.cible.position_reception() + Vector3(0, 0, 1.0)
+	await _images_physiques(3)
+	c._t += 1.0
+	var v3 := r.frapper(o41)
+	prise.global_position = avant_prise
+	ok(v1 and not v2 and v3 and r.charges == 1, "CB17 VR : un coup par entrée du bâton dans la cible ; il faut le ressortir avant le suivant (pas d'oscillation)")
+	# CALMER pendant que la présence est presque neutralisée : la première résolution seule.
+	corps = _corps_test(Vector3(20.0, 0, 1.2))
+	await _images_physiques(4)
+	e.fermer_ecran_refuge(true)
+	await attendre(1.0)
+	_essayer(e.bouton_calmer)
+	c._t += 1.0
+	prise.global_position = r.cible.position_reception()
+	await _images_physiques(3)
+	var apres_calme := r.frapper(o41)
+	ok(e.methodes.get("d41") == "calmer" and not apres_calme and r.charges == 1 and r.etat == "RETRAIT", "CB18 calmée depuis le refuge en plein combat : elle se retire, plus de coup possible, méthode « calmer »")
+	prise.global_position = avant_prise
+	o41.lacher(false)
+	c.vr = false
+	corps.queue_free()
+	s.queue_free()
+	await get_tree().process_frame
+	# --- Le Gardien G-41 ---
+	s = await _sous_sol_jusqu_barriere()
+	e = s.enigmes
+	c = s.combat
+	await _faire_apparaitre_d41(e)
+	e.try_resolve("d41", "calmer")
+	e.ouvrir_boitier(false)
+	await _images_physiques(2)
+	obj("A41").saisir(prise)
+	e.declencher_g41()
+	await _images_physiques(2)
+	var pas_pendant_accueil: bool = e.rencontre_g41 == null and not e.g41_menacant()
+	await attendre(EnigmesSousSol.DELAI_G41 + 0.4)
+	var rg: Rencontre = e.rencontre_g41
+	var g_lance: bool = rg != null and rg.active() and c.rencontres.has("enc_g41")
+	var pos_g := e.g41.position
+	corps = _corps_test(Vector3(21.0, 0, 8.9))
+	await _images_physiques(4)
+	await attendre(2.5)
+	ok(pas_pendant_accueil and g_lance and c.degats_recus == 0 and e.g41.position.is_equal_approx(pos_g), "CB19 le Gardien : rien pendant son délai d'accueil, puis une rencontre immobile ; dans le renfoncement protégé, aucun coup")
+	obj("A41").lacher(false)
+	o41 = obj("O41")
+	o41.saisir(prise)
+	for k in 3:
+		c._t += 1.0
+		await _images_physiques(2)
+		rg.frapper(o41)
+	await _images_physiques(2)
+	ok(Jeu.a("s4_g41_resolu") and e.methodes.get("g41") == "combat" and e.etat_g41 == "desactive" and not e.try_resolve("g41", "contournement") and Jeu.point_controle == "s4_gardien", "CB20 le Gardien neutralisé au bâton : méthode « combat », contournement refusé ensuite, point de reprise après le Gardien")
+	o41.lacher(false)
+	Jeu.sauvegarder()
+	s = await _sous_sol_relu(s)
+	e = s.enigmes
+	var relu_ok: bool = e.methodes.get("g41") == "combat" and e.methodes.get("d41") == "calmer" and e.rencontre_g41 == null and e.etat_g41 == "desactive"
+	Jeu.figer_bilan()
+	ok(relu_ok and Jeu.texte_rencontres().contains("neutralis"), "CB21 relu : les méthodes « calmer » et « combat » sont gardées et figurent au rapport ; aucune rencontre ne revient")
+	corps.queue_free()
+	s.queue_free()
+	await get_tree().process_frame
+	# --- Défaite et reprise ---
+	s = await _sous_sol_d41_active()
+	c = s.combat
+	var p := _principal_essai(4)
+	p.sous_sol = s
+	p._brancher_combat()
+	var ecran: FauxEcran = p.interface
+	var flags_avant := Jeu.drapeaux.duplicate()
+	corps = _corps_test(Vector3(17.6, 0, 2.2))
+	await _images_physiques(4)
+	for k in 10:
+		c._t += 1.0
+		c.recevoir({"id": "d%d" % k, "degats": 12.0})
+	await attendre(1.6)
+	var noms: Array = ecran.noms()
+	var ecran_ok: bool = ecran.titre == Fin.TITRE_DEFAITE and noms == [Fin.BOUTON_REPRENDRE, Fin.BOUTON_EXPLORATION, "Quitter"] and not e_d41_actif(s)
+	ecran.appuyer(Fin.BOUTON_EXPLORATION)
+	var repris: bool = p.recharges == 1 and CombatManager.difficulte() == "exploration" and Jeu.a("s4_courant") and Jeu.a("s4_confinement") and not Jeu.a("s4_d41_resolu")
+	corps.queue_free()
+	s = await _sous_sol_relu(s)
+	var n_o41 := 0
+	for o in s.find_children("*", "Objet", true, false):
+		if (o as Objet).id_objet == "O41":
+			n_o41 += 1
+	ok(ecran_ok and repris and n_o41 == 1 and s.combat.sante == CombatManager.SANTE_MAX and s.enigmes.etat_d41 == "attente" and s.enigmes.rencontre_d41 == null and Jeu.drapeaux.size() >= flags_avant.size(), "CB22 défaite : écran Reprendre / Exploration / Quitter ; la reprise garde la progression, la présence non résolue repart de zéro, santé pleine, aucun objet en double")
+	Jeu.regler("difficulte", "normal")
+	p.queue_free()
+	# --- Menu : difficulté ---
+	s.queue_free()
+	await get_tree().process_frame
+	s = await _sous_sol_d41_active()
+	corps = _corps_test(Vector3(17.6, 0, 2.2))
+	await _images_physiques(4)
+	var m := Menu.new(self)
+	var refuse_dehors := not m.changer_difficulte("assiste") and CombatManager.difficulte() == "normal"
+	corps.global_position = Vector3(20.0, 0, 1.2)
+	await _images_physiques(4)
+	var accepte_refuge := m.changer_difficulte("assiste") and CombatManager.difficulte() == "assiste"
+	m.changer_page("carnet")
+	var carnet := str(m.entrees())
+	Jeu.regler("difficulte", "normal")
+	ok(refuse_dehors and accepte_refuge and carnet.contains("Santé") and carnet.contains("100 / 100"), "CB23 la difficulté ne change pas en pleine rencontre hors zone sûre ; dans le refuge, oui ; le carnet montre la santé")
+	# --- Arrêt ---
+	s.enigmes.arreter_tout()
+	await _images_physiques(2)
+	var r_fin: Rencontre = s.enigmes.rencontre_d41
+	ok(r_fin.etat == "ARRET" and not r_fin.is_physics_processing() and r_fin.cible.collision_layer == 0, "CB24 arrêt (fin, changement de niveau) : les rencontres s'arrêtent, plus de cible")
+	# Joueurs : défense.
+	var jp := JoueurPC.new()
+	var sans_defense := not jp.defense_active()
+	jp.free()
+	ok(sans_defense, "CB25 sur PC, sans le bâton en main, aucune protection")
+	var source := (FileAccess.get_file_as_string("res://scripts/combat.gd") + FileAccess.get_file_as_string("res://scripts/rencontre.gd") + FileAccess.get_file_as_string("res://scripts/profil_ennemi.gd")).to_lower()
+	ok(not source.contains("directeur") and not source.contains("camera.rotat") and not source.contains("global_position =") , "CB26 le combat ne nomme personne, ne tourne jamais la caméra et ne déplace jamais le corps du joueur")
+	corps.queue_free()
+	s.queue_free()
+	await get_tree().process_frame
+	Jeu.niveau = null
+	_effacer_sauvegardes()
+	Jeu.en_vr = vr_avant
+	await get_tree().process_frame
+
+
+func e_d41_actif(s: SousSol) -> bool:
+	var r: Rencontre = s.enigmes.rencontre_d41
+	return r != null and r.active()

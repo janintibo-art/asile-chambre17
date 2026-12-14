@@ -112,6 +112,8 @@ var reglages := {
 	"sous_titres": true,
 	"taille_texte": 1.0,
 	"sans_clignotement": false,
+	## Combat fictif du sous-sol (v34) : exploration (aucune attaque), assiste, normal, difficile.
+	"difficulte": "normal",
 	"luminosite": 1.0,
 	"contraste_indices": false,
 	"aides_immediates": false,
@@ -182,6 +184,7 @@ const BORNES := {
 const CHOIX := {
 	"deplacement": ["continu", "teleportation"],
 	"rotation": ["crans", "fluide"],
+	"difficulte": ["exploration", "assiste", "normal", "difficile"],
 }
 ## Valeurs de départ de tous les réglages (copie faite au lancement, avant de lire le fichier).
 var _defauts: Dictionary = {}

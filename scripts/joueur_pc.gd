@@ -48,6 +48,16 @@ func _ready() -> void:
 	floor_max_angle = deg_to_rad(50)
 
 
+## Combat fictif du sous-sol (v34) : le bâton de service en main, C ou RB maintenu pour se
+## protéger ; en mode Assisté, tenir le bâton suffit.
+func defense_active() -> bool:
+	if tenu == null or tenu.id_objet != "O41":
+		return false
+	if CombatManager.difficulte() == "assiste":
+		return true
+	return Input.is_physical_key_pressed(KEY_C) or Manette.bouton(JOY_BUTTON_RIGHT_SHOULDER)
+
+
 func placer(pos: Vector3, cap: float) -> void:
 	global_position = pos
 	rotation = Vector3(0, cap, 0)
