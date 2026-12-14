@@ -170,6 +170,11 @@ var _sauvegarde_demandee := false
 ## Une partie est-elle chargée ou commencée ? Faux au lancement, tant que le joueur n'a pas choisi
 ## « Continuer » ou « Nouvelle partie » : jusque-là, rien n'est jamais écrit dans la sauvegarde (v24).
 var session_ouverte := false
+## Nouveaux essais d'une sauvegarde automatique qui a échoué : attente en secondes avant
+## chacun. Après le dernier, le jeu attend la prochaine étape (v25).
+const DELAIS_ESSAI := [5.0, 15.0, 45.0, 120.0]
+var _essais := 0
+var _prochain_essai := 0.0
 var _temps := 0.0
 ## Temps écoulé depuis le lancement, menus compris (les sous-titres s'effacent même en pause).
 var _temps_reel := 0.0
@@ -202,9 +207,18 @@ func _process(delta: float) -> void:
 		_annonce_betise = -1.0
 		if not a(drapeau_fin()):
 			dire("Bêtise notée dans le carnet (%d sur %d)." % [betises.size(), betises_de(chapitre).size()], 3.5)
-	if _sauvegarde_demandee:
-		_sauvegarde_demandee = false
-		sauvegarder()
+	# Sauvegarde automatique : si l'écriture échoue, la demande reste en attente et le jeu
+	# réessaie quelques fois, de plus en plus tard, jamais à chaque image (v25).
+	if _sauvegarde_demandee and _temps_reel >= _prochain_essai:
+		if sauvegarder():
+			_sauvegarde_demandee = false
+		else:
+			_essais += 1
+			if _essais >= DELAIS_ESSAI.size() + 1:
+				# Abandon jusqu'à la prochaine étape du jeu ; l'état reste « erreur ».
+				_sauvegarde_demandee = false
+			else:
+				_prochain_essai = _temps_reel + DELAIS_ESSAI[_essais - 1]
 
 
 ## Temps de jeu : il s'arrête quand le carnet ou un menu est ouvert (et sur les écrans d'accueil
@@ -240,7 +254,19 @@ func poser(drapeau: String) -> void:
 func demander_sauvegarde() -> void:
 	# Sur l'écran d'accueil, aucune partie n'est encore chargée : rien à écrire (v24).
 	if session_ouverte:
+		if not _sauvegarde_demandee and _essais >= DELAIS_ESSAI.size() + 1:
+			# Les essais précédents étaient épuisés : une nouvelle étape relance un cycle.
+			_essais = 0
+			_prochain_essai = 0.0
 		_sauvegarde_demandee = true
+
+
+## Où en est la sauvegarde : "ok", "attente" (une écriture est demandée ou sera réessayée)
+## ou "erreur" (les essais sont épuisés, la dernière sauvegarde valide est gardée).
+func etat_sauvegarde() -> String:
+	if _sauvegarde_demandee:
+		return "attente"
+	return "erreur" if derniere_erreur_sauvegarde != "" else "ok"
 
 
 ## Le décor va être détruit (recommencer, changer de chapitre, nouvelle partie) : ce qui sera
@@ -260,10 +286,22 @@ func sauvegarder_en_quittant() -> bool:
 	return sauvegarder()
 
 
+## Même chose, en distinguant les trois cas (v25) : "aucune" (pas de partie ouverte, rien à
+## écrire, on peut quitter), "ok" (partie écrite) ou "echec" (l'écriture a échoué : c'est au
+## joueur de décider s'il quitte quand même).
+func sauvegarder_pour_quitter() -> String:
+	if not session_ouverte:
+		return "aucune"
+	return "ok" if sauvegarder() else "echec"
+
+
 ## Revient à l'état du lancement du jeu : aucune partie chargée (utilisé par les tests).
 func fermer_session() -> void:
 	session_ouverte = false
 	_sauvegarde_demandee = false
+	_essais = 0
+	_prochain_essai = 0.0
+	derniere_erreur_sauvegarde = ""
 	chapitre = 1
 	chapitre_ouvert = 1
 	blocs = {}
@@ -780,24 +818,96 @@ static func bloc_neuf() -> Dictionary:
 ## sauvegardes se lisent sans changement) ; la campagne et l'aile sont rangées sous « campagne ».
 func contenu_fichier() -> Dictionary:
 	var bloc := bloc_courant()
-	var racine := bloc
-	if chapitre != 1:
-		racine = (blocs.get(1, {}) as Dictionary).duplicate(true)
-		if not bloc_valide(racine, 1):
-			racine = bloc_neuf()
-	var campagne := {"chapitre": chapitre, "ouvert": chapitre_ouvert}
-	var aile: Dictionary = bloc if chapitre == 2 else blocs.get(2, {})
-	if not aile.is_empty():
-		campagne["aile"] = aile
-	if chapitre != 1 or chapitre_ouvert > 1 or campagne.has("aile"):
+	if chapitre == 1:
+		return _fichier(1, chapitre_ouvert, bloc, blocs.get(2, {}))
+	return _fichier(chapitre, chapitre_ouvert, (blocs.get(1, {}) as Dictionary).duplicate(true), bloc)
+
+
+## Assemble un fichier de sauvegarde à partir des blocs des deux chapitres.
+func _fichier(ch: int, ouvert: int, bloc1: Dictionary, bloc2: Dictionary) -> Dictionary:
+	var racine := bloc1
+	if ch != 1 and not bloc_valide(racine, 1):
+		racine = bloc_neuf()
+	var campagne := {"chapitre": ch, "ouvert": ouvert}
+	if not bloc2.is_empty():
+		campagne["aile"] = bloc2
+	if ch != 1 or ouvert > 1 or campagne.has("aile"):
 		racine["campagne"] = campagne
 	return racine
+
+
+## L'état d'un chapitre qui commence, tel qu'il est écrit dans le fichier.
+static func bloc_depart(ch: int) -> Dictionary:
+	return {
+		"schema_version": SCHEMA,
+		"flags": {},
+		"essential_object_locations": {},
+		"optional_evidence": [],
+		"notes": [],
+		"intro_finished": false,
+		"checkpoint": "chambre17" if ch == 1 else "aile_entree",
+		"aides": {},
+		"room_state": {},
+		"betises": [],
+		"duree": 0.0,
+	}
+
+
+# --- Candidats (v25) ------------------------------------------------------------------------
+# Nouvelle partie, recommencer, changer de chapitre : le fichier à écrire est d'abord préparé
+# à part, sans rien changer à la partie en cours. Il n'est appliqué que si l'écriture a réussi.
+# En cas d'échec, la partie, le décor, le chrono et les deux fichiers restent tels quels.
+
+## Tout recommencer : la chambre 17 à zéro, plus rien de l'aile.
+func candidat_nouvelle_partie() -> Dictionary:
+	return _fichier(1, 1, bloc_depart(1), {})
+
+
+## Recommencer seulement le chapitre en cours ; l'autre chapitre et la campagne sont gardés.
+func candidat_recommencer() -> Dictionary:
+	if chapitre == 1:
+		return _fichier(1, chapitre_ouvert, bloc_depart(1), (blocs.get(2, {}) as Dictionary).duplicate(true))
+	return _fichier(chapitre, chapitre_ouvert, (blocs.get(1, {}) as Dictionary).duplicate(true), bloc_depart(2))
+
+
+## Passer au chapitre n : le chapitre quitté est gardé tel qu'il est, l'autre est repris
+## (ou commencé). Vide si le changement n'est pas permis.
+func candidat_chapitre(n: int) -> Dictionary:
+	if n == chapitre or n < 1 or n > chapitre_ouvert:
+		return {}
+	var parts := {1: (blocs.get(1, {}) as Dictionary).duplicate(true), 2: (blocs.get(2, {}) as Dictionary).duplicate(true)}
+	parts[chapitre] = bloc_courant().duplicate(true)
+	if (parts[n] as Dictionary).is_empty():
+		parts[n] = bloc_depart(n)
+	return _fichier(n, chapitre_ouvert, parts[1], parts[2])
+
+
+## Écrit le candidat ; s'il est bien écrit, il devient la partie en cours. Sinon rien ne change.
+## garder_decor : vrai seulement quand le décor construit est neuf et sert à cette partie
+## (nouvelle partie depuis l'accueil) ; sinon le décor va être reconstruit.
+func engager(candidat: Dictionary, garder_decor := false) -> bool:
+	if candidat.is_empty() or not ecrire_fichier(candidat):
+		return false
+	appliquer_candidat(candidat, garder_decor)
+	return true
+
+
+## Le candidat devient la partie en cours, sans écriture.
+func appliquer_candidat(candidat: Dictionary, garder_decor := false) -> void:
+	if not garder_decor:
+		detacher_decor()
+	_sauvegarde_demandee = false
+	appliquer_donnees(candidat.duplicate(true))
 
 
 func sauvegarder() -> bool:
 	if not session_ouverte:
 		return false
-	var donnees := contenu_fichier()
+	return ecrire_fichier(contenu_fichier())
+
+
+## Écrit un fichier de sauvegarde complet (fichier temporaire, relecture, puis remplacement).
+func ecrire_fichier(donnees: Dictionary) -> bool:
 	var texte := JSON.stringify(donnees, "\t")
 	var f := FileAccess.open(CHEMIN_TEMP, FileAccess.WRITE)
 	if f == null:
@@ -830,9 +940,17 @@ func sauvegarder() -> bool:
 			if DirAccess.rename_absolute(_absolu(CHEMIN_SAUVEGARDE), prec) != OK:
 				return _echec_sauvegarde("copie précédente impossible à créer")
 	if DirAccess.rename_absolute(_absolu(CHEMIN_TEMP), _absolu(CHEMIN_SAUVEGARDE)) != OK:
-		# La copie précédente reste valide : elle sera proposée au prochain lancement.
+		# L'ancienne sauvegarde vient d'être rangée comme copie précédente : elle reprend sa
+		# place si c'est possible (v25). Sinon la copie précédente reste valide et sera
+		# proposée au prochain lancement.
+		if not FileAccess.file_exists(CHEMIN_SAUVEGARDE) and FileAccess.file_exists(CHEMIN_PRECEDENTE):
+			DirAccess.rename_absolute(_absolu(CHEMIN_PRECEDENTE), _absolu(CHEMIN_SAUVEGARDE))
 		return _echec_sauvegarde("remplacement impossible")
+	if derniere_erreur_sauvegarde != "":
+		dire("Sauvegarde rétablie.", 3.0)
 	derniere_erreur_sauvegarde = ""
+	_essais = 0
+	_prochain_essai = 0.0
 	return true
 
 
@@ -1073,32 +1191,9 @@ func appliquer_donnees(d: Dictionary) -> void:
 ## Change de chapitre : l'état du chapitre quitté est gardé, celui de l'autre est repris
 ## (ou commencé), puis tout est sauvegardé. La scène principale reconstruit ensuite le décor.
 func changer_chapitre(n: int) -> bool:
-	if n == chapitre or n < 1 or n > chapitre_ouvert:
-		return false
-	# Ce qu'il faut pour revenir en arrière si l'écriture échoue (v24).
-	var avant := bloc_courant().duplicate(true)
-	var blocs_avant := blocs.duplicate(true)
-	var objets_avant := objets
-	var pieces_avant := source_pieces
-	var chapitre_avant := chapitre
-	blocs[chapitre] = avant.duplicate(true)
-	detacher_decor()
-	chapitre = n
-	var b: Dictionary = blocs.get(n, {})
-	blocs.erase(n)
-	if b.is_empty():
-		_etat_neuf()
-	else:
-		_appliquer_bloc(b)
-	if sauvegarder():
-		return true
-	# Écriture impossible : on reste dans le chapitre quitté, rien n'est perdu ni mélangé.
-	chapitre = chapitre_avant
-	blocs = blocs_avant
-	_appliquer_bloc(avant)
-	objets = objets_avant
-	source_pieces = pieces_avant
-	return false
+	# Écriture impossible : rien n'est touché, pas même le délai des aides, l'annonce d'une
+	# bêtise ou une sauvegarde automatique en attente (v25).
+	return engager(candidat_chapitre(n))
 
 
 ## Recommence seulement le chapitre en cours : l'autre chapitre et la campagne sont gardés.

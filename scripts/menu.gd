@@ -316,7 +316,13 @@ func _partie() -> Array:
 		else:
 			r.append(_bouton("Revenir à la chambre 17" if autre == 1 else "Aller à l'aile abandonnée", func(): _confirmer_chapitre = true))
 	r.append(_bouton("Quitter le jeu", func(): principal.quitter()))
-	r.append(_texte("La partie est sauvegardée automatiquement après chaque étape."))
+	match Jeu.etat_sauvegarde():
+		"attente":
+			r.append(_texte("Sauvegarde en attente : le jeu va réessayer d'écrire la partie."))
+		"erreur":
+			r.append(_texte("Sauvegarde impossible pour le moment. La dernière sauvegarde réussie est gardée ; le jeu réessaiera à la prochaine étape."))
+		_:
+			r.append(_texte("La partie est sauvegardée automatiquement après chaque étape."))
 	r.append(_titre("À propos"))
 	r.append(_bouton("Crédits", func(): Jeu.lire("Crédits", texte_credits())))
 	r.append(_bouton("Licences (Godot Engine, OpenXR)", func(): Jeu.lire("Licences", texte_licences())))

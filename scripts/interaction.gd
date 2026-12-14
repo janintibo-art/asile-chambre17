@@ -32,6 +32,19 @@ static func visible_depuis(espace: PhysicsDirectSpaceState3D, depuis: Vector3, o
 	return r.is_empty() or depuis.distance_to(r.position) >= depuis.distance_to(p) - 0.04
 
 
+## Y a-t-il un chemin sans mur ni cloison de depuis jusqu'au point p ? Ce qui contient le point
+## lui-même (le support d'un lecteur, le fond d'un logement) ne compte pas (v25).
+static func chemin_libre(espace: PhysicsDirectSpaceState3D, depuis: Vector3, p: Vector3, tolerance := 0.06) -> bool:
+	var autour: Array[RID] = []
+	var qp := PhysicsPointQueryParameters3D.new()
+	qp.position = p
+	qp.collision_mask = MASQUE_MONDE
+	for h in espace.intersect_point(qp, 8):
+		autour.append(h.rid)
+	var r := espace.intersect_ray(PhysicsRayQueryParameters3D.create(depuis, p, MASQUE_MONDE, autour))
+	return r.is_empty() or depuis.distance_to(r.position) >= depuis.distance_to(p) - tolerance
+
+
 ## Aide à la visée (v18) : si le rayon ne touche rien d'utile, un petit objet à prendre
 ## (clé, pile, fusible...) passant à moins de RAYON_AIDE du rayon est visé quand même.
 const RAYON_AIDE := 0.03

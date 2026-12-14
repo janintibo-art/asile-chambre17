@@ -69,7 +69,7 @@ func _groupes() -> Array:
 		["meubles", _meubles_3d], ["lumiere", _lumiere_et_sons], ["gestes", _gestes_vr],
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
-		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24],
+		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25],
 	]
 
 
@@ -3688,8 +3688,12 @@ func _extras_aile() -> void:
 	e.brancher(0, null, false)
 	e.brancher(1, null, false)
 	e.etablir_liaison(false)
-	m = _essayer(x.combine)
-	ok(m.contains("liaison") and e.liaison, "R17 G24 après la liaison, le combiné ne fait plus le gag")
+	Jeu.betises.erase("combine")
+	x._fin_combine = -10.0
+	# (La voix du premier appel est finie : le combiné ne parle jamais par-dessus lui-même.)
+	e._hp_standard.stop()
+	_essayer(x.combine)
+	ok(Jeu.betises.has("combine") and e.liaison and x._fin_combine > 0.0, "R17 G24 après la liaison, le combiné répond encore : la bêtise ne peut plus être manquée (v25)")
 	lignes = Jeu.lignes_bilan()
 	ok(lignes.has("Bêtises : 4 sur 4") and Jeu.betises_trouvees().size() == 4, "R18 quatre bêtises dans le rapport et dans le carnet")
 	Jeu.preuves = []
@@ -3933,6 +3937,459 @@ func _audit_v24() -> void:
 	ok(Mes.gpu_median([0.0, 0.0]) == -1.0 and Mes.gpu_median([]) == -1.0, "U28 A12 mesures : aucune valeur réelle donne « non mesuré »")
 	a.queue_free()
 	Jeu.niveau = null
+	await get_tree().process_frame
+	Jeu.nouvelle_partie()
+	_effacer_sauvegardes()
+
+
+# =============================================================================================
+# Audit n°6 (v25)
+# =============================================================================================
+
+## La vraie scène principale, sans décor : ce qui recharge la scène ou ferme le jeu est compté
+## au lieu d'être fait. Les décisions (écrire, appliquer, prévenir) sont celles du jeu.
+class PrincipalEssai:
+	extends "res://scripts/principal.gd"
+	var recharges := 0
+	var fermetures := 0
+	var intros := 0
+	var reprises := 0
+	func _ready() -> void:
+		pass
+	func _recharger() -> void:
+		recharges += 1
+	func _fermer_jeu() -> void:
+		fermetures += 1
+	func _lancer_intro() -> void:
+		intros += 1
+	func _lancer_intro_aile() -> void:
+		intros += 1
+	func _reprendre() -> void:
+		reprises += 1
+
+
+## L'écran d'accueil ou d'erreur : garde le titre et les boutons, et sait appuyer dessus.
+class FauxEcran:
+	extends Node
+	var titre := ""
+	var texte := ""
+	var boutons: Array = []
+	var ouvert := false
+	func ouvrir_ecran(t: String, x: String, b: Array, _logo := false, _suite: Array = []) -> void:
+		titre = t
+		texte = x
+		boutons = b
+		ouvert = true
+	func fermer_ecran() -> void:
+		ouvert = false
+		boutons = []
+	func regler_fondu(_v: float) -> void:
+		pass
+	func fondre(_a: float, _b: float, _c: float) -> void:
+		pass
+	func noms() -> Array:
+		var r := []
+		for b in boutons:
+			r.append(str(b[0]))
+		return r
+	func appuyer(debut: String) -> bool:
+		for b in boutons:
+			if str(b[0]).begins_with(debut):
+				(b[1] as Callable).call()
+				return true
+		return false
+
+
+## Panne d'écriture : la copie précédente (ou le fichier temporaire) devient un dossier non vide.
+func _bloquer_ecriture(chemin: String) -> void:
+	var abs_ := ProjectSettings.globalize_path(chemin)
+	DirAccess.remove_absolute(abs_)
+	DirAccess.make_dir_recursive_absolute(abs_)
+	_ecrire(abs_.path_join("bloque.txt"), "x")
+
+
+func _debloquer_ecriture(chemin: String) -> void:
+	var abs_ := ProjectSettings.globalize_path(chemin)
+	DirAccess.remove_absolute(abs_.path_join("bloque.txt"))
+	DirAccess.remove_absolute(abs_)
+
+
+## Tout ce qui fait la partie en mémoire, y compris les états passagers.
+func _etat_memoire() -> Array:
+	return [Jeu.chapitre, Jeu.chapitre_ouvert, Jeu.drapeaux.duplicate(), Jeu.notes.duplicate(true), Jeu.betises.duplicate(), Jeu.duree_jeu,
+		Jeu.blocs.duplicate(true), Jeu.dernier_progres, Jeu._annonce_betise, Jeu._sauvegarde_demandee, Jeu.intro_terminee, Jeu.session_ouverte]
+
+
+func _principal_essai(chapitre_decor: int) -> PrincipalEssai:
+	var p := PrincipalEssai.new()
+	p.interface = FauxEcran.new()
+	p.add_child(p.interface)
+	p.chapitre_construit = chapitre_decor
+	add_child(p)
+	return p
+
+
+func _audit_v25() -> void:
+	print("-- Audit n°6 : pannes d'écriture, prise, réceptions, sons (v25) --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	# --- V25-01 : recommencer quand l'écriture échoue ---
+	_ecrire_partie_aile()
+	var a := await _nouvelle_aile()
+	var p := _principal_essai(2)
+	var ecran: FauxEcran = p.interface
+	Jeu.duree_jeu = 612.34
+	Jeu.dernier_progres = 3.21
+	Jeu._annonce_betise = 99999.0
+	var m0 := _etat_memoire()
+	var objets0: Dictionary = Jeu.objets
+	var e0 := _empreintes()
+	var c1 := Jeu.candidat_recommencer()
+	var c2 := Jeu.candidat_nouvelle_partie()
+	var c3 := Jeu.candidat_chapitre(1)
+	ok(_etat_memoire() == m0 and Jeu.objets == objets0 and _empreintes() == e0 and c1["campagne"]["aile"]["flags"].is_empty() and c1["flags"].has("chapitre_2") and not c2.has("campagne") and c3["campagne"]["aile"]["flags"].has("k21") and int(c3["campagne"]["chapitre"]) == 1,
+		"O01 V25-01 préparer une partie neuve ou un changement de chapitre ne change rien à la partie en cours ni aux fichiers")
+	_bloquer_ecriture(Jeu.CHEMIN_PRECEDENTE)
+	p.recommencer()
+	ok(p.recharges == 0 and _etat_memoire() == m0 and Jeu.objets == objets0 and not Jeu.objets.is_empty() and Jeu.source_pieces.is_valid() and _empreintes()[0] == e0[0],
+		"O02 V25-01 recommencer sans pouvoir écrire : la scène n'est pas rechargée, la partie, le décor, le chrono et le fichier sont intacts")
+	ok(ecran.ouvert and ecran.titre == "Sauvegarde impossible" and ecran.noms() == ["Réessayer", "Annuler"], "O03 V25-01 le joueur est prévenu : Réessayer ou Annuler")
+	ecran.appuyer("Annuler")
+	ok(not ecran.ouvert and p.recharges == 0 and _etat_memoire() == m0, "O04 V25-01 Annuler : retour au jeu, rien n'a bougé")
+	p.recommencer()
+	_debloquer_ecriture(Jeu.CHEMIN_PRECEDENTE)
+	ecran.appuyer("Réessayer")
+	var d1: Dictionary = Jeu.examiner_sauvegarde()["donnees"]
+	ok(p.recharges == 1 and Jeu.reprise_directe and Jeu.chapitre == 2 and Jeu.drapeaux.is_empty() and Jeu.duree_jeu == 0.0 and Jeu.objets.is_empty() and d1["campagne"]["aile"]["flags"].is_empty() and d1["flags"].has("chapitre_2") and int(d1["campagne"]["chapitre"]) == 2,
+		"O05 V25-01 Réessayer quand l'écriture remarche : le chapitre neuf est écrit, la chambre 17 est gardée, la scène est rechargée une fois")
+	var e1 := _empreintes()
+	p._demarrer()
+	ok(p.reprises == 1 and p.recharges == 1 and _empreintes() == e1 and not Jeu.reprise_directe and not Jeu.demarrage_direct and Jeu.drapeaux.is_empty(),
+		"O06 V25-01 après le rechargement : la partie neuve reprend telle quelle, sans seconde remise à zéro ni seconde écriture")
+	a.queue_free()
+	await get_tree().process_frame
+	# Nouvelle partie demandée en pleine aile.
+	_ecrire_partie_aile()
+	a = await _nouvelle_aile()
+	m0 = _etat_memoire()
+	e0 = _empreintes()
+	_bloquer_ecriture(Jeu.CHEMIN_PRECEDENTE)
+	p._nouvelle_partie()
+	var refus_nouvelle: bool = p.recharges == 1 and _etat_memoire() == m0 and _empreintes()[0] == e0[0] and ecran.ouvert
+	_debloquer_ecriture(Jeu.CHEMIN_PRECEDENTE)
+	ecran.appuyer("Réessayer")
+	d1 = Jeu.examiner_sauvegarde()["donnees"]
+	ok(refus_nouvelle and p.recharges == 2 and Jeu.chapitre == 1 and Jeu.chapitre_ouvert == 1 and Jeu.blocs.is_empty() and not d1.has("campagne") and d1["flags"].is_empty(),
+		"O07 V25-01 nouvelle partie depuis l'aile : refusée sans perte si l'écriture échoue, puis une chambre 17 neuve sans rien de l'aile")
+	a.queue_free()
+	await get_tree().process_frame
+	# Depuis l'écran d'accueil, avec une partie sur le disque.
+	Jeu.reprise_directe = false
+	_ecrire_partie_aile()
+	Jeu.fermer_session()
+	e0 = _empreintes()
+	_bloquer_ecriture(Jeu.CHEMIN_PRECEDENTE)
+	p.chapitre_construit = 2
+	p._demarrer()
+	var accueil: Array = ecran.noms()
+	ecran.appuyer("Nouvelle partie")
+	ecran.appuyer("Oui")
+	var refus_accueil: bool = ecran.titre == "Sauvegarde impossible" and ecran.noms() == ["Réessayer", "Annuler"] and not Jeu.session_ouverte and _empreintes()[0] == e0[0]
+	ecran.appuyer("Annuler")
+	ok(accueil == ["Continuer", "Nouvelle partie", "Quitter"] and refus_accueil and ecran.noms() == accueil and not Jeu.session_ouverte and _empreintes()[0] == e0[0] and Jeu.examiner_sauvegarde()["statut"] == "ok",
+		"O08 V25-01 accueil : « Nouvelle partie » sans pouvoir écrire ne remplace pas la partie du disque ; Annuler ramène à l'accueil")
+	_debloquer_ecriture(Jeu.CHEMIN_PRECEDENTE)
+	# Toute première partie, disque qui refuse d'écrire.
+	_effacer_sauvegardes()
+	Jeu.fermer_session()
+	_bloquer_ecriture(Jeu.CHEMIN_TEMP)
+	p.chapitre_construit = 1
+	p._demarrer()
+	ecran.appuyer("Nouvelle partie")
+	var choix_premiere: Array = ecran.noms()
+	var intros0 := p.intros
+	ecran.appuyer("Jouer sans")
+	var joue: bool = Jeu.session_ouverte and p.intros == intros0 + 1 and p.recharges == 2 and not FileAccess.file_exists(Jeu.CHEMIN_SAUVEGARDE)
+	_debloquer_ecriture(Jeu.CHEMIN_TEMP)
+	_dernier_message = ""
+	Jeu.poser("lampe_trouvee")
+	for i in 3:
+		await get_tree().process_frame
+	ok(choix_premiere == ["Réessayer", "Jouer sans sauvegarde pour l'instant", "Quitter"] and joue and Jeu.examiner_sauvegarde()["statut"] == "ok" and Jeu.etat_sauvegarde() == "ok",
+		"O09 V25-01 première partie sans pouvoir écrire : on peut jouer quand même, et la partie est écrite dès que le disque répond")
+	Jeu.chrono_actif = false
+	# --- V25-02 : quitter ---
+	_ecrire_partie_aile()
+	Jeu.fermer_session()
+	e0 = _empreintes()
+	p.fermetures = 0
+	ecran.fermer_ecran()
+	p.quitter()
+	ok(p.fermetures == 1 and not ecran.ouvert and _empreintes() == e0 and Jeu.sauvegarder_pour_quitter() == "aucune", "O10 V25-02 quitter depuis l'accueil : le jeu se ferme sans toucher aux fichiers")
+	Jeu.appliquer_donnees(Jeu.examiner_sauvegarde()["donnees"])
+	Jeu.poser("boite_ouverte")
+	p.quitter()
+	ok(p.fermetures == 2 and not ecran.ouvert and Jeu.examiner_sauvegarde()["donnees"]["campagne"]["aile"]["flags"].has("boite_ouverte"), "O11 V25-02 quitter en partie : la partie est écrite, puis le jeu se ferme")
+	e0 = _empreintes()
+	_bloquer_ecriture(Jeu.CHEMIN_PRECEDENTE)
+	Jeu.poser("b22")
+	p.quitter()
+	var choix_quitter: Array = ecran.noms()
+	var reste_ouvert: bool = p.fermetures == 2 and ecran.ouvert
+	ecran.appuyer("Rester")
+	var reste: bool = p.fermetures == 2 and not ecran.ouvert and Jeu.a("b22")
+	p.quitter()
+	ecran.appuyer("Réessayer")
+	var encore: bool = p.fermetures == 2 and ecran.ouvert
+	ecran.appuyer("Quitter sans")
+	ok(choix_quitter == ["Réessayer", "Rester dans le jeu", "Quitter sans sauvegarder"] and reste_ouvert and reste and encore and p.fermetures == 3 and _empreintes()[0] == e0[0],
+		"O12 V25-02 quitter sans pouvoir écrire : le jeu ne se ferme pas tout seul ; Réessayer, Rester, ou Quitter sans sauvegarder après accord")
+	# Sauvegarde automatique : essais espacés, jamais à chaque image.
+	Jeu._sauvegarde_demandee = false
+	Jeu._essais = 0
+	Jeu._prochain_essai = 0.0
+	Jeu.poser("local_ouvert")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var un_essai: bool = Jeu._essais == 1 and Jeu.etat_sauvegarde() == "attente"
+	for i in 6:
+		await get_tree().process_frame
+	var pas_de_rafale: bool = Jeu._essais == 1
+	Jeu._temps_reel += 5.5
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var second: bool = Jeu._essais == 2 and Jeu.etat_sauvegarde() == "attente"
+	_debloquer_ecriture(Jeu.CHEMIN_PRECEDENTE)
+	_dernier_message = ""
+	Jeu._temps_reel += 16.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	ok(un_essai and pas_de_rafale and second and Jeu.etat_sauvegarde() == "ok" and Jeu._essais == 0 and _dernier_message.contains("rétablie") and Jeu.examiner_sauvegarde()["donnees"]["campagne"]["aile"]["flags"].has("local_ouvert"),
+		"O13 V25-02 sauvegarde automatique en panne : un essai, puis d'autres espacés (pas à chaque image) ; dès que l'écriture remarche, la partie est écrite et le joueur le sait")
+	_bloquer_ecriture(Jeu.CHEMIN_PRECEDENTE)
+	Jeu.poser("module_1")
+	for i in 7:
+		Jeu._temps_reel += 200.0
+		await get_tree().process_frame
+		await get_tree().process_frame
+	var epuise: bool = Jeu._essais == 5 and Jeu.etat_sauvegarde() == "erreur" and not Jeu._sauvegarde_demandee
+	var menu_p := Menu.new(FauxPrincipal.new())
+	menu_p.changer_page("partie")
+	var ligne_erreur := ""
+	for en in menu_p.entrees():
+		if en["type"] == "texte" and str(en["texte"]).contains("Sauvegarde impossible"):
+			ligne_erreur = en["texte"]
+	Jeu.poser("module_2")
+	var relance: bool = Jeu._essais == 0 and Jeu.etat_sauvegarde() == "attente"
+	_debloquer_ecriture(Jeu.CHEMIN_PRECEDENTE)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	ok(epuise and ligne_erreur != "" and relance and Jeu.etat_sauvegarde() == "ok" and Jeu.examiner_sauvegarde()["donnees"]["campagne"]["aile"]["flags"].has("module_2"),
+		"O14 V25-02 après cinq essais le jeu attend la prochaine étape (le menu l'indique), puis reprend les essais")
+	# --- V25-03 : un changement de chapitre refusé ne touche à aucun état passager ---
+	_ecrire_partie_aile()
+	a = await _nouvelle_aile()
+	p.chapitre_construit = 2
+	Jeu.duree_jeu = 612.34
+	Jeu.dernier_progres = 3.21
+	Jeu._annonce_betise = 99999.0
+	Jeu._sauvegarde_demandee = true
+	Jeu._prochain_essai = Jeu._temps_reel + 1000.0
+	m0 = _etat_memoire()
+	objets0 = Jeu.objets
+	_bloquer_ecriture(Jeu.CHEMIN_PRECEDENTE)
+	var change := Jeu.changer_chapitre(1)
+	ok(not change and _etat_memoire() == m0 and Jeu.duree_jeu == 612.34 and Jeu._annonce_betise == 99999.0 and Jeu.dernier_progres == 3.21 and Jeu._sauvegarde_demandee and Jeu.objets == objets0,
+		"O15 V25-03 changement de chapitre refusé : durée exacte, délai des aides, annonce de bêtise et sauvegarde en attente sont gardés")
+	var recharges0 := p.recharges
+	p.aller_au_chapitre(1)
+	var refus_chapitre: bool = ecran.titre == "Sauvegarde impossible" and ecran.noms() == ["Réessayer", "Annuler"] and p.recharges == recharges0 and Jeu.chapitre == 2
+	_debloquer_ecriture(Jeu.CHEMIN_PRECEDENTE)
+	ecran.appuyer("Réessayer")
+	ok(refus_chapitre and p.recharges == recharges0 + 1 and Jeu.chapitre == 1 and Jeu.blocs[2]["flags"].has("k21") and is_equal_approx(float(Jeu.blocs[2]["duree"]), 612.3),
+		"O16 V25-03 la scène principale prévient, puis Réessayer change de chapitre en gardant l'aile")
+	Jeu._prochain_essai = 0.0
+	Jeu.reprise_directe = false
+	a.queue_free()
+	p.queue_free()
+	await get_tree().process_frame
+	# --- V25-04 : la même règle de prise pour la main VR, le rayon VR, la souris et la manette ---
+	a = await _aile_neuve()
+	var e: EnigmesAile = a.enigmes
+	var x: ExtrasAile = a.extras
+	var jv := _joueur_vr_test()
+	var main: Node3D = jv.main_d
+	var jp := JoueurPC.new()
+	add_child(jp)
+	var k := obj("K21")
+	_essayer(e.tiroir_16)
+	var actif_tot: bool = k.actif and not k.peut_etre_saisi()
+	jp.cible = k
+	jp.interagir()
+	main.cible = k
+	main._saisir()
+	var refus_cle: bool = jp.tenu == null and main.tenu == null
+	await attendre(0.6)
+	jp.cible = k
+	jp.interagir()
+	var pc_prend: bool = jp.tenu == k
+	jp.lacher()
+	await _images_physiques(2)
+	main.cible = k
+	main._saisir()
+	ok(actif_tot and refus_cle and pc_prend and main.tenu == k, "O17 V25-04 clé du tiroir : ni la souris ni le rayon VR ne la prennent au début de l'ouverture ; tiroir sorti, les deux la prennent")
+	var b21 := obj("B21")
+	_essayer(e.portes_casiers[0], k)
+	main.tenu = null
+	k.lacher(false)
+	var b21_tot: bool = b21.actif and not b21.peut_etre_saisi()
+	jp.cible = b21
+	jp.interagir()
+	main.cible = b21
+	main._saisir()
+	var refus_b21: bool = jp.tenu == null and main.tenu == null
+	await attendre(0.9)
+	main._saisir()
+	var b21_pris: bool = main.tenu == b21
+	main.tenu = null
+	b21.lacher(false)
+	var b22 := obj("B22")
+	for i in 3:
+		_essayer(e.molettes[i])
+		_essayer(e.molettes[i])
+	_essayer(e.loquet)
+	jp.cible = b22
+	jp.interagir()
+	var refus_b22: bool = b22.actif and jp.tenu == null
+	await attendre(0.8)
+	jp.cible = b22
+	jp.interagir()
+	ok(b21_tot and refus_b21 and b21_pris and refus_b22 and jp.tenu == b22, "O18 V25-04 badges du casier et de la boîte : refusés pendant l'ouverture par les vraies fonctions de prise, pris ensuite")
+	jp.lacher()
+	# Un objet déjà sorti reste prenable partout, même par l'aide à la visée.
+	b21.global_position = Vector3(8.6, 0.9, 7.2)
+	ok(b21.peut_etre_saisi() and not b21.enferme() and obj("M21").peut_etre_saisi(), "O19 V25-04 les objets déjà sortis et ceux qui ne sont pas enfermés se prennent comme avant")
+	# --- V25-05 : rien ne se valide à travers une cloison ---
+	var lect: Interactif = e.lecteur_local
+	var pr: Vector3 = lect.position_reception()
+	var n: Vector3 = lect.global_basis.z.normalized()
+	b22.saisir(main.prise)
+	main.tenu = b22
+	b22.global_position = pr
+	jv.camera.global_position = Vector3(pr.x, 1.6, pr.z) - n * 0.6
+	var mauvais_cote: bool = not main.reception_du_bon_cote(lect)
+	main._aimanter()
+	var pas_ouvert: bool = not Jeu.a("local_ouvert")
+	jv.camera.global_position = Vector3(pr.x, 1.6, pr.z) + n * 0.5
+	var bon_cote: bool = main.reception_du_bon_cote(lect)
+	b22.global_position = pr
+	main._aimanter()
+	ok(mauvais_cote and pas_ouvert and bon_cote and Jeu.a("local_ouvert"), "O20 V25-05 badge passé à travers la cloison depuis l'intérieur du local : refusé ; présenté depuis le couloir : la porte s'ouvre")
+	var lg: Interactif = e.lecteur_grille
+	var pg: Vector3 = lg.position_reception()
+	var ng: Vector3 = lg.global_basis.z.normalized()
+	jv.camera.global_position = Vector3(pg.x, 1.6, pg.z) + ng * 0.5
+	var grille_devant: bool = main.reception_du_bon_cote(lg)
+	jv.camera.global_position = Vector3(pg.x, 1.6, pg.z) - ng * 0.7
+	ok(grille_devant and not main.reception_du_bon_cote(lg), "O21 V25-05 lecteur de la grille : valable devant lui, pas depuis l'autre côté de son mur")
+	# Aucun logement n'est rendu difficile : chacun se voit depuis une large zone autour de lui,
+	# debout comme assis.
+	var pire := 99
+	var pire_nom := ""
+	var nb_logements := 0
+	for r in get_tree().get_nodes_in_group("reception"):
+		if not (r as Node3D).is_visible_in_tree():
+			continue
+		nb_logements += 1
+		var libres := 0
+		var centre: Vector3 = r.position_reception()
+		for h in [1.6, 1.15]:
+			for i in 16:
+				var ang := TAU * i / 16.0
+				jv.camera.global_position = Vector3(centre.x + cos(ang) * 0.55, h, centre.z + sin(ang) * 0.55)
+				if main.reception_du_bon_cote(r):
+					libres += 1
+		if libres < pire:
+			pire = libres
+			pire_nom = str(r.name)
+	ok(nb_logements >= 8 and pire >= 8, "O22 V25-05 les %d logements de l'aile restent accessibles debout et assis (le moins dégagé, %s : %d positions sur 32)" % [nb_logements, pire_nom, pire])
+	main.tenu = null
+	b22.lacher(false)
+	_ranger_joueur_vr(jv)
+	jp.queue_free()
+	# --- V25-06 : sons des gags ---
+	var j1 := Sons.jouer("sfx_chasse", Vector3(10, 1, 7))
+	var joue1: bool = j1 > 0 and Sons.en_cours(j1)
+	Sons.arreter(j1)
+	var coupe1: bool = not Sons.en_cours(j1)
+	var j2 := Sons.jouer("sfx_chasse", Vector3(10, 1, 7))
+	Sons.arreter(j1)
+	var amb := Sons.ambiance(a, "amb_ventilation", Vector3(10, 2, 7), -20.0)
+	Sons.arreter(0)
+	ok(joue1 and coupe1 and j2 != j1 and Sons.en_cours(j2) and amb.playing, "O23 V25-06 un son se coupe par son jeton : un vieux jeton ne coupe pas le son qui a repris sa place, ni une ambiance")
+	Sons.arreter(j2)
+	for i in 3:
+		e.placer_module(i, obj(EnigmesAile.MODULES[i]), false)
+	e.retablir_courant(false)
+	_essayer(x.chasse)
+	var chasse_en_cours: bool = x._sons_gags.size() == 1 and Sons.en_cours(x._sons_gags[0])
+	var jeton_chasse: int = x._sons_gags[0] if x._sons_gags.size() == 1 else 0
+	e.brancher(0, null, false)
+	e.brancher(1, null, false)
+	e.etablir_liaison(false)
+	e.ouvrir_grille(false)
+	a.passage_grille = true
+	a.franchir_seuil()
+	ok(chasse_en_cours and not Sons.en_cours(jeton_chasse) and x._sons_gags.is_empty() and amb.playing, "O24 V25-06 au seuil des archives, le bruit de la chasse d'eau lui-même est coupé ; les ambiances continuent")
+	var betises_fin: Array = Jeu.betises.duplicate()
+	x.tamponner(true)
+	x.servir_gobelet(true)
+	ok(x.tampons == 0 and x.gobelets_sortis() == 0 and x._sons_gags.is_empty() and Jeu.betises == betises_fin, "O25 V25-06 pendant la scène de fin, le tampon et le distributeur ne font plus rien : ni son, ni bêtise ajoutée")
+	var j3 := Sons.jouer("sfx_chasse", Vector3(10, 1, 7))
+	Sons.arreter_ponctuels()
+	ok(not Sons.en_cours(j3) and amb.playing, "O26 V25-06 avant de reconstruire un décor, les sons ponctuels sont coupés, pas les ambiances")
+	a.queue_free()
+	Jeu.niveau = null
+	await get_tree().process_frame
+	# Même contrôle dans la chambre 17 : la nouvelle règle ne gêne aucun de ses logements.
+	Jeu.nouvelle_partie()
+	ch = Chambre.new()
+	add_child(ch)
+	await get_tree().process_frame
+	await _images_physiques(2)
+	jv = _joueur_vr_test()
+	main = jv.main_d
+	pire = 99
+	pire_nom = ""
+	nb_logements = 0
+	for r in get_tree().get_nodes_in_group("reception"):
+		# Même ceux qui n'apparaissent que plus tard dans le jeu (pile, fusible, cadre...).
+		# (La lampe rangée dans le tiroir fermé n'est pas un logement accessible : c'est voulu.)
+		if not ch.is_ancestor_of(r) or (r is Objet and (r as Objet).enferme()):
+			continue
+		nb_logements += 1
+		var libres := 0
+		var centre: Vector3 = r.position_reception()
+		for h in [1.6, 1.15]:
+			for i in 16:
+				var ang := TAU * i / 16.0
+				jv.camera.global_position = Vector3(centre.x + cos(ang) * 0.55, h, centre.z + sin(ang) * 0.55)
+				if main.reception_du_bon_cote(r):
+					libres += 1
+		if libres < pire:
+			pire = libres
+			pire_nom = str(r.name)
+	ok(nb_logements >= 5 and pire >= 8, "O27 V25-05 les %d logements de la chambre 17 restent accessibles debout et assis (le moins dégagé, %s : %d positions sur 32)" % [nb_logements, pire_nom, pire])
+	_ranger_joueur_vr(jv)
+	ch.queue_free()
+	ch = null
+	Jeu.en_vr = vr_avant
 	await get_tree().process_frame
 	Jeu.nouvelle_partie()
 	_effacer_sauvegardes()

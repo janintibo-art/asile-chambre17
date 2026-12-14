@@ -64,6 +64,8 @@ func _ready() -> void:
 		c.set("limite", captures_max)
 		add_child(c)
 		return
+	# Fermer la fenêtre passe par quitter() : la partie est écrite, ou le joueur est prévenu (v25).
+	get_tree().set_auto_accept_quit(false)
 	_demarrer()
 
 
@@ -268,11 +270,7 @@ func _demarrer() -> void:
 	Jeu.chrono_actif = false
 	interface.regler_fondu(1.0)
 	_bloquer(true)
-	if Jeu.demarrage_direct:
-		# « Recommencer » : seul le chapitre en cours repart de zéro, l'autre est gardé.
-		Jeu.demarrage_direct = false
-		_nouvelle_partie(false)
-		return
+	Jeu.demarrage_direct = false
 	if Jeu.reprise_directe:
 		# Changement de chapitre : la partie en mémoire continue dans le décor tout juste construit.
 		Jeu.reprise_directe = false
@@ -327,17 +325,23 @@ func _bloquer_gag(oui: bool) -> void:
 ## tout : vrai pour une nouvelle partie (la campagne repart de zéro), faux pour recommencer
 ## seulement le chapitre en cours.
 func _nouvelle_partie(tout := true) -> void:
+	_engager_depart(Jeu.candidat_nouvelle_partie() if tout else Jeu.candidat_recommencer())
+
+
+## Écrit la partie qui commence (le candidat), puis seulement la lance. Tant que l'écriture
+## n'a pas réussi, rien n'est changé : ni la partie en cours, ni le décor, ni les fichiers (v25).
+func _engager_depart(candidat: Dictionary, sans_ecrire := false) -> void:
+	# Depuis l'accueil, le décor construit est neuf : il sert tel quel s'il est du bon chapitre.
+	# En cours de partie, il est toujours reconstruit.
+	var decor_neuf: bool = not Jeu.session_ouverte and Jeu.chapitre_de(candidat) == chapitre_construit
+	if sans_ecrire:
+		Jeu.appliquer_candidat(candidat, decor_neuf)
+	elif not Jeu.engager(candidat, decor_neuf):
+		_echec_depart(candidat)
+		return
 	interface.fermer_ecran()
-	if tout:
-		Jeu.nouvelle_partie()
-	else:
-		Jeu.recommencer_chapitre()
-	if Jeu.chapitre != chapitre_construit:
-		# Le décor encore debout n'est pas celui de la partie qui commence : rien de lui dans le fichier.
-		Jeu.detacher_decor()
-	Jeu.sauvegarder()
-	if Jeu.chapitre != chapitre_construit:
-		# Nouvelle partie demandée depuis l'aile : la chambre 17 doit être reconstruite.
+	if not decor_neuf:
+		# Une seule écriture : la scène rechargée reprend la partie neuve déjà en mémoire.
 		_reconstruire()
 		return
 	Jeu.chrono_actif = true
@@ -346,6 +350,33 @@ func _nouvelle_partie(tout := true) -> void:
 		_lancer_intro_aile()
 	else:
 		_lancer_intro()
+
+
+func _echec_depart(candidat: Dictionary) -> void:
+	var choix := [["Réessayer", func(): _engager_depart(candidat)]]
+	var texte := "La partie neuve n'a pas pu être écrite. Rien n'a été changé : la partie en cours et sa sauvegarde sont intactes."
+	if not Jeu.session_ouverte and Jeu.examiner_sauvegarde()["statut"] == "aucune":
+		# Première partie et rien à perdre : on peut jouer, la sauvegarde sera retentée en jeu.
+		texte = "La sauvegarde n'a pas pu être écrite. Tu peux jouer quand même : le jeu réessaiera de sauvegarder à chaque étape."
+		choix.append(["Jouer sans sauvegarde pour l'instant", func(): _engager_depart(candidat, true)])
+		choix.append(["Quitter", func(): quitter()])
+	else:
+		choix.append(["Annuler", func(): _revenir()])
+	interface.ouvrir_ecran("Sauvegarde impossible", texte, choix)
+	interface.regler_fondu(0.85)
+
+
+## Ferme un écran d'erreur et revient là où l'on était : l'accueil, l'écran de fin ou le jeu.
+func _revenir() -> void:
+	if not Jeu.session_ouverte:
+		_demarrer()
+	elif _fin and chapitre_construit == 2 and Jeu.a("chapitre_3"):
+		_ecran_fin_aile()
+	elif _fin and chapitre_construit == 1 and Jeu.a("chapitre_2"):
+		_ecran_fin()
+	else:
+		interface.fermer_ecran()
+		interface.regler_fondu(0.0)
 
 
 func _continuer(d: Dictionary) -> void:
@@ -359,9 +390,19 @@ func _continuer(d: Dictionary) -> void:
 
 ## Recharge la scène pour construire le décor du chapitre en cours ; la partie en mémoire continue.
 func _reconstruire() -> void:
+	# Aucun son ponctuel de l'ancien décor ne passe par-dessus le nouveau (v25).
+	Sons.arreter_ponctuels()
 	Jeu.en_pause = false
 	Jeu.reprise_directe = true
+	_recharger()
+
+
+func _recharger() -> void:
 	get_tree().reload_current_scene()
+
+
+func _fermer_jeu() -> void:
+	get_tree().quit()
 
 
 ## La partie en mémoire (Jeu) reprend dans le décor construit.
@@ -559,7 +600,10 @@ func aller_au_chapitre(n: int) -> void:
 		_reconstruire()
 		return
 	# L'écriture a échoué : on reste où l'on est, et on le dit.
-	Jeu.dire("Changement de chapitre impossible : la sauvegarde n'a pas pu être écrite. Rien n'est perdu, réessaie dans un instant.", 6.0)
+	interface.ouvrir_ecran("Sauvegarde impossible",
+		"Le changement de chapitre n'a pas pu être écrit. Rien n'est perdu : tu es toujours dans le même chapitre.",
+		[["Réessayer", func(): aller_au_chapitre(n)], ["Annuler", func(): _revenir()]])
+	interface.regler_fondu(0.85)
 
 
 # --- Actions des menus ---------------------------------------------------------------------------
@@ -585,15 +629,27 @@ func recalibrer_hauteur() -> void:
 
 ## Recommence le chapitre en cours ; l'autre chapitre et la campagne sont gardés.
 func recommencer() -> void:
-	Jeu.recommencer_chapitre()
-	# Le chapitre neuf est écrit sans rien du décor qui va être détruit (v24).
-	Jeu.detacher_decor()
-	Jeu.sauvegarder()
-	Jeu.en_pause = false
-	Jeu.demarrage_direct = true
-	get_tree().reload_current_scene()
+	_nouvelle_partie(false)
 
 
+## Quitter : sans partie ouverte (accueil), on quitte sans toucher aux fichiers. En partie,
+## si la sauvegarde échoue, le jeu ne quitte pas en silence : c'est au joueur de choisir (v25).
 func quitter() -> void:
-	Jeu.sauvegarder_en_quittant()
-	get_tree().quit()
+	if Jeu.sauvegarder_pour_quitter() != "echec":
+		_fermer_jeu()
+		return
+	interface.ouvrir_ecran("Sauvegarde impossible",
+		"La partie n'a pas pu être sauvegardée. Si tu quittes maintenant, ce que tu as fait depuis la dernière sauvegarde réussie sera perdu.",
+		[["Réessayer", func(): quitter()], ["Rester dans le jeu", func(): _revenir()], ["Quitter sans sauvegarder", func(): _fermer_jeu()]])
+	interface.regler_fondu(0.85)
+
+
+## Fermeture de la fenêtre : même chemin que « Quitter ». Application mise en veille (casque,
+## Android) : on tente une écriture, sans rien promettre si le système coupe le jeu (v25).
+func _notification(what: int) -> void:
+	if mode_test or dossier_captures != "" or interface == null:
+		return
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		quitter()
+	elif what == NOTIFICATION_APPLICATION_PAUSED:
+		Jeu.sauvegarder_pour_quitter()

@@ -11,6 +11,10 @@ var _filtre_couloir: AudioEffectLowPassFilter
 var _tween_couloir: Tween
 var _pool: Array[AudioStreamPlayer3D] = []
 var _pool2d: Array[AudioStreamPlayer] = []
+## Jeton du dernier son lancé sur chaque lecteur du pool : un son se coupe par son jeton, jamais
+## par son lecteur, qui peut avoir été repris par un autre son entre-temps (v25).
+var _jetons: Array[int] = []
+var _dernier_jeton := 0
 var _etouffe: Array = []
 var _tween_etourdi: Tween
 
@@ -45,6 +49,7 @@ func _ready() -> void:
 		p.max_distance = 20.0
 		add_child(p)
 		_pool.append(p)
+		_jetons.append(0)
 	for i in 4:
 		var p2 := AudioStreamPlayer.new()
 		p2.bus = "Effets"
@@ -91,25 +96,55 @@ func variantes(nom: String) -> Array:
 	return _variantes[nom]
 
 
-## Son ponctuel à une position du monde.
-func jouer(nom: String, position: Vector3, volume_db := 0.0, hauteur := 1.0, bus := "Effets") -> void:
+## Son ponctuel à une position du monde. Renvoie un jeton pour le couper avec arreter()
+## (0 si rien n'a été joué).
+func jouer(nom: String, position: Vector3, volume_db := 0.0, hauteur := 1.0, bus := "Effets") -> int:
 	var liste := variantes(nom)
 	var s := flux(liste[randi() % liste.size()])
 	if s == null:
-		return
-	var p: AudioStreamPlayer3D = null
-	for c in _pool:
-		if not c.playing:
-			p = c
+		return 0
+	var i := 0
+	for k in _pool.size():
+		if not _pool[k].playing:
+			i = k
 			break
-	if p == null:
-		p = _pool[0]
+	var p := _pool[i]
+	_dernier_jeton += 1
+	_jetons[i] = _dernier_jeton
 	p.stream = s
 	p.bus = bus
 	p.global_position = position
 	p.volume_db = volume_db
 	p.pitch_scale = hauteur * randf_range(0.96, 1.04)
 	p.play()
+	return _dernier_jeton
+
+
+## Coupe un son ponctuel lancé par jouer(), s'il passe encore. Les ambiances et les autres
+## sons ne sont pas touchés.
+func arreter(jeton: int) -> void:
+	if jeton <= 0:
+		return
+	var i := _jetons.find(jeton)
+	if i >= 0:
+		_pool[i].stop()
+		_jetons[i] = 0
+
+
+## Ce son ponctuel passe-t-il encore ?
+func en_cours(jeton: int) -> bool:
+	var i := _jetons.find(jeton) if jeton > 0 else -1
+	return i >= 0 and _pool[i].playing
+
+
+## Coupe tous les sons ponctuels (le décor va être reconstruit) ; les ambiances continuent
+## jusqu'à la destruction de leur décor.
+func arreter_ponctuels() -> void:
+	for k in _pool.size():
+		_pool[k].stop()
+		_jetons[k] = 0
+	for c in _pool2d:
+		c.stop()
 
 
 ## Coupe tous les sons ponctuels et vide le cache (fin des tests : rien ne reste en mémoire).

@@ -346,12 +346,24 @@ func _aimanter() -> void:
 			continue
 		var d: float = tenu.global_position.distance_to(n.position_reception())
 		if d < n.rayon_reception:
+			# Pas à travers une cloison : le logement doit être du côté où se tient le joueur (v25).
+			if not reception_du_bon_cote(n):
+				continue
 			var o := tenu
 			n.recevoir(o)
 			if o.consomme:
 				tenu = null
 			vibrer(0.6, 0.1)
 			return
+
+
+## Le logement est-il du même côté des murs que la tête du joueur ? Une main (ou l'objet tenu,
+## qui n'a plus de collision) passée à travers une cloison ne valide rien de l'autre côté.
+func reception_du_bon_cote(n: Node) -> bool:
+	var tete = joueur.get("camera") if joueur != null else null
+	if not (tete is Node3D) or not (tete as Node3D).is_inside_tree():
+		return true
+	return Interaction.chemin_libre(get_world_3d().direct_space_state, (tete as Node3D).global_position, n.position_reception())
 
 
 ## Ce logement prend-il tout seul l'objet tenu ? Les vis demandent un vrai geste.

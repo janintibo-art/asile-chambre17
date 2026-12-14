@@ -44,6 +44,7 @@ var _dernier_tampon := -10.0
 ## Le tampon a-t-il été relevé depuis le dernier coup ? (v24 : le tenir posé ne tamponne pas en rafale)
 var _tampon_releve := true
 var _minuteur_chasse: Tween
+var _sons_gags: Array = []
 var magnetophone: Bouton
 var _bobines: Array = []
 var _lecteur: AudioStreamPlayer3D
@@ -225,10 +226,26 @@ func arreter_tout() -> void:
 	_fin_ecoute = -10.0
 	if _minuteur_chasse != null and _minuteur_chasse.is_valid():
 		_minuteur_chasse.kill()
+	# Les sons des gags encore en cours (chasse d'eau, tampon, distributeur) : coupés un par un,
+	# sans toucher aux ambiances ni aux sons de la fin (v25).
+	for j in _sons_gags:
+		Sons.arreter(j)
+	_sons_gags = []
+
+
+## Son d'un gag : son jeton est gardé pour pouvoir le couper au moment de la fin.
+func _son_gag(nom: String, position: Vector3, volume := 0.0, hauteur := 1.0) -> void:
+	var j := Sons.jouer(nom, position, volume, hauteur)
+	if j > 0:
+		_sons_gags.append(j)
+		if _sons_gags.size() > 8:
+			_sons_gags.pop_front()
 
 
 ## Un coup de tampon sur la feuille. Le premier est noté comme bêtise ; les suivants sont libres.
 func tamponner(avec_son: bool) -> void:
+	if aile.chapitre_fini:
+		return
 	_dernier_tampon = Jeu.temps()
 	_tampon_releve = false
 	if tampons >= MAX_TAMPONS:
@@ -238,7 +255,7 @@ func tamponner(avec_son: bool) -> void:
 	(_marques[tampons] as Node3D).visible = true
 	tampons += 1
 	if avec_son:
-		Sons.jouer("sfx_tampon", feuille.global_position, -2.0)
+		_son_gag("sfx_tampon", feuille.global_position, -2.0)
 		if Jeu.noter_betise("tampon"):
 			Jeu.dire("Excellent. Même le papier est absent.", 3.5)
 	Jeu.demander_sauvegarde()
@@ -274,9 +291,8 @@ func decrocher(avec_son: bool) -> void:
 	var en: EnigmesAile = aile.enigmes
 	if aile.chapitre_fini:
 		return
-	if Jeu.a("liaison"):
-		Jeu.dire("La ligne est prise par la liaison avec les archives.", 3.0)
-		return
+	# Depuis la v25, le combiné répond aussi après la liaison (dès que la voix de la liaison a
+	# fini) : la bêtise ne peut plus être manquée pour de bon.
 	if Jeu.temps() < _fin_combine or (en._hp_standard != null and en._hp_standard.playing):
 		return
 	var duree := 5.0
@@ -475,10 +491,12 @@ func gobelets_sortis() -> int:
 
 ## Le distributeur lâche un gobelet de travers. Trois au plus : après, il est vide.
 func servir_gobelet(avec_son: bool) -> void:
+	if aile.chapitre_fini:
+		return
 	var n := gobelets_sortis()
 	if n >= MAX_GOBELETS:
 		if avec_son:
-			Sons.jouer("sfx_verrou", distributeur.global_position, -10.0, 1.6)
+			_son_gag("sfx_verrou", distributeur.global_position, -10.0, 1.6)
 			Jeu.dire("Le distributeur est vide.", 2.5)
 		return
 	var g: Objet = gobelets[n]
@@ -490,7 +508,7 @@ func servir_gobelet(avec_son: bool) -> void:
 	g.angular_velocity = Vector3(3.0 - n * 2.5, 0.0, 2.0 + n)
 	g.linear_velocity = Vector3(-0.5, 0.2, (n - 1) * 0.35)
 	if avec_son:
-		Sons.jouer("sfx_distributeur", distributeur.global_position, -4.0)
+		_son_gag("sfx_distributeur", distributeur.global_position, -4.0)
 	if Jeu.noter_betise("gobelets") and avec_son:
 		Jeu.dire("La machine semble avoir démissionné.", 3.5)
 	Jeu.demander_sauvegarde()
@@ -506,7 +524,7 @@ func tirer_chasse(avec_son: bool) -> void:
 		return
 	# « Malaises adoucis » : le même gag, moins fort.
 	var volume := -9.0 if Jeu.reglages.get("malaise_doux", false) else 0.0
-	Sons.jouer("sfx_chasse", chasse.global_position, volume)
+	_son_gag("sfx_chasse", chasse.global_position, volume)
 	Jeu.afficher_sous_titre("[Une chasse d'eau solennelle… puis une seule goutte]", 6.5)
 	_minuteur_chasse = create_tween()
 	_minuteur_chasse.tween_interval(6.6)

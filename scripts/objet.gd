@@ -116,8 +116,21 @@ func position_reception() -> Vector3:
 	return global_transform * point_reception
 
 
+## La même règle pour toutes les façons de prendre (main VR de près, rayon VR, souris, manette) :
+## un objet enfermé dans un meuble encore fermé ne se prend pas (v25).
 func peut_etre_saisi() -> bool:
-	return actif and not consomme and not tenu
+	return actif and not consomme and not tenu and not enferme()
+
+
+## L'objet est-il dans un meuble encore fermé (tiroir, armoire, casier, boîte) ?
+func enferme() -> bool:
+	if not is_inside_tree():
+		return false
+	var n = Jeu.niveau
+	if n != null and is_instance_valid(n) and n.has_method("dans_meuble_ferme") and n.dans_meuble_ferme(global_position):
+		return true
+	var c := get_tree().get_first_node_in_group("chambre")
+	return c != null and c != n and c.has_method("dans_meuble_ferme") and c.dans_meuble_ferme(global_position)
 
 
 ## L'objet a-t-il une action propre (allumer, lire) ?
