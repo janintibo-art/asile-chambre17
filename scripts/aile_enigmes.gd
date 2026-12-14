@@ -55,6 +55,8 @@ var _z_tiroir := 0.0
 # E10
 var portes_casiers: Array = []
 var casier_ouvert := false
+## La porte du casier 2 est assez ouverte pour y passer la main (v24).
+var casier_degage := false
 # E11
 var fiche: Bouton
 var boite: Node3D
@@ -63,6 +65,8 @@ var molettes: Array = []
 var loquet: Bouton
 var couvercle: Bouton
 var boite_ouverte := false
+## Le couvercle de la boîte est assez relevé pour y passer la main (v24).
+var boite_degagee := false
 # E12
 var lecteur_local: Bouton
 var voyant_local: MeshInstance3D
@@ -214,6 +218,7 @@ func _tiroirs_chambre_16() -> void:
 	tiroir_16_bas.sur_activer = func(_t):
 		tiroir_16_bas_ouvert = not tiroir_16_bas_ouvert
 		_animer_tiroir(tiroir_16_bas, tiroir_16_bas_ouvert, true)
+		Jeu.demander_sauvegarde()
 	# Bac de retour des clés, sa consigne (N21) et la clé du casier 2 (K21).
 	var bac := Fab.boite(tiroir_16, Vector3(0.2, 0.012, 0.14), Vector3(0.1, -0.049, -0.2), Fab.m_metal_brut())
 	bac.layers = Aile.COUCHES["chambre_16"] | 1
@@ -334,11 +339,15 @@ func ouvrir_casier(cle: Objet, avec_animation: bool) -> void:
 	var ferme: Transform3D = aile.casiers * Fab.t_pos(Vector3(4.84, 0, 0.55))
 	if not avec_animation:
 		p.transform = ferme * Fab.t_pos(Vector3.ZERO, Vector3(0, -105.0, 0))
+		casier_degage = true
 		return
 	Sons.jouer("sfx_cle", p.global_position + Vector3(0, 1.0, 0))
 	Sons.jouer("sfx_porte", p.global_position + Vector3(0, 1.0, 0), 0.0, 1.6)
 	var tw := Geste.animation(p)
-	tw.tween_method(func(a: float): p.transform = ferme * Fab.t_pos(Vector3.ZERO, Vector3(0, a, 0)), 0.0, -105.0, 0.7).set_trans(Tween.TRANS_SINE)
+	tw.tween_method(func(a: float):
+		p.transform = ferme * Fab.t_pos(Vector3.ZERO, Vector3(0, a, 0))
+		if a <= -60.0:
+			casier_degage = true, 0.0, -105.0, 0.7).set_trans(Tween.TRANS_SINE)
 	Jeu.dire("Le casier 2 est ouvert.", 2.5)
 
 
@@ -456,9 +465,13 @@ func ouvrir_boite(avec_animation: bool) -> void:
 		b.activer_objet(true)
 	if not avec_animation:
 		couvercle.rotation_degrees.x = -105.0
+		boite_degagee = true
 		return
 	Sons.jouer("sfx_trappe", couvercle.global_position)
-	Geste.animation(couvercle).tween_property(couvercle, "rotation_degrees:x", -105.0, 0.6).set_trans(Tween.TRANS_SINE)
+	Geste.animation(couvercle).tween_method(func(a: float):
+		couvercle.rotation_degrees.x = a
+		if a <= -60.0:
+			boite_degagee = true, 0.0, -105.0, 0.6).set_trans(Tween.TRANS_SINE)
 	Jeu.dire("Le loquet cède : la boîte s'ouvre.", 2.5)
 
 
@@ -916,6 +929,30 @@ func ouvrir_grille(avec_animation: bool) -> void:
 			aile.passage_grille = true
 			bloc.set_deferred("disabled", true), 0.0, 90.0, DUREE_GRILLE).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	Jeu.dire("Badge accepté. La grille des archives s'ouvre.", 3.5)
+
+
+## Ce point est-il enfermé dans un meuble encore fermé (tiroir de la chambre 16, casier 2, boîte
+## de maintenance) ? Les mains VR ne prennent rien à travers (v24, comme dans la chambre 17).
+func dans_meuble_ferme(p: Vector3) -> bool:
+	if tiroir_16 != null and tiroir_16.position.z - _z_tiroir <= 0.06:
+		var l: Vector3 = tiroir_16.to_local(p)
+		if absf(l.x) < 0.25 and l.y > -0.07 and l.y < 0.10 and l.z > -0.49 and l.z < 0.0:
+			return true
+	if not casier_degage:
+		var c: Vector3 = aile.casiers.affine_inverse() * p
+		if c.x > 4.85 and c.x < 5.45 and c.z > 0.55 and c.z < 1.1 and c.y < 1.95:
+			return true
+	if not boite_degagee and boite != null:
+		var b: Vector3 = boite.to_local(p)
+		if absf(b.x) < 0.2 and b.y > 0.0 and b.y < 0.22 and absf(b.z) < 0.125:
+			return true
+	return false
+
+
+## La fin du chapitre commence : plus aucune voix du standard par-dessus l'annonce des archives (v24).
+func arreter_voix() -> void:
+	if _hp_standard != null:
+		_hp_standard.stop()
 
 
 # =========================================================================

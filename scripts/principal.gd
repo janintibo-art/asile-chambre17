@@ -184,9 +184,12 @@ func _appliquer_luminosite() -> void:
 ## Quel décor construire ? Celui du chapitre en cours dans la sauvegarde. Les captures montrent
 ## la chambre 17, sauf avec « --chapitre=2 ».
 func _chapitre_a_construire(args: PackedStringArray) -> int:
-	for a in args:
-		if a.begins_with("--chapitre="):
-			return clampi(int(a.substr(11)), 1, Jeu.CHAPITRES)
+	# « --chapitre=N » ne sert qu'aux tests et aux captures (qui n'écrivent jamais dans la vraie
+	# sauvegarde) : dans le jeu, le décor suit toujours la partie (v24).
+	if mode_test or dossier_captures != "":
+		for a in args:
+			if a.begins_with("--chapitre="):
+				return clampi(int(a.substr(11)), 1, Jeu.CHAPITRES)
 	# La scène vient d'être rechargée : la partie en mémoire dit où l'on est.
 	if Jeu.demarrage_direct or Jeu.reprise_directe:
 		return Jeu.chapitre
@@ -329,6 +332,9 @@ func _nouvelle_partie(tout := true) -> void:
 		Jeu.nouvelle_partie()
 	else:
 		Jeu.recommencer_chapitre()
+	if Jeu.chapitre != chapitre_construit:
+		# Le décor encore debout n'est pas celui de la partie qui commence : rien de lui dans le fichier.
+		Jeu.detacher_decor()
 	Jeu.sauvegarder()
 	if Jeu.chapitre != chapitre_construit:
 		# Nouvelle partie demandée depuis l'aile : la chambre 17 doit être reconstruite.
@@ -547,8 +553,13 @@ func _proposer_aile() -> void:
 
 ## Passe à un chapitre ouvert : l'état du chapitre quitté est gardé, puis le décor est reconstruit.
 func aller_au_chapitre(n: int) -> void:
+	if n == Jeu.chapitre or n < 1 or n > Jeu.chapitre_ouvert:
+		return
 	if Jeu.changer_chapitre(n):
 		_reconstruire()
+		return
+	# L'écriture a échoué : on reste où l'on est, et on le dit.
+	Jeu.dire("Changement de chapitre impossible : la sauvegarde n'a pas pu être écrite. Rien n'est perdu, réessaie dans un instant.", 6.0)
 
 
 # --- Actions des menus ---------------------------------------------------------------------------
@@ -575,6 +586,8 @@ func recalibrer_hauteur() -> void:
 ## Recommence le chapitre en cours ; l'autre chapitre et la campagne sont gardés.
 func recommencer() -> void:
 	Jeu.recommencer_chapitre()
+	# Le chapitre neuf est écrit sans rien du décor qui va être détruit (v24).
+	Jeu.detacher_decor()
 	Jeu.sauvegarder()
 	Jeu.en_pause = false
 	Jeu.demarrage_direct = true
@@ -582,5 +595,5 @@ func recommencer() -> void:
 
 
 func quitter() -> void:
-	Jeu.sauvegarder()
+	Jeu.sauvegarder_en_quittant()
 	get_tree().quit()

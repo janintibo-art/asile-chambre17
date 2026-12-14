@@ -83,6 +83,13 @@ L'artefact `asile-2-pc-vr-et-outils` contient aussi les fichiers `.bat` de test 
   - Rapport d'exploration : durée, aides, preuves sur 4, bêtises sur 4, avis du personnel.
   - Sons : `sfx_imprimante`, `sfx_chasse`, `sfx_tampon`, `sfx_distributeur` (`sons.py`), `voix_combine` et `voix_cassette` (`voix.py combine`, `voix.py cassette` : la voix française de Pico descendue et ralentie pour faire une voix d'homme fatigué sur une vieille bande).
   - Sauvegarde : seuls les objets essentiels gardent leur place exacte ; le nombre de coups de tampon et de gobelets sortis est gardé dans `room_state`. Images de contrôle x01 à x11 (`--extras` pour elles seules). Tests : groupe `extras`.
+- Audit n°5 (v24) : protection de la partie et fiabilité de l'aile.
+  - Aucune écriture avant d'avoir choisi : `Jeu.session_ouverte` est faux au lancement et ne devient vrai qu'avec « Continuer » (`appliquer_donnees`) ou « Nouvelle partie » (`nouvelle_partie`). Tant qu'il est faux, `sauvegarder()` et la sauvegarde automatique n'écrivent rien ; « Quitter » passe par `Jeu.sauvegarder_en_quittant()`. Quitter depuis l'accueil, même avec une sauvegarde illisible, ne touche ni au fichier ni à sa copie.
+  - Transitions : `Jeu.detacher_decor()` avant d'écrire un chapitre neuf (recommencer, nouvelle partie depuis l'aile, changement de chapitre) : rien du décor qui va être détruit n'entre dans le fichier. `Jeu.changer_chapitre` revient en arrière et renvoie faux si l'écriture échoue ; le jeu le dit et reste dans le chapitre en cours. L'option `--chapitre=N` n'agit plus que pour les tests et les captures.
+  - Aides de l'aile d'après ce qui est réellement ouvert et pris (étapes `E10b` et `E11b` : casier ou boîte déjà ouverts, badge à prendre).
+  - `Aile.dans_meuble_ferme` : les mains VR ne prennent rien dans le tiroir, le casier 2 ou la boîte tant qu'ils ne sont pas assez ouverts. Le tiroir du bas demande la sauvegarde.
+  - Fin du chapitre 2 : `Aile.arreter_narration()` fait taire cassette, standard et chasse d'eau au seuil des archives ; pendant la scène de fin, les gags ne relancent aucun son.
+  - Tampon : il faut le relever de la feuille avant un nouveau coup. Mesures : les zéros sont écartés avant la médiane du temps GPU. Tests : groupe `audit5`.
 - Crédits et licences (v11) : `licences/CREDITS.txt`, `licences/GODOT_COPYRIGHT.txt` (licence MIT de Godot et composants tiers du moteur, tirée du moteur par `outils/licences/extraire.gd`) et `licences/AUTRES_LICENCES.txt` (greffon OpenXR, chargeurs OpenXR, voix, polices). Ils sont copiés à côté des jeux PC, dans les installateurs et à côté de l'APK. Dans le jeu : menu, onglet « Partie », boutons « Crédits » et « Licences ».
 
 ## Organisation

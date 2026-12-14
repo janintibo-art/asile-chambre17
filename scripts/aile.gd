@@ -507,11 +507,26 @@ func franchir_seuil() -> void:
 	if chapitre_fini or not passage_grille or not Jeu.a("grille_ouverte"):
 		return
 	chapitre_fini = true
+	arreter_narration()
 	Jeu.figer_bilan()
 	Jeu.poser("chapitre_3")
 	Jeu.point_controle = "chapitre_3"
 	Jeu.sauvegarder()
 	fin_chapitre.emit()
+
+
+## Les mains VR ne prennent rien dans un meuble encore fermé.
+func dans_meuble_ferme(p: Vector3) -> bool:
+	return enigmes != null and enigmes.dans_meuble_ferme(p)
+
+
+## Début de la fin du chapitre : les voix et les gags en cours se taisent, l'annonce des archives
+## passe avant tout (v24).
+func arreter_narration() -> void:
+	if enigmes != null:
+		enigmes.arreter_voix()
+	if extras != null:
+		extras.arreter_tout()
 
 
 ## Fabrique un objet à prendre (boîte ou cylindre), comme ceux de la chambre 17.

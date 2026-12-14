@@ -118,10 +118,15 @@ static func images_par_seconde(images: int, duree_s: float) -> float:
 ## Temps GPU médian, ou -1 quand la carte ou le pilote ne le donne pas (que des zéros) :
 ## « non mesuré » n'est pas « 0 ms ».
 static func gpu_median(valeurs: Array) -> float:
+	# Seules les vraies mesures comptent : les zéros (valeur absente sur une image) sont écartés
+	# avant de chercher la médiane (v24).
+	var mesures := []
 	for v in valeurs:
 		if float(v) > 0.0:
-			return percentile(valeurs, 0.5)
-	return -1.0
+			mesures.append(float(v))
+	if mesures.is_empty():
+		return -1.0
+	return percentile(mesures, 0.5)
 
 
 ## Images nettement trop longues (plus d'une fois et demie la période de l'écran ou du casque) ;

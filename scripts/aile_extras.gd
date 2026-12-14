@@ -41,6 +41,9 @@ var feuille: Bouton
 var tampons := 0
 var _marques: Array = []
 var _dernier_tampon := -10.0
+## Le tampon a-t-il été relevé depuis le dernier coup ? (v24 : le tenir posé ne tamponne pas en rafale)
+var _tampon_releve := true
+var _minuteur_chasse: Tween
 var magnetophone: Bouton
 var _bobines: Array = []
 var _lecteur: AudioStreamPlayer3D
@@ -154,7 +157,7 @@ func _poste() -> void:
 	feuille.point_reception = Vector3(0, 0.03, 0)
 	feuille.rayon_reception = 0.09
 	feuille.fn_invite = func(tenu): return "Tamponner la feuille de service" if tenu != null and tenu.id_objet == "T21" else "Feuille de service"
-	feuille.condition_recevoir = func(o): return o.id_objet == "T21" and Jeu.temps() - _dernier_tampon > 0.6
+	feuille.condition_recevoir = func(o): return o.id_objet == "T21" and tampon_pret(o)
 	feuille.sur_recevoir = func(_o): tamponner(true)
 	feuille.sur_activer = func(_t):
 		if tampons == 0:
@@ -208,9 +211,26 @@ func _poste() -> void:
 	combine.sur_activer = func(_t): decrocher(true)
 
 
+## Un nouveau coup de tampon demande de l'avoir relevé de la feuille (14 cm), puis un court délai.
+func tampon_pret(o: Objet) -> bool:
+	if not _tampon_releve and o.global_position.distance_to(feuille.position_reception()) > 0.14:
+		_tampon_releve = true
+	return _tampon_releve and Jeu.temps() - _dernier_tampon > 0.6
+
+
+## Fin du chapitre : la cassette, le combiné et la chasse d'eau se taisent.
+func arreter_tout() -> void:
+	if _lecteur != null:
+		_lecteur.stop()
+	_fin_ecoute = -10.0
+	if _minuteur_chasse != null and _minuteur_chasse.is_valid():
+		_minuteur_chasse.kill()
+
+
 ## Un coup de tampon sur la feuille. Le premier est noté comme bêtise ; les suivants sont libres.
 func tamponner(avec_son: bool) -> void:
 	_dernier_tampon = Jeu.temps()
+	_tampon_releve = false
 	if tampons >= MAX_TAMPONS:
 		if avec_son:
 			Jeu.dire("Il n'y a plus de place sur la feuille : tout le monde est absent.", 3.5)
@@ -228,6 +248,11 @@ func tamponner(avec_son: bool) -> void:
 func ecouter_cassette(avec_son: bool) -> void:
 	if not Jeu.a("courant"):
 		aile.enigmes._refus("Le magnétophone ne tourne pas : le secteur B est sans courant.")
+		return
+	if aile.chapitre_fini:
+		# Pendant la scène de fin, la bande ne passe pas par-dessus l'annonce : le texte reste lisible.
+		Jeu.ajouter_note("P22", TITRE_P22, TEXTE_P22)
+		Jeu.lire(TITRE_P22, TEXTE_P22)
 		return
 	var duree := 14.0
 	var flux := Sons.flux("voix_cassette")
@@ -247,6 +272,8 @@ func ecouter_cassette(avec_son: bool) -> void:
 ## Le combiné du standard. Hors liaison : une voix lasse, une seule fois à la fois.
 func decrocher(avec_son: bool) -> void:
 	var en: EnigmesAile = aile.enigmes
+	if aile.chapitre_fini:
+		return
 	if Jeu.a("liaison"):
 		Jeu.dire("La ligne est prise par la liaison avec les archives.", 3.0)
 		return
@@ -471,7 +498,7 @@ func servir_gobelet(avec_son: bool) -> void:
 
 ## Une chasse d'eau bien trop solennelle, puis une goutte. Pas deux à la fois.
 func tirer_chasse(avec_son: bool) -> void:
-	if Jeu.temps() < _fin_chasse:
+	if Jeu.temps() < _fin_chasse or aile.chapitre_fini:
 		return
 	_fin_chasse = Jeu.temps() + DUREE_CHASSE
 	Jeu.noter_betise("chasse")
@@ -481,9 +508,9 @@ func tirer_chasse(avec_son: bool) -> void:
 	var volume := -9.0 if Jeu.reglages.get("malaise_doux", false) else 0.0
 	Sons.jouer("sfx_chasse", chasse.global_position, volume)
 	Jeu.afficher_sous_titre("[Une chasse d'eau solennelle… puis une seule goutte]", 6.5)
-	var tw := create_tween()
-	tw.tween_interval(6.6)
-	tw.tween_callback(func(): Jeu.dire("Au moins, quelque chose fonctionne encore.", 3.5))
+	_minuteur_chasse = create_tween()
+	_minuteur_chasse.tween_interval(6.6)
+	_minuteur_chasse.tween_callback(func(): Jeu.dire("Au moins, quelque chose fonctionne encore.", 3.5))
 
 
 # =========================================================================
@@ -511,8 +538,11 @@ func _local_technique() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	# Vapeur de la tasse : trois volutes qui montent et s'effacent.
-	for i in vapeur.size():
+	# Vapeur de la tasse : trois volutes qui montent et s'effacent. Rien n'est calculé quand le
+	# joueur est loin du bureau (elle n'est de toute façon pas dessinée à plus de 5 m), v24.
+	var cam := get_viewport().get_camera_3d()
+	var pres := cam == null or cam.global_position.distance_to(Vector3(8.92, 0.9, 3.58)) < 6.0
+	for i in (vapeur.size() if pres else 0):
 		var q: MeshInstance3D = vapeur[i]
 		var u := fposmod(_t * 0.22 + i / 3.0, 1.0)
 		q.position = Vector3(8.92 + 0.012 * sin(_t * 0.9 + i * 2.1), 0.76 + 0.11 + u * 0.16, 3.58 + 0.01 * cos(_t * 0.7 + i))

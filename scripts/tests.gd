@@ -69,7 +69,7 @@ func _groupes() -> Array:
 		["meubles", _meubles_3d], ["lumiere", _lumiere_et_sons], ["gestes", _gestes_vr],
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
-		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile],
+		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24],
 	]
 
 
@@ -2844,7 +2844,7 @@ func _n11_n12() -> void:
 	var calculs := false
 	var ligne_ok := false
 	if mesures != null and mesures.has_method("champs_ligne"):
-		calculs = is_equal_approx(mesures.call("images_par_seconde", 45, 0.5), 90.0) and mesures.call("gpu_median", [0.0, 0.0, 0.0]) == -1.0 and is_equal_approx(mesures.call("gpu_median", [0.0, 4.0, 6.0]), 4.0) and mesures.call("texte_mesure", -1.0) == "N/A" and mesures.call("texte_mesure", 3.25) == "3,25" and mesures.call("images_lentes", [10.0, 12.0, 30.0, 11.0], 90.0) == 1 and mesures.call("images_lentes", [10.0], 0.0) == -1
+		calculs = is_equal_approx(mesures.call("images_par_seconde", 45, 0.5), 90.0) and mesures.call("gpu_median", [0.0, 0.0, 0.0]) == -1.0 and is_equal_approx(mesures.call("gpu_median", [0.0, 4.0, 6.0, 8.0]), 6.0) and mesures.call("texte_mesure", -1.0) == "N/A" and mesures.call("texte_mesure", 3.25) == "3,25" and mesures.call("images_lentes", [10.0, 12.0, 30.0, 11.0], 90.0) == 1 and mesures.call("images_lentes", [10.0], 0.0) == -1
 		var entete: PackedStringArray = str(mesures.get("ENTETE")).split(";")
 		mesures.set("_durees", [10.0, 10.0, 10.0, 30.0])
 		mesures.set("_gpu", [0.0, 0.0, 0.0, 0.0])
@@ -3702,6 +3702,235 @@ func _extras_aile() -> void:
 	ok(x.tampons == 6 and (x._marques[5] as Node3D).visible and x.gobelets_sortis() == 3 and obj("GB1").global_position.y < 0.4 and Jeu.preuves.size() == 4 and Jeu.betises.size() == 4 and Jeu.a_note("P23") and a.enigmes.liaison, "R21 reprise : marques du tampon, gobelets par terre, preuves et bêtises retrouvés")
 	ok(_essayer(x.distributeur).contains("vide"), "R22 reprise : le distributeur ne redonne pas de gobelets")
 	ok(Aile.pieces_valides({"tampons": 3}) and not Aile.pieces_valides({"tampons": 9}) and not Aile.pieces_valides({"tampons": 2.5}) and not Aile.pieces_valides({"tampons": "x"}) and Aile.pieces_valides({"gobelets": 3}) and not Aile.pieces_valides({"gobelets": 4}) and not Aile.pieces_valides({"gobelets": -1}), "R23 nombre de coups de tampon ou de gobelets abîmé dans le fichier : refusé")
+	a.queue_free()
+	Jeu.niveau = null
+	await get_tree().process_frame
+	Jeu.nouvelle_partie()
+	_effacer_sauvegardes()
+
+
+func _empreintes() -> Array:
+	var r := []
+	for c in [Jeu.CHEMIN_SAUVEGARDE, Jeu.CHEMIN_PRECEDENTE]:
+		r.append(FileAccess.get_sha256(c) if FileAccess.file_exists(c) else "absent")
+	return r
+
+
+## Écrit une vraie partie « chapitre 2 à moitié résolu » avec sa copie précédente.
+func _ecrire_partie_aile() -> void:
+	_effacer_sauvegardes()
+	Jeu.nouvelle_partie()
+	for d in ["porte_deverrouillee", "porte_ouverte", "chapitre_2"]:
+		Jeu.poser(d)
+	Jeu.changer_chapitre(2)
+	Jeu.poser("aile_porte_laterale")
+	Jeu.poser("tiroir16_ouvert")
+	Jeu.poser("k21")
+	Jeu.intro_terminee = true
+	Jeu.duree_jeu = 600.0
+	Jeu.sauvegarder()
+	Jeu.poser("fiche_lue")
+	Jeu.sauvegarder()
+
+
+func _audit_v24() -> void:
+	print("-- Audit n°5 : protection de la partie, aides, fin du chapitre 2 (v24) --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	# --- A01 : quitter depuis l'accueil n'écrit rien ---
+	_ecrire_partie_aile()
+	var e0 := _empreintes()
+	Jeu.fermer_session()
+	ok(e0[0] != "absent" and e0[1] != "absent" and not Jeu.session_ouverte and Jeu.chapitre == 1 and Jeu.drapeaux.is_empty(), "U01 au lancement : la partie existe sur le disque, rien n'est encore chargé en mémoire")
+	var q1 := Jeu.sauvegarder_en_quittant()
+	var q2 := Jeu.sauvegarder_en_quittant()
+	ok(not q1 and not q2 and _empreintes() == e0, "U02 A01 quitter deux fois depuis l'accueil : la sauvegarde et sa copie sont inchangées, à l'octet près")
+	Jeu.demander_sauvegarde()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	ok(not Jeu.sauvegarder() and _empreintes() == e0, "U03 A01 à l'accueil, ni la sauvegarde automatique ni une sauvegarde directe n'écrivent")
+	# Le décor de l'aile est construit pendant l'écran d'accueil, et on y touche : toujours rien.
+	var a := await _nouvelle_aile()
+	a.enigmes.ouvrir_tiroir_16(true, false)
+	Jeu.poser("grille_ouverte")
+	for i in 4:
+		await get_tree().process_frame
+	ok(_empreintes() == e0, "U04 A01 décor construit et manipulé avant d'avoir choisi : le fichier ne bouge pas")
+	a.queue_free()
+	await get_tree().process_frame
+	var ex := Jeu.examiner_sauvegarde()
+	Jeu.appliquer_donnees(ex["donnees"])
+	ok(ex["statut"] == "ok" and Jeu.session_ouverte and Jeu.chapitre == 2 and Jeu.a("k21") and Jeu.a("fiche_lue") and not Jeu.a("grille_ouverte") and is_equal_approx(Jeu.duree_jeu, 600.0) and Jeu.blocs[1]["flags"].has("chapitre_2"), "U05 A01 « Continuer » ensuite : la progression du chapitre 2 est entière")
+	ok(Jeu.sauvegarder_en_quittant(), "U06 A01 quitter en cours de partie enregistre toujours")
+	# Fichier principal illisible, copie valide puis illisible.
+	_ecrire_partie_aile()
+	_ecrire(Jeu.CHEMIN_SAUVEGARDE, "{{{ abîmé")
+	var e1 := _empreintes()
+	Jeu.fermer_session()
+	Jeu.sauvegarder_en_quittant()
+	Jeu.sauvegarder_en_quittant()
+	ok(_empreintes() == e1 and Jeu.examiner_sauvegarde()["statut"] == "precedente", "U07 A01 fichier principal illisible, copie valide : quitter ne touche à rien, la copie reste proposée")
+	_ecrire(Jeu.CHEMIN_PRECEDENTE, "{{{ abîmé aussi")
+	var e2 := _empreintes()
+	Jeu.sauvegarder_en_quittant()
+	Jeu.demander_sauvegarde()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	ok(_empreintes() == e2 and Jeu.examiner_sauvegarde()["statut"] == "illisible", "U08 A01 les deux fichiers illisibles : quitter ne les remplace pas")
+	# --- A02 : ce qui est écrit pendant une transition ne tient rien du décor qui s'en va ---
+	_effacer_sauvegardes()
+	a = await _aile_neuve()
+	var e: EnigmesAile = a.enigmes
+	e.ouvrir_tiroir_16(true, false)
+	obj("K21").saisir(prise)
+	e.ouvrir_casier(obj("K21"), false)
+	e.tourner_molette(0, false)
+	Jeu.sauvegarder()
+	var avant: Dictionary = Jeu.examiner_sauvegarde()["donnees"]["campagne"]["aile"]
+	# « Recommencer » : mêmes appels que Principal.recommencer, avant que la scène soit rechargée.
+	Jeu.recommencer_chapitre()
+	Jeu.detacher_decor()
+	Jeu.sauvegarder()
+	var apres: Dictionary = Jeu.examiner_sauvegarde()["donnees"]["campagne"]["aile"]
+	ok(avant["essential_object_locations"].has("K21") and avant["room_state"]["cadrans"] == [2.0, 2.0, 0.0] and apres["flags"].is_empty() and apres["essential_object_locations"].is_empty() and apres["room_state"].is_empty(), "U09 A02 recommencer : le chapitre neuf est écrit sans la clé déjà utilisée ni les molettes de l'ancien décor")
+	a.queue_free()
+	await get_tree().process_frame
+	# Nouvelle partie demandée depuis l'aile.
+	a = await _aile_neuve()
+	Jeu.nouvelle_partie()
+	Jeu.detacher_decor()
+	Jeu.sauvegarder()
+	var racine: Dictionary = Jeu.examiner_sauvegarde()["donnees"]
+	ok(not racine.has("campagne") and racine["essential_object_locations"].is_empty() and racine["room_state"].is_empty(), "U10 A02 nouvelle partie depuis l'aile : la chambre 17 neuve ne reçoit aucun objet de l'aile")
+	a.queue_free()
+	await get_tree().process_frame
+	# Changement de chapitre quand l'écriture échoue.
+	_ecrire_partie_aile()
+	a = await _nouvelle_aile()
+	var objets_avant: Dictionary = Jeu.objets
+	var bon: String = _empreintes()[0]
+	var prec := ProjectSettings.globalize_path(Jeu.CHEMIN_PRECEDENTE)
+	DirAccess.remove_absolute(prec)
+	DirAccess.make_dir_recursive_absolute(prec)
+	_ecrire(prec.path_join("bloque.txt"), "x")
+	var change := Jeu.changer_chapitre(1)
+	ok(not change and Jeu.chapitre == 2 and Jeu.a("k21") and Jeu.a("fiche_lue") and is_equal_approx(Jeu.duree_jeu, 600.0) and Jeu.blocs.has(1) and not Jeu.blocs.has(2) and Jeu.objets == objets_avant and not Jeu.objets.is_empty() and Jeu.source_pieces.is_valid(), "U11 A02 changement de chapitre sans pouvoir écrire : refusé, on reste dans l'aile avec tout son état")
+	ok(_empreintes()[0] == bon and Jeu.examiner_sauvegarde()["statut"] == "ok", "U12 A02 après cet échec, la dernière bonne sauvegarde est intacte")
+	_effacer_sauvegardes()
+	Jeu.set("derniere_erreur_sauvegarde", "")
+	ok(Jeu.changer_chapitre(1) and Jeu.chapitre == 1 and Jeu.a("chapitre_2") and Jeu.blocs.has(2) and Jeu.objets.is_empty(), "U13 A02 quand l'écriture remarche, le changement de chapitre passe et garde l'aile")
+	a.queue_free()
+	await get_tree().process_frame
+	# --- A03 : l'aide suit ce qui est réellement ouvert et pris ---
+	a = await _aile_neuve()
+	e = a.enigmes
+	var aides_ok := true
+	for etape in ["E10b", "E11b"]:
+		var t: Array = Jeu.AIDES_AILE.get(etape, [])
+		aides_ok = aides_ok and t.size() == 3 and str(t[2]).contains("Prends")
+	Jeu.poser("boite_ouverte")
+	var e_boite := Jeu.etape_courante()
+	Jeu.poser("b22")
+	var e_badge := Jeu.etape_courante()
+	ok(aides_ok and e_boite == "E11b" and e_badge == "E12", "U14 A03 boîte ouverte sans avoir lu la fiche, badge resté dedans : l'aide dit de le prendre, pas d'aller chercher la clé")
+	Jeu.recommencer_chapitre()
+	Jeu.poser("k21")
+	Jeu.poser("casier_ouvert")
+	var e_casier := Jeu.etape_courante()
+	for d in ["module_1", "module_2", "module_3", "courant", "liaison"]:
+		Jeu.poser(d)
+	var e_fin := Jeu.etape_courante()
+	Jeu.poser("b21")
+	ok(e_casier == "E10b" and e_fin == "E10b" and Jeu.etape_courante() == "E15" and not str(Jeu.AIDES_AILE["E10b"][2]).contains("Ouvre"), "U15 A03 casier déjà ouvert, badge pas pris : l'aide ne demande plus d'ouvrir le casier")
+	Jeu.recommencer_chapitre()
+	Jeu.poser("fiche_lue")
+	var e_fiche := Jeu.etape_courante()
+	Jeu.poser("local_ouvert")
+	ok(e_fiche == "E11" and Jeu.etape_courante() == "E13", "U16 A03 fiche lue : aide sur la boîte ; local ouvert : aide sur le tableau")
+	Jeu.recommencer_chapitre()
+	# --- A06 : le tiroir du bas est sauvegardé tout de suite ---
+	Jeu._sauvegarde_demandee = false
+	_essayer(e.tiroir_16_bas)
+	var demandee: bool = Jeu._sauvegarde_demandee
+	Jeu.sauvegarder()
+	a = await _aile_relue(a)
+	e = a.enigmes
+	ok(demandee and e.tiroir_16_bas_ouvert and e.tiroir_16_bas.position.z > e._z_tiroir + 0.2, "U17 A06 le tiroir du bas demande la sauvegarde et se retrouve ouvert à la reprise")
+	# --- A04 : rien ne se prend dans un meuble encore fermé ---
+	var k := obj("K21")
+	var b21 := obj("B21")
+	var b22 := obj("B22")
+	ok(a.dans_meuble_ferme(k.global_position) and a.dans_meuble_ferme(b21.global_position) and a.dans_meuble_ferme(b22.global_position) and not a.dans_meuble_ferme(Vector3(8.6, 1.0, 7.2)) and not a.dans_meuble_ferme(obj("M21").global_position), "U18 A04 clé, badge de service et badge de maintenance sont enfermés ; les modules sur l'établi ne le sont pas")
+	_essayer(e.tiroir_16)
+	var tot: bool = a.dans_meuble_ferme(k.global_position)
+	await attendre(0.6)
+	ok(tot and not a.dans_meuble_ferme(k.global_position), "U19 A04 la clé ne se prend qu'une fois le tiroir sorti, pas au début de son mouvement")
+	k.saisir(prise)
+	_essayer(e.portes_casiers[0], k)
+	var tot_casier: bool = a.dans_meuble_ferme(b21.global_position) and b21.actif
+	await attendre(0.9)
+	for i in 3:
+		_essayer(e.molettes[i])
+		_essayer(e.molettes[i])
+	_essayer(e.loquet)
+	var tot_boite: bool = a.dans_meuble_ferme(b22.global_position)
+	await attendre(0.8)
+	ok(tot_casier and not a.dans_meuble_ferme(b21.global_position) and tot_boite and not a.dans_meuble_ferme(b22.global_position), "U20 A04 casier et boîte : la main ne passe que lorsque la porte ou le couvercle est assez ouvert")
+	Jeu.sauvegarder()
+	a = await _aile_relue(a)
+	e = a.enigmes
+	ok(e.casier_degage and e.boite_degagee and not a.dans_meuble_ferme(obj("B21").global_position) and not a.dans_meuble_ferme(obj("B22").global_position), "U21 A04 à la reprise, ce qui était ouvert reste accessible")
+	var MainS = load("res://scripts/main_vr.gd")
+	ok(str(MainS.source_code).contains("dans_meuble_ferme(o.global_position)") and str(MainS.source_code).contains("niveau is Aile"), "U22 A04 les mains VR appliquent cette règle dans l'aile comme dans la chambre 17")
+	# --- A05 : la fin du chapitre fait taire les autres voix ---
+	var x: ExtrasAile = a.extras
+	for i in 3:
+		e.placer_module(i, obj(EnigmesAile.MODULES[i]), false)
+	e.retablir_courant(false)
+	obj("C22").saisir(prise)
+	_essayer(x.magnetophone, obj("C22"))
+	_essayer(x.chasse)
+	var ecoute: bool = Jeu.temps() < x._fin_ecoute and x._minuteur_chasse != null and x._minuteur_chasse.is_valid()
+	e.brancher(0, null, false)
+	e.brancher(1, null, false)
+	e.etablir_liaison(true)
+	e.ouvrir_grille(false)
+	a.passage_grille = true
+	a.franchir_seuil()
+	ok(ecoute and a.chapitre_fini and not x._lecteur.playing and not e._hp_standard.playing and Jeu.temps() >= x._fin_ecoute and not x._minuteur_chasse.is_valid(), "U23 A05 au seuil des archives : cassette, standard et chasse d'eau se taisent, leurs messages différés sont annulés")
+	var fin_chasse := x._fin_chasse
+	var fin_combine := x._fin_combine
+	x._fin_chasse = -10.0
+	_essayer(x.chasse)
+	_essayer(x.combine)
+	_essayer(x.magnetophone, obj("C22"))
+	ok(x._fin_chasse == -10.0 and is_equal_approx(fin_combine, x._fin_combine) and not x._lecteur.playing and Jeu.a_note("P22") and fin_chasse > 0.0, "U24 A05 pendant la scène de fin, aucun gag ni la cassette ne relancent de son ; le texte de la cassette reste lisible")
+	ok(Jeu.a("chapitre_3") and Jeu.examiner_sauvegarde()["donnees"]["campagne"]["aile"]["flags"].has("chapitre_3"), "U25 A05 la fin est écrite dès le seuil : une coupure pendant la scène ne la perd pas")
+	# --- A09 : le tampon tenu posé ne tamponne pas en rafale ---
+	Jeu.recommencer_chapitre()
+	a.queue_free()
+	await get_tree().process_frame
+	a = await _aile_neuve()
+	x = a.extras
+	var t21 := obj("T21")
+	t21.saisir(prise)
+	prise.global_position = x.feuille.position_reception()
+	t21.global_position = x.feuille.position_reception()
+	var premier: bool = x.feuille.peut_recevoir(t21)
+	x.tamponner(false)
+	x._dernier_tampon = -10.0
+	var pose: bool = x.feuille.peut_recevoir(t21)
+	t21.global_position = x.feuille.position_reception() + Vector3(0, 0.2, 0)
+	var releve: bool = x.feuille.peut_recevoir(t21)
+	ok(premier and not pose and releve and x.tampons == 1, "U26 A09 tampon laissé posé sur la feuille : pas de second coup ; relevé puis reposé : oui")
+	# --- A12 : médiane du processeur graphique ---
+	var Mes = load("res://scripts/mesures.gd")
+	ok(is_equal_approx(Mes.gpu_median([0.0, 0.0, 0.0, 4.0, 6.0]), 6.0) or is_equal_approx(Mes.gpu_median([0.0, 0.0, 0.0, 4.0, 6.0]), 5.0) or is_equal_approx(Mes.gpu_median([0.0, 0.0, 0.0, 4.0, 6.0]), 4.0), "U27 A12 mesures : les zéros sont écartés avant la médiane (%.1f pour 0, 0, 0, 4, 6)" % Mes.gpu_median([0.0, 0.0, 0.0, 4.0, 6.0]))
+	ok(Mes.gpu_median([0.0, 0.0]) == -1.0 and Mes.gpu_median([]) == -1.0, "U28 A12 mesures : aucune valeur réelle donne « non mesuré »")
 	a.queue_free()
 	Jeu.niveau = null
 	await get_tree().process_frame

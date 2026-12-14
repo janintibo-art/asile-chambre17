@@ -167,6 +167,9 @@ const CHOIX := {
 var _defauts: Dictionary = {}
 
 var _sauvegarde_demandee := false
+## Une partie est-elle chargée ou commencée ? Faux au lancement, tant que le joueur n'a pas choisi
+## « Continuer » ou « Nouvelle partie » : jusque-là, rien n'est jamais écrit dans la sauvegarde (v24).
+var session_ouverte := false
 var _temps := 0.0
 ## Temps écoulé depuis le lancement, menus compris (les sous-titres s'effacent même en pause).
 var _temps_reel := 0.0
@@ -235,7 +238,36 @@ func poser(drapeau: String) -> void:
 
 
 func demander_sauvegarde() -> void:
-	_sauvegarde_demandee = true
+	# Sur l'écran d'accueil, aucune partie n'est encore chargée : rien à écrire (v24).
+	if session_ouverte:
+		_sauvegarde_demandee = true
+
+
+## Le décor va être détruit (recommencer, changer de chapitre, nouvelle partie) : ce qui sera
+## écrit avant la reconstruction ne doit plus rien tenir de lui, ni ses objets ni l'état de
+## ses pièces (v24).
+func detacher_decor() -> void:
+	objets = {}
+	source_pieces = Callable()
+	_sauvegarde_demandee = false
+
+
+## Quitter : la partie n'est écrite que si une partie est vraiment en cours. Quitter depuis
+## l'écran d'accueil ne touche ni à la sauvegarde ni à sa copie précédente (v24).
+func sauvegarder_en_quittant() -> bool:
+	if not session_ouverte:
+		return false
+	return sauvegarder()
+
+
+## Revient à l'état du lancement du jeu : aucune partie chargée (utilisé par les tests).
+func fermer_session() -> void:
+	session_ouverte = false
+	_sauvegarde_demandee = false
+	chapitre = 1
+	chapitre_ouvert = 1
+	blocs = {}
+	_etat_neuf()
 
 
 # --- Carnet ---------------------------------------------------------------
@@ -516,6 +548,8 @@ const AIDES := {
 const AIDES_AILE := {
 	"E09": ["Un objet a été oublié dans une chambre vide.", "Examine le tiroir de la table de nuit, chambre 16.", "Ouvre le tiroir du haut et prends la clé dans le bac."],
 	"E10": ["La clé porte une étiquette.", "P désigne le poste des infirmiers : cherche le casier 2.", "Ouvre le casier 2 avec la clé et prends le badge SERVICE B."],
+	"E10b": ["Le casier 2 est déjà ouvert.", "Regarde sur sa tablette.", "Prends le badge SERVICE B dans le casier 2 du poste."],
+	"E11b": ["La boîte de maintenance est déjà ouverte.", "Regarde à l'intérieur.", "Prends le badge MAINTENANCE dans la boîte, chambre 18."],
 	"E11": ["Les agents laissaient leurs consignes près des interventions.", "Lis la fiche des sanitaires, puis examine la boîte de la chambre 18.", "Molettes sur triangle, cercle, carré, puis tire le loquet et prends le badge MAINTENANCE."],
 	"E12": ["Le lecteur du local technique a une batterie autonome.", "Le badge MAINTENANCE lui correspond.", "Présente le badge MAINTENANCE au lecteur, à droite de la porte."],
 	"E13": ["Le schéma du tableau indique trois logements.", "Compare les formes et les noms des modules.", "Cercle : éclairage. Triangle : standard. Carré : archives. Puis appuie sur MARCHE."],
@@ -537,17 +571,32 @@ func _etape_aile() -> String:
 		return ""
 	if a("grille_ouverte"):
 		return "E16"
-	var badge_service := "E10" if a("k21") else "E09"
+	# Piste du badge de service : ce qu'il reste à faire, d'après ce qui est réellement ouvert
+	# et pris (un casier déjà ouvert n'est pas à rouvrir, il reste à y prendre le badge).
+	var service := "E09"
+	if a("b21"):
+		service = ""
+	elif a("casier_ouvert"):
+		service = "E10b"
+	elif a("k21"):
+		service = "E10"
 	if not a("courant"):
-		if a("b22"):
-			return "E13" if a("local_ouvert") else "E12"
-		if not a("b21") and not a("fiche_lue"):
-			return badge_service
-		return "E11"
+		# Piste du courant : boîte, badge de maintenance, local, tableau.
+		var courant_etape := "E11"
+		if a("local_ouvert"):
+			courant_etape = "E13"
+		elif a("b22"):
+			courant_etape = "E12"
+		elif a("boite_ouverte"):
+			courant_etape = "E11b"
+		var commencee := a("fiche_lue") or a("boite_ouverte") or a("b22") or a("local_ouvert") or a("module_1") or a("module_2") or a("module_3")
+		if commencee or service == "":
+			return courant_etape
+		return service
 	if not a("liaison"):
 		return "E14"
-	if not a("b21"):
-		return badge_service
+	if service != "":
+		return service
 	return "E15"
 
 
@@ -746,6 +795,8 @@ func contenu_fichier() -> Dictionary:
 
 
 func sauvegarder() -> bool:
+	if not session_ouverte:
+		return false
 	var donnees := contenu_fichier()
 	var texte := JSON.stringify(donnees, "\t")
 	var f := FileAccess.open(CHEMIN_TEMP, FileAccess.WRITE)
@@ -997,6 +1048,7 @@ func charger() -> String:
 
 
 func appliquer_donnees(d: Dictionary) -> void:
+	session_ouverte = true
 	var campagne: Dictionary = d.get("campagne", {})
 	var chambre17 := d.duplicate(true)
 	chambre17.erase("campagne")
@@ -1023,9 +1075,14 @@ func appliquer_donnees(d: Dictionary) -> void:
 func changer_chapitre(n: int) -> bool:
 	if n == chapitre or n < 1 or n > chapitre_ouvert:
 		return false
-	blocs[chapitre] = bloc_courant().duplicate(true)
-	objets = {}
-	source_pieces = Callable()
+	# Ce qu'il faut pour revenir en arrière si l'écriture échoue (v24).
+	var avant := bloc_courant().duplicate(true)
+	var blocs_avant := blocs.duplicate(true)
+	var objets_avant := objets
+	var pieces_avant := source_pieces
+	var chapitre_avant := chapitre
+	blocs[chapitre] = avant.duplicate(true)
+	detacher_decor()
 	chapitre = n
 	var b: Dictionary = blocs.get(n, {})
 	blocs.erase(n)
@@ -1033,8 +1090,15 @@ func changer_chapitre(n: int) -> bool:
 		_etat_neuf()
 	else:
 		_appliquer_bloc(b)
-	sauvegarder()
-	return true
+	if sauvegarder():
+		return true
+	# Écriture impossible : on reste dans le chapitre quitté, rien n'est perdu ni mélangé.
+	chapitre = chapitre_avant
+	blocs = blocs_avant
+	_appliquer_bloc(avant)
+	objets = objets_avant
+	source_pieces = pieces_avant
+	return false
 
 
 ## Recommence seulement le chapitre en cours : l'autre chapitre et la campagne sont gardés.
@@ -1097,6 +1161,7 @@ func _appliquer_bloc(d: Dictionary) -> void:
 
 ## Tout recommencer : la chambre 17 à zéro, et plus rien de l'aile abandonnée.
 func nouvelle_partie() -> void:
+	session_ouverte = true
 	chapitre = 1
 	chapitre_ouvert = 1
 	blocs = {}
