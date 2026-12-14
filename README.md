@@ -83,6 +83,9 @@ L'artefact `asile-2-pc-vr-et-outils` contient aussi les fichiers `.bat` de test 
   - Rapport d'exploration : durée, aides, preuves sur 4, bêtises sur 4, avis du personnel.
   - Sons : `sfx_imprimante`, `sfx_chasse`, `sfx_tampon`, `sfx_distributeur` (`sons.py`), `voix_combine` et `voix_cassette` (`voix.py combine`, `voix.py cassette` : la voix française de Pico descendue et ralentie pour faire une voix d'homme fatigué sur une vieille bande).
   - Sauvegarde : seuls les objets essentiels gardent leur place exacte ; le nombre de coups de tampon et de gobelets sortis est gardé dans `room_state`. Images de contrôle x01 à x11 (`--extras` pour elles seules). Tests : groupe `extras`.
+  - Gestes à la main dans l'aile (v29), `EnigmesAile._gestes` : les deux tiroirs de la chambre 16 se tirent, la porte du casier 2 se pousse et se tire une fois la clé utilisée, le couvercle de la boîte se soulève quand les trois molettes sont bonnes, les molettes se tournent au poignet (`Geste.Type.CRANS` : un cran tous les 40 degrés, dans les deux sens, `sur_cran`, `sur_tourne`). Un geste peut garder sa valeur ailleurs que dans une propriété (`Geste.lire`, `Geste.ecrire`). Les clics et la gâchette à distance gardent leur action. Cordon C21 : un bout branché, le cordon pend entre la prise et le bout libre (`cable_libre`) ; tiré à plus de `LONGUEUR_CORDON` (2,5 m), il se débranche (`_arracher`).
+  - Anomalie de la chambre 18 (v29), `ExtrasAile.anomalie` : après le retour du courant, la chaise change de place une seule fois, quand le joueur n'est pas dans la chambre et ne la regarde pas (`placer_chaise`, drapeaux `anomalie_18` et `anomalie_18_vue`, note N2A au carnet). Facultatif, rien n'en dépend.
+  - Images de contrôle y01 à y05 (`--gestes` pour elles seules). Tests : groupe `gestes_aile`.
 - Audit n°5 (v24) : protection de la partie et fiabilité de l'aile.
   - Aucune écriture avant d'avoir choisi : `Jeu.session_ouverte` est faux au lancement et ne devient vrai qu'avec « Continuer » (`appliquer_donnees`) ou « Nouvelle partie » (`nouvelle_partie`). Tant qu'il est faux, `sauvegarder()` et la sauvegarde automatique n'écrivent rien ; « Quitter » passe par `Jeu.sauvegarder_en_quittant()`. Quitter depuis l'accueil, même avec une sauvegarde illisible, ne touche ni au fichier ni à sa copie.
   - Transitions : `Jeu.detacher_decor()` avant d'écrire un chapitre neuf (recommencer, nouvelle partie depuis l'aile, changement de chapitre) : rien du décor qui va être détruit n'entre dans le fichier. `Jeu.changer_chapitre` revient en arrière et renvoie faux si l'écriture échoue ; le jeu le dit et reste dans le chapitre en cours. L'option `--chapitre=N` n'agit plus que pour les tests et les captures.
@@ -127,7 +130,7 @@ scripts/
   sons.gd                sons 3D et ambiances
   joueur_vr.gd           joueur VR (déplacement, téléportation, rotation, mode assis)
   main_vr.gd             mains VR (prendre, lancer, viser, appuyer, vibrations)
-  geste.gd               gestes à la main en VR (pièce sur glissière ou charnière)
+  geste.gd               gestes à la main en VR (pièce sur glissière ou charnière, molette à crans)
   devissage.gd           dévissage au poignet avec le tournevis
   malaise.gd             gags : nausée après le ragoût, sonné par la boîte (v14)
   fin.gd                 fin du chapitre : alerte, verrouillage des issues, rapport de sortie (v19)

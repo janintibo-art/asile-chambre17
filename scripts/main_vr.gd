@@ -380,7 +380,7 @@ func _suivre_geste() -> void:
 	if geste_tenu.main != self or not geste_tenu.tenue:
 		geste_tenu = null
 		return
-	var r := geste_tenu.suivre(point_geste())
+	var r := geste_tenu.suivre(point_geste(), global_basis)
 	if r.lache:
 		lacher_geste()
 		vibrer(0.3, 0.04)
@@ -522,7 +522,7 @@ func _saisir() -> void:
 	var p := point_geste()
 	var g := Geste.a_portee(get_tree(), p)
 	if g != null and (o == null or g.distance(p) < o.global_position.distance_to(prise.global_position)):
-		if g.commencer(p, self):
+		if g.commencer(p, self, global_basis):
 			geste_tenu = g
 			vibrer(0.4, 0.05)
 		else:

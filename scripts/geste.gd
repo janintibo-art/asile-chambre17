@@ -5,7 +5,7 @@ extends RefCounted
 ## le long de son axe, puis finit sa course vers l'état le plus proche quand on lâche.
 ## La gâchette à distance garde son action habituelle (aide pour jouer assis).
 
-enum Type { GLISSIERE, CHARNIERE }
+enum Type { GLISSIERE, CHARNIERE, CRANS }
 
 const ELOIGNEMENT_MAX := 0.35
 const PART_SON := 0.15
@@ -40,6 +40,16 @@ var son := ""
 var son_db := 0.0
 var son_hauteur := 1.0
 var duree_max := 0.45
+## Valeur gardée ailleurs que dans une propriété de la pièce (v29) : un angle de plus de 90°
+## autour de X ne se relit pas dans rotation_degrees. lire() -> float, ecrire(float).
+var lire: Callable
+var ecrire: Callable
+## Molette à crans (v29) : la main serre la molette et tourne le poignet autour de l'axe.
+## Tous les `pas` degrés, sur_cran(sens) est appelé (+1 : sens des aiguilles d'une montre vu
+## de face, l'axe pointant vers le joueur). sur_tourne(angle) montre la molette entre deux crans.
+var pas := 40.0
+var sur_cran: Callable
+var sur_tourne: Callable
 
 var tenue := false
 var main: Object = null
@@ -48,6 +58,9 @@ var _ancre := Vector3.ZERO
 var _son_joue := false
 var _etait_ouvert := false
 var _en_butee := false
+var _base0 := Basis.IDENTITY
+var _angle_prec := 0.0
+var _cumul := 0.0
 
 
 func _init(p: Node3D = null, t := Type.GLISSIERE) -> void:
@@ -91,11 +104,28 @@ func texte_invite() -> String:
 
 
 func valeur() -> float:
+	if lire.is_valid():
+		return float(lire.call())
 	return float(piece.get_indexed(propriete))
 
 
 func regler(v: float) -> void:
+	if ecrire.is_valid():
+		ecrire.call(v)
+		return
 	piece.set_indexed(propriete, v)
+
+
+## Anime la valeur jusqu'à `but`, que la valeur soit une propriété ou non.
+func _animer_vers(tw: Tween, but: float, duree: float, doux := false) -> void:
+	if ecrire.is_valid():
+		var m := tw.tween_method(regler, valeur(), but, duree)
+		if doux:
+			m.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		return
+	var t := tw.tween_property(piece, propriete, but, duree)
+	if doux:
+		t.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 ## 0 = fermée, 1 = ouverte.
@@ -144,7 +174,7 @@ func _vecteur_charniere(p: Vector3) -> Vector3:
 
 
 ## La main saisit la poignée. Renvoie false si la pièce est bloquée (elle tremble).
-func commencer(p: Vector3, par: Object = null) -> bool:
+func commencer(p: Vector3, par: Object = null, base := Basis.IDENTITY) -> bool:
 	if est_verrouille():
 		_secouer()
 		if sur_bloque.is_valid():
@@ -153,6 +183,11 @@ func commencer(p: Vector3, par: Object = null) -> bool:
 	arreter_animation(piece)
 	tenue = true
 	main = par
+	_base0 = base
+	_angle_prec = 0.0
+	_cumul = 0.0
+	if type == Type.CRANS:
+		return true
 	_v0 = valeur()
 	_etait_ouvert = progression() >= 0.5
 	_son_joue = false
@@ -166,13 +201,15 @@ func commencer(p: Vector3, par: Object = null) -> bool:
 
 ## La main bouge : la pièce suit. Renvoie le déplacement fait (fraction de la course)
 ## et indique si la pièce vient d'arriver en butée, pour les vibrations.
-func suivre(p: Vector3) -> Dictionary:
+func suivre(p: Vector3, base := Basis.IDENTITY) -> Dictionary:
 	var res := {"mouvement": 0.0, "butee": false, "lache": false}
 	if not tenue:
 		return res
 	if distance(p) > ELOIGNEMENT_MAX:
 		res.lache = true
 		return res
+	if type == Type.CRANS:
+		return _suivre_crans(base, res)
 	var cible := _v0
 	if type == Type.GLISSIERE:
 		cible = _v0 + (p - _ancre).dot(_axe_monde())
@@ -197,9 +234,47 @@ func suivre(p: Vector3) -> Dictionary:
 	return res
 
 
+## Molette : angle du poignet autour de l'axe depuis la prise, compté cran par cran.
+func _suivre_crans(base: Basis, res: Dictionary) -> Dictionary:
+	var a := _axe_monde()
+	var u := a.cross(Vector3.UP)
+	if u.length() < 0.2:
+		u = a.cross(Vector3.RIGHT)
+	u = u.normalized()
+	var v := (base * _base0.inverse()) * u
+	v -= a * v.dot(a)
+	if v.length() < 0.2:
+		return res
+	var angle := rad_to_deg(u.signed_angle_to(v, a))
+	var delta := wrapf(angle - _angle_prec, -180.0, 180.0)
+	_angle_prec = angle
+	_cumul += delta
+	res.mouvement = absf(delta) / pas * 0.05
+	while absf(_cumul) >= pas:
+		var signe := signf(_cumul)
+		_cumul -= signe * pas
+		res.butee = true
+		if sur_cran.is_valid():
+			sur_cran.call(-int(signe))
+	if sur_tourne.is_valid():
+		sur_tourne.call(_cumul)
+	return res
+
+
+func _lacher_crans() -> void:
+	tenue = false
+	main = null
+	_cumul = 0.0
+	if sur_tourne.is_valid():
+		sur_tourne.call(0.0)
+
+
 ## La main lâche : la pièce finit sa course, puis sur_fin donne l'état final.
 func finir() -> void:
 	if not tenue:
+		return
+	if type == Type.CRANS:
+		_lacher_crans()
 		return
 	tenue = false
 	main = null
@@ -213,7 +288,7 @@ func finir() -> void:
 		_terminer(vers_ouvert)
 		return
 	var tw := animation(piece)
-	tw.tween_property(piece, propriete, but, 0.08 + duree_max * reste).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_animer_vers(tw, but, 0.08 + duree_max * reste, true)
 	tw.tween_callback(_terminer.bind(vers_ouvert))
 
 
@@ -222,6 +297,9 @@ func finir() -> void:
 ## ne s'ouvre pas, la grosse boîte à moitié tirée ne tombe pas (v20).
 func annuler() -> void:
 	if not tenue:
+		return
+	if type == Type.CRANS:
+		_lacher_crans()
 		return
 	tenue = false
 	main = null
@@ -232,7 +310,7 @@ func annuler() -> void:
 		_terminer(_etait_ouvert)
 		return
 	var tw := animation(piece)
-	tw.tween_property(piece, propriete, but, 0.08 + duree_max * reste).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_animer_vers(tw, but, 0.08 + duree_max * reste, true)
 	tw.tween_callback(_terminer.bind(_etait_ouvert))
 
 
@@ -249,9 +327,14 @@ func _secouer() -> void:
 	var amp := 0.004 if type == Type.GLISSIERE else 1.2
 	if ouvert < ferme:
 		amp = -amp
+	if type == Type.CRANS:
+		return
 	var tw := animation(piece)
-	tw.tween_property(piece, propriete, v + amp, 0.05)
-	tw.tween_property(piece, propriete, v, 0.08)
+	_animer_vers(tw, v + amp, 0.05)
+	if ecrire.is_valid():
+		tw.tween_method(regler, v + amp, v, 0.08)
+	else:
+		tw.tween_property(piece, propriete, v, 0.08)
 
 
 ## Une seule animation à la fois par pièce : la nouvelle remplace l'ancienne.

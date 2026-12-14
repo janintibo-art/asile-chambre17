@@ -329,6 +329,39 @@ func _extras(a: Aile) -> void:
 	await capturer("x11_bon_de_transfert", n)
 
 
+## Gestes à la main, cordon libre et chaise de la chambre 18 (v29). Tout est remis en place ensuite.
+func _gestes(a: Aile) -> void:
+	var e: EnigmesAile = a.enigmes
+	var x: ExtrasAile = a.extras
+	var n := 10
+	vue(Vector3(11.3, 1.55, 10.4), Vector3(12.85, 0.5, 9.35), 60.0)
+	await capturer("y01_chaise_de_la_chambre_18_avant", n)
+	x.placer_chaise(true)
+	vue(Vector3(11.5, 1.55, 10.6), Vector3(10.0, 0.9, 9.6), 60.0)
+	await capturer("y02_chaise_de_la_chambre_18_apres", n)
+	x.placer_chaise(false)
+	e.tiroir_16.position.z = e._z_tiroir + 0.14
+	vue(Vector3(12.95, 1.35, 2.95), Vector3(12.7, 0.6, 2.25), 55.0)
+	await capturer("y03_tiroir_tire_a_moitie", n)
+	e.tiroir_16.position.z = e._z_tiroir
+	e._regler_couvercle(-40.0)
+	(e.molettes[1] as Bouton).geste.sur_tourne.call(-25.0)
+	vue(Vector3(11.75, 1.2, 11.75), Vector3(11.5, 0.9, 12.4), 50.0)
+	await capturer("y04_couvercle_souleve_et_molette_tournee", n)
+	e._regler_couvercle(0.0)
+	(e.molettes[1] as Bouton).geste.sur_tourne.call(0.0)
+	var c: Objet = Jeu.objets.get("C21")
+	var place := c.global_transform
+	e.brancher(0, null, false)
+	c.global_position = Vector3(9.95, 1.15, 2.1)
+	vue(Vector3(10.3, 1.5, 2.9), Vector3(9.7, 1.25, 1.6), 60.0)
+	await capturer("y05_cordon_un_bout_branche", n)
+	e.branchees[0] = false
+	e._montrer_prises()
+	c.global_transform = place
+	await get_tree().process_frame
+
+
 ## Les énigmes de l'aile (v22), dans l'ordre du chemin le plus simple.
 func _enigmes(a: Aile) -> void:
 	var e: EnigmesAile = a.enigmes
@@ -580,6 +613,11 @@ func _aile() -> void:
 		await _enigmes(a)
 		print("captures terminées")
 		return
+	if OS.get_cmdline_user_args().has("--gestes"):
+		a.ouvrir_porte_laterale(false)
+		await _gestes(a)
+		print("captures terminées")
+		return
 	if OS.get_cmdline_user_args().has("--extras"):
 		a.ouvrir_porte_laterale(false)
 		await _extras(a)
@@ -617,6 +655,7 @@ func _aile() -> void:
 	vue(Vector3(17.2, 1.62, 7.2), Vector3(19.7, 1.4, 7.2))
 	await capturer("a14_grille_des_archives")
 	await _extras(a)
+	await _gestes(a)
 	await _enigmes(a)
 	# Plan vu de dessus : plafonds cachés, lumière uniforme.
 	for n in a.get_children():

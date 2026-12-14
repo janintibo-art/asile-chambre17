@@ -42,6 +42,9 @@ const TITRE_N26 := "Consigne du standard"
 const TEXTE_N26 := "Après remise en service du secteur, relier POSTE et ARCHIVES par le cordon marqué C21. Appuyer sur LIAISON. Ne pas utiliser les prises hors service."
 const ANNONCE_LIAISON := "Standard : « Liaison archives établie. Identification du personnel requise. »"
 
+## Longueur du cordon C21 : un bout branché, l'autre ne s'éloigne pas plus (v29).
+const LONGUEUR_CORDON := 2.5
+const SEGMENTS_CORDON := 10
 const DUREE_COURANT := 3.0
 const DUREE_GRILLE := 3.0
 
@@ -57,6 +60,8 @@ var portes_casiers: Array = []
 var casier_ouvert := false
 ## La porte du casier 2 est assez ouverte pour y passer la main (v24).
 var casier_degage := false
+var _casier_ferme := Transform3D.IDENTITY
+var _angle_casier := 0.0
 # E11
 var fiche: Bouton
 var boite: Node3D
@@ -67,6 +72,9 @@ var couvercle: Bouton
 var boite_ouverte := false
 ## Le couvercle de la boîte est assez relevé pour y passer la main (v24).
 var boite_degagee := false
+var _couvercle_ferme := Transform3D.IDENTITY
+var _angle_couvercle := 0.0
+var _bases_molettes: Array = []
 # E12
 var lecteur_local: Bouton
 var voyant_local: MeshInstance3D
@@ -84,6 +92,9 @@ var prises: Array = []
 var branchees := [false, false]
 var _fiches: Array = []
 var cable: Node3D
+## Le cordon entre la prise branchée et le bout libre (dans la main ou posé), v29.
+var cable_libre: Node3D
+var _segments_cordon: Array = []
 var bouton_liaison: Bouton
 var voyant_standard: MeshInstance3D
 var liaison := false
@@ -108,6 +119,7 @@ func construire() -> void:
 	_tableau()
 	_standard()
 	_lecteur_grille()
+	_gestes()
 	aile.grille.fn_invite = func(_t): return "Grille des archives"
 	aile.grille.sur_activer = func(_t):
 		Sons.jouer("sfx_verrou", aile.grille.global_position, -6.0, 0.7)
@@ -322,7 +334,12 @@ func _badge(id: String, nom: String, texte: String, pos: Vector3, rot: Vector3) 
 	return b
 
 
-## La clé tourne dans la serrure : le casier 2 s'ouvre et reste ouvert, la clé a servi.
+func _regler_casier(a: float) -> void:
+	_angle_casier = a
+	(portes_casiers[0] as Bouton).transform = _casier_ferme * Fab.t_pos(Vector3.ZERO, Vector3(0, a, 0))
+
+
+## La clé tourne dans la serrure : le casier 2 s'ouvre, la clé a servi.
 func ouvrir_casier(cle: Objet, avec_animation: bool) -> void:
 	if casier_ouvert:
 		return
@@ -336,18 +353,17 @@ func ouvrir_casier(cle: Objet, avec_animation: bool) -> void:
 		if o != null and not o.consomme and not o.deplace:
 			o.activer_objet(true)
 	var p: Bouton = portes_casiers[0]
-	var ferme: Transform3D = aile.casiers * Fab.t_pos(Vector3(4.84, 0, 0.55))
 	if not avec_animation:
-		p.transform = ferme * Fab.t_pos(Vector3.ZERO, Vector3(0, -105.0, 0))
+		_regler_casier(-105.0)
 		casier_degage = true
 		return
 	Sons.jouer("sfx_cle", p.global_position + Vector3(0, 1.0, 0))
 	Sons.jouer("sfx_porte", p.global_position + Vector3(0, 1.0, 0), 0.0, 1.6)
 	var tw := Geste.animation(p)
 	tw.tween_method(func(a: float):
-		p.transform = ferme * Fab.t_pos(Vector3.ZERO, Vector3(0, a, 0))
+		_regler_casier(a)
 		if a <= -60.0:
-			casier_degage = true, 0.0, -105.0, 0.7).set_trans(Tween.TRANS_SINE)
+			casier_degage = true, _angle_casier, -105.0, 0.7).set_trans(Tween.TRANS_SINE)
 	Jeu.dire("Le casier 2 est ouvert.", 2.5)
 
 
@@ -431,10 +447,10 @@ func _montrer_cadran(i: int) -> void:
 		(m.get_node("Forme_" + FORMES[f]) as Node3D).visible = f == cadrans[i]
 
 
-func tourner_molette(i: int, avec_son: bool) -> void:
+func tourner_molette(i: int, avec_son: bool, sens := 1) -> void:
 	if boite_ouverte:
 		return
-	cadrans[i] = (int(cadrans[i]) + 1) % 3
+	cadrans[i] = (int(cadrans[i]) + (1 if sens >= 0 else 2)) % 3
 	_montrer_cadran(i)
 	if avec_son:
 		Sons.jouer("sfx_clic", (molettes[i] as Node3D).global_position, -4.0, 1.0 + 0.12 * int(cadrans[i]))
@@ -452,9 +468,8 @@ func tirer_loquet() -> void:
 	Jeu.dire("Le loquet résiste : les molettes ne sont pas sur la bonne combinaison.", 3.5)
 
 
-func ouvrir_boite(avec_animation: bool) -> void:
-	if boite_ouverte:
-		return
+## La boîte n'est plus verrouillée : molettes et loquet ne servent plus, le badge peut être pris.
+func _deverrouiller_boite() -> void:
 	boite_ouverte = true
 	Jeu.poser("boite_ouverte")
 	loquet.desactive = true
@@ -463,15 +478,26 @@ func ouvrir_boite(avec_animation: bool) -> void:
 	var b: Objet = Jeu.objets.get("B22")
 	if b != null and not b.deplace:
 		b.activer_objet(true)
+
+
+func _regler_couvercle(a: float) -> void:
+	_angle_couvercle = a
+	couvercle.transform = _couvercle_ferme * Fab.t_pos(Vector3.ZERO, Vector3(a, 0, 0))
+
+
+func ouvrir_boite(avec_animation: bool) -> void:
+	if boite_ouverte:
+		return
+	_deverrouiller_boite()
 	if not avec_animation:
-		couvercle.rotation_degrees.x = -105.0
+		_regler_couvercle(-105.0)
 		boite_degagee = true
 		return
 	Sons.jouer("sfx_trappe", couvercle.global_position)
 	Geste.animation(couvercle).tween_method(func(a: float):
-		couvercle.rotation_degrees.x = a
+		_regler_couvercle(a)
 		if a <= -60.0:
-			boite_degagee = true, 0.0, -105.0, 0.6).set_trans(Tween.TRANS_SINE)
+			boite_degagee = true, _angle_couvercle, -105.0, 0.6).set_trans(Tween.TRANS_SINE)
 	Jeu.dire("Le loquet cède : la boîte s'ouvre.", 2.5)
 
 
@@ -773,6 +799,14 @@ func _standard() -> void:
 		precedent = pt
 	lot_cable.valider(cable, "Cable", couche)
 	cable.visible = false
+	cable_libre = Node3D.new()
+	cable_libre.name = "CordonLibre"
+	aile.add_child(cable_libre)
+	for s in SEGMENTS_CORDON:
+		var seg := Fab.cylindre(cable_libre, 0.006, 1.0, Vector3.ZERO, Fab.materiau_nomme("caoutchouc"), Vector3.ZERO, 6)
+		seg.layers = couche
+		_segments_cordon.append(seg)
+	cable_libre.visible = false
 	_hp_standard = AudioStreamPlayer3D.new()
 	_hp_standard.bus = "Voix"
 	_hp_standard.unit_size = 4.0
@@ -820,6 +854,50 @@ func debrancher(k: int) -> void:
 	if etaient_deux and c != null and c.consomme:
 		_rendre(c)
 	Jeu.dire("Cordon débranché de %s." % PRISES[PRISES_UTILES[k]], 2.5)
+	Jeu.demander_sauvegarde()
+
+
+## Un seul bout branché : le cordon pend entre la prise et le bout libre, qui suit la main (v29).
+## Tiré plus loin que sa longueur, il se débranche tout seul.
+func _process(_delta: float) -> void:
+	if cable_libre == null:
+		return
+	var c: Objet = Jeu.objets.get("C21")
+	if liaison or branchees[0] == branchees[1] or c == null or not is_instance_valid(c) or c.consomme or not c.actif:
+		cable_libre.visible = false
+		return
+	var k := 0 if branchees[0] else 1
+	var a: Vector3 = (prises[k] as Node3D).global_transform * Vector3(0, 0, 0.055)
+	var b := c.global_position
+	var d := a.distance_to(b)
+	if d > LONGUEUR_CORDON:
+		_arracher(k)
+		return
+	cable_libre.visible = true
+	var creux := 0.03 + 0.3 * (1.0 - d / LONGUEUR_CORDON)
+	var precedent := a
+	for s in SEGMENTS_CORDON:
+		var u := (s + 1) / float(SEGMENTS_CORDON)
+		var pt := a.lerp(b, u) + Vector3(0, -creux * sin(u * PI), 0)
+		var dir := pt - precedent
+		var seg: MeshInstance3D = _segments_cordon[s]
+		if dir.length() < 0.001:
+			seg.visible = false
+		else:
+			seg.visible = true
+			var haut := Vector3.UP if absf(dir.normalized().y) < 0.95 else Vector3.RIGHT
+			var base := Basis.looking_at(dir, haut) * Basis(Vector3.RIGHT, PI / 2)
+			seg.global_transform = Transform3D(base * Basis.from_scale(Vector3(1, dir.length() + 0.004, 1)), (precedent + pt) / 2)
+		precedent = pt
+
+
+## Le cordon a été tiré trop loin : le bout branché sort de sa prise.
+func _arracher(k: int) -> void:
+	branchees[k] = false
+	_montrer_prises()
+	cable_libre.visible = false
+	Sons.jouer("sfx_cle", (prises[k] as Node3D).global_position, -6.0, 1.1)
+	Jeu.dire("Le cordon est trop court pour aller plus loin : il s'est débranché de %s." % PRISES[PRISES_UTILES[k]], 4.0)
 	Jeu.demander_sauvegarde()
 
 
@@ -933,6 +1011,97 @@ func ouvrir_grille(avec_animation: bool) -> void:
 
 ## Ce point est-il enfermé dans un meuble encore fermé (tiroir de la chambre 16, casier 2, boîte
 ## de maintenance) ? Les mains VR ne prennent rien à travers (v24, comme dans la chambre 17).
+# =========================================================================
+# Gestes à la main en VR (v29) : tiroirs, casier, couvercle, molettes
+# =========================================================================
+
+## Les clics et la gâchette à distance gardent leur action (aide pour jouer assis ou à l'écran).
+func _gestes() -> void:
+	for t in [tiroir_16, tiroir_16_bas]:
+		var g := Geste.sur(t, Geste.Type.GLISSIERE)
+		g.propriete = NodePath("position:z")
+		g.ferme = _z_tiroir
+		g.ouvert = _z_tiroir + 0.28
+		g.axe_local = Vector3(0, 0, 1)
+		g.poignee = Vector3(0, -0.035, 0.034)
+		g.rayon = 0.09
+		g.seuil = 0.4
+		g.son = "sfx_tiroir"
+		g.invite_ouvrir = "Tirer le tiroir"
+		g.invite_fermer = "Pousser le tiroir"
+	tiroir_16.geste.sur_fin = func(o):
+		tiroir_16_ouvert = o
+		if o:
+			Jeu.poser("tiroir16_ouvert")
+			_contenu_tiroir_16(true)
+		Jeu.demander_sauvegarde()
+	tiroir_16_bas.geste.sur_fin = func(o):
+		tiroir_16_bas_ouvert = o
+		Jeu.demander_sauvegarde()
+
+	# Casier 2 : fermé à clé tant que la clé n'a pas servi ; ensuite la porte se pousse et se tire.
+	var c2: Bouton = portes_casiers[0]
+	_casier_ferme = c2.transform
+	var gc := Geste.sur(c2, Geste.Type.CHARNIERE)
+	gc.lire = func(): return _angle_casier
+	gc.ecrire = _regler_casier
+	gc.ferme = 0.0
+	gc.ouvert = -105.0
+	gc.axe_local = Vector3.UP
+	gc.poignee = Vector3(-0.03, 1.0, 0.47)
+	gc.rayon = 0.12
+	gc.seuil = 0.4
+	gc.duree_max = 0.6
+	gc.son = "sfx_porte"
+	gc.son_hauteur = 1.6
+	gc.invite_ouvrir = "Ouvrir le casier 2"
+	gc.invite_fermer = "Fermer le casier 2"
+	gc.invite_bloque = "Casier 2 (fermé à clé)"
+	gc.disponible = func(): return true
+	gc.verrouille = func(): return not casier_ouvert
+	gc.sur_bloque = func(): c2.sur_activer.call(null)
+	gc.sur_fin = func(o): casier_degage = o
+
+	# Couvercle de la boîte : il se soulève à la main quand les trois molettes sont bonnes.
+	_couvercle_ferme = couvercle.transform
+	var gb := Geste.sur(couvercle, Geste.Type.CHARNIERE)
+	gb.lire = func(): return _angle_couvercle
+	gb.ecrire = _regler_couvercle
+	gb.ferme = 0.0
+	gb.ouvert = -105.0
+	gb.axe_local = (_couvercle_ferme.basis * Vector3.RIGHT).normalized()
+	gb.poignee = Vector3(0, 0.007, 0.27)
+	gb.rayon = 0.09
+	gb.seuil = 0.4
+	gb.son = "sfx_trappe"
+	gb.invite_ouvrir = "Soulever le couvercle"
+	gb.invite_fermer = "Rabattre le couvercle"
+	gb.invite_bloque = "Couvercle verrouillé"
+	gb.disponible = func(): return true
+	gb.verrouille = func(): return not boite_ouverte and cadrans != COMBINAISON
+	gb.sur_bloque = tirer_loquet
+	gb.sur_fin = func(o):
+		if o and not boite_ouverte:
+			_deverrouiller_boite()
+			Jeu.dire("La boîte s'ouvre.", 2.5)
+			Jeu.demander_sauvegarde()
+		boite_degagee = o
+
+	# Molettes : on les serre et on tourne le poignet, un cran tous les 40 degrés, dans les deux sens.
+	for i in molettes.size():
+		var m: Bouton = molettes[i]
+		_bases_molettes.append(m.transform)
+		var gm := Geste.sur(m, Geste.Type.CRANS)
+		gm.axe_local = (m.transform.basis * Vector3(0, 0, 1)).normalized()
+		gm.poignee = Vector3(0, 0, 0.02)
+		gm.rayon = 0.06
+		gm.pas = 40.0
+		gm.invite_ouvrir = "Tourner la molette"
+		gm.sur_cran = func(sens): tourner_molette(i, true, sens)
+		gm.sur_tourne = func(angle: float):
+			m.transform = (_bases_molettes[i] as Transform3D) * Transform3D(Basis(Vector3(0, 0, 1), deg_to_rad(angle)), Vector3.ZERO)
+
+
 func dans_meuble_ferme(p: Vector3) -> bool:
 	if tiroir_16 != null and tiroir_16.position.z - _z_tiroir <= 0.06:
 		var l: Vector3 = tiroir_16.to_local(p)

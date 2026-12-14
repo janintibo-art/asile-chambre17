@@ -58,6 +58,14 @@ var _fin_chasse := -10.0
 var combine: Bouton
 var _fin_combine := -10.0
 var vapeur: Array = []
+## Anomalie de la chambre 18 (v29) : après le retour du courant, la chaise change de place
+## pendant que le joueur ne la voit pas. Facultatif, rien n'en dépend.
+const CHAISE_AVANT := [Vector3(12.85, 0.45, 9.35), 250.0]
+const CHAISE_APRES := [Vector3(10.2, 0.45, 9.6), 90.0]
+const TITRE_N2A := "Chambre 18"
+const TEXTE_N2A := "La chaise n'est plus à sa place. Elle est maintenant tournée vers la photographie. Tu n'as entendu personne entrer."
+var chaise_18: Node3D
+var _collision_chaise: CollisionShape3D
 var _t := 0.0
 
 
@@ -418,8 +426,49 @@ func _chambre_18() -> void:
 	photo.titre_lecture = TITRE_N29
 	photo.texte_lecture = TEXTE_N29
 	photo.ancre_secours = Fab.t_pos(Vector3(12.77, 0.66, 11.77))
+	# La chaise (v29) : devant le mur nord-est au départ, comme sur la photographie « avant ».
+	chaise_18 = Node3D.new()
+	chaise_18.name = "Chaise18"
+	aile.add_child(chaise_18)
+	Fab.instance_modele(chaise_18, "Chaise").layers = _couche("chambre_18")
+	_collision_chaise = Fab.collision(aile.monde, Vector3(0.42, 0.45, 0.42), Vector3.ZERO)
+	placer_chaise(false)
 	# Un livre sur la table de nuit, à côté de la boîte.
 	lot.boite(Vector3(0.13, 0.03, 0.19), Fab.t_pos(Vector3(9.9, 1.965, 11.3), Vector3(0, 20, 0)), Fab.simple("livre_18", Color("#3e4d5c"), 0.8))
+
+
+func placer_chaise(apres: bool) -> void:
+	var pose: Array = CHAISE_APRES if apres else CHAISE_AVANT
+	chaise_18.transform = Fab.t_pos(pose[0], Vector3(0, pose[1], 0))
+	_collision_chaise.transform = chaise_18.transform * Fab.t_pos(Vector3(0, -0.225, 0))
+
+
+## Peut-on voir ce point depuis cette tête ? (devant soi, à peu près)
+static func en_vue(tete: Transform3D, p: Vector3) -> bool:
+	var d := p - tete.origin
+	return d.length() < 1.5 or (-tete.basis.z).dot(d.normalized()) > 0.25
+
+
+## Le courant est revenu, le joueur n'est pas dans la chambre et ne regarde ni la chaise ni
+## l'endroit où elle va : elle change de place, une seule fois. Rien d'essentiel ne bouge.
+func anomalie(tete: Transform3D) -> void:
+	var zone := Aile.nom_zone(tete.origin)
+	if Jeu.a("anomalie_18"):
+		if zone == "chambre_18" and not Jeu.a("anomalie_18_vue"):
+			Jeu.poser("anomalie_18_vue")
+			Jeu.ajouter_note("N2A", TITRE_N2A, TEXTE_N2A)
+		return
+	if not Jeu.a("courant") or aile.chapitre_fini or zone == "chambre_18" or zone == "":
+		return
+	if zone == "couloir" and (en_vue(tete, CHAISE_AVANT[0]) or en_vue(tete, CHAISE_APRES[0])):
+		return
+	# Rien de posé là où la chaise arrive.
+	for o in Jeu.objets.values():
+		if is_instance_valid(o) and (o as Objet).actif and (o as Objet).global_position.distance_to(CHAISE_APRES[0]) < 0.7:
+			return
+	placer_chaise(true)
+	Jeu.poser("anomalie_18")
+	Jeu.demander_sauvegarde()
 
 
 ## Les deux photographies ont été vues : la comparaison devient une preuve (une seule).
@@ -560,6 +609,8 @@ func _process(delta: float) -> void:
 	# joueur est loin du bureau (elle n'est de toute façon pas dessinée à plus de 5 m), v24.
 	var cam := get_viewport().get_camera_3d()
 	var pres := cam == null or cam.global_position.distance_to(Vector3(8.92, 0.9, 3.58)) < 6.0
+	if cam != null and chaise_18 != null:
+		anomalie(cam.global_transform)
 	for i in (vapeur.size() if pres else 0):
 		var q: MeshInstance3D = vapeur[i]
 		var u := fposmod(_t * 0.22 + i / 3.0, 1.0)
@@ -592,6 +643,7 @@ static func pieces_valides(d) -> bool:
 
 ## Après les énigmes (qui remettent déjà chaque objet à sa place sauvegardée).
 func restaurer_etat() -> void:
+	placer_chaise(Jeu.a("anomalie_18"))
 	var n := clampi(int(Jeu.etats_pieces.get("tampons", 0)), 0, MAX_TAMPONS)
 	tampons = n
 	for i in MAX_TAMPONS:

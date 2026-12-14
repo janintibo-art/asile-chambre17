@@ -69,7 +69,7 @@ func _groupes() -> Array:
 		["meubles", _meubles_3d], ["lumiere", _lumiere_et_sons], ["gestes", _gestes_vr],
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
-		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives],
+		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
 	]
 
 
@@ -4965,3 +4965,196 @@ func _extras_archives() -> void:
 	await get_tree().process_frame
 	Jeu.nouvelle_partie()
 	_effacer_sauvegardes()
+
+
+# =========================================================================
+# Gestes à la main dans l'aile abandonnée et anomalie de la chambre 18 (v29)
+# =========================================================================
+
+func _main_sur(g) -> Vector3:
+	return g.point_poignee()
+
+
+func _gestes_aile() -> void:
+	print("-- L'aile abandonnée : gestes à la main, cordon, anomalie de la chambre 18 (v29) --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	var GesteS = load("res://scripts/geste.gd")
+	var a := await _aile_neuve()
+	var e: EnigmesAile = a.enigmes
+	var x: ExtrasAile = a.extras
+	# --- Tiroirs de la chambre 16 ---
+	var g = e.tiroir_16.get("geste")
+	var gb = e.tiroir_16_bas.get("geste")
+	ok(g != null and gb != null and e.portes_casiers[0].get("geste") != null and e.couvercle.get("geste") != null and e.molettes[0].get("geste") != null and e.molettes[2].get("geste") != null, "GV01 les deux tiroirs, le casier 2, le couvercle et les trois molettes ont un geste à la main")
+	if g == null or gb == null:
+		return
+	var p0: Vector3 = g.point_poignee()
+	var ferme_avant: bool = not obj("K21").actif and GesteS.a_portee(get_tree(), p0 + Vector3(0, 0.01, 0.02)) == g
+	g.commencer(p0, prise)
+	_tirer_droit(g, p0, Vector3(0, 0, 0.04))
+	g.finir()
+	await attendre(0.5)
+	var referme: bool = not e.tiroir_16_ouvert and not Jeu.a("tiroir16_ouvert") and not obj("K21").actif and is_equal_approx(e.tiroir_16.position.z, g.ferme)
+	ok(ferme_avant and referme, "GV02 tiroir à peine tiré puis lâché : il se referme, la clé reste hors d'atteinte")
+	p0 = g.point_poignee()
+	g.commencer(p0, prise)
+	_tirer_droit(g, p0, Vector3(0, 0, 0.24))
+	g.finir()
+	await attendre(0.6)
+	ok(e.tiroir_16_ouvert and Jeu.a("tiroir16_ouvert") and obj("K21").actif and obj("N21").actif and a.etat_pieces()["tiroir16"] == true and not a.dans_meuble_ferme(obj("K21").global_position), "GV03 tiroir tiré à la main : il reste ouvert, la clé et la consigne se prennent, la partie le retient")
+	p0 = gb.point_poignee()
+	gb.commencer(p0, prise)
+	_tirer_droit(gb, p0, Vector3(0, 0, 0.25))
+	gb.finir()
+	await attendre(0.6)
+	var bas_ouvert: bool = e.tiroir_16_bas_ouvert and a.etat_pieces()["tiroir16_bas"] == true
+	p0 = gb.point_poignee()
+	gb.commencer(p0, prise)
+	_tirer_droit(gb, p0, Vector3(0, 0, -0.26))
+	gb.finir()
+	await attendre(0.6)
+	ok(bas_ouvert and not e.tiroir_16_bas_ouvert and a.etat_pieces()["tiroir16_bas"] == false, "GV04 tiroir du bas : tiré il s'ouvre, poussé il se ferme")
+	# --- Casier 2 ---
+	var gc = e.portes_casiers[0].get("geste")
+	_dernier_message = ""
+	e._dernier_refus = -10.0
+	var pris: bool = gc.commencer(gc.point_poignee(), prise)
+	ok(not pris and _dernier_message.contains("fermé à clé") and not e.casier_ouvert and is_zero_approx(e._angle_casier) and gc.texte_invite() == "Casier 2 (fermé à clé)", "GV05 casier 2 sans la clé : la porte ne vient pas à la main et le dit")
+	var k := obj("K21")
+	k.saisir(prise)
+	_essayer(e.portes_casiers[0], k)
+	await attendre(0.9)
+	var ouvert_cle: bool = e.casier_ouvert and e.casier_degage and is_equal_approx(e._angle_casier, -105.0)
+	var charniere: Vector3 = (e.portes_casiers[0] as Node3D).global_position
+	p0 = gc.point_poignee()
+	gc.commencer(p0, prise)
+	_tourner_main(gc, p0, charniere, Vector3.UP, 100.0)
+	gc.finir()
+	await attendre(0.8)
+	var repousse: bool = is_zero_approx(e._angle_casier) and not e.casier_degage and e.casier_ouvert and a.dans_meuble_ferme(obj("B21").global_position)
+	p0 = gc.point_poignee()
+	gc.commencer(p0, prise)
+	_tourner_main(gc, p0, charniere, Vector3.UP, -90.0)
+	gc.finir()
+	await attendre(0.8)
+	ok(ouvert_cle and repousse and is_equal_approx(e._angle_casier, -105.0) and e.casier_degage and not a.dans_meuble_ferme(obj("B21").global_position), "GV06 casier 2 après la clé : la porte se pousse et se tire à la main ; fermée, le badge est hors d'atteinte")
+	# --- Boîte : couvercle verrouillé, molettes au poignet ---
+	var gl = e.couvercle.get("geste")
+	_dernier_message = ""
+	pris = gl.commencer(gl.point_poignee(), prise)
+	ok(not pris and _dernier_message.contains("résiste") and not e.boite_ouverte and is_zero_approx(e._angle_couvercle), "GV07 boîte : mauvaise combinaison, le couvercle ne se soulève pas")
+	var gm = e.molettes[0].get("geste")
+	var axe: Vector3 = gm._axe_monde()
+	p0 = gm.point_poignee()
+	var saisie: bool = GesteS.a_portee(get_tree(), p0) == gm
+	gm.commencer(p0, prise, Basis.IDENTITY)
+	var r1: Dictionary = gm.suivre(p0, Basis(axe, deg_to_rad(-30.0)))
+	var avant_cran: bool = e.cadrans[0] == 1 and not r1.butee and not (e.molettes[0] as Node3D).transform.is_equal_approx(e._bases_molettes[0])
+	var r2: Dictionary = gm.suivre(p0, Basis(axe, deg_to_rad(-45.0)))
+	var un_cran: bool = e.cadrans[0] == 2 and r2.butee
+	gm.suivre(p0, Basis(axe, deg_to_rad(-85.0)))
+	var deux_crans: bool = e.cadrans[0] == 0
+	gm.finir()
+	ok(saisie and avant_cran and un_cran and deux_crans and (e.molettes[0] as Node3D).transform.is_equal_approx(e._bases_molettes[0]) and a.etat_pieces()["cadrans"][0] == 0, "GV08 molette serrée, poignet tourné vers la droite : rien avant 40 degrés, puis un cran, puis deux ; la main sent chaque cran")
+	gm.commencer(p0, prise, Basis.IDENTITY)
+	gm.suivre(p0, Basis(axe, deg_to_rad(45.0)))
+	var recule: bool = e.cadrans[0] == 2
+	gm.suivre(p0, Basis(axe, deg_to_rad(5.0)))
+	gm.suivre(p0, Basis(axe, deg_to_rad(-40.0)))
+	gm.finir()
+	ok(recule and e.cadrans[0] == 0, "GV09 molette : vers la gauche elle recule d'un cran, et revient")
+	for i in [1, 2]:
+		var gi = e.molettes[i].get("geste")
+		var pi: Vector3 = gi.point_poignee()
+		gi.commencer(pi, prise, Basis.IDENTITY)
+		gi.suivre(pi, Basis(gi._axe_monde(), deg_to_rad(41.0)))
+		gi.finir()
+	var bonne: bool = e.cadrans == EnigmesAile.COMBINAISON and not e.boite_ouverte and not obj("B22").actif
+	var pivot: Vector3 = (e.couvercle as Node3D).global_position
+	var axe_c: Vector3 = gl._axe_monde()
+	p0 = gl.point_poignee()
+	pris = gl.commencer(p0, prise)
+	_tourner_main(gl, p0, pivot, axe_c, -20.0)
+	gl.finir()
+	await attendre(0.6)
+	var retombe: bool = pris and not e.boite_ouverte and is_zero_approx(e._angle_couvercle) and not obj("B22").actif
+	p0 = gl.point_poignee()
+	gl.commencer(p0, prise)
+	_tourner_main(gl, p0, pivot, axe_c, -95.0)
+	gl.finir()
+	await attendre(0.8)
+	ok(bonne and retombe and e.boite_ouverte and Jeu.a("boite_ouverte") and e.boite_degagee and is_equal_approx(e._angle_couvercle, -105.0) and obj("B22").actif and (e.molettes[0] as Bouton).desactive and GesteS.a_portee(get_tree(), gm.point_poignee()) != gm, "GV10 bonne combinaison : le couvercle se soulève à la main ; à peine soulevé il retombe, levé franchement la boîte est ouverte")
+	p0 = gl.point_poignee()
+	gl.commencer(p0, prise)
+	_tourner_main(gl, p0, pivot, axe_c, 100.0)
+	gl.finir()
+	await attendre(0.8)
+	ok(is_zero_approx(e._angle_couvercle) and not e.boite_degagee and e.boite_ouverte and a.dans_meuble_ferme(obj("B22").global_position), "GV11 couvercle rabattu à la main : le badge est de nouveau à l'abri, la boîte reste déverrouillée")
+	Jeu.sauvegarder()
+	a = await _aile_relue(a)
+	e = a.enigmes
+	x = a.extras
+	ok(e.tiroir_16_ouvert and is_equal_approx(e._angle_casier, -105.0) and e.casier_degage and is_equal_approx(e._angle_couvercle, -105.0) and e.boite_degagee and e.cadrans == EnigmesAile.COMBINAISON, "GV12 partie relue : tiroir, casier et boîte sont ouverts comme avant la v29")
+	# --- Cordon ---
+	var c := obj("C21")
+	var prise_a: Vector3 = (e.prises[0] as Node3D).global_transform * Vector3(0, 0, 0.055)
+	var place_main: Vector3 = prise.global_position
+	prise.global_position = prise_a + Vector3(0.2, -0.1, 0.4)
+	c.saisir(prise)
+	await _images_physiques(3)
+	_essayer(e.prises[0], c)
+	prise.global_position = prise_a + Vector3(0.3, -0.2, 0.9)
+	await _images_physiques(4)
+	await get_tree().process_frame
+	var dernier: MeshInstance3D = e._segments_cordon[EnigmesAile.SEGMENTS_CORDON - 1]
+	var premier: MeshInstance3D = e._segments_cordon[0]
+	var suit: bool = e.branchees[0] and e.cable_libre.visible and dernier.global_position.distance_to(c.global_position) < 0.12 and premier.global_position.distance_to(prise_a) < 0.12 and not e.cable.visible
+	ok(suit and not c.consomme, "GV13 un bout branché : le cordon pend entre la prise et le bout libre, qui suit la main")
+	_dernier_message = ""
+	prise.global_position = prise_a + Vector3(0.5, -0.2, 2.9)
+	await _images_physiques(4)
+	await get_tree().process_frame
+	ok(not e.branchees[0] and not e.cable_libre.visible and _dernier_message.contains("trop court") and not c.consomme and a.etat_pieces()["prises"] == [false, false], "GV14 cordon tiré trop loin : il se débranche tout seul et le dit, rien n'est perdu")
+	prise.global_position = prise_a + Vector3(0.3, -0.2, 0.5)
+	await _images_physiques(4)
+	_essayer(e.prises[0], c)
+	_essayer(e.prises[1], c)
+	await get_tree().process_frame
+	prise.global_position = place_main
+	ok(e.branchees[0] and e.branchees[1] and c.consomme and e.cable.visible and not e.cable_libre.visible, "GV15 les deux bouts branchés : le cordon tendu du standard remplace le cordon libre")
+	# --- Anomalie de la chambre 18 ---
+	var avant: Vector3 = ExtrasAile.CHAISE_AVANT[0]
+	var apres: Vector3 = ExtrasAile.CHAISE_APRES[0]
+	var poste := Transform3D(Basis.IDENTITY, Vector3(8.0, 1.6, 3.5))
+	var dans := Transform3D(Basis.IDENTITY, Vector3(11.4, 1.6, 10.5))
+	var couloir_face := Transform3D(Basis.looking_at(apres - Vector3(11.4, 1.6, 7.6)), Vector3(11.4, 1.6, 7.6))
+	var couloir_dos := Transform3D(Basis.looking_at(Vector3(0, 0, -1)), Vector3(11.4, 1.6, 7.6))
+	var sans_courant: bool = not Jeu.a("courant") and x.chaise_18.global_position.is_equal_approx(avant)
+	x.anomalie(poste)
+	sans_courant = sans_courant and x.chaise_18.global_position.is_equal_approx(avant) and not Jeu.a("anomalie_18")
+	Jeu.poser("courant")
+	x.anomalie(dans)
+	x.anomalie(couloir_face)
+	var pas_sous_les_yeux: bool = x.chaise_18.global_position.is_equal_approx(avant) and not Jeu.a("anomalie_18")
+	ok(sans_courant and pas_sous_les_yeux, "GV16 chambre 18 : sans courant la chaise ne bouge pas ; elle ne bouge jamais quand le joueur est dans la chambre ou la regarde du couloir")
+	x.anomalie(couloir_dos)
+	var deplacee: bool = x.chaise_18.global_position.is_equal_approx(apres) and Jeu.a("anomalie_18") and x._collision_chaise.global_position.distance_to(apres) < 0.3 and not Jeu.a_note("N2A")
+	x.anomalie(poste)
+	x.anomalie(dans)
+	var notee: bool = Jeu.a("anomalie_18_vue") and Jeu.a_note("N2A") and not Jeu.preuves.has("N2A") and x.chaise_18.global_position.is_equal_approx(apres)
+	var discret: bool = not ExtrasAile.TEXTE_N2A.to_lower().contains("patient") and not ExtrasAile.TEXTE_N2A.to_lower().contains("directeur")
+	ok(deplacee and notee and discret, "GV17 courant revenu, joueur dos tourné : la chaise change de place une seule fois ; le carnet le note quand il revient, sans rien révéler")
+	Jeu.sauvegarder()
+	a = await _aile_relue(a)
+	x = a.extras
+	ok(x.chaise_18.global_position.is_equal_approx(apres) and Jeu.a("anomalie_18") and Jeu.a_note("N2A"), "GV18 partie relue : la chaise est restée à sa nouvelle place")
+	a.queue_free()
+	await get_tree().process_frame
+	Jeu.nouvelle_partie()
+	_effacer_sauvegardes()
+	await get_tree().process_frame
