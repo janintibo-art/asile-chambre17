@@ -631,14 +631,14 @@ func _sous_sol_enigmes(a: SousSol) -> void:
 	await capturer("t07_roues_de_la_chaufferie_et_plaque")
 	e.valider_confinement(false)
 	e.declencher_d41()
-	await get_tree().create_timer(2.0).timeout
+	await get_tree().create_timer(EnigmesSousSol.DELAI_D41 + 2.0).timeout
 	vue(Vector3(20.6, 1.62, 3.6), Vector3(17.3, 1.1, 1.1))
 	await capturer("t08_presence_d41_apres_la_barriere")
 	e.fermer_ecran_refuge(true)
 	await get_tree().create_timer(1.0).timeout
 	vue(Vector3(20.0, 1.05, 1.9), Vector3(20.0, 0.7, 0.3))
 	await capturer("t09_refuge_ecran_ferme_console")
-	e.calmer()
+	e.try_resolve("d41", "calmer")
 	await get_tree().create_timer(2.0).timeout
 	e.ouvrir_boitier(false)
 	vue(Vector3(17.4, 1.6, 2.9), Vector3(16.1, 1.2, 2.6))
@@ -650,7 +650,7 @@ func _sous_sol_enigmes(a: SousSol) -> void:
 	await capturer("t11_gardien_actif")
 	vue(Vector3(20.6, 1.5, 8.85), Vector3(21.9, 1.45, 8.85))
 	await capturer("t12_pupitre_de_contournement")
-	e.resoudre_g41("contournement", false)
+	e.try_resolve("g41", "contournement")
 	e.ouvrir_sas(false)
 	vue(Vector3(19.6, 1.62, 6.6), Vector3(22.6, 1.2, 6.2))
 	await capturer("t13_lecteur_et_sas_ouvert")

@@ -457,6 +457,19 @@ func bilan() -> Dictionary:
 	return _calculer_bilan()
 
 
+## Méthodes de résolution des rencontres du sous-sol, d'après l'état vivant (v33).
+func _rencontres_vivantes() -> Dictionary:
+	var m = _pieces_vivantes().get("methodes", {})
+	if typeof(m) != TYPE_DICTIONARY:
+		m = {}
+	var r := {}
+	if a("s4_d41_resolu"):
+		r["d41"] = str(m.get("d41", "calmer"))
+	if a("s4_g41_resolu"):
+		r["g41"] = str(m.get("g41", "contournement"))
+	return r
+
+
 func _calculer_bilan() -> Dictionary:
 	var aides := 0
 	for k in niveau_aide:
@@ -465,7 +478,7 @@ func _calculer_bilan() -> Dictionary:
 	for id in preuves_de(chapitre):
 		if preuves.has(id):
 			trouvees += 1
-	return {
+	var b := {
 		"duree": duree_jeu,
 		"aides": aides,
 		"preuves": trouvees,
@@ -473,6 +486,10 @@ func _calculer_bilan() -> Dictionary:
 		"betises": betises.size(),
 		"betises_total": betises_de(chapitre).size(),
 	}
+	if chapitre == 4:
+		# v33 : la manière dont chaque rencontre a été résolue est figée avec le rapport.
+		b["rencontres"] = _rencontres_vivantes()
+	return b
 
 
 ## « 41 s », « 23 min 05 s », « 1 h 02 min ».
@@ -515,14 +532,13 @@ func titre_bilan() -> String:
 
 ## Rencontres du sous-sol : combien sont résolues, et comment (la manière ne change rien à la fin).
 func texte_rencontres() -> String:
-	var m = _pieces_vivantes().get("methodes", {})
-	if typeof(m) != TYPE_DICTIONARY:
-		m = {}
+	# Rapport figé (fin du chapitre) : ses rencontres ; sinon l'état vivant.
+	var m: Dictionary = bilan_fige["rencontres"] if bilan_fige.has("rencontres") else _rencontres_vivantes()
 	var details := []
-	if a("s4_d41_resolu"):
-		details.append("présence D-41 " + str({"calmer": "calmée depuis le refuge", "combat": "neutralisée"}.get(m.get("d41", "calmer"), "résolue")))
-	if a("s4_g41_resolu"):
-		details.append("Gardien " + str({"contournement": "contourné", "combat": "neutralisé"}.get(m.get("g41", "contournement"), "résolu")))
+	if m.has("d41"):
+		details.append("présence D-41 " + str({"calmer": "calmée depuis le refuge", "combat": "neutralisée"}.get(m["d41"], "résolue")))
+	if m.has("g41"):
+		details.append("Gardien " + str({"contournement": "contourné", "combat": "neutralisé"}.get(m["g41"], "résolu")))
 	var t := "%d sur 2" % details.size()
 	if not details.is_empty():
 		t += " (" + ", ".join(PackedStringArray(details)) + ")"
@@ -1322,7 +1338,7 @@ static func bilan_valide(b) -> bool:
 
 ## Remet le rapport relu dans sa forme exacte (nombres entiers, totaux du jeu).
 static func bilan_propre(b: Dictionary, ch := 1) -> Dictionary:
-	return {
+	var r := {
 		"duree": float(b["duree"]),
 		"aides": int(b["aides"]),
 		"preuves": mini(int(b["preuves"]), preuves_de(ch).size()),
@@ -1330,6 +1346,23 @@ static func bilan_propre(b: Dictionary, ch := 1) -> Dictionary:
 		"betises": mini(int(b["betises"]), betises_de(ch).size()),
 		"betises_total": betises_de(ch).size(),
 	}
+	if ch == 4:
+		r["rencontres"] = rencontres_propres(b.get("rencontres"))
+	return r
+
+
+## Rencontres d'un rapport relu (v33). Une méthode inconnue ou non permise pour cette rencontre
+## est écartée ; un rapport de la v32 (sans détail) avait forcément calmé D41 et contourné G41.
+static func rencontres_propres(m) -> Dictionary:
+	if m == null:
+		return {"d41": "calmer", "g41": "contournement"}
+	var r := {}
+	if typeof(m) != TYPE_DICTIONARY:
+		return r
+	for id in EnigmesSousSol.METHODES_PAR:
+		if m.has(id) and typeof(m[id]) == TYPE_STRING and EnigmesSousSol.METHODES_PAR[id].has(m[id]):
+			r[id] = m[id]
+	return r
 
 
 func _lire_fichier(chemin: String) -> Dictionary:
@@ -1508,6 +1541,11 @@ func _appliquer_bloc(d: Dictionary) -> void:
 	intro_terminee = bool(d.get("intro_finished", false))
 	if chapitre == 1:
 		point_controle = str(d.get("checkpoint", "chambre17")) if a("chapitre_2") else "chambre17"
+	elif chapitre == 4:
+		# Sous-sol (v33) : on reprend au dernier point de reprise débloqué ; un point inconnu,
+		# abîmé ou pas encore atteint ramène à l'entrée sans rien effacer.
+		var cp = d.get("checkpoint", "")
+		point_controle = str(cp) if typeof(cp) == TYPE_STRING and SousSol.ancre_valide(str(cp)) else DEPARTS[chapitre]
 	else:
 		point_controle = DEPARTS[chapitre]
 	etats_objets = d.get("essential_object_locations", {})

@@ -41,13 +41,29 @@ const LOGEMENTS := [["LOSANGE", "M41"], ["CERCLE", "M42"]]
 ## Les commandes du pupitre de contournement, et la suite à faire.
 const COMMANDES := [["CERCLE", Color("#a2322a")], ["HEXAGONE", Color("#3f6f9a")], ["ÉTOILE", Color("#c9a63a")], ["CARRÉ", Color("#4c8a5a")]]
 const SUITE_BYPASS := ["HEXAGONE", "ÉTOILE"]
-## Manières de résoudre une rencontre (sauvegardées dans « methodes »).
+## Manières de résoudre une rencontre (sauvegardées dans « methodes »), par rencontre (v33).
 const METHODES := ["calmer", "contournement", "combat"]
+const METHODES_PAR := {"d41": ["calmer", "combat"], "g41": ["contournement", "combat"]}
+## Ouverture du tiroir (m) et du boîtier (degrés) à partir de laquelle on peut y prendre l'objet.
+const OUVERTURE_TIROIR := 0.34
+const DEGAGE_TIROIR := 0.28
+const ANGLE_BOITIER := -100.0
+const DEGAGE_BOITIER := -70.0
+## Délai entre le signal de la présence (grésillement, V43) et son apparition ; délai d'accueil
+## du Gardien après son éveil, pendant lequel il ne menace rien (prérequis du combat, v34).
+const DELAI_D41 := 1.5
+const DELAI_G41 := 2.0
+## Positions d'apparition possibles de la présence, dans le confinement, hors refuge. La première
+## à plus de DISTANCE_D41 du joueur est prise ; sinon elle attend.
+const POSITIONS_D41 := [Vector3(17.3, 0, 1.1), Vector3(16.8, 0, 3.3), Vector3(21.45, 0, 3.4)]
 const DUREE_PORTE := 2.0
 const DUREE_RETRAIT := 1.4
 ## Distance minimale entre la présence D41 et le joueur à son apparition.
 const DISTANCE_D41 := 3.0
 const POSITION_D41 := Vector3(17.3, 0, 1.1)
+## Marge autour du refuge et du renfoncement où les commandes restent utilisables (bras tendu,
+## position assise à l'ouverture).
+const MARGE_COMMANDES := 0.35
 const POSITION_G41 := Vector3(17.6, 0, 11.3)
 
 var sous_sol: SousSol
@@ -56,6 +72,7 @@ var sous_sol: SousSol
 var tiroir: Bouton
 var tiroir_ouvert := false
 var _fond_tiroir: CollisionShape3D
+var _tween_tiroir: Tween
 var serrure: Bouton
 # E26
 var mannequin_bouton: Bouton
@@ -77,17 +94,24 @@ var plaque_n42: Bouton
 var voyant_chaufferie: MeshInstance3D
 # E29
 var d41: Node3D
-## "attente", "active" ou "resolue".
+## "attente", "annonce" (signal donné, apparition dans DELAI_D41), "active" ou "resolue".
 var etat_d41 := "attente"
+var _tween_d41: Tween
+var _annonce_d41 := 0.0
+var position_d41 := POSITION_D41
 var ecran_refuge_ferme := false
 var _ecran_refuge: Node3D
+var _tween_ecran: Tween
 var bouton_ecran: Bouton
+## Ce que la touche ÉCRAN a demandé en dernier (la grille peut être encore en mouvement).
+var _ecran_voulu_ferme := false
 var bouton_calmer: Bouton
 var _ecran_console: Label3D
 # E30
 var boitier: Bouton
 var boitier_ouvert := false
 var _porte_boitier: Node3D
+var _tween_boitier: Tween
 var _tablette_boitier: CollisionShape3D
 # E31
 var g41: Node3D
@@ -95,6 +119,7 @@ var _oeil_g41: MeshInstance3D
 var _charges_g41: Array = []
 ## "veille", "actif" ou "desactive".
 var etat_g41 := "veille"
+var _g41_depuis := 0.0
 var plaque_n44: Bouton
 var boutons_bypass: Array = []
 var saisie_bypass: Array = []
@@ -103,6 +128,8 @@ var lecteur: Bouton
 var voyant_lecteur: MeshInstance3D
 var methodes := {}
 var _dernier_refus := -10.0
+## Sons ponctuels des rencontres en cours : coupés quand elles se terminent ou à la fin.
+var _sons_rencontres: Array = []
 var _t := 0.0
 
 
@@ -213,26 +240,55 @@ func _tiroir_de_service() -> void:
 	k.activer_objet(false)
 
 
+## v33 : la clé n'apparaît (et le fond du tiroir ne porte) qu'une fois le tiroir assez sorti ;
+## dès qu'il se referme, la clé non prise y reste. Un nouveau clic remplace l'animation en cours.
 func ouvrir_tiroir(ouvert: bool, avec_animation: bool) -> void:
 	tiroir_ouvert = ouvert
-	var ferme := Fab.t_pos(sous_sol.tiroir_service + Vector3(0, 0.62, 0.262))
-	var cible := ferme * Fab.t_pos(Vector3(0, 0, 0.34 if ouvert else 0.0))
-	_fond_tiroir.set_deferred("disabled", not ouvert)
-	var k: Objet = Jeu.objets.get("K41")
-	if ouvert and k != null and not Jeu.a("s4_cle") and not k.consomme and not k.actif:
-		k.activer_objet(true)
-		_poser(k, Fab.t_pos(sous_sol.tiroir_service + Vector3(0.1, 0.55, 0.43), Vector3(0, 25, 0)))
-	if not ouvert and k != null and not Jeu.a("s4_cle") and k.actif and not k.tenu:
-		# Le tiroir se referme sur la clé qu'on n'a pas prise : elle y reste.
-		k.activer_objet(false)
+	if _tween_tiroir != null and _tween_tiroir.is_valid():
+		_tween_tiroir.kill()
+	var cible := _repere_tiroir_ferme() * Fab.t_pos(Vector3(0, 0, OUVERTURE_TIROIR if ouvert else 0.0))
+	if not ouvert:
+		_fermer_contenu_tiroir()
 	if not avec_animation:
 		tiroir.transform = cible
+		if ouvert:
+			_tiroir_degage()
 		return
 	Sons.jouer("sfx_tiroir", tiroir.global_position)
-	create_tween().tween_property(tiroir, "transform", cible, 0.4).set_trans(Tween.TRANS_SINE)
-	if ouvert and not Jeu.a("s4_cle"):
-		Jeu.dire("Une clé est rangée au fond du tiroir.", 3.0)
+	_tween_tiroir = create_tween()
+	_tween_tiroir.tween_property(tiroir, "transform", cible, 0.4).set_trans(Tween.TRANS_SINE)
+	if ouvert:
+		_tween_tiroir.tween_callback(_tiroir_degage)
+		if not Jeu.a("s4_cle"):
+			Jeu.dire("Une clé est rangée au fond du tiroir.", 3.0)
 	Jeu.demander_sauvegarde()
+
+
+func _repere_tiroir_ferme() -> Transform3D:
+	return Fab.t_pos(sous_sol.tiroir_service + Vector3(0, 0.62, 0.262))
+
+
+## Ouverture réelle du tiroir (m), d'après la position de sa façade.
+func ouverture_tiroir() -> float:
+	return tiroir.position.z - _repere_tiroir_ferme().origin.z
+
+
+func _tiroir_degage() -> void:
+	if not tiroir_ouvert:
+		return
+	_fond_tiroir.set_deferred("disabled", false)
+	var k: Objet = Jeu.objets.get("K41")
+	if k != null and not Jeu.a("s4_cle") and not k.consomme and not k.actif:
+		k.activer_objet(true)
+		_poser(k, Fab.t_pos(sous_sol.tiroir_service + Vector3(0.1, 0.55, 0.43), Vector3(0, 25, 0)))
+
+
+func _fermer_contenu_tiroir() -> void:
+	_fond_tiroir.set_deferred("disabled", true)
+	var k: Objet = Jeu.objets.get("K41")
+	if k != null and not Jeu.a("s4_cle") and k.actif and not k.tenu:
+		# Le tiroir se referme sur la clé qu'on n'a pas prise : elle y reste.
+		k.activer_objet(false)
 
 
 func _poser(o: Objet, t: Transform3D) -> void:
@@ -533,23 +589,46 @@ func _presence_d41() -> void:
 	_piece(d41, z, Vector3(0.1, 0.95, 0.1), Vector3(-0.3, 0.95, 0.05), combinaison, Vector3(0, 0, -12))
 	_piece(d41, z, Vector3(0.1, 0.45, 0.1), Vector3(0.28, 1.25, 0.0), combinaison, Vector3(0, 0, 30))
 	_piece(d41, z, Vector3(0.24, 0.3, 0.24), Vector3(0.06, 1.68, 0), peau, Vector3(0, 0, 14))
-	var trappe := Fab.boite(sous_sol, Vector3(0.9, 0.01, 0.9), POSITION_D41 + Vector3(0, 0.006, 0), Fab.simple("trappe", Color("#3a3d39"), 0.6, 0.4))
-	trappe.layers = SousSol.COUCHES[z]
-	trappe.name = "TrappeD41"
+	for i in POSITIONS_D41.size():
+		var trappe := Fab.boite(sous_sol, Vector3(0.9 if i == 0 else 0.6, 0.01, 0.9 if i == 0 else 0.6), POSITIONS_D41[i] + Vector3(0, 0.006, 0), Fab.simple("trappe", Color("#3a3d39"), 0.6, 0.4))
+		trappe.layers = SousSol.COUCHES[z]
+		trappe.name = "TrappeD41" if i == 0 else "TrappeD41_%d" % i
 	d41.visible = false
 
 
-## Le joueur vient de passer la barrière : la présence apparaît une seule fois, loin de lui.
+## Le joueur vient de passer la barrière : d'abord un signal (grésillement, V43), puis la
+## présence apparaît une seule fois, à plus de DISTANCE_D41 du joueur (v33). Tant qu'aucune
+## position ne convient (téléportation tout près, par exemple), elle attend.
 func declencher_d41() -> void:
 	if etat_d41 != "attente" or not Jeu.a("s4_confinement") or Jeu.a("s4_d41_resolu") or sous_sol.chapitre_fini:
 		return
-	etat_d41 = "active"
-	d41.visible = true
-	d41.position = POSITION_D41 - Vector3(0, 1.9, 0)
-	create_tween().tween_property(d41, "position", POSITION_D41, 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	Sons.jouer("sfx_trappe", POSITION_D41 + Vector3(0, 0.3, 0), -4.0)
-	Sons.jouer("sfx_gresillement", sous_sol.HAUT_PARLEUR_CONFINEMENT, -10.0)
+	etat_d41 = "annonce"
+	_annonce_d41 = _t
+	_sons_rencontres.append(Sons.jouer("sfx_gresillement", sous_sol.HAUT_PARLEUR_CONFINEMENT, -10.0))
 	Jeu.afficher_sous_titre(V43, 6.0)
+	_montrer_refuge()
+
+
+## Première position d'apparition à distance sûre du joueur ; Vector3.INF si aucune.
+static func position_sure_d41(joueur: Vector3) -> Vector3:
+	for p in POSITIONS_D41:
+		if Vector2(p.x, p.z).distance_to(Vector2(joueur.x, joueur.z)) >= DISTANCE_D41:
+			return p
+	return Vector3.INF
+
+
+## Après le signal : apparaître si une position sûre existe (vérifié à chaque image).
+func _apparaitre_d41() -> void:
+	var p := position_sure_d41(sous_sol.position_joueur())
+	if p == Vector3.INF:
+		return
+	etat_d41 = "active"
+	position_d41 = p
+	d41.visible = true
+	d41.position = p - Vector3(0, 1.9, 0)
+	_tween_d41 = create_tween()
+	_tween_d41.tween_property(d41, "position", p, 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_sons_rencontres.append(Sons.jouer("sfx_trappe", p + Vector3(0, 0.3, 0), -4.0))
 	_montrer_refuge()
 
 
@@ -572,7 +651,11 @@ func _refuge() -> void:
 	_ecran_console = Fab.texte(sous_sol, "", console + Vector3(0, 0.95, -0.095), 26, 0.0009, Vector3(-15, 0, 0), Color("#7fe0a0"))
 	_ecran_console.layers = SousSol.COUCHES[z]
 	bouton_ecran = _touche("BoutonEcranRefuge", "ÉCRAN", Fab.t_pos(console + Vector3(-0.2, 0.735, 0.05), Vector3(-90, 0, 0)), Vector3(0.14, 0.07, 0.02), z, Color("#cfc8b1"), 30)
-	bouton_ecran.sur_activer = func(_t): fermer_ecran_refuge(not ecran_refuge_ferme)
+	bouton_ecran.sur_activer = func(_t):
+		if not sous_sol.joueur_dans("refuge"):
+			_refus("Entre dans le refuge pour utiliser sa console.")
+			return
+		fermer_ecran_refuge(not _ecran_voulu_ferme)
 	bouton_calmer = _touche("BoutonCalmer", "CALMER", Fab.t_pos(console + Vector3(0.2, 0.735, 0.05), Vector3(-90, 0, 0)), Vector3(0.14, 0.07, 0.02), z, Color("#7fae86"), 30)
 	bouton_calmer.sur_activer = func(_t): calmer()
 	_montrer_refuge()
@@ -583,50 +666,110 @@ func _montrer_refuge() -> void:
 		return
 	if Jeu.a("s4_d41_resolu"):
 		_ecran_console.text = "PRÉSENCE RETIRÉE\nSECTEUR CALME"
+	elif etat_d41 == "annonce":
+		_ecran_console.text = "PRÉSENCE EN APPROCHE\nFERMER L'ÉCRAN"
 	elif etat_d41 == "active":
 		_ecran_console.text = "PRÉSENCE DÉTECTÉE\n" + ("APPUYER SUR CALMER" if ecran_refuge_ferme else "FERMER L'ÉCRAN")
 	else:
 		_ecran_console.text = "REFUGE DE CONTRÔLE\nEN ATTENTE"
 
 
+## L'écran du refuge : il n'est « fermé » qu'une fois descendu en entier (v33). Jamais il
+## n'empêche de sortir : c'est une grille visuelle, sans collision.
 func fermer_ecran_refuge(ferme: bool) -> void:
-	ecran_refuge_ferme = ferme
-	create_tween().tween_property(_ecran_refuge, "scale", Vector3(1, 1.0 if ferme else 0.02, 1), 0.8).set_trans(Tween.TRANS_SINE)
+	ecran_refuge_ferme = false
+	if _tween_ecran != null and _tween_ecran.is_valid():
+		_tween_ecran.kill()
+	_tween_ecran = create_tween()
+	_tween_ecran.tween_property(_ecran_refuge, "scale", Vector3(1, 1.0 if ferme else 0.02, 1), 0.8).set_trans(Tween.TRANS_SINE)
+	if ferme:
+		_tween_ecran.tween_callback(func():
+			ecran_refuge_ferme = true
+			_montrer_refuge())
+	_ecran_voulu_ferme = ferme
 	Sons.jouer("sfx_verrou_issue" if ferme else "sfx_couloir_porte", _ecran_refuge.global_position + Vector3(0, -1.0, 0), -10.0, 1.3)
 	_montrer_refuge()
 
 
+## CALMER : vérifié au moment de l'appui (v33) : présence apparue, joueur dans le refuge (ou à
+## son ouverture), écran descendu en entier.
 func calmer() -> void:
 	if Jeu.a("s4_d41_resolu"):
 		Jeu.dire("Le secteur est calme.", 2.5)
 		return
 	if etat_d41 != "active":
-		Jeu.dire("Aucune présence détectée pour l'instant.", 3.0)
+		Jeu.dire("Aucune présence détectée pour l'instant." if etat_d41 == "attente" else "La présence approche. Ferme l'écran et attends qu'elle apparaisse.", 3.0)
+		return
+	if not sous_sol.joueur_dans("refuge"):
+		_refus("Entre dans le refuge pour utiliser sa console.")
 		return
 	if not ecran_refuge_ferme:
-		_refus("Ferme d'abord l'écran du refuge (touche ÉCRAN).")
+		_refus("Ferme d'abord l'écran du refuge (touche ÉCRAN) et attends qu'il soit descendu.")
 		return
-	resoudre_d41("calmer", true)
+	try_resolve("d41", "calmer")
+
+
+## Résout une rencontre (v33) : le premier événement valide gagne, les suivants sont refusés.
+## La méthode doit être permise pour cette rencontre, la rencontre active, le chapitre en cours.
+## Sons, sauvegarde et récompense ne se produisent qu'une fois.
+func try_resolve(id: String, methode: String) -> bool:
+	if sous_sol.chapitre_fini or Jeu.chapitre != 4 or not METHODES_PAR.has(id) or not METHODES_PAR[id].has(methode):
+		return false
+	match id:
+		"d41":
+			if etat_d41 != "active" or Jeu.a("s4_d41_resolu"):
+				return false
+			_resoudre_d41(methode, true)
+		"g41":
+			if etat_g41 != "actif" or Jeu.a("s4_g41_resolu"):
+				return false
+			_resoudre_g41(methode, true)
+	return true
+
+
+## État relu d'une sauvegarde : la rencontre est déjà résolue. Ni son, ni message, ni sauvegarde.
+func restore_resolved(id: String, methode: String) -> void:
+	if not METHODES_PAR.has(id):
+		return
+	if not METHODES_PAR[id].has(methode):
+		methode = METHODES_PAR[id][0]
+	if id == "d41":
+		_resoudre_d41(methode, false)
+	else:
+		_resoudre_g41(methode, false)
+
+
+func _couper_sons_rencontres() -> void:
+	for j in _sons_rencontres:
+		Sons.arreter(int(j))
+	_sons_rencontres = []
 
 
 ## La présence se retire derrière sa trappe ; l'écran du refuge se relève.
-func resoudre_d41(methode: String, avec_animation: bool) -> void:
+func _resoudre_d41(methode: String, avec_animation: bool) -> void:
 	etat_d41 = "resolue"
 	methodes["d41"] = methode
 	Jeu.poser("s4_d41_resolu")
+	if _tween_d41 != null and _tween_d41.is_valid():
+		_tween_d41.kill()
+	_couper_sons_rencontres()
 	if avec_animation:
 		Sons.jouer("sfx_touche", bouton_calmer.global_position)
-		Sons.jouer("sfx_trappe", POSITION_D41 + Vector3(0, 0.3, 0), -4.0)
-		var tw := create_tween()
-		tw.tween_property(d41, "position", POSITION_D41 - Vector3(0, 1.9, 0), DUREE_RETRAIT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-		tw.tween_callback(func(): d41.visible = false)
+		_sons_rencontres.append(Sons.jouer("sfx_trappe", position_d41 + Vector3(0, 0.3, 0), -4.0))
+		_tween_d41 = create_tween()
+		_tween_d41.tween_property(d41, "position", position_d41 - Vector3(0, 1.9, 0), DUREE_RETRAIT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		_tween_d41.tween_callback(func(): d41.visible = false)
 		Jeu.dire("La présence se retire derrière une trappe. Le boîtier de contrôle se déverrouille.", 4.0)
-		if ecran_refuge_ferme:
+		if _ecran_voulu_ferme:
 			fermer_ecran_refuge(false)
+		Jeu.point_controle = "s4_d41"
 		Jeu.demander_sauvegarde()
 	else:
 		d41.visible = false
 		ecran_refuge_ferme = false
+		_ecran_voulu_ferme = false
+		if _tween_ecran != null and _tween_ecran.is_valid():
+			_tween_ecran.kill()
 		_ecran_refuge.scale = Vector3(1, 0.02, 1)
 	_montrer_refuge()
 
@@ -670,23 +813,32 @@ func _boitier_confinement() -> void:
 	a.activer_objet(false)
 
 
+## v33 : l'autorisation n'apparaît (et la tablette ne porte) qu'une fois la porte assez ouverte.
 func ouvrir_boitier(avec_animation: bool) -> void:
-	if not Jeu.a("s4_d41_resolu"):
+	if not Jeu.a("s4_d41_resolu") or boitier_ouvert:
 		return
 	boitier_ouvert = true
+	Jeu.ajouter_note("N43", TITRE_N43, TEXTE_N43)
+	if _tween_boitier != null and _tween_boitier.is_valid():
+		_tween_boitier.kill()
+	if not avec_animation:
+		_porte_boitier.rotation_degrees.y = ANGLE_BOITIER
+		_boitier_degage()
+		return
+	Sons.jouer("sfx_porte", boitier.global_position, -6.0, 1.8)
+	_tween_boitier = create_tween()
+	_tween_boitier.tween_property(_porte_boitier, "rotation_degrees:y", ANGLE_BOITIER, 0.6).set_trans(Tween.TRANS_SINE)
+	_tween_boitier.tween_callback(_boitier_degage)
+	Jeu.lire(TITRE_N43, TEXTE_N43)
+	Jeu.demander_sauvegarde()
+
+
+func _boitier_degage() -> void:
 	_tablette_boitier.set_deferred("disabled", false)
 	var a: Objet = Jeu.objets.get("A41")
 	if a != null and not Jeu.a("s4_a41") and not a.actif and not a.consomme:
 		a.activer_objet(true)
 		_poser(a, a.ancre_secours)
-	Jeu.ajouter_note("N43", TITRE_N43, TEXTE_N43)
-	if not avec_animation:
-		_porte_boitier.rotation_degrees.y = -100.0
-		return
-	Sons.jouer("sfx_porte", boitier.global_position, -6.0, 1.8)
-	create_tween().tween_property(_porte_boitier, "rotation_degrees:y", -100.0, 0.6).set_trans(Tween.TRANS_SINE)
-	Jeu.lire(TITRE_N43, TEXTE_N43)
-	Jeu.demander_sauvegarde()
 
 
 # =========================================================================
@@ -725,9 +877,15 @@ func declencher_g41() -> void:
 	if etat_g41 != "veille" or not Jeu.a("s4_a41") or Jeu.a("s4_g41_resolu") or sous_sol.chapitre_fini:
 		return
 	etat_g41 = "actif"
+	_g41_depuis = _t
 	_montrer_gardien()
-	Sons.jouer("sfx_allumage", POSITION_G41 + Vector3(0, 1.5, 0), -2.0, 0.8)
+	_sons_rencontres.append(Sons.jouer("sfx_allumage", POSITION_G41 + Vector3(0, 1.5, 0), -2.0, 0.8))
 	Jeu.afficher_sous_titre(V44, 6.0)
+
+
+## Le Gardien menace-t-il ? Jamais pendant son délai d'accueil (prérequis du combat, v34).
+func g41_menacant() -> bool:
+	return etat_g41 == "actif" and _t - _g41_depuis >= DELAI_G41
 
 
 func _montrer_gardien() -> void:
@@ -778,6 +936,9 @@ func appuyer_bypass(nom: String) -> void:
 	if etat_g41 != "actif":
 		Jeu.dire("Le Gardien est au repos : rien à contourner pour l'instant.", 3.0)
 		return
+	if not sous_sol.joueur_dans("renfoncement"):
+		_refus("Le pupitre ne répond que depuis la zone protégée.")
+		return
 	saisie_bypass.append(nom)
 	var n := saisie_bypass.size()
 	if saisie_bypass[n - 1] != SUITE_BYPASS[n - 1]:
@@ -787,14 +948,15 @@ func appuyer_bypass(nom: String) -> void:
 	if n < SUITE_BYPASS.size():
 		Jeu.dire("%s accepté. Encore une commande." % nom.capitalize(), 2.5)
 		return
-	resoudre_g41("contournement", true)
+	try_resolve("g41", "contournement")
 
 
-func resoudre_g41(methode: String, avec_son: bool) -> void:
+func _resoudre_g41(methode: String, avec_son: bool) -> void:
 	etat_g41 = "desactive"
 	saisie_bypass = []
 	methodes["g41"] = methode
 	Jeu.poser("s4_g41_resolu")
+	_couper_sons_rencontres()
 	_montrer_gardien()
 	if avec_son:
 		Sons.jouer("sfx_succes", POSITION_G41 + Vector3(0, 1.5, 0), -6.0)
@@ -805,6 +967,8 @@ func resoudre_g41(methode: String, avec_son: bool) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if etat_d41 == "annonce" and _t - _annonce_d41 >= DELAI_D41:
+		_apparaitre_d41()
 	# Le Gardien actif balaie la salle de son œil, lentement ; la présence ondule à peine.
 	if etat_g41 == "actif" and g41 != null:
 		g41.rotation_degrees.y = sin(_t * 0.6) * 28.0
@@ -864,22 +1028,26 @@ func ouvrir_sas(avec_animation: bool) -> void:
 # Meubles fermés, arrêt, sauvegarde
 # =========================================================================
 
-## Rien ne se prend dans le tiroir fermé ni dans le boîtier fermé.
+## Rien ne se prend dans le tiroir ni dans le boîtier tant qu'ils ne sont pas assez ouverts
+## (v33 : ouverture réelle, volumes finis autour de chaque meuble).
 func dans_meuble_ferme(p: Vector3) -> bool:
-	if not tiroir_ouvert:
-		var b := sous_sol.tiroir_service
-		if absf(p.x - b.x) < 0.45 and p.z > b.z - 0.26 and p.z < b.z + 0.28 and p.y < 0.85:
-			return true
-	if not boitier_ouvert:
-		var c := sous_sol.boitier_confinement
-		if p.x < c.x + 0.2 and absf(p.z - c.z) < 0.22 and absf(p.y - c.y) < 0.3:
-			return true
+	var b := sous_sol.tiroir_service
+	if ouverture_tiroir() < DEGAGE_TIROIR and absf(p.x - b.x) < 0.45 and p.z > b.z - 0.26 and p.z < b.z + 0.62 and p.y > 0.3 and p.y < 0.85:
+		return true
+	var c := sous_sol.boitier_confinement
+	if _porte_boitier.rotation_degrees.y > DEGAGE_BOITIER and p.x > c.x - 0.08 and p.x < c.x + 0.25 and absf(p.z - c.z) < 0.22 and absf(p.y - c.y) < 0.3:
+		return true
 	return false
 
 
-## Fin du chapitre ou changement de niveau : la présence et le Gardien s'arrêtent.
+## Fin du chapitre ou changement de niveau : la présence et le Gardien s'arrêtent, leurs
+## animations et leurs sons aussi (pas l'ambiance du niveau).
 func arreter_tout() -> void:
 	set_process(false)
+	for tw in [_tween_d41, _tween_ecran]:
+		if tw != null and (tw as Tween).is_valid():
+			(tw as Tween).kill()
+	_couper_sons_rencontres()
 
 
 func etat_pieces() -> Dictionary:
@@ -920,7 +1088,7 @@ static func pieces_valides(d) -> bool:
 		if typeof(m) != TYPE_DICTIONARY:
 			return false
 		for k in m:
-			if not ["d41", "g41"].has(k) or typeof(m[k]) != TYPE_STRING or not METHODES.has(m[k]):
+			if not METHODES_PAR.has(k) or typeof(m[k]) != TYPE_STRING or not METHODES_PAR[k].has(m[k]):
 				return false
 	return true
 
@@ -961,13 +1129,13 @@ func restaurer_etat() -> void:
 	var m: Dictionary = pieces.get("methodes", {})
 	methodes = {}
 	if Jeu.a("s4_d41_resolu"):
-		resoudre_d41(str(m.get("d41", "calmer")), false)
+		restore_resolved("d41", str(m.get("d41", "calmer")))
 	# E30
 	if Jeu.a("s4_d41_resolu") and (bool(pieces.get("boitier", false)) or Jeu.a("s4_a41")):
 		ouvrir_boitier(false)
 	# E31
 	if Jeu.a("s4_g41_resolu"):
-		resoudre_g41(str(m.get("g41", "contournement")), false)
+		restore_resolved("g41", str(m.get("g41", "contournement")))
 	# E32
 	if Jeu.a("s4_sas"):
 		ouvrir_sas(false)

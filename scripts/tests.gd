@@ -70,7 +70,7 @@ func _groupes() -> Array:
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
 		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
-		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32],
+		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33],
 	]
 
 
@@ -6192,13 +6192,20 @@ func _sous_sol_v32() -> void:
 	for c in e.d41.find_children("*", "CollisionObject3D", true, false):
 		col_d41 = false
 	ok(sous_titres.count(EnigmesSousSol.V43) == 1 and col_d41, "SE12 la présence ne se déclenche qu'une fois, et elle n'a aucune collision (elle ne bloque jamais un passage)")
+	var m12b := _essayer(e.bouton_calmer)
+	var hors_refuge: bool = m12b.contains("refuge") and not Jeu.a("s4_d41_resolu")
+	corps.global_position = Vector3(20.0, 0, 1.2)
+	await _images_physiques(4)
 	var m13 := _essayer(e.bouton_calmer)
-	var refuse_calmer: bool = m13.contains("ÉCRAN") and not Jeu.a("s4_d41_resolu")
+	var refuse_calmer: bool = m13.contains("ÉCRAN") and not Jeu.a("s4_d41_resolu") and hors_refuge
 	_essayer(e.bouton_ecran)
-	var console_ok: bool = e._ecran_console.text.contains("CALMER")
+	var m13b := _essayer(e.bouton_calmer)
+	var pendant: bool = m13b.contains("descendu") and not Jeu.a("s4_d41_resolu")
+	await attendre(1.0)
+	var console_ok: bool = e._ecran_console.text.contains("CALMER") and pendant
 	_essayer(e.bouton_calmer)
 	await attendre(EnigmesSousSol.DUREE_RETRAIT + 0.3)
-	ok(refuse_calmer and console_ok and Jeu.a("s4_d41_resolu") and e.methodes.get("d41") == "calmer" and not e.d41.visible and not e.ecran_refuge_ferme and Jeu.etape_courante() == "E30", "SE13 E29 CALMER demande d'abord de fermer l'écran du refuge ; ensuite la présence se retire, l'écran se relève")
+	ok(refuse_calmer and console_ok and Jeu.a("s4_d41_resolu") and e.methodes.get("d41") == "calmer" and not e.d41.visible and not e.ecran_refuge_ferme and Jeu.etape_courante() == "E30", "SE13 E29 CALMER ne marche que depuis le refuge, écran descendu en entier (pas pendant qu'il descend) ; ensuite la présence se retire, l'écran se relève")
 	# --- E30 ---
 	_essayer(e.boitier)
 	await attendre(0.8)
@@ -6214,13 +6221,17 @@ func _sous_sol_v32() -> void:
 	await _images_physiques(2)
 	var p2: Vector3 = await _marcher(corps, Vector3(0, 0, 2.0), 90)
 	ok(refuse_lecteur and SousSol.nom_zone(p2) == "monte_charge" and e.etat_g41 == "actif" and sous_titres.count(EnigmesSousSol.V44) == 1, "SE15 E31 le lecteur refuse tant que le Gardien est actif ; en entrant dans le monte-charge avec L-04, le Gardien s'éveille (V44)")
+	var m14b := _essayer(e.boutons_bypass[1])
+	var hors_zone: bool = m14b.contains("zone protégée") and e.saisie_bypass.is_empty()
+	corps.global_position = Vector3(21.0, 0, 8.9)
+	await _images_physiques(4)
 	_essayer(e.boutons_bypass[1])
 	var m15 := _essayer(e.boutons_bypass[3])
 	var remis: bool = m15.contains("refusée") and e.saisie_bypass.is_empty() and not Jeu.a("s4_g41_resolu")
 	_essayer(e.plaque_n44)
 	_essayer(e.boutons_bypass[1])
 	_essayer(e.boutons_bypass[2])
-	ok(remis and Jeu.a_note("N44") and Jeu.a("s4_g41_resolu") and e.etat_g41 == "desactive" and e.methodes.get("g41") == "contournement" and Jeu.etape_courante() == "E32", "SE16 E31 au pupitre du renfoncement : une erreur remet la suite à zéro ; HEXAGONE puis ÉTOILE désactive le Gardien")
+	ok(hors_zone and remis and Jeu.a_note("N44") and Jeu.a("s4_g41_resolu") and e.etat_g41 == "desactive" and e.methodes.get("g41") == "contournement" and Jeu.etape_courante() == "E32", "SE16 E31 le pupitre ne répond que depuis le renfoncement ; une erreur remet la suite à zéro ; HEXAGONE puis ÉTOILE désactive le Gardien")
 	# --- E32 ---
 	sous_titres.clear()
 	_essayer(e.lecteur, a41)
@@ -6281,9 +6292,9 @@ func _sous_sol_v32() -> void:
 	e = s.enigmes
 	var attente_relue: bool = e.etat_d41 == "attente" and not e.d41.visible and s.porte_ouverte("barriere") and e.voyant_pompes.material_override == EnigmesAile._mat_voyant("vert")
 	e.declencher_d41()
+	await attendre(EnigmesSousSol.DELAI_D41 + 0.3)
 	ok(attente_relue and e.etat_d41 == "active" and Jeu.etape_courante() == "E29", "SE23 reprise avec la présence non résolue : elle revient quand on repasse la barrière ; courant et barrière gardés")
-	e.fermer_ecran_refuge(true)
-	e.calmer()
+	e.try_resolve("d41", "calmer")
 	e.ouvrir_boitier(false)
 	obj("A41").saisir(prise)
 	obj("A41").lacher(false)
@@ -6310,6 +6321,281 @@ func _sous_sol_v32() -> void:
 	var source := FileAccess.get_file_as_string("res://scripts/sous_sol_enigmes.gd").to_lower()
 	var aides := str(Jeu.AIDES_SOUS_SOL).to_lower()
 	ok(not source.contains("directeur") and not aides.contains("directeur") and not Fin.TEXTE_SOUS_SOL.to_lower().contains("directeur") and Fin.TEXTE_SOUS_SOL.contains("sans se battre") and not Fin.TITRE_SOUS_SOL.contains("construction"), "SE27 aucun texte du sous-sol ne nomme le directeur ; l'écran d'entrée dit que les rencontres se résolvent sans se battre")
+	_effacer_sauvegardes()
+	Jeu.sous_titre.disconnect(noter_st)
+	Jeu.en_vr = vr_avant
+	await get_tree().process_frame
+
+
+# =========================================================================
+# v33 : audit n°8 (socle de sécurité du sous-sol)
+# =========================================================================
+
+class FauxJoueurPlace:
+	extends Node3D
+	var place_a := Vector3.INF
+	var cap_place := 0.0
+	func placer(pos: Vector3, cap: float) -> void:
+		place_a = pos
+		cap_place = cap
+
+
+## Un sous-sol neuf mené jusqu'à la barrière ouverte (E25 à E28), sans son ni animation.
+func _sous_sol_jusqu_barriere() -> SousSol:
+	var s := await _sous_sol_neuf()
+	var e: EnigmesSousSol = s.enigmes
+	e.ouvrir_tiroir(true, false)
+	for id in ["K41", "M41", "M42"]:
+		obj(id).saisir(prise)
+		obj(id).lacher(false)
+	e.ouvrir_maintenance(obj("K41"), false)
+	e.placer_module(0, obj("M41"), false)
+	e.placer_module(1, obj("M42"), false)
+	e.valider_courant(false)
+	e.valider_confinement(false)
+	Jeu.point_controle = "s4_barriere"
+	await _images_physiques(2)
+	return s
+
+
+## La présence apparaît (signal puis délai), le joueur étant loin.
+func _faire_apparaitre_d41(e: EnigmesSousSol) -> void:
+	e.declencher_d41()
+	await attendre(EnigmesSousSol.DELAI_D41 + 0.3)
+
+
+func _audit_v33() -> void:
+	print("-- Audit n°8 : reprise, refuge, apparition, résolution, meubles, sauvegarde (v33) --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	var sous_titres := []
+	var noter_st := func(t: String, _d: float): sous_titres.append(t)
+	Jeu.sous_titre.connect(noter_st)
+	# --- V32-01 : points de reprise ---
+	var s := await _sous_sol_jusqu_barriere()
+	var e: EnigmesSousSol = s.enigmes
+	Jeu.sauvegarder()
+	s = await _sous_sol_relu(s)
+	e = s.enigmes
+	var r1: Array = s.ancre_reprise(Jeu.point_controle)
+	ok(Jeu.point_controle == "s4_barriere" and r1[0] == SousSol.ANCRES["s4_barriere"]["pos"] and SousSol.zone_sure(r1[0]) and Jeu.a("s4_courant") and s.porte_ouverte("barriere"), "B01 V33-01 sauvegarde après E28 : on reprend devant la barrière (couloir sûr), courant et barrière gardés")
+	var p := _principal_essai(4)
+	var fj := FauxJoueurPlace.new()
+	p.add_child(fj)
+	p.joueur = fj
+	p._placer_joueur(r1[0], r1[1])
+	ok(fj.place_a == r1[0] and is_equal_approx(fj.cap_place, -PI / 2), "B02 la reprise place vraiment le joueur au point choisi, regard vers le secteur")
+	p.queue_free()
+	await _faire_apparaitre_d41(e)
+	ok(e.try_resolve("d41", "calmer") and Jeu.point_controle == "s4_d41", "B03 la présence calmée devient le point de reprise « après la présence »")
+	e.ouvrir_boitier(false)
+	await _images_physiques(2)
+	obj("A41").saisir(prise)
+	obj("A41").lacher(false)
+	Jeu.sauvegarder()
+	s = await _sous_sol_relu(s)
+	e = s.enigmes
+	var r2: Array = s.ancre_reprise(Jeu.point_controle)
+	e.declencher_d41()
+	await attendre(EnigmesSousSol.DELAI_D41 + 0.3)
+	ok(Jeu.point_controle == "s4_d41" and r2[0] == SousSol.ANCRES["s4_d41"]["pos"] and e.methodes.get("d41") == "calmer" and e.etat_d41 == "resolue" and not e.d41.visible and obj("A41").actif and Jeu.a("s4_a41"), "B04 V33-02 reprise après la présence : méthode et autorisation gardées, la présence ne revient pas")
+	e.declencher_g41()
+	ok(e.try_resolve("g41", "contournement") and Jeu.point_controle == "s4_gardien", "B05 le Gardien contourné devient le point de reprise « après le Gardien »")
+	Jeu.sauvegarder()
+	s = await _sous_sol_relu(s)
+	e = s.enigmes
+	var r3: Array = s.ancre_reprise(Jeu.point_controle)
+	var n_a41 := 0
+	for o in s.find_children("*", "Objet", true, false):
+		if (o as Objet).id_objet == "A41":
+			n_a41 += 1
+	e.presenter_autorisation()
+	ok(r3[0] == SousSol.ANCRES["s4_gardien"]["pos"] and e.etat_g41 == "desactive" and Jeu.a("s4_sas") and n_a41 == 1, "B06 V33-03 reprise après le Gardien : il reste désactivé, le sas s'ouvre, une seule autorisation")
+	# V33-04 : point inconnu ou pas encore débloqué.
+	var d: Dictionary = Jeu.examiner_sauvegarde()["donnees"]
+	var blocs_avant := str(d["campagne"]).length()
+	var inconnus := true
+	for cp in ["xyz", "s4_gardien_bis", 12, null]:
+		Jeu.chapitre = 4
+		Jeu._appliquer_bloc({"flags": {"s4_cle": true}, "checkpoint": cp})
+		inconnus = inconnus and Jeu.point_controle == "sous_sol_entree"
+	Jeu._appliquer_bloc({"flags": {"s4_cle": true}, "checkpoint": "s4_gardien"})
+	var pas_atteint: bool = Jeu.point_controle == "sous_sol_entree"
+	ok(inconnus and pas_atteint and str(Jeu.examiner_sauvegarde()["donnees"]["campagne"]).length() == blocs_avant, "B07 V33-04 point de reprise inconnu, abîmé ou pas encore atteint : on reprend à l'entrée, le fichier et les autres chapitres ne changent pas")
+	s.queue_free()
+	await get_tree().process_frame
+	# Point encombré au moment de la reprise : l'entrée.
+	s = await _sous_sol_jusqu_barriere()
+	var gene := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(0.6, 1.0, 0.6)
+	cs.shape = bx
+	gene.add_child(cs)
+	gene.collision_layer = 1
+	s.add_child(gene)
+	gene.global_position = SousSol.ANCRES["s4_barriere"]["pos"] + Vector3(0, 0.5, 0)
+	await _images_physiques(2)
+	var r4: Array = s.ancre_reprise("s4_barriere")
+	gene.queue_free()
+	await _images_physiques(2)
+	ok(r4[0] == SousSol.DEPART and s.ancre_reprise("s4_barriere")[0] == SousSol.ANCRES["s4_barriere"]["pos"], "B08 un point de reprise encombré (objet, porte) ramène à l'entrée ; libre, il sert")
+	# --- V32-02 / V32-03 : zones protégées et apparition ---
+	var sures := SousSol.zone_sure(Vector3(20, 0, 1.2)) and SousSol.zone_sure(Vector3(21.2, 0, 8.9)) and not SousSol.zone_sure(Vector3(18, 0, 2))
+	for q in EnigmesSousSol.POSITIONS_D41:
+		sures = sures and not SousSol.zone_sure(q) and SousSol.nom_zone(q) == "confinement"
+	ok(sures, "B09 V32-02 le refuge et le renfoncement sont des zones sûres ; aucune position d'apparition n'est dans une zone sûre")
+	var corps := _corps_test(Vector3(18.8, 0, 2.4))
+	sous_titres.clear()
+	await _images_physiques(4)
+	await attendre(EnigmesSousSol.DELAI_D41 + 0.5)
+	var attend: bool = s.enigmes.etat_d41 == "annonce" and not s.enigmes.d41.visible and sous_titres.count(EnigmesSousSol.V43) == 1
+	corps.global_position = Vector3(20.0, 0, 1.2)
+	await _images_physiques(6)
+	await attendre(0.3)
+	var pd: Vector3 = s.enigmes.position_d41
+	var dist := Vector2(pd.x, pd.z).distance_to(Vector2(20.0, 1.2))
+	ok(attend and s.enigmes.etat_d41 == "active" and dist >= EnigmesSousSol.DISTANCE_D41 and sous_titres.count(EnigmesSousSol.V43) == 1, "B10 V33-10 téléporté tout près des trappes : signal seul, la présence attend ; elle apparaît quand le joueur est à %.1f m (au moins 3 m)" % dist)
+	corps.global_position = Vector3(14.8, 0, 6.0)
+	await _images_physiques(4)
+	corps.global_position = Vector3(17.5, 0, 6.0)
+	await _images_physiques(4)
+	ok(sous_titres.count(EnigmesSousSol.V43) == 1 and s.enigmes.etat_d41 == "active", "B11 V33-11 ressortir puis repasser la barrière : un seul signal, une seule apparition")
+	# CALMER : seulement depuis le refuge, écran descendu.
+	var e2: EnigmesSousSol = s.enigmes
+	e2.fermer_ecran_refuge(true)
+	var m1 := _essayer(e2.bouton_calmer)
+	corps.global_position = Vector3(20.0, 0, 1.2)
+	await _images_physiques(4)
+	await attendre(1.0)
+	var m2 := _essayer(e2.bouton_calmer)
+	ok(m1.contains("refuge") and not m2.contains("refuge") and Jeu.a("s4_d41_resolu") and e2.methodes["d41"] == "calmer", "B12 V33-08 CALMER refusé hors du refuge ; accepté dedans, écran descendu (corps du joueur, pas les mains)")
+	# --- V33-12 : le Gardien ---
+	var veille_avant: bool = true
+	Jeu.drapeaux.erase("s4_a41")
+	e2.declencher_g41()
+	veille_avant = e2.etat_g41 == "veille"
+	Jeu.poser("s4_a41")
+	e2.declencher_g41()
+	var accueil: bool = e2.etat_g41 == "actif" and not e2.g41_menacant()
+	await attendre(EnigmesSousSol.DELAI_G41 + 0.2)
+	ok(veille_avant and accueil and e2.g41_menacant(), "B13 V33-12 le Gardien ne s'éveille qu'avec L-04 ; pendant son délai d'accueil, il ne menace rien")
+	# Bypass hors renfoncement.
+	corps.global_position = Vector3(19.0, 0, 10.0)
+	await _images_physiques(4)
+	var m3 := _essayer(e2.boutons_bypass[1])
+	corps.global_position = Vector3(21.2, 0, 8.9)
+	await _images_physiques(4)
+	_essayer(e2.boutons_bypass[1])
+	_essayer(e2.boutons_bypass[2])
+	ok(m3.contains("zone protégée") and Jeu.a("s4_g41_resolu"), "B14 V32-02 le pupitre de contournement ne répond que depuis le renfoncement protégé")
+	corps.queue_free()
+	s.queue_free()
+	await get_tree().process_frame
+	# --- V32-04 : résolution atomique ---
+	s = await _sous_sol_jusqu_barriere()
+	e = s.enigmes
+	var avant_activation: bool = not e.try_resolve("d41", "calmer") and not e.try_resolve("g41", "contournement") and not Jeu.a("s4_d41_resolu")
+	await _faire_apparaitre_d41(e)
+	var mauvaise: bool = not e.try_resolve("d41", "contournement") and not e.try_resolve("x", "calmer") and not Jeu.a("s4_d41_resolu")
+	var premiere := e.try_resolve("d41", "combat")
+	var seconde := e.try_resolve("d41", "calmer")
+	ok(avant_activation and mauvaise and premiere and not seconde and e.methodes["d41"] == "combat" and Jeu.texte_rencontres().contains("neutralisée"), "B15 V33-13/15 la résolution n'est acceptée qu'une fois, pour une rencontre active, avec une méthode permise ; CALMER au même instant qu'une neutralisation ne change rien")
+	Jeu.poser("s4_a41")
+	e.declencher_g41()
+	var g1 := e.try_resolve("g41", "contournement")
+	var g2 := e.try_resolve("g41", "combat")
+	ok(g1 and not g2 and e.methodes["g41"] == "contournement" and Jeu.texte_rencontres() == "2 sur 2 (présence D-41 neutralisée, Gardien contourné)", "B16 V33-14 contournement et neutralisation au même instant : une seule résolution, la première")
+	Jeu.sauvegarder()
+	s = await _sous_sol_relu(s)
+	e = s.enigmes
+	e.declencher_d41()
+	e.declencher_g41()
+	ok(e.methodes == {"d41": "combat", "g41": "contournement"} and e.etat_d41 == "resolue" and e.etat_g41 == "desactive" and not e.d41.visible, "B17 V33-16 relu : mêmes méthodes, aucune rencontre ne revient")
+	# Rapport figé.
+	e.presenter_autorisation()
+	await attendre(EnigmesSousSol.DUREE_PORTE + 0.3)
+	s.franchir_seuil()
+	var fige := Jeu.texte_rencontres()
+	e.methodes = {}
+	Jeu.etats_pieces = {}
+	var b1 := Jeu.bilan_propre({"duree": 10.0, "aides": 0, "preuves": 0, "betises": 0}, 4)
+	var b2 := Jeu.bilan_propre({"duree": 10.0, "aides": 0, "preuves": 0, "betises": 0, "rencontres": {"d41": "contournement", "g41": "combat"}}, 4)
+	ok(Jeu.chapitre_ouvert >= 4 and s.chapitre_fini and fige.contains("neutralisée") and Jeu.texte_rencontres() == fige and b1["rencontres"] == {"d41": "calmer", "g41": "contournement"} and b2["rencontres"] == {"g41": "combat"} and not e.try_resolve("g41", "combat"), "B18 les méthodes sont figées avec le rapport ; un rapport de la v32 garde « calmée, contournée » ; une méthode non permise est écartée ; plus rien après la fin")
+	s.queue_free()
+	await get_tree().process_frame
+	# --- V32-05 : meubles ---
+	s = await _sous_sol_neuf()
+	e = s.enigmes
+	var k := obj("K41")
+	_essayer(e.tiroir)
+	await _images_physiques(2)
+	var pas_encore: bool = not k.actif and s.dans_meuble_ferme(s.tiroir_service + Vector3(0.1, 0.55, 0.43))
+	_essayer(e.tiroir)
+	await attendre(0.6)
+	var referme: bool = not e.tiroir_ouvert and e.ouverture_tiroir() < 0.01 and not k.actif
+	_essayer(e.tiroir)
+	await attendre(0.6)
+	ok(pas_encore and referme and k.actif and not s.dans_meuble_ferme(k.global_position) and absf(e.ouverture_tiroir() - EnigmesSousSol.OUVERTURE_TIROIR) < 0.01, "B19 V33-17 la clé n'est prise qu'une fois le tiroir dégagé ; ouvrir puis refermer vite : pas d'animation en conflit, la clé reste dedans")
+	ok(not s.dans_meuble_ferme(Vector3(10.0, s.boitier_confinement.y, s.boitier_confinement.z)) and not s.dans_meuble_ferme(Vector3(3.2, 0.6, 9.0)) and not s.dans_meuble_ferme(Vector3(3.2, 2.0, 4.6)), "B20 V33-19 les volumes du tiroir et du boîtier sont finis : un objet dans une autre salle, à la même hauteur, n'est pas refusé")
+	Jeu.poser("s4_confinement")
+	Jeu.poser("s4_d41_resolu")
+	e.ouvrir_boitier(true)
+	await _images_physiques(2)
+	var a41 := obj("A41")
+	var mi_ouvert: bool = not a41.actif and s.dans_meuble_ferme(s.boitier_confinement + Vector3(0.12, -0.19, 0))
+	await attendre(0.8)
+	ok(mi_ouvert and a41.actif and not s.dans_meuble_ferme(a41.global_position), "B21 V33-18 boîtier à mi-ouverture : rien à travers la façade ; ouvert, l'autorisation se prend")
+	s.queue_free()
+	await get_tree().process_frame
+	# --- V33-20 : rappel des cinq objets ---
+	s = await _sous_sol_jusqu_barriere()
+	e = s.enigmes
+	await _faire_apparaitre_d41(e)
+	e.try_resolve("d41", "calmer")
+	e.ouvrir_boitier(false)
+	await _images_physiques(2)
+	for id in ["O41", "A41"]:
+		obj(id).saisir(prise)
+		obj(id).lacher(false)
+		obj(id).teleporter(Fab.t_pos(Vector3(10, 0.3, 6)))
+	var rappelables: Array = Jeu.objets_rappelables()
+	var rappels: bool = Jeu.rappeler("A41") and Jeu.rappeler("O41") and not Jeu.rappeler("K41") and not Jeu.rappeler("M41")
+	await _images_physiques(2)
+	ok(rappelables == ["O41", "A41"] and rappels and obj("A41").global_position.distance_to(obj("A41").ancre_secours.origin) < 0.2 and obj("O41").global_position.distance_to(obj("O41").ancre_secours.origin) < 0.2 and Jeu.objets.size() == 5, "B22 V33-20 rappel : le bâton et L-04 reviennent à leur point de récupération ; la clé et les modules utilisés ne sont pas rappelables ; une instance de chaque")
+	s.queue_free()
+	await get_tree().process_frame
+	# --- V32-06 : sauvegardes incohérentes ---
+	ok(not SousSol.pieces_valides({"methodes": {"d41": "contournement"}}) and not SousSol.pieces_valides({"methodes": {"g41": "calmer"}}) and SousSol.pieces_valides({"methodes": {"d41": "combat", "g41": "combat"}}), "B23 V33-21 une méthode qui n'existe pas pour cette rencontre (présence contournée, Gardien calmé) est refusée")
+	s = await _sous_sol_neuf()
+	var m41_etat: Dictionary = obj("M41").etat_sauvegarde()
+	m41_etat["consomme"] = true
+	m41_etat["actif"] = false
+	var a41_etat: Dictionary = obj("A41").etat_sauvegarde()
+	a41_etat["actif"] = true
+	Jeu.drapeaux = {"s4_cle": true, "s4_maintenance": true, "s4_m41": true}
+	Jeu.etats_objets = {"M41": m41_etat, "A41": a41_etat}
+	Jeu.etats_pieces = {"logements": ["", ""], "boitier": true, "tiroir": false}
+	s.restaurer_etat()
+	await _images_physiques(2)
+	ok(not obj("M41").consomme and obj("M41").actif and not s.enigmes.boitier_ouvert and not obj("A41").actif and obj("K41").consomme and s.porte_ouverte("maintenance") and Jeu.etape_courante() == "E27", "B24 V33-22 état incohérent relu (module utilisé sans logement, boîtier ouvert sans présence calmée, L-04 visible) : ramené à l'état sûr, la partie continue")
+	# --- V32-09 : arrêt à la fin ---
+	s.queue_free()
+	await get_tree().process_frame
+	s = await _sous_sol_jusqu_barriere()
+	e = s.enigmes
+	await _faire_apparaitre_d41(e)
+	s.arreter_narration()
+	ok(not e.is_processing() and (e._tween_d41 == null or not e._tween_d41.is_valid()) and e._sons_rencontres.is_empty(), "B25 V33-33 arrêt (fin, changement de niveau) : animations et sons des rencontres coupés")
+	s.queue_free()
+	await get_tree().process_frame
+	Jeu.niveau = null
 	_effacer_sauvegardes()
 	Jeu.sous_titre.disconnect(noter_st)
 	Jeu.en_vr = vr_avant

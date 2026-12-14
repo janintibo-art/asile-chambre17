@@ -34,6 +34,18 @@ const RETOUR := "RETOUR PAR LE MENU\nCHAPITRE 3"
 const REFUGE := Rect2(19.0, 0.5, 2.0, 1.5)
 ## Le renfoncement protégé du monte-charge, à droite en entrant (ouvert côté ouest).
 const RENFONCEMENT := Rect2(20.5, 8.09, 1.41, 1.6)
+## Points de reprise du sous-sol (v33), par identifiant : où l'on reprend une partie relue, et
+## les étapes qui doivent être faites. Un point inconnu, pas encore débloqué ou encombré au
+## moment de la reprise ramène à l'entrée. La position du joueur n'est jamais enregistrée.
+##   s4_barriere : devant la barrière ouverte, avant la présence (couloir sûr) ;
+##   s4_d41      : après la présence, avant le Gardien (couloir du confinement) ;
+##   s4_gardien  : après le Gardien, devant le sas.
+const ANCRES := {
+	"sous_sol_entree": {"pos": Vector3(2.0, 0.0, 6.0), "cap": -PI / 2, "conditions": []},
+	"s4_barriere": {"pos": Vector3(14.6, 0.0, 6.0), "cap": -PI / 2, "conditions": ["s4_confinement"]},
+	"s4_d41": {"pos": Vector3(17.8, 0.0, 6.0), "cap": -PI / 2, "conditions": ["s4_d41_resolu"]},
+	"s4_gardien": {"pos": Vector3(20.2, 0.0, 6.0), "cap": -PI / 2, "conditions": ["s4_g41_resolu"]},
+}
 
 ## Intérieur de chaque lieu : rectangle (X, Z, largeur, profondeur), murs exclus.
 const ZONES := {
@@ -100,6 +112,11 @@ var enigmes: EnigmesSousSol
 ## Tout ce qui est après la barrière, et le monte-charge seul : ils déclenchent les rencontres.
 var zone_secteur: Area3D
 var zone_monte_charge: Area3D
+## Le refuge et le renfoncement (avec la marge des commandes), et tout le niveau : ils savent
+## où est le corps du joueur (v33).
+var zone_refuge: Area3D
+var zone_renfoncement: Area3D
+var zone_niveau: Area3D
 var etiquette_chaufferie: Label3D
 var etiquette_bypass: Label3D
 var chapitre_fini := false
@@ -522,8 +539,7 @@ func _entree() -> void:
 	_ecrit("NIVEAU -1\nSECTEUR DE CONFINEMENT", Vector3(2.0, 2.3, 4.1), Vector3.ZERO, 64, 0.0016, Color("#2a2c27"))
 	# Tiroir de service bas, contre le mur nord (E25 en v32).
 	_bloc(z, Vector3(0.9, 0.8, 0.5), tiroir_service + Vector3(0, 0.4, 0), Fab.m_metal_vert())
-	_lot(z).boite(Vector3(0.8, 0.22, 0.01), Fab.t_pos(tiroir_service + Vector3(0, 0.62, 0.256)), Fab.m_metal_peint())
-	_lot(z).boite(Vector3(0.16, 0.03, 0.03), Fab.t_pos(tiroir_service + Vector3(0, 0.62, 0.275)), metal)
+	# (La façade du tiroir et sa poignée sont celles du tiroir mobile, dans sous_sol_enigmes.gd.)
 	_ecrit("SERVICE", tiroir_service + Vector3(0, 0.45, 0.256), Vector3.ZERO, 30, 0.0009)
 	# Banc d'attente et ligne au sol vers le couloir.
 	_bloc(z, Vector3(1.2, 0.45, 0.4), Vector3(2.2, 0.225, 7.7), Fab.m_bois())
@@ -788,8 +804,66 @@ static func nom_zone(p: Vector3) -> String:
 	return ""
 
 
+## Zone sûre : les six lieux sûrs, plus le refuge et le renfoncement protégé (v33). Aucune
+## rencontre n'y entre ni n'y fait de mal.
 static func zone_sure(p: Vector3) -> bool:
-	return nom_zone(p) in ZONES_SURES
+	return nom_zone(p) in ZONES_SURES or zone_protegee(p)
+
+
+static func zone_protegee(p: Vector3) -> bool:
+	var q := Vector2(p.x, p.z)
+	return REFUGE.has_point(q) or RENFONCEMENT.has_point(q)
+
+
+## Le point de reprise est-il connu et débloqué par la partie en mémoire ?
+static func ancre_valide(id: String) -> bool:
+	if not ANCRES.has(id):
+		return false
+	for d in ANCRES[id]["conditions"]:
+		if not Jeu.a(d):
+			return false
+	return true
+
+
+## Où reprendre : [position, cap]. L'entrée si le point n'est pas valide ou si un corps de
+## 30 cm de rayon n'y tient pas (porte, objet, rencontre future).
+func ancre_reprise(id: String) -> Array:
+	if id == "sous_sol_entree" or not ancre_valide(id):
+		return [DEPART, CAP_DEPART]
+	var a: Dictionary = ANCRES[id]
+	var pos: Vector3 = a["pos"]
+	if not destination_permise(pos) or not _volume_libre(pos):
+		return [DEPART, CAP_DEPART]
+	return [pos, float(a["cap"])]
+
+
+func _volume_libre(pos: Vector3) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var c := CapsuleShape3D.new()
+	c.radius = 0.3
+	c.height = 1.7
+	q.shape = c
+	q.transform = Transform3D(Basis.IDENTITY, pos + Vector3(0, 0.9, 0))
+	q.collision_mask = Interaction.MASQUE_MONDE
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+## Le corps du joueur est-il dans le refuge ou le renfoncement (marge des commandes comprise) ?
+func joueur_dans(nom: String) -> bool:
+	var z: Area3D = zone_refuge if nom == "refuge" else zone_renfoncement
+	return z != null and z.has_overlapping_bodies()
+
+
+## Position du corps du joueur (au sol), sinon de la caméra ; le départ à défaut.
+func position_joueur() -> Vector3:
+	if zone_niveau != null:
+		for b in zone_niveau.get_overlapping_bodies():
+			var g: Vector3 = (b as Node3D).global_position
+			return Vector3(g.x, 0, g.z)
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam != null:
+		return Vector3(cam.global_position.x, 0, cam.global_position.z)
+	return DEPART
 
 
 func zone_accessible(zone: String) -> bool:
@@ -894,6 +968,9 @@ func _seuil() -> void:
 func _zones_rencontres() -> void:
 	zone_secteur = _zone_joueur("ZoneSecteur", Rect2(16.09, 0.09, 5.82, 12.82))
 	zone_monte_charge = _zone_joueur("ZoneMonteCharge", ZONES["monte_charge"])
+	zone_refuge = _zone_joueur("ZoneRefuge", REFUGE.grow(EnigmesSousSol.MARGE_COMMANDES))
+	zone_renfoncement = _zone_joueur("ZoneRenfoncement", RENFONCEMENT.grow(EnigmesSousSol.MARGE_COMMANDES))
+	zone_niveau = _zone_joueur("ZoneNiveau", Rect2(0, 0, 26, 13))
 	zone_secteur.body_entered.connect(func(_b):
 		if enigmes != null:
 			enigmes.declencher_d41())

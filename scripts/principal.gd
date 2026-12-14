@@ -439,11 +439,23 @@ func _fermer_jeu() -> void:
 	get_tree().quit()
 
 
+## Place le joueur (en VR, avant que le casque soit suivi, change son point de départ).
+func _placer_joueur(pos: Vector3, cap: float) -> void:
+	if joueur is JoueurVR and not (joueur as JoueurVR).est_place():
+		(joueur as JoueurVR).position_depart = pos
+		(joueur as JoueurVR).cap_depart = cap
+	elif joueur != null and joueur.has_method("placer"):
+		joueur.placer(pos, cap)
+
+
 ## La partie en mémoire (Jeu) reprend dans le décor construit.
 func _reprendre() -> void:
 	interface.fermer_ecran()
 	if chapitre_construit == 4:
 		sous_sol.restaurer_etat()
+		# v33 : reprise au dernier point de reprise débloqué (l'entrée sinon).
+		var ancre: Array = sous_sol.ancre_reprise(Jeu.point_controle)
+		_placer_joueur(ancre[0], ancre[1])
 		Jeu.chrono_actif = true
 		_bloquer(false)
 		if Jeu.a("chapitre_5"):
