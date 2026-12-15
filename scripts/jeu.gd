@@ -270,6 +270,12 @@ func _ready() -> void:
 		CHEMIN_PRECEDENTE = "user://test_sauvegarde.bak"
 		CHEMIN_REGLAGES = "user://test_reglages.cfg"
 		return
+	if chapitre_essai(OS.get_cmdline_args() + OS.get_cmdline_user_args()) > 0:
+		# Essai d'un chapitre choisi (v42) : une partie à part, la vraie sauvegarde n'est pas
+		# touchée ; les réglages (confort, rotation…) restent ceux du joueur.
+		CHEMIN_SAUVEGARDE = "user://essai_sauvegarde.json"
+		CHEMIN_TEMP = "user://essai_sauvegarde.tmp"
+		CHEMIN_PRECEDENTE = "user://essai_sauvegarde.bak"
 	charger_reglages()
 
 
@@ -1282,6 +1288,30 @@ func charger_reglages() -> void:
 	for k in reglages:
 		if cf.has_section_key("reglages", k):
 			reglages[k] = reglage_sur(k, cf.get_value("reglages", k))
+
+
+## « --essai-chapitre=N » : jouer directement le chapitre N, dans une partie d'essai à part (v42).
+## Rend N (borné de 1 au dernier chapitre), ou 0 sans cet argument.
+static func chapitre_essai(args: PackedStringArray) -> int:
+	for a in args:
+		if a.begins_with("--essai-chapitre="):
+			return clampi(int(a.substr(17)), 1, CHAPITRES)
+	return 0
+
+
+## Prépare la partie d'essai du chapitre n (v42) : si elle est déjà sur ce chapitre, elle continue ;
+## sinon elle repart de zéro, chapitres 1 à n ouverts, au début du chapitre n. Rend vrai si une
+## nouvelle partie d'essai a été écrite.
+func preparer_essai(n: int) -> bool:
+	n = clampi(n, 1, CHAPITRES)
+	var ex := examiner_sauvegarde()
+	if (ex["statut"] == "ok" or ex["statut"] == "precedente") and chapitre_de(ex["donnees"]) == n:
+		return false
+	nouvelle_partie()
+	if n == 1:
+		return sauvegarder()
+	chapitre_ouvert = n
+	return changer_chapitre(n)
 
 
 ## Vrai pour les tests (--test) et les captures (--captures=dossier) :

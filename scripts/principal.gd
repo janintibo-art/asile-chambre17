@@ -59,6 +59,11 @@ func _ready() -> void:
 		elif a == "--parcours" or a.begins_with("--parcours="):
 			parcours = float(a.substr(11)) if a.begins_with("--parcours=") else Parcours.DUREE_ETAPE
 			forcer_ecran = true
+	var essai := Jeu.chapitre_essai(args)
+	if essai > 0 and not mode_test and dossier_captures == "" and parcours <= 0.0:
+		Jeu.preparer_essai(essai)
+	else:
+		essai = 0
 	chapitre_construit = 4 if parcours > 0.0 else _chapitre_a_construire(args)
 	if mode_test:
 		var t: Node = load("res://scripts/tests.gd").new()
@@ -67,6 +72,8 @@ func _ready() -> void:
 	_initialiser_xr()
 	if not OS.has_feature("android"):
 		get_window().title = "ASILE - Le Protocole 17 (PC Écran)" if OS.has_feature("ecran") else "ASILE - Le Protocole 17 (PC VR)"
+		if essai > 0:
+			get_window().title += " - essai du chapitre %d" % essai
 	if not Jeu.en_vr:
 		_preparer_fenetre()
 	_environnement()

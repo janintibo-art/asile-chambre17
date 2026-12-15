@@ -9553,6 +9553,22 @@ func _deplacement_v42() -> void:
 	ok(libre_avant and coupe, "DF08 parcours : commandes du joueur PC coupées (clavier, souris, manette) sans arrêter le monde")
 	jp.queue_free()
 	await get_tree().process_frame
+	# Essai d'un chapitre choisi (--essai-chapitre=N).
+	var lu: bool = Jeu.chapitre_essai(PackedStringArray(["--essai-chapitre=4"])) == 4 and Jeu.chapitre_essai(PackedStringArray(["--essai-chapitre=99"])) == Jeu.CHAPITRES and Jeu.chapitre_essai(PackedStringArray(["--essai-chapitre=0"])) == 1 and Jeu.chapitre_essai(PackedStringArray(["--mesures"])) == 0
+	_effacer_sauvegardes()
+	var cree: bool = Jeu.preparer_essai(5)
+	var ex1 := Jeu.examiner_sauvegarde()
+	var sur5: bool = cree and ex1["statut"] == "ok" and Jeu.chapitre_de(ex1["donnees"]) == 5 and Jeu.chapitre == 5 and Jeu.chapitre_ouvert == 5 and Jeu.point_controle == Jeu.DEPARTS[5]
+	Jeu.poser("s5_o51")
+	Jeu.sauvegarder()
+	var garde: bool = not Jeu.preparer_essai(5) and Jeu.a("s5_o51")
+	var autre: bool = Jeu.preparer_essai(3) and Jeu.chapitre == 3 and Jeu.chapitre_ouvert == 3 and Jeu.chapitre_de(Jeu.examiner_sauvegarde()["donnees"]) == 3
+	var un: bool = Jeu.preparer_essai(1) and Jeu.chapitre == 1 and Jeu.chapitre_de(Jeu.examiner_sauvegarde()["donnees"]) == 1
+	ok(lu and sur5 and garde and autre and un, "DF09 --essai-chapitre=N : partie d'essai au début du chapitre N (1 à N ouverts) ; relancée sur le même chapitre, elle continue ; un autre chapitre repart de zéro")
+	_effacer_sauvegardes()
+	Jeu.nouvelle_partie()
+	Jeu.reprise_directe = false
+	Jeu.demarrage_direct = false
 
 
 func _labo_p51_v41() -> void:
