@@ -137,6 +137,8 @@ var pupitre_chaufferie := Vector3(14.6, 0, 0.5)
 var pupitre_pompes := Vector3(13.0, 0, 12.55)
 ## Ambiance sonore par zone (v36).
 var ambiance: AmbianceSousSol
+## Ceinture du bâton O41 (v37).
+var ceinture: Ceinture
 var boitier_confinement := Vector3(16.12, 1.35, 2.6)
 var pupitre_bypass := Vector3(21.55, 0, 8.85)
 var lecteur_sas := Vector3(21.89, 1.3, 7.05)
@@ -184,6 +186,9 @@ func _ready() -> void:
 	enigmes.name = "Enigmes"
 	add_child(enigmes)
 	enigmes.construire()
+	# Ceinture du bâton (v37).
+	ceinture = Ceinture.new()
+	add_child(ceinture)
 	for z in ZONES:
 		(lots[z] as Fab.Lot).valider(self, "Decor_" + z, COUCHES[z])
 	# Ambiance par zone (v36) : boucles par salle, pompes avec le courant, coups de tuyau espacés.
@@ -781,23 +786,80 @@ func _neon(zone: String, pos: Vector3, couleur: Color, energie: float, portee: f
 	_lampe(zone, pos, couleur, energie, portee)
 
 
-## Couleurs : zones sûres vert pâle et ambre, confinement froid et rouge fixe, monte-charge jaune
-## désaturé. Aucun clignotement.
+## Éclairage par zone (v37, conseils V36) : un éclairage principal par lieu, des détails statiques
+## (marquages au sol), aucune ombre dynamique ajoutée, aucun clignotement.
+##   entrée froide et métallique ; couloir sûr vert-gris régulier, marquage vers les portes ;
+##   maintenance chaude (lumière de travail) ; chaufferie et pompes : pénombre froide sans courant,
+##   puis leur lumière revient peu à peu avec le courant ; couloir du confinement froid, un seul
+##   rappel rouge fixe à la frontière ; refuge éclairé ; monte-charge jaune industriel ;
+##   sas blanc sale, calme.
+const LUMIERES_COURANT := {
+	# zone : [couleur sans courant, énergie, couleur avec courant, énergie]
+	"chaufferie": [Color("#a8a49a"), 0.55, Color("#e0b070"), 0.9],
+	"pompes": [Color("#8fa6b8"), 0.45, Color("#b8c9b0"), 0.9],
+}
+const ENERGIE_REFUGE := 0.55
+const DUREE_RETOUR_COURANT := 2.5
+var _tween_courant: Tween
+
+
 func _lumieres() -> void:
 	var vert := Color("#b8c9b0")
-	var ambre := Color("#d8b878")
-	_neon("entree", Vector3(2.0, 2.7, 6.0), vert, 0.8, 4.2)
+	_neon("entree", Vector3(2.0, 2.7, 6.0), Color("#b9c4cc"), 0.8, 4.2)
 	for x in [6.0, 10.0, 14.0]:
-		_neon("couloir_sur", Vector3(x, 2.7, 6.0), vert if x != 10.0 else ambre, 0.85, 5.0)
-	_neon("maintenance", Vector3(7.0, 2.7, 2.0), ambre, 0.95, 5.2)
-	_neon("chaufferie", Vector3(13.0, 2.7, 2.2), ambre, 0.8, 5.2)
+		_neon("couloir_sur", Vector3(x, 2.7, 6.0), vert, 0.85, 5.0)
+	_neon("maintenance", Vector3(7.0, 2.7, 2.0), Color("#e0b070"), 1.0, 5.2)
+	for z in LUMIERES_COURANT:
+		var c: Array = LUMIERES_COURANT[z]
+		_neon(z, Vector3(13.0, 2.7, 2.2 if z == "chaufferie" else 10.5), c[0], c[1], 5.2)
 	_neon("reserve", Vector3(7.0, 2.7, 10.5), vert, 0.8, 5.2)
-	_neon("pompes", Vector3(13.0, 2.7, 10.5), vert, 0.8, 5.2)
-	_neon("couloir_confinement", Vector3(19.0, 2.7, 6.0), Color("#b8403a"), 0.6, 5.0)
+	_neon("couloir_confinement", Vector3(19.0, 2.7, 6.0), Color("#a8b8c8"), 0.7, 5.0)
+	# Rappel rouge fixe, seulement à la frontière du secteur (pas de rouge partout).
+	_lampe("couloir_confinement", Vector3(16.6, 2.3, 6.0), Color("#b8403a"), 0.3, 1.8)
 	_neon("confinement", Vector3(18.0, 2.7, 2.8), Color("#9fb0c0"), 0.7, 5.0)
-	_lampe("confinement", Vector3(20.0, 2.0, 1.2), Color("#7fae86"), 0.35, 2.2)
-	_neon("monte_charge", Vector3(18.5, 2.7, 10.5), Color("#c8b878"), 0.75, 5.6)
-	_neon("sas_labo", Vector3(24.0, 2.7, 6.0), Color("#b8403a"), 0.5, 4.2)
+	_lampe("confinement", Vector3(20.0, 2.0, 1.2), Color("#7fae86"), ENERGIE_REFUGE, 2.6)
+	_neon("monte_charge", Vector3(18.5, 2.7, 10.5), Color("#d8c060"), 0.8, 5.6)
+	_neon("sas_labo", Vector3(24.0, 2.7, 6.0), Color("#d8d4c4"), 0.6, 4.2)
+	_marquages()
+
+
+## Marquage au sol : bandes de service le long du couloir sûr, flèches vers la maintenance et la
+## réserve, ligne jaune et noire à la frontière du confinement. Peinture seulement : aucune
+## collision, rien à prendre.
+func _marquages() -> void:
+	var peinture := Fab.simple("marquage_sol", Color("#b9a24a"), 0.9, 0.0)
+	var sombre := Fab.simple("marquage_sol_noir", Color("#26241f"), 0.9, 0.0)
+	var c := _lot("couloir_sur")
+	for z in [4.45, 7.55]:
+		c.boite(Vector3(11.4, 0.004, 0.06), Fab.t_pos(Vector3(10.0, 0.003, z)), peinture)
+	# Flèches (un chevron) devant la maintenance (nord) et la réserve (sud).
+	for d in [[Vector3(7.0, 0.003, 4.9), 0.0], [Vector3(7.0, 0.003, 7.1), 180.0]]:
+		for s in [-1.0, 1.0]:
+			c.boite(Vector3(0.05, 0.004, 0.32), Fab.t_pos(d[0], Vector3(0, d[1] + 35.0 * s, 0)), peinture)
+	var f := _lot("couloir_confinement")
+	for k in 6:
+		f.boite(Vector3(0.12, 0.004, 0.6), Fab.t_pos(Vector3(16.25, 0.003, 4.4 + 0.62 * k), Vector3(0, 30, 0)), peinture if k % 2 == 0 else sombre)
+
+
+## Le courant change la lumière de la chaufferie et des pompes (v37). progressif : la lumière
+## revient en douceur (jamais de flash) ; immédiat avec « sans clignotement » et à la reprise.
+func eclairage_courant(oui: bool, progressif: bool) -> void:
+	if _tween_courant != null and _tween_courant.is_valid():
+		_tween_courant.kill()
+	var doux: bool = progressif and not Jeu.reglages.get("sans_clignotement", false)
+	if doux:
+		_tween_courant = create_tween().set_parallel(true)
+	for z in LUMIERES_COURANT:
+		var c: Array = LUMIERES_COURANT[z]
+		var couleur: Color = c[2] if oui else c[0]
+		var energie: float = c[3] if oui else c[1]
+		for l in lampes.get(z, []):
+			if doux:
+				_tween_courant.tween_property(l, "light_color", couleur, DUREE_RETOUR_COURANT)
+				_tween_courant.tween_property(l, "light_energy", energie, DUREE_RETOUR_COURANT).set_trans(Tween.TRANS_SINE)
+			else:
+				(l as OmniLight3D).light_color = couleur
+				(l as OmniLight3D).light_energy = energie
 
 
 # =========================================================================
@@ -927,6 +989,8 @@ func dans_meuble_ferme(p: Vector3) -> bool:
 
 ## Début de la fin du chapitre ou changement de niveau : plus aucune animation de rencontre.
 func arreter_narration() -> void:
+	if _tween_courant != null and _tween_courant.is_valid():
+		_tween_courant.kill()
 	if _tween_ascenseur != null and _tween_ascenseur.is_valid():
 		_tween_ascenseur.kill()
 	if enigmes != null:
@@ -947,6 +1011,7 @@ static func pieces_valides(d) -> bool:
 func restaurer_etat() -> void:
 	regler_ascenseur(false, false)
 	enigmes.restaurer_etat()
+	ceinture.restaurer()
 	if Jeu.a("chapitre_5"):
 		chapitre_fini = true
 		Jeu.figer_bilan()

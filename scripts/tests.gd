@@ -70,7 +70,7 @@ func _groupes() -> Array:
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
 		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
-		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36],
+		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37],
 	]
 
 
@@ -7490,3 +7490,224 @@ func _finitions_v36() -> void:
 	_effacer_sauvegardes()
 	Jeu.en_vr = vr_avant
 	await get_tree().process_frame
+
+
+class PrincipalCeinture:
+	extends Node
+	var joueur: Node
+
+
+func _nb_o41() -> int:
+	var n := 0
+	for o in get_tree().root.find_children("O41", "Objet", true, false):
+		if not (o as Node).is_queued_for_deletion():
+			n += 1
+	return n
+
+
+func _bouton_menu(m: Menu, debut: String) -> Callable:
+	for e in m.entrees():
+		if e["type"] == "bouton" and str(e["texte"]).begins_with(debut):
+			return e["action"]
+	return Callable()
+
+
+# CE01–CE16 : ceinture du bâton O41 dans le sous-sol (v37)
+func _ceinture_v37() -> void:
+	print("-- Ceinture du bâton de service (v37) --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	_effacer_sauvegardes()
+	var s := await _sous_sol_jusqu_barriere()
+	var ce := s.ceinture
+	var o := obj("O41")
+	var refus_cache := not ce.disponible() and not ce.ranger(o) and ce.retirer(prise) == null
+	o.saisir(prise)
+	ok(refus_cache and ce.disponible() and Jeu.a("s4_outil"), "CE01 ceinture inutilisable tant que le bâton n'a pas été découvert ; disponible dès qu'il a été pris")
+	var range_ok := ce.ranger(o)
+	ok(range_ok and ce.range and o.range_ceinture and not o.tenu and not o.visible and o.collision_layer == 0 and o.collision_mask == 0 and Jeu.equipement == {"version": 1, "ceinture": "O41"}, "CE02 ranger : le bâton n'est plus tenu, plus visible, sans collision ; la sauvegarde ne garde que son identifiant")
+	ok(not Jeu.objets_rappelables().has("O41") and not o.peut_etre_saisi() and not o.est_perdu(true), "CE03 rangé : il ne se rappelle pas, ne se prend pas dans le monde et n'est pas « perdu »")
+	var jp := JoueurPC.new()
+	add_child(jp)
+	await get_tree().process_frame
+	ok(not jp.defense_active() and not ce.ranger(o), "CE04 rangé : aucune défense possible avec, et le ranger une deuxième fois est refusé")
+	var b := ce.retirer(prise)
+	ok(b == o and o.tenu and o.visible and not o.range_ceinture and not ce.range and Jeu.equipement["ceinture"] == "" and o.collision_layer == 0, "CE05 retirer : c'est le même bâton (aucune copie), tenu en main")
+	var cycles_ok := true
+	for k in 20:
+		cycles_ok = cycles_ok and ce.ranger(o) and ce.retirer(prise) == o
+	ok(cycles_ok and _nb_o41() == 1 and o.tenu, "CE06 vingt cycles ranger / retirer : toujours un seul O41")
+	ok(ce.retirer(prise) == null, "CE07 retirer alors que rien n'est rangé : refusé")
+	o.lacher(false)
+	# --- Le menu (PC) ---
+	var fp := PrincipalCeinture.new()
+	fp.joueur = jp
+	add_child(fp)
+	var m := Menu.new(fp)
+	m.changer_page("carnet")
+	var sans_baton := not _bouton_menu(m, "Ranger le bâton").is_valid() and not _bouton_menu(m, "Prendre le bâton").is_valid()
+	jp.prendre(o)
+	var ranger_m := _bouton_menu(m, "Ranger le bâton")
+	if ranger_m.is_valid():
+		ranger_m.call()
+	var range_menu := ce.range and jp.tenu == null and str(m.entrees()).contains("Bâton de service (à la ceinture)")
+	jp.prendre(obj("A41") if obj("A41").peut_etre_saisi() else obj("K41"))
+	var occupe := not ce.prendre_pour(jp) and ce.range
+	jp.lacher()
+	var prendre_m := _bouton_menu(m, "Prendre le bâton")
+	if prendre_m.is_valid():
+		prendre_m.call()
+	ok(sans_baton and range_menu and occupe and jp.tenu == o and o.tenu and not ce.range, "CE08 sur PC, le carnet range et reprend le bâton ; main déjà occupée : refusé proprement")
+	# --- VR : une main libre le reprend ---
+	var jv := JoueurVR.new()
+	var md := MainVR.new()
+	var mg := MainVR.new()
+	var pd := PointPrise.new()
+	var pg := PointPrise.new()
+	add_child(pd)
+	add_child(pg)
+	pd.proprietaire = md
+	pg.proprietaire = mg
+	md.prise = pd
+	mg.prise = pg
+	jv.main_d = md
+	jv.main_g = mg
+	jp.lacher()
+	o.saisir(pd)
+	md.tenu = o
+	var vr_range := ce.ranger_depuis(jv) and md.tenu == null
+	mg.tenu = obj("K41")
+	var vr_prend := ce.prendre_pour(jv) and md.tenu == o and o.porteur == pd
+	ce.ranger_depuis(jv)
+	md.tenu = obj("M41")
+	var deux_prises := not ce.prendre_pour(jv) and ce.range
+	md.tenu = null
+	mg.tenu = null
+	ok(vr_range and vr_prend and deux_prises, "CE09 en VR, la main qui le tient le range ; une main libre le reprend ; les deux mains prises : refusé")
+	# Main à la hanche : seulement en VR, seulement près de l'étui.
+	Jeu.en_vr = true
+	ce.visuel.global_position = Vector3(10, 1.0, 6)
+	var pres := ce.a_portee(Vector3(10.1, 1.05, 6.05))
+	var loin := ce.a_portee(Vector3(10.5, 1.0, 6))
+	Jeu.en_vr = false
+	var pc_jamais := ce.a_portee(Vector3(10, 1.0, 6))
+	ok(pres and not loin and not pc_jamais, "CE10 la hanche se prend à moins de %d cm, en VR seulement (sur PC : le carnet)" % int(Ceinture.RAYON * 100))
+	# --- Sauvegarde, reprise, défaite ---
+	Jeu.sauvegarder()
+	var relus := 0
+	for k in 3:
+		s = await _sous_sol_relu(s)
+		ce = s.ceinture
+		o = obj("O41")
+		if ce.range and o.range_ceinture and not o.visible and _nb_o41() == 1 and Jeu.equipement.get("ceinture") == "O41":
+			relus += 1
+		Jeu.sauvegarder()
+	ok(relus == 3, "CE11 sauvegarde et reprise (trois fois de suite, comme après des défaites) : le bâton est toujours rangé, un seul O41")
+	var fichier := Jeu.contenu_fichier()
+	var bloc4: Dictionary = fichier["campagne"]["sous_sol"]
+	ok(bloc4.get("equipement") == {"version": 1, "ceinture": "O41"} and Jeu.bloc_valide(bloc4, 4), "CE12 le bloc du sous-sol porte le champ « equipement » (version 1, identifiant seulement)")
+	var cas := [{"version": 2, "ceinture": "O41"}, {"version": 1, "ceinture": "K41"}, "O41", {"version": 1, "ceinture": 41}, {"ceinture": "O41"}]
+	var vides := 0
+	for c in cas:
+		if Jeu.equipement_propre(c, {"s4_outil": true}).is_empty():
+			vides += 1
+	var non_decouvert := Jeu.equipement_propre({"version": 1, "ceinture": "O41"}, {}).is_empty()
+	var abime := bloc4.duplicate(true)
+	abime["equipement"] = [1, 2]
+	ok(vides == 5 and non_decouvert and Jeu.bloc_valide(abime, 4), "CE13 champ incohérent (version, identifiant, type) ou bâton jamais découvert : ceinture vide, la partie reste lisible")
+	var ancien := bloc4.duplicate(true)
+	ancien.erase("equipement")
+	fichier["campagne"]["sous_sol"] = ancien
+	Jeu.appliquer_donnees(fichier)
+	s.queue_free()
+	await get_tree().process_frame
+	s = await _nouveau_sous_sol()
+	s.restaurer_etat()
+	await _images_physiques(2)
+	o = obj("O41")
+	ok(Jeu.equipement.is_empty() and not s.ceinture.range and o.visible and not o.range_ceinture and _nb_o41() == 1, "CE14 sauvegarde d'avant la v37 : ceinture vide, le bâton à sa place")
+	o.saisir(prise)
+	s.ceinture.ranger(o)
+	var f2 := Jeu.contenu_fichier()
+	f2["campagne"]["chapitre"] = 3
+	Jeu.appliquer_donnees(f2)
+	var hors: bool = Jeu.chapitre == 3 and Jeu.equipement.is_empty() and not Jeu.bloc_courant().has("equipement") and (Jeu.blocs[4] as Dictionary).get("equipement", {}).get("ceinture") == "O41"
+	f2["campagne"]["chapitre"] = 4
+	Jeu.appliquer_donnees(f2)
+	ok(hors and Jeu.equipement.get("ceinture") == "O41", "CE15 dans un autre chapitre, aucun équipement ; la ceinture reste dans le bloc du sous-sol et revient avec lui")
+	# Réglages VR de la ceinture.
+	Jeu.regler("ceinture_cote", "milieu")
+	var cote_ok: bool = Jeu.reglages["ceinture_cote"] == "droite"
+	Jeu.regler("ceinture_hauteur", 3.0)
+	var haut_ok := is_equal_approx(float(Jeu.reglages["ceinture_hauteur"]), 0.16)
+	Jeu.regler("ceinture_hauteur", 0.0)
+	Jeu.en_vr = true
+	m.changer_page("confort")
+	var vr_menu := str(m.entrees()).contains("Ceinture du bâton") and str(m.entrees()).contains("Hauteur de la ceinture")
+	Jeu.en_vr = false
+	ok(cote_ok and haut_ok and vr_menu, "CE16 réglages VR : côté (droite / gauche) et hauteur de la ceinture, valeurs hors bornes ramenées")
+	jp.queue_free()
+	fp.queue_free()
+	pd.queue_free()
+	pg.queue_free()
+	md.free()
+	mg.free()
+	jv.free()
+	s.queue_free()
+	await get_tree().process_frame
+	Jeu.niveau = null
+	_effacer_sauvegardes()
+	Jeu.en_vr = vr_avant
+	await get_tree().process_frame
+
+
+# EC01–EC07 : éclairage par zone du sous-sol (v37)
+func _eclairage_v37() -> void:
+	print("-- Éclairage par zone du sous-sol (v37) --")
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	_effacer_sauvegardes()
+	var s := await _sous_sol_neuf()
+	var toutes: Array = s.lumieres.find_children("*", "OmniLight3D", true, false)
+	var une_par_zone := true
+	for z in SousSol.ZONES:
+		var n: int = (s.lampes.get(z, []) as Array).size()
+		une_par_zone = une_par_zone and n >= 1 and n <= 3
+	var sans_ombre := toutes.all(func(l): return not (l as OmniLight3D).shadow_enabled)
+	ok(une_par_zone and sans_ombre and toutes.size() <= 16, "EC01 chaque lieu a son éclairage principal (1 à 3 lampes, %d en tout), aucune ombre dynamique ajoutée" % toutes.size())
+	var rouges := toutes.filter(func(l): return (l as OmniLight3D).light_color.r > (l as OmniLight3D).light_color.g * 1.6)
+	ok(rouges.size() == 1 and (rouges[0] as OmniLight3D).light_energy <= 0.35 and SousSol.nom_zone((rouges[0] as OmniLight3D).global_position) == "couloir_confinement", "EC02 un seul rappel rouge, faible et fixe, à la frontière du confinement (plus de lumière rouge partout)")
+	ok(toutes.all(func(l): return (l as OmniLight3D).light_energy >= 0.3), "EC03 jamais le noir : toutes les lampes donnent au moins 0,3")
+	var lp: OmniLight3D = s.lampes["pompes"][0]
+	var lc: OmniLight3D = s.lampes["chaufferie"][0]
+	var off: bool = is_equal_approx(lp.light_energy, SousSol.LUMIERES_COURANT["pompes"][1]) and is_equal_approx(lc.light_energy, SousSol.LUMIERES_COURANT["chaufferie"][1])
+	Jeu.regler("sans_clignotement", false)
+	s.eclairage_courant(true, true)
+	await attendre(SousSol.DUREE_RETOUR_COURANT * 0.4)
+	var milieu := lp.light_energy
+	await attendre(SousSol.DUREE_RETOUR_COURANT * 0.7)
+	var on: bool = is_equal_approx(lp.light_energy, SousSol.LUMIERES_COURANT["pompes"][3]) and lp.light_color.is_equal_approx(SousSol.LUMIERES_COURANT["pompes"][2]) and is_equal_approx(lc.light_energy, SousSol.LUMIERES_COURANT["chaufferie"][3])
+	ok(off and milieu > SousSol.LUMIERES_COURANT["pompes"][1] + 0.02 and milieu < SousSol.LUMIERES_COURANT["pompes"][3] - 0.02 and on, "EC04 sans courant, pompes et chaufferie restent dans une pénombre froide ; le courant rétabli, leur lumière revient peu à peu (%.2f à mi-chemin), sans flash" % milieu)
+	s.eclairage_courant(false, false)
+	Jeu.regler("sans_clignotement", true)
+	s.eclairage_courant(true, true)
+	var immediat: bool = is_equal_approx(lp.light_energy, SousSol.LUMIERES_COURANT["pompes"][3])
+	Jeu.regler("sans_clignotement", false)
+	ok(immediat, "EC05 « sans clignotement » : la lumière change d'un coup, sans transition")
+	s.eclairage_courant(false, false)
+	s.enigmes.valider_courant(false)
+	ok(is_equal_approx(lp.light_energy, SousSol.LUMIERES_COURANT["pompes"][3]) and is_equal_approx(lc.light_energy, SousSol.LUMIERES_COURANT["chaufferie"][3]), "EC06 reprise d'une partie avec le courant : la lumière est déjà revenue, sans rejouer la transition")
+	var refuge: OmniLight3D = s.lampes["confinement"][1]
+	ok(SousSol.REFUGE.has_point(Vector2(refuge.global_position.x, refuge.global_position.z)) and refuge.light_energy >= SousSol.ENERGIE_REFUGE - 0.01, "EC07 le refuge a sa propre lumière, plus marquée qu'avant")
+	s.queue_free()
+	await get_tree().process_frame
+	Jeu.niveau = null
+	_effacer_sauvegardes()

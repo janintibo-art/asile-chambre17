@@ -27,6 +27,8 @@ var forcer_ecran := false
 var mode_test := false
 var dossier_captures := ""
 var captures_max := 99
+## Parcours de mesure (v37, --parcours) : durée de chaque étape en secondes.
+var parcours := 0.0
 var _intro_active := false
 var _intro_t0 := 0.0
 var _intro_etape := 0
@@ -51,7 +53,10 @@ func _ready() -> void:
 			forcer_ecran = true
 		elif a.begins_with("--captures-max="):
 			captures_max = int(a.substr(15))
-	chapitre_construit = _chapitre_a_construire(args)
+		elif a == "--parcours" or a.begins_with("--parcours="):
+			parcours = float(a.substr(11)) if a.begins_with("--parcours=") else Parcours.DUREE_ETAPE
+			forcer_ecran = true
+	chapitre_construit = 4 if parcours > 0.0 else _chapitre_a_construire(args)
 	if mode_test:
 		var t: Node = load("res://scripts/tests.gd").new()
 		add_child(t)
@@ -69,6 +74,12 @@ func _ready() -> void:
 		c.set("dossier", dossier_captures)
 		c.set("limite", captures_max)
 		add_child(c)
+		return
+	if parcours > 0.0:
+		var pm := Parcours.new()
+		pm.principal = self
+		pm.duree = parcours
+		add_child(pm)
 		return
 	# Fermer la fenêtre passe par quitter() : la partie est écrite, ou le joueur est prévenu (v25).
 	get_tree().set_auto_accept_quit(false)

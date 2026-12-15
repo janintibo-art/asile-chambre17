@@ -530,12 +530,27 @@ func _relache(nom: String) -> void:
 		return
 	if nom == "grip_click" and tenu != null:
 		var o := tenu
+		# Lâché près de la hanche (sous-sol, v37) : le bâton se range à la ceinture.
+		var ce := ceinture()
+		if ce != null and peut_interagir_monde() and ce.peut_ranger(o) and ce.a_portee(prise.global_position):
+			if ce.ranger(o):
+				vibrer(0.35, 0.05)
+				return
 		tenu = null
 		o.lacher(true)
 
 
 func _saisir() -> void:
 	if tenu != null or geste_tenu != null:
+		return
+	# Main à la hanche, bâton rangé (sous-sol, v37) : on le reprend.
+	var ce := ceinture()
+	if ce != null and ce.range and ce.a_portee(prise.global_position):
+		var b := ce.retirer(prise)
+		if b != null:
+			b.decalage = _pose(b)
+			tenu = b
+			vibrer(0.5, 0.06)
 		return
 	var o := _objet_proche()
 	# L'objet que tient l'autre main, si elle est tout près : il passe d'une main à l'autre (v20).
@@ -664,6 +679,14 @@ func _appliquer() -> void:
 		if o != null and (o.consomme or not o.tenu):
 			tenu = null
 		vibrer(0.4, 0.05)
+
+
+## La ceinture du niveau chargé (sous-sol), ou null.
+static func ceinture() -> Ceinture:
+	var n = Jeu.niveau
+	if is_instance_valid(n) and n is SousSol:
+		return (n as SousSol).ceinture
+	return null
 
 
 func relacher_objet(o: Objet) -> void:

@@ -544,6 +544,10 @@ func _sous_sol() -> void:
 	cam.current = true
 	cam.near = 0.02
 	await get_tree().create_timer(1.0).timeout
+	if OS.get_cmdline_user_args().has("--eclairage"):
+		await _sous_sol_eclairage(a)
+		print("captures terminées")
+		return
 	if OS.get_cmdline_user_args().has("--carnet"):
 		await _carnet_global(ui)
 		print("captures terminées")
@@ -1003,3 +1007,34 @@ func _carnet_global(ui: CanvasLayer) -> void:
 	ui._remplir_menu()
 	await capturer("n03_carnet_enquete_archives")
 	ui.fermer_menu()
+
+
+## Éclairage par zone (v37, --chapitre=4 --eclairage) : l1 à l12, toujours des mêmes points de
+## vue, pour comparer avant / après ; courant coupé, puis rétabli (pompes et chaufferie).
+func _sous_sol_eclairage(a: SousSol) -> void:
+	a.ouvrir_porte("maintenance", false)
+	a.ouvrir_porte("barriere", false)
+	var vues := [
+		["l01_entree", Vector3(3.6, 1.62, 7.4), Vector3(0.6, 1.2, 5.0)],
+		["l02_couloir_sur", Vector3(4.6, 1.62, 6.0), Vector3(16.0, 1.3, 6.0)],
+		["l03_maintenance", Vector3(6.9, 1.62, 3.5), Vector3(9.0, 1.1, 1.6)],
+		["l04_chaufferie_sans_courant", Vector3(14.6, 1.62, 3.5), Vector3(11.4, 1.1, 0.9)],
+		["l05_pompes_sans_courant", Vector3(13.0, 1.62, 7.4), Vector3(13.0, 0.9, 12.4)],
+	]
+	for v in vues:
+		vue(v[1], v[2])
+		await capturer(v[0])
+	a.enigmes.valider_courant(false)
+	await get_tree().create_timer(3.0).timeout
+	var apres := [
+		["l06_chaufferie_courant", Vector3(14.6, 1.62, 3.5), Vector3(11.4, 1.1, 0.9)],
+		["l07_pompes_courant", Vector3(13.0, 1.62, 7.4), Vector3(13.0, 0.9, 12.4)],
+		["l08_couloir_du_confinement", Vector3(14.6, 1.62, 6.0), Vector3(21.8, 1.3, 6.0)],
+		["l09_confinement_et_refuge", Vector3(19.0, 1.62, 4.6), Vector3(19.4, 1.0, 0.8)],
+		["l10_refuge_assis", Vector3(20.0, 1.0, 2.3), Vector3(20.0, 0.8, 0.2)],
+		["l11_monte_charge", Vector3(19.0, 1.62, 7.4), Vector3(18.6, 1.0, 12.6)],
+		["l12_sas_du_laboratoire", Vector3(20.6, 1.62, 6.0), Vector3(22.0, 1.3, 6.6)],
+	]
+	for v in apres:
+		vue(v[1], v[2])
+		await capturer(v[0])

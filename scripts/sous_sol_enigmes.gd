@@ -518,6 +518,8 @@ func valider_courant(avec_son: bool) -> void:
 	voyant_chaufferie.material_override = EnigmesAile._mat_voyant("attente")
 	if sous_sol.etiquette_chaufferie != null:
 		sous_sol.etiquette_chaufferie.text = "PUPITRE DE SIMULATION\nSOUS TENSION"
+	# v37 : la lumière de la chaufferie et des pompes revient avec le courant.
+	sous_sol.eclairage_courant(true, avec_son)
 	if avec_son:
 		Sons.jouer("sfx_touche", bouton_marche.global_position)
 		Sons.jouer("sfx_allumage", sous_sol.pupitre_pompes + Vector3(0, 1.5, 0), -4.0)

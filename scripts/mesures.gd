@@ -28,6 +28,8 @@ var _gpu: Array = []
 var _cpu_rendu: Array = []
 var _dernier := {}
 var _mesure_viewport := false
+## Étape écrite dans la colonne « etape » à la place de celle du jeu (parcours de mesure, v37).
+var etape_forcee := ""
 
 
 func _ready() -> void:
@@ -35,7 +37,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_args() + OS.get_cmdline_user_args()
 	if "--test" in args:
 		return
-	force = "--mesures" in args
+	force = "--mesures" in args or Array(args).any(func(a): return str(a).begins_with("--parcours"))
 	Jeu.reglages_changes.connect(_appliquer)
 	_appliquer()
 
@@ -216,7 +218,7 @@ func champs_ligne(duree_fenetre: float) -> Array:
 		_n(Time.get_ticks_msec() / 1000.0 - _debut, 1),
 		_profil(),
 		_zone(),
-		Jeu.etape_courante(),
+		etape_forcee if etape_forcee != "" else Jeu.etape_courante(),
 		"oui" if Jeu.en_pause else "non",
 		str(images),
 		_n(_dernier["fps"], 1),

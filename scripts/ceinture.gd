@@ -1,0 +1,226 @@
+class_name Ceinture
+extends Node3D
+## Ceinture du sous-sol (v37, conseils V36) : un seul emplacement, pour le bâton de service O41.
+## Ranger : en VR, lâcher le bâton près de la hanche ; partout, « Ranger le bâton » dans le carnet.
+## Retirer : en VR, saisir à la hanche ; partout, « Prendre le bâton » dans le carnet.
+## Le bâton rangé n'a ni collision ni détection de coup, ne valide aucune énigme et ne se
+## rappelle pas : c'est toujours le même objet (aucune copie), simplement mis de côté.
+## La sauvegarde garde seulement l'identifiant (Jeu.equipement), jamais une position à la hanche.
+
+const ID := "O41"
+## Le bâton doit avoir été découvert (pris en main une fois).
+const DRAPEAU := "s4_outil"
+## Distance main – hanche pour ranger ou retirer en VR.
+const RAYON := 0.2
+## Hanche : sous les yeux, sur le côté, un peu en avant.
+const SOUS_LES_YEUX := 0.62
+const ECART_COTE := 0.2
+const AVANT := 0.04
+## La hauteur suit la tête lentement : se pencher ne déplace pas la ceinture d'un coup.
+const LISSAGE_HAUTEUR := 1.2
+
+## Le bâton est-il rangé ?
+var range := false
+## Ce qui a été fait, pour les essais : "range", "retire", "refus".
+var historique: Array = []
+var visuel: Node3D
+var _etui: MeshInstance3D
+var _baton: MeshInstance3D
+var _hauteur := -1.0
+
+
+func _ready() -> void:
+	name = "Ceinture"
+	visuel = Node3D.new()
+	visuel.name = "Visuel"
+	add_child(visuel)
+	# Visuel seulement (aucune collision, aucun identifiant d'objet) : un étui, et le bâton quand
+	# il y est. Montré en VR seulement, où l'on voit sa hanche.
+	_etui = MeshInstance3D.new()
+	var e := BoxMesh.new()
+	e.size = Vector3(0.06, 0.12, 0.05)
+	_etui.mesh = e
+	_etui.material_override = Fab.simple("etui_ceinture", Color("#2b2723"), 0.8, 0.0)
+	_etui.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	visuel.add_child(_etui)
+	_baton = MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = Vector3(0.05, 0.6, 0.05)
+	_baton.mesh = b
+	_baton.position = Vector3(0, -0.12, 0)
+	_baton.rotation_degrees = Vector3(12, 0, 0)
+	_baton.material_override = Fab.simple("baton_service", Color("#3c4a52"), 0.5, 0.4)
+	_baton.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	visuel.add_child(_baton)
+	_montrer()
+
+
+## Le bâton de la partie (le seul), ou null.
+func baton() -> Objet:
+	var o = Jeu.objets.get(ID)
+	return o if o != null and is_instance_valid(o) else null
+
+
+## La ceinture sert-elle ici ? Seulement une fois le bâton découvert.
+func disponible() -> bool:
+	var o := baton()
+	return o != null and Jeu.a(DRAPEAU) and not o.consomme
+
+
+func peut_ranger(o: Objet) -> bool:
+	return o != null and o == baton() and disponible() and not range and o.tenu
+
+
+## Range le bâton tenu (porteur : la main ou le joueur PC qui le tient, ou null).
+func ranger(o: Objet) -> bool:
+	if not peut_ranger(o):
+		historique.append("refus")
+		return false
+	var porteur := o.porteur
+	if porteur != null and is_instance_valid(porteur) and porteur.has_method("relacher_objet"):
+		porteur.relacher_objet(o)
+	_mettre_de_cote(o)
+	historique.append("range")
+	Sons.jouer("sfx_clic", global_position, -12.0, 0.8)
+	Jeu.demander_sauvegarde()
+	return true
+
+
+## Sort le bâton de la ceinture vers ce porteur (une prise de main VR ou du joueur PC).
+## Rend le bâton, ou null si rien n'est rangé.
+func retirer(prise: Node3D) -> Objet:
+	var o := baton()
+	if not range or o == null or prise == null:
+		historique.append("refus")
+		return null
+	range = false
+	o.range_ceinture = false
+	o.visible = true
+	o.global_transform = prise.global_transform
+	o.saisir(prise, false)
+	_ecrire_equipement()
+	_montrer()
+	historique.append("retire")
+	Jeu.demander_sauvegarde()
+	return o
+
+
+func _mettre_de_cote(o: Objet) -> void:
+	o.tenu = false
+	o.porteur = null
+	o.range_ceinture = true
+	o.freeze = true
+	o.linear_velocity = Vector3.ZERO
+	o.angular_velocity = Vector3.ZERO
+	o.collision_layer = 0
+	o.collision_mask = 0
+	o.visible = false
+	# Hors de toute zone de jeu, à l'abri : ni coup, ni énigme, ni récupération.
+	o.global_transform = o.ancre_secours
+	range = true
+	_ecrire_equipement()
+	_montrer()
+
+
+func _ecrire_equipement() -> void:
+	Jeu.equipement = {"version": Jeu.VERSION_EQUIPEMENT, "ceinture": ID if range else ""}
+
+
+## Partie relue : la ceinture reprend ce que dit la sauvegarde, sans son ni sauvegarde.
+func restaurer() -> void:
+	var o := baton()
+	if str(Jeu.equipement.get("ceinture", "")) == ID and o != null and Jeu.a(DRAPEAU) and not o.consomme:
+		_mettre_de_cote(o)
+	else:
+		range = false
+		Jeu.equipement = {}
+	_montrer()
+
+
+func _montrer() -> void:
+	if visuel == null:
+		return
+	visuel.visible = Jeu.en_vr and disponible()
+	_baton.visible = range
+
+
+## Où est la hanche (VR) : sous la tête, du côté choisi, tournée comme le regard à plat.
+func position_hanche() -> Vector3:
+	return visuel.global_position
+
+
+func _process(delta: float) -> void:
+	if not Jeu.en_vr:
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var avant := -cam.global_basis.z
+	avant.y = 0.0
+	if avant.length() < 0.01:
+		avant = Vector3.FORWARD
+	avant = avant.normalized()
+	var droite := avant.cross(Vector3.UP).normalized()
+	var cote := -1.0 if Jeu.reglages.get("ceinture_cote", "droite") == "gauche" else 1.0
+	var y := cam.global_position.y
+	_hauteur = y if _hauteur < 0.0 else lerpf(_hauteur, y, 1.0 - exp(-delta / LISSAGE_HAUTEUR))
+	var p := Vector3(cam.global_position.x, 0, cam.global_position.z) + droite * ECART_COTE * cote + avant * AVANT
+	p.y = maxf(0.35, _hauteur - SOUS_LES_YEUX + float(Jeu.reglages.get("ceinture_hauteur", 0.0)))
+	visuel.global_transform = Transform3D(Basis.looking_at(avant, Vector3.UP), p)
+	visuel.visible = disponible()
+
+
+## La main est-elle assez près de la hanche ?
+func a_portee(p: Vector3) -> bool:
+	return Jeu.en_vr and disponible() and p.distance_to(position_hanche()) <= RAYON
+
+
+# --- Sans geste (menu du carnet, PC et VR) ------------------------------------------------
+
+## La main ou le joueur qui tient le bâton, ou null.
+func porteur_du_baton(j) -> Node:
+	var o := baton()
+	if o == null or j == null:
+		return null
+	if j is JoueurVR:
+		for m in [(j as JoueurVR).main_d, (j as JoueurVR).main_g]:
+			if m != null and m.tenu == o:
+				return m
+		return null
+	return j if j.get("tenu") == o else null
+
+
+func ranger_depuis(j) -> bool:
+	if porteur_du_baton(j) == null:
+		Jeu.dire("Prends d'abord le bâton en main.", 3.0)
+		historique.append("refus")
+		return false
+	return ranger(baton())
+
+
+func prendre_pour(j) -> bool:
+	if not range or j == null:
+		historique.append("refus")
+		return false
+	if j is JoueurVR:
+		var libre: MainVR = null
+		for m in [(j as JoueurVR).main_d, (j as JoueurVR).main_g]:
+			if m != null and m.tenu == null and m.geste_tenu == null:
+				libre = m
+				break
+		if libre == null:
+			Jeu.dire("Les deux mains sont prises.", 3.0)
+			historique.append("refus")
+			return false
+		var o := retirer(libre.prise)
+		libre.tenu = o
+		o.decalage = libre._pose(o)
+		return true
+	if j.get("tenu") != null:
+		Jeu.dire("Tu tiens déjà quelque chose : pose-le d'abord.", 3.0)
+		historique.append("refus")
+		return false
+	var b := retirer(j.prise)
+	j.tenu = b
+	b.decalage = j._pose_tenue(b)
+	return true

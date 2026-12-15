@@ -88,6 +88,9 @@ var chapitre := 1
 var chapitre_ouvert := 1
 ## État gardé des chapitres qui ne sont pas en cours, au format de la sauvegarde.
 var blocs: Dictionary = {}
+## Équipement du sous-sol (v37) : {"version": 1, "ceinture": "O41" ou ""}. Vide ailleurs.
+var equipement: Dictionary = {}
+const VERSION_EQUIPEMENT := 1
 ## Le décor construit par la scène principale (Chambre ou Aile), ou null.
 var niveau: Node = null
 ## La scène vient d'être rechargée pour changer de chapitre : la partie en mémoire continue
@@ -116,6 +119,9 @@ var reglages := {
 	"difficulte": "normal",
 	## Intensité des vibrations (v35) : 0 coupées, 0,5 réduites, 1 normales.
 	"vibrations": 1.0,
+	## Ceinture du sous-sol en VR (v37) : côté et hauteur (mètres, par rapport au réglage de base).
+	"ceinture_cote": "droite",
+	"ceinture_hauteur": 0.0,
 	"luminosite": 1.0,
 	"contraste_indices": false,
 	"aides_immediates": false,
@@ -169,6 +175,7 @@ const BORNES := {
 	"luminosite": [0.8, 1.5],
 	"vol_general": [0.0, 1.0],
 	"vibrations": [0.0, 1.0],
+	"ceinture_hauteur": [-0.16, 0.16],
 	"vol_voix": [0.0, 1.0],
 	"vol_ambiance": [0.0, 1.0],
 	"vol_effets": [0.0, 1.0],
@@ -188,6 +195,7 @@ const CHOIX := {
 	"deplacement": ["continu", "teleportation"],
 	"rotation": ["crans", "fluide"],
 	"difficulte": ["exploration", "assiste", "normal", "difficile"],
+	"ceinture_cote": ["droite", "gauche"],
 }
 ## Valeurs de départ de tous les réglages (copie faite au lancement, avant de lire le fichier).
 var _defauts: Dictionary = {}
@@ -736,7 +744,7 @@ func objets_rappelables() -> Array:
 		var o = objets.get(id)
 		if o == null or not is_instance_valid(o) or not a(Objet.DRAPEAUX_PRISE.get(id, "")):
 			continue
-		if o.essentiel and o.actif and not o.consomme and not o.tenu:
+		if o.essentiel and o.actif and not o.consomme and not o.tenu and not o.range_ceinture:
 			r.append(id)
 	return r
 
@@ -1093,7 +1101,7 @@ func charger_reglages() -> void:
 ## ils utilisent des fichiers à part pour ne pas toucher la partie du joueur.
 static func mode_essai(args: PackedStringArray) -> bool:
 	for a in args:
-		if a == "--test" or a.begins_with("--captures="):
+		if a == "--test" or a.begins_with("--captures=") or a.begins_with("--parcours"):
 			return true
 	return false
 
@@ -1125,6 +1133,8 @@ func bloc_courant() -> Dictionary:
 		donnees["duree"] = snappedf(duree_jeu, 0.1)
 	if not bilan_fige.is_empty():
 		donnees["bilan"] = bilan_fige
+	if chapitre == 4 and not equipement.is_empty():
+		donnees["equipement"] = equipement.duplicate()
 	return donnees
 
 
@@ -1661,8 +1671,24 @@ func _appliquer_bloc(d: Dictionary) -> void:
 	bilan_fige = {}
 	if a(fin) and d.has("bilan") and bilan_valide(d["bilan"]):
 		bilan_fige = bilan_propre(d["bilan"], chapitre)
+	# Ceinture (v37) : champ facultatif ; abîmé ou incohérent, la ceinture est vide.
+	equipement = equipement_propre(d.get("equipement"), drapeaux) if chapitre == 4 else {}
 	_annonce_betise = -1.0
 	dernier_progres = _temps
+
+
+## Équipement relu (v37) : seulement la version connue, et le bâton O41 s'il a été découvert.
+## Tout le reste donne une ceinture vide (le bâton reprend alors sa place habituelle).
+static func equipement_propre(e, flags: Dictionary) -> Dictionary:
+	if typeof(e) != TYPE_DICTIONARY:
+		return {}
+	var v = e.get("version")
+	if not _nombre_fini(v) or int(v) != VERSION_EQUIPEMENT:
+		return {}
+	var c = e.get("ceinture", "")
+	if typeof(c) != TYPE_STRING or c != "O41" or not bool(flags.get("s4_outil", false)):
+		return {}
+	return {"version": VERSION_EQUIPEMENT, "ceinture": "O41"}
 
 
 ## Tout recommencer : la chambre 17 à zéro, et plus rien de l'aile abandonnée.
@@ -1676,6 +1702,7 @@ func nouvelle_partie() -> void:
 
 func _etat_neuf() -> void:
 	drapeaux = {}
+	equipement = {}
 	notes = []
 	preuves = []
 	intro_terminee = false

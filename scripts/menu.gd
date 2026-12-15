@@ -105,7 +105,8 @@ func _carnet() -> Array:
 		if Jeu.a("s4_cle") and not Jeu.a("s4_maintenance"):
 			objets.append("Clé de maintenance")
 		if Jeu.a("s4_outil"):
-			objets.append("Bâton de service")
+			var ce := _ceinture()
+			objets.append("Bâton de service" + (" (à la ceinture)" if ce != null and ce.range else ""))
 		var modules := 0
 		for id in ["s4_m41", "s4_m42"]:
 			if Jeu.a(id) and not Jeu.a("s4_courant"):
@@ -131,6 +132,14 @@ func _carnet() -> Array:
 	if n_frag > 0 and not Jeu.a("note_assemblee"):
 		objets.append("Fragments de note : %d / 3" % n_frag)
 	r.append(_texte(", ".join(objets) if objets.size() > 0 else "Aucun pour l'instant."))
+	# Ceinture du sous-sol (v37) : la même chose qu'à la hanche, sans geste.
+	var cei := _ceinture()
+	var j = principal.get("joueur") if principal != null else null
+	if cei != null and cei.disponible() and j != null:
+		if cei.range:
+			r.append(_bouton("Prendre le bâton à la ceinture", func(): cei.prendre_pour(j)))
+		elif cei.porteur_du_baton(j) != null:
+			r.append(_bouton("Ranger le bâton à la ceinture", func(): cei.ranger_depuis(j)))
 	r.append(_titre("Indices lus"))
 	var aucun := true
 	for n in Jeu.notes:
@@ -238,6 +247,7 @@ const VALEURS := {
 	"luminosite": [0.8, 1.0, 1.25, 1.5],
 	"volume": [0.0, 0.25, 0.5, 0.75, 1.0],
 	"vibrations": [1.0, 0.5, 0.0],
+	"ceinture_hauteur": [0.0, 0.08, 0.16, -0.16, -0.08],
 }
 
 
@@ -257,6 +267,13 @@ func _cycle(cle: String, valeurs: Array, libelles: Array, titre: String) -> Dict
 		Jeu.regler(cle, suivant)
 		if cle == "assis":
 			principal.recalibrer_hauteur())
+
+
+func _ceinture() -> Ceinture:
+	var n = Jeu.niveau
+	if is_instance_valid(n) and n is SousSol:
+		return (n as SousSol).ceinture
+	return null
 
 
 ## Le combat du sous-sol en cours, ou null (autres chapitres, écrans d'accueil).
@@ -322,6 +339,9 @@ func _confort() -> Array:
 	r.append(_oui_non("indications", "Indications près du rayon (VR)"))
 	r.append(_cycle("vibrations", VALEURS["vibrations"], ["normales", "réduites", "coupées"], "Vibrations des manettes"))
 	r.append(_difficulte())
+	# Ceinture du bâton, au sous-sol (v37).
+	r.append(_cycle("ceinture_cote", Jeu.CHOIX["ceinture_cote"], ["à droite", "à gauche"], "Ceinture du bâton (sous-sol)"))
+	r.append(_cycle("ceinture_hauteur", VALEURS["ceinture_hauteur"], ["normale", "un peu plus haut", "plus haut", "plus bas", "un peu plus bas"], "Hauteur de la ceinture"))
 	r.append(_bouton("Régler les mains (position, taille, doigts)", func(): changer_page("mains")))
 	return r
 

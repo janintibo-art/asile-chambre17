@@ -27,6 +27,8 @@ var actif := true
 var consomme := false
 var tenu := false
 var deplace := false
+## Rangé à la ceinture du sous-sol (v37) : ni visible, ni collision, ni rappel.
+var range_ceinture := false
 var porteur: Node3D = null
 var decalage := Transform3D.IDENTITY
 var ancre_secours := Transform3D.IDENTITY
@@ -124,7 +126,7 @@ func position_reception() -> Vector3:
 ## La même règle pour toutes les façons de prendre (main VR de près, rayon VR, souris, manette) :
 ## un objet enfermé dans un meuble encore fermé ne se prend pas (v25).
 func peut_etre_saisi() -> bool:
-	return actif and not consomme and not tenu and not enferme()
+	return actif and not consomme and not tenu and not range_ceinture and not enferme()
 
 
 ## L'objet est-il dans un meuble encore fermé (tiroir, armoire, casier, boîte) ?
@@ -246,7 +248,7 @@ func dans_limites(p: Vector3) -> bool:
 
 ## strict : rappel manuel, on rapporte aussi les objets tombés au sol ou glissés sous un meuble.
 func est_perdu(strict: bool) -> bool:
-	if tenu or consomme or not actif:
+	if tenu or consomme or not actif or range_ceinture:
 		return false
 	var p := global_position
 	if not dans_limites(p):
@@ -267,7 +269,7 @@ func teleporter(t: Transform3D) -> void:
 
 
 func recuperer() -> void:
-	if tenu:
+	if tenu or range_ceinture:
 		return
 	_vers_monde()
 	teleporter(ancre_secours)
@@ -306,14 +308,14 @@ func utiliser() -> void:
 
 
 func etat_sauvegarde() -> Dictionary:
-	var t := global_transform if not tenu else ancre_secours
+	var t := global_transform if not (tenu or range_ceinture) else ancre_secours
 	var q := t.basis.get_rotation_quaternion()
 	return {
 		"pos": [t.origin.x, t.origin.y, t.origin.z],
 		"rot": [q.x, q.y, q.z, q.w],
 		"actif": actif,
 		"consomme": consomme,
-		"deplace": deplace or tenu,
+		"deplace": deplace or tenu or range_ceinture,
 	}
 
 
