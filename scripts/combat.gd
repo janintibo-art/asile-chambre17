@@ -59,11 +59,17 @@ func _init(n: Node3D = null) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_suivre_pause()
+
+
+## Retour d'une pause : courte fenêtre sans attaque. Vérifié à chaque image et aussi dans
+## peut_agir() (v42), pour qu'une rencontre qui pense avant _process ne passe jamais à travers.
+func _suivre_pause() -> bool:
 	var actif := monde_actif()
 	if actif and not _etait_actif:
-		# Retour d'une pause : courte fenêtre sans attaque, entrées remises à zéro.
 		_grace_jusqu_a = _t + GRACE_REPRISE
 	_etait_actif = actif
+	return actif
 
 
 func temps() -> float:
@@ -97,7 +103,7 @@ func monde_actif() -> bool:
 
 ## Le combat peut-il se dérouler maintenant ?
 func peut_agir() -> bool:
-	return not vaincu and niveau != null and not niveau.chapitre_fini and monde_actif() and _t >= _grace_jusqu_a
+	return not vaincu and niveau != null and not niveau.chapitre_fini and _suivre_pause() and _t >= _grace_jusqu_a
 
 
 ## Un coup porté au joueur. Rend vrai s'il a été pris en compte (paré compris).

@@ -2,6 +2,8 @@ class_name JoueurVR
 extends XROrigin3D
 ## Joueur en VR (Quest 3 autonome ou PC VR) : déplacement continu ou téléportation,
 ## rotation par crans ou fluide, mode assis, collisions avec le décor.
+## v42 : marche et rotation fluide sans à-coups (zone morte du stick progressive,
+## démarrage et arrêt en douceur sur une fraction de seconde).
 
 var camera: XRCamera3D
 var main_g: MainVR
@@ -19,6 +21,16 @@ var marqueur: MeshInstance3D
 var _mat_ok: StandardMaterial3D
 var _mat_ko: StandardMaterial3D
 var mouvement := 0.0
+## Zone morte des sticks : en dessous, rien ; au-dessus, la vitesse part de zéro (v42).
+const ZONE_MORTE_MARCHE := 0.15
+const ZONE_MORTE_ROTATION := 0.2
+## Temps pour atteindre la vitesse demandée, et pour s'arrêter (v42).
+const TEMPS_DEMARRAGE := 0.18
+const TEMPS_ARRET := 0.12
+const TEMPS_ROTATION := 0.15
+## Vitesse de marche et de rotation réellement appliquées, lissées (v42).
+var vitesse_lisse := Vector3.ZERO
+var rotation_lisse := 0.0
 var position_depart := Vector3.ZERO
 var cap_depart := PI
 var _pas := 0.0
@@ -151,10 +163,12 @@ func _physics_process(delta: float) -> void:
 	var droite := main_d.get_vector2("primary")
 	mouvement = move_toward(mouvement, 0.0, delta * 3.0)
 	var desire := Vector3.ZERO
+	var continu: bool = Jeu.reglages["deplacement"] == "continu"
 	if not bloque:
 		_tourner_selon(droite, delta)
-		if Jeu.reglages["deplacement"] == "continu":
-			if gauche.length() > 0.15:
+		if continu:
+			var g := courbe_stick(gauche, ZONE_MORTE_MARCHE)
+			if g != Vector2.ZERO:
 				var b := camera.global_basis
 				var avant := -b.z
 				avant.y = 0
@@ -162,13 +176,20 @@ func _physics_process(delta: float) -> void:
 				var cote := b.x
 				cote.y = 0
 				cote = cote.normalized()
-				desire = (avant * gauche.y + cote * gauche.x).limit_length(1.0) * float(Jeu.reglages["vitesse"])
-				mouvement = 1.0
+				desire = (avant * g.y + cote * g.x).limit_length(1.0) * float(Jeu.reglages["vitesse"])
 		else:
 			_teleportation(droite)
-	_deplacer_corps(desire, delta)
-	if desire.length() > 0.1:
-		_pas += delta * desire.length()
+	else:
+		rotation_lisse = 0.0
+	if bloque or not continu:
+		vitesse_lisse = Vector3.ZERO
+	else:
+		vitesse_lisse = lisser_vitesse(vitesse_lisse, desire, float(Jeu.reglages["vitesse"]), delta)
+	if vitesse_lisse.length() > 0.05:
+		mouvement = 1.0
+	_deplacer_corps(vitesse_lisse, delta)
+	if vitesse_lisse.length() > 0.1:
+		_pas += delta * vitesse_lisse.length()
 		if _pas > 0.8:
 			_pas = 0.0
 			Sons.jouer("sfx_pas", corps.global_position, -22.0, randf_range(0.85, 1.1))
@@ -182,9 +203,15 @@ func _tourner_selon(droite: Vector2, delta: float) -> void:
 			_cran_pret = false
 		elif abs(droite.x) < 0.3:
 			_cran_pret = true
-	elif abs(droite.x) > 0.2 and abs(droite.y) < 0.6:
-		angle = -droite.x * deg_to_rad(float(Jeu.reglages["vitesse_rotation"])) * delta
-		mouvement = 1.0
+	else:
+		var vmax := deg_to_rad(float(Jeu.reglages["vitesse_rotation"]))
+		var cible := 0.0
+		if abs(droite.y) < 0.6:
+			cible = -courbe_stick(Vector2(droite.x, 0.0), ZONE_MORTE_ROTATION).x * vmax
+		rotation_lisse = move_toward(rotation_lisse, cible, vmax / TEMPS_ROTATION * delta)
+		angle = rotation_lisse * delta
+		if abs(rotation_lisse) > 0.01:
+			mouvement = 1.0
 	if angle != 0.0:
 		var cam := camera.global_position
 		var t := global_transform
@@ -192,6 +219,21 @@ func _tourner_selon(droite: Vector2, delta: float) -> void:
 		t = t.rotated(Vector3.UP, angle)
 		t.origin += cam
 		global_transform = t
+
+
+## Stick vers commande : zéro dans la zone morte, puis de 0 à 1 sans saut au bord (v42).
+static func courbe_stick(v: Vector2, morte: float) -> Vector2:
+	var l := v.length()
+	if l <= morte:
+		return Vector2.ZERO
+	return v / l * minf((l - morte) / (1.0 - morte), 1.0)
+
+
+## Rapproche la vitesse appliquée de la vitesse voulue : plein régime en TEMPS_DEMARRAGE,
+## arrêt en TEMPS_ARRET (v42).
+static func lisser_vitesse(actuelle: Vector3, voulue: Vector3, vmax: float, delta: float) -> Vector3:
+	var temps := TEMPS_DEMARRAGE if voulue.length() >= actuelle.length() else TEMPS_ARRET
+	return actuelle.move_toward(voulue, maxf(vmax, 0.1) / temps * delta)
 
 
 func _deplacer_corps(desire: Vector3, delta: float) -> void:

@@ -150,7 +150,7 @@ var acteur: Node = null
 var reglages := {
 	"deplacement": "continu",
 	"vitesse": 1.6,
-	"rotation": "crans",
+	"rotation": "fluide",
 	"angle_cran": 30.0,
 	"vitesse_rotation": 90.0,
 	"vignette": true,

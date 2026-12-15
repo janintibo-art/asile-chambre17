@@ -13,6 +13,8 @@ var prise: PointPrise
 var tenu: Objet = null
 var cible: Node = null
 var actif := true
+## false : clavier, souris et manette ignorés, le monde continue (parcours de mesure, v42).
+var entrees := true
 ## L'interface à l'écran (donnée par la scène principale) : un menu, une lecture ou un écran
 ## ouvert arrête le joueur (v20).
 var interface: Node = null
@@ -65,13 +67,18 @@ func placer(pos: Vector3, cap: float) -> void:
 	camera.rotation = Vector3.ZERO
 
 
+## Les commandes du joueur (clavier, souris, manette) comptent-elles ? (v42)
+func commandes_libres() -> bool:
+	return entrees and peut_agir()
+
+
 ## Le joueur peut-il marcher, regarder et agir ? Même règle que les mains en VR.
 func peut_agir() -> bool:
 	return Interaction.monde_actif(self, interface)
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if not peut_agir():
+	if not commandes_libres():
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var m := e as InputEventMouseMotion
@@ -121,7 +128,7 @@ func _unhandled_input(e: InputEvent) -> void:
 ## relâché pendant le menu n'est donc jamais « resté enfoncé » à la reprise, et une gâchette
 ## gardée enfoncée pendant le menu n'agit pas quand on revient au jeu.
 func _suivre_boutons() -> void:
-	var libre := peut_agir()
+	var libre := commandes_libres()
 	_rotation_objet = libre and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	_rotation_manette = libre and Manette.bouton(JOY_BUTTON_LEFT_SHOULDER)
 	var appuyee := Manette.gachette_droite(_gachette_appuyee)
@@ -132,7 +139,7 @@ func _suivre_boutons() -> void:
 
 func _physics_process(delta: float) -> void:
 	var dir := Vector2.ZERO
-	if peut_agir():
+	if commandes_libres():
 		if Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
 			dir.y -= 1
 		if Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
@@ -143,7 +150,7 @@ func _physics_process(delta: float) -> void:
 			dir.x += 1
 	# Stick gauche : on peut marcher doucement en le poussant à peine.
 	var force := 1.0
-	if dir == Vector2.ZERO and peut_agir():
+	if dir == Vector2.ZERO and commandes_libres():
 		dir = Manette.stick(false)
 		force = minf(dir.length(), 1.0)
 	var vitesse := float(Jeu.reglages["vitesse"]) * 1.15 * force

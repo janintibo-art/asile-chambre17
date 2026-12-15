@@ -59,6 +59,9 @@ func vue(depuis: Vector3, vers: Vector3) -> void:
 	cam.look_at(vers, Vector3.UP)
 	var j = principal.get("joueur")
 	if j is Node3D and is_instance_valid(j):
+		# Une touche ou un stick touché pendant la mesure ne déplace plus le joueur test (v42).
+		if j.get("entrees") != null:
+			j.set("entrees", false)
 		var d := vers - depuis
 		var cap := atan2(-d.x, -d.z)
 		if j.has_method("placer"):
@@ -96,13 +99,19 @@ func mesurer(nom: String, depuis: Vector3, vers: Vector3, fois := 1.0, verif := 
 		v = lieu
 	elif verif.is_valid():
 		v = str(verif.call())
-	if v != "ok":
+	# Une vérification réussie peut préciser ce qu'elle a vu : « ok (15 attaques, …) » (v42).
+	if not est_ok(v):
 		echecs += 1
 		push_error("Parcours : étape %s non représentative : %s" % [nom, v])
 	resultats.append([nom, _durees.duplicate(), _appels, _primitives, dt,
 		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
 		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, v])
 	print("parcours : %s (%d images) : %s" % [nom, _durees.size(), v])
+
+
+## « ok » seul ou suivi d'une précision entre parenthèses (v42).
+static func est_ok(v: String) -> bool:
+	return v == "ok" or v.begins_with("ok (")
 
 
 ## Attend (temps réel, au plus max_s secondes) que la condition soit vraie.

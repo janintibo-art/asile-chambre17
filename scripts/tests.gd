@@ -70,7 +70,7 @@ func _groupes() -> Array:
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
 		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
-		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41],
+		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41], ["deplacement", _deplacement_v42],
 	]
 
 
@@ -9390,9 +9390,11 @@ func _labo_combat2_v41() -> void:
 	await attendre(2.0)
 	var pendant_menu: bool = r.attaques == a_avant and r.etat == "APPROCHE"
 	menu[0] = false
+	# v42 : la grâce vaut dès la fermeture du menu, avant même l'image suivante.
+	var grace_immediate: bool = l.combat.peut_agir() == false
 	await get_tree().physics_frame
 	await get_tree().process_frame
-	var grace_retour: bool = l.combat.peut_agir() == false
+	var grace_retour: bool = grace_immediate and l.combat.peut_agir() == false
 	l.combat.fn_actif = Callable()
 	ok(vu_anticipation and pendant_menu and grace_retour and l.combat.sante == CombatManager.SANTE_MAX, "LC24 L5-53 préparation puis menu : annulée, rien ne bouge ; au retour, une seconde sans attaque")
 	# Une vraie attaque à découvert (normal) : dégât de 10, une seule fois.
@@ -9478,6 +9480,81 @@ func _labo_combat2_v41() -> void:
 
 
 ## P-51 au stabilisateur (L5-56 à L5-59), défaites après S1 et en S2 (L5-60).
+func _deplacement_v42() -> void:
+	print("-- Déplacement VR sans à-coups (v42) --")
+	var d := 1.0 / 72.0
+	# Zone morte progressive : rien dessous, puis la commande part de zéro, sans saut.
+	var c0 := JoueurVR.courbe_stick(Vector2(0.1, 0.0), JoueurVR.ZONE_MORTE_MARCHE)
+	var c1 := JoueurVR.courbe_stick(Vector2(0.0, 0.17), JoueurVR.ZONE_MORTE_MARCHE)
+	var c2 := JoueurVR.courbe_stick(Vector2(-1.0, 0.0), JoueurVR.ZONE_MORTE_MARCHE)
+	var c3 := JoueurVR.courbe_stick(Vector2(0.9, 0.9), JoueurVR.ZONE_MORTE_MARCHE)
+	ok(c0 == Vector2.ZERO and c1.length() < 0.03 and c1.y > 0.0 and is_equal_approx(c2.x, -1.0) and is_equal_approx(c3.length(), 1.0) and c3.angle_to(Vector2(1, 1)) < 0.001, "DF01 stick : rien dans la zone morte, juste au-dessus une vitesse presque nulle (%.3f), à fond 1 dans la bonne direction" % c1.length())
+	# Démarrage en douceur : pas de plein régime à la première image, plein régime en 0,18 s, jamais au-delà.
+	var vmax := 1.6
+	var voulue := Vector3(0, 0, -vmax)
+	var v := JoueurVR.lisser_vitesse(Vector3.ZERO, voulue, vmax, d)
+	var premiere := v.length()
+	var images := 1
+	var depasse := false
+	while v.distance_to(voulue) > 0.001 and images < 200:
+		v = JoueurVR.lisser_vitesse(v, voulue, vmax, d)
+		images += 1
+		depasse = depasse or v.length() > vmax + 0.001
+	var t_demarrage := images * d
+	ok(premiere < 0.2 and t_demarrage <= JoueurVR.TEMPS_DEMARRAGE + 2.0 * d and t_demarrage >= JoueurVR.TEMPS_DEMARRAGE - 2.0 * d and not depasse, "DF02 marche : %.2f m/s à la première image, plein régime en %.2f s, sans dépasser la vitesse réglée" % [premiere, t_demarrage])
+	images = 0
+	while v.length() > 0.001 and images < 200:
+		v = JoueurVR.lisser_vitesse(v, Vector3.ZERO, vmax, d)
+		images += 1
+	ok(images * d <= JoueurVR.TEMPS_ARRET + 2.0 * d and v == Vector3.ZERO, "DF03 stick relâché : arrêt complet en %.2f s, sans glisser plus loin" % (images * d))
+	ok(str(Jeu._defauts.get("rotation", "")) == "fluide" and str(Jeu._defauts.get("deplacement", "")) == "continu", "DF04 premier lancement : marche continue et rotation fluide par défaut (les crans restent au menu Confort)")
+	# Rotation fluide sur le vrai joueur VR (entrée du stick simulée).
+	var regl_avant: Dictionary = Jeu.reglages.duplicate(true)
+	var itf := FausseInterfaceJeu.new()
+	add_child(itf)
+	var jv := JoueurVR.new()
+	jv.interface = itf
+	add_child(jv)
+	jv.set_physics_process(false)
+	Jeu.reglages["rotation"] = "fluide"
+	Jeu.reglages["vitesse_rotation"] = 90.0
+	var cap0 := jv.global_basis.get_euler().y
+	jv._tourner_selon(Vector2(1.0, 0.0), d)
+	var premier_angle := absf(jv.global_basis.get_euler().y - cap0)
+	var n := 1
+	while absf(jv.rotation_lisse) < deg_to_rad(90.0) - 0.001 and n < 200:
+		jv._tourner_selon(Vector2(1.0, 0.0), d)
+		n += 1
+	var t_rot := n * d
+	var sens_ok: bool = jv.rotation_lisse < 0.0
+	var m := 0
+	while jv.rotation_lisse != 0.0 and m < 200:
+		jv._tourner_selon(Vector2.ZERO, d)
+		m += 1
+	ok(premier_angle < deg_to_rad(0.5) and t_rot <= JoueurVR.TEMPS_ROTATION + 2.0 * d and sens_ok and m * d <= JoueurVR.TEMPS_ROTATION + 2.0 * d, "DF05 rotation fluide : %.2f° à la première image, pleine vitesse en %.2f s, arrêt en %.2f s" % [rad_to_deg(premier_angle), t_rot, m * d])
+	Jeu.reglages["rotation"] = "crans"
+	Jeu.reglages["angle_cran"] = 30.0
+	var cap1 := jv.global_basis.get_euler().y
+	for k in 10:
+		jv._tourner_selon(Vector2(1.0, 0.0), d)
+	var un_cran := absf(wrapf(jv.global_basis.get_euler().y - cap1, -PI, PI))
+	ok(absf(un_cran - deg_to_rad(30.0)) < 0.01 and jv.rotation_lisse == 0.0, "DF06 rotation par crans toujours possible : un seul cran de 30° par poussée (%.1f°)" % rad_to_deg(un_cran))
+	Jeu.reglages = regl_avant
+	jv.queue_free()
+	itf.queue_free()
+	await get_tree().process_frame
+	# Parcours de mesure (v42) : une vérification « ok (précision) » n'est pas un échec.
+	ok(Parcours.est_ok("ok") and Parcours.est_ok("ok (15 attaques, 15 coups reçus)") and not Parcours.est_ok("ÉCHEC : la présence n'est pas résolue") and not Parcours.est_ok("joueur vu en (5.5 ; 6.0), loin de la caméra") and not Parcours.est_ok(""), "DF07 parcours : « ok (15 attaques, 15 coups reçus) » compte comme réussi, tout autre texte comme échec")
+	var jp := JoueurPC.new()
+	add_child(jp)
+	var libre_avant: bool = jp.commandes_libres()
+	jp.entrees = false
+	var coupe: bool = not jp.commandes_libres() and jp.peut_agir()
+	ok(libre_avant and coupe, "DF08 parcours : commandes du joueur PC coupées (clavier, souris, manette) sans arrêter le monde")
+	jp.queue_free()
+	await get_tree().process_frame
+
+
 func _labo_p51_v41() -> void:
 	print("-- Le laboratoire L-04 : le Conservateur P-51 au stabilisateur (v41) --")
 	var vr_avant: bool = Jeu.en_vr
