@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASILE — Le Protocole 17 · Jeu d'évasion en réalité virtuelle</title>
+<meta name="description" content="ASILE — Le Protocole 17 : escape game horrifique gratuit pour Meta Quest 3, PC VR et PC sans casque. Quatre chapitres, des énigmes à faire avec les mains.">
+<meta property="og:title" content="ASILE — Le Protocole 17">
+<meta property="og:description" content="Escape game horrifique gratuit pour Meta Quest 3, PC VR et PC sans casque.">
+<meta property="og:image" content="https://janintibo-art.github.io/asile-chambre17/images/couverture.jpg">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/png" href="images/icone.png">
+<style>
+  :root {
+    --fond: #0c0e0d;
+    --fond-2: #141816;
+    --carte: #191e1b;
+    --bord: #2a312d;
+    --texte: #e8e2d3;
+    --doux: #a3a89f;
+    --rouge: #b8322a;
+    --rouge-clair: #d9473d;
+    --or: #c9a85a;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--fond);
+    color: var(--texte);
+    font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  a { color: var(--or); }
+  img { max-width: 100%; display: block; }
+  .page { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+
+  /* En-tête */
+  .haut {
+    position: relative;
+    min-height: 88vh;
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    background:
+      radial-gradient(ellipse at center, rgba(12,14,13,.55) 0%, rgba(12,14,13,.92) 70%, var(--fond) 100%),
+      url("images/couverture.jpg") center / cover no-repeat;
+    padding: 60px 20px 80px;
+  }
+  .haut .logo { width: min(560px, 86vw); margin: 0 auto 8px; filter: drop-shadow(0 10px 30px rgba(0,0,0,.7)); }
+  .haut p.accroche { font-size: 1.2rem; color: var(--texte); max-width: 640px; margin: 18px auto 30px; }
+  .boutons { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .bouton {
+    display: inline-block; padding: 14px 26px; border-radius: 6px;
+    background: var(--rouge); color: #fff; text-decoration: none; font-weight: 700;
+    letter-spacing: .02em; border: 1px solid var(--rouge-clair);
+    transition: background .15s, transform .15s;
+  }
+  .bouton:hover { background: var(--rouge-clair); transform: translateY(-1px); }
+  .bouton.discret { background: transparent; border-color: var(--bord); color: var(--texte); }
+  .bouton.discret:hover { border-color: var(--or); background: rgba(201,168,90,.08); }
+  .gratuit { margin-top: 18px; color: var(--doux); font-size: .95rem; }
+
+  section { padding: 64px 0; }
+  section + section { border-top: 1px solid var(--bord); }
+  h2 {
+    font-size: 1.9rem; margin: 0 0 8px; letter-spacing: .04em; text-transform: uppercase;
+  }
+  h2::after { content: ""; display: block; width: 64px; height: 3px; background: var(--rouge); margin-top: 10px; }
+  .intro { color: var(--doux); max-width: 720px; margin: 14px 0 32px; }
+
+  /* Téléchargements */
+  .cartes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+  .carte {
+    background: var(--carte); border: 1px solid var(--bord); border-radius: 10px;
+    padding: 24px; display: flex; flex-direction: column;
+  }
+  .carte h3 { margin: 0 0 4px; font-size: 1.35rem; }
+  .carte .pour { color: var(--or); font-size: .95rem; margin: 0 0 14px; }
+  .carte ul { margin: 0 0 20px; padding-left: 20px; color: var(--doux); font-size: .95rem; }
+  .carte .bouton { margin-top: auto; text-align: center; }
+  .carte .fichier { color: var(--doux); font-size: .8rem; text-align: center; margin: 8px 0 0; font-family: ui-monospace, Consolas, monospace; }
+  .note {
+    margin-top: 24px; padding: 16px 20px; border-left: 3px solid var(--or);
+    background: var(--fond-2); color: var(--doux); font-size: .95rem; border-radius: 0 8px 8px 0;
+  }
+  .note strong { color: var(--texte); }
+
+  /* Chapitres */
+  .chapitres { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }
+  .chapitre { background: var(--carte); border: 1px solid var(--bord); border-radius: 10px; overflow: hidden; }
+  .chapitre img { aspect-ratio: 16 / 9; object-fit: cover; width: 100%; }
+  .chapitre div { padding: 16px 18px 20px; }
+  .chapitre .num { color: var(--rouge-clair); font-weight: 700; font-size: .85rem; letter-spacing: .1em; text-transform: uppercase; }
+  .chapitre h3 { margin: 4px 0 8px; font-size: 1.2rem; }
+  .chapitre p { margin: 0; color: var(--doux); font-size: .95rem; }
+
+  /* Galerie */
+  .galerie { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .galerie button {
+    padding: 0; border: 1px solid var(--bord); border-radius: 8px; overflow: hidden;
+    background: none; cursor: zoom-in; position: relative;
+  }
+  .galerie img { aspect-ratio: 16 / 9; object-fit: cover; width: 100%; height: auto; transition: transform .3s, filter .3s; filter: brightness(.9); }
+  .galerie button:hover img, .galerie button:focus-visible img { transform: scale(1.04); filter: brightness(1.05); }
+  .galerie button span {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 10px 6px;
+    background: linear-gradient(transparent, rgba(0,0,0,.85)); color: var(--texte);
+    font-size: .82rem; text-align: left;
+  }
+  .visionneuse {
+    position: fixed; inset: 0; background: rgba(0,0,0,.94); display: none;
+    align-items: center; justify-content: center; flex-direction: column; z-index: 10; padding: 20px;
+  }
+  .visionneuse.ouverte { display: flex; }
+  .visionneuse img { max-height: 84vh; max-width: 96vw; border-radius: 6px; }
+  .visionneuse p { color: var(--texte); margin: 12px 0 0; }
+  .visionneuse .fermer, .visionneuse .fleche {
+    position: absolute; background: rgba(255,255,255,.08); color: #fff; border: 0;
+    font-size: 1.6rem; width: 48px; height: 48px; border-radius: 50%; cursor: pointer;
+  }
+  .visionneuse .fermer { top: 16px; right: 16px; }
+  .visionneuse .fleche.g { left: 16px; top: 50%; }
+  .visionneuse .fleche.d { right: 16px; top: 50%; }
+
+  /* Commandes */
+  .colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  td { padding: 7px 0; border-bottom: 1px solid var(--bord); vertical-align: top; }
+  td:first-child { width: 46%; color: var(--or); padding-right: 12px; }
+  kbd {
+    display: inline-block; padding: 1px 7px; border: 1px solid var(--bord); border-bottom-width: 2px;
+    border-radius: 4px; background: var(--fond-2); font: .85rem ui-monospace, Consolas, monospace; color: var(--texte);
+  }
+
+  footer { padding: 40px 0 60px; color: var(--doux); font-size: .9rem; border-top: 1px solid var(--bord); }
+  footer a { color: var(--doux); }
+  .avertissement { color: var(--doux); font-size: .9rem; }
+</style>
+</head>
+<body>
+
+<header class="haut">
+  <div>
+    <img class="logo" src="images/logo.png" alt="ASILE — Le Protocole 17">
+    <p class="accroche">Vous vous réveillez enfermé dans la chambre 17 d'un asile abandonné. Fouillez, résolvez les énigmes à la main et trouvez la sortie… si elle existe.</p>
+    <div class="boutons">
+      <a class="bouton" href="#telecharger">Télécharger le jeu</a>
+      <a class="bouton discret" href="#photos">Voir les photos</a>
+    </div>
+    <p class="gratuit">Gratuit · en français · Meta Quest 3, PC VR et PC sans casque</p>
+  </div>
+</header>
+
+<main class="page">
+
+  <section id="telecharger">
+    <h2>Télécharger</h2>
+    <p class="intro">Les liens donnent toujours la dernière version du jeu. Choisissez celle qui correspond à votre matériel.</p>
+
+    <div class="cartes">
+      <div class="carte">
+        <h3>PC VR</h3>
+        <p class="pour">PC Windows + casque VR</p>
+        <ul>
+          <li>Meta Quest 3 relié par Link ou Air Link, ou SteamVR</li>
+          <li>Les plus beaux graphismes</li>
+          <li>Installateur Windows avec raccourci « ASILE (PC VR) »</li>
+        </ul>
+        <a class="bouton" href="https://github.com/janintibo-art/asile-chambre17/releases/latest/download/Installer_ASILE_PC_VR.exe">Télécharger pour PC VR</a>
+        <p class="fichier">Installer_ASILE_PC_VR.exe</p>
+      </div>
+
+      <div class="carte">
+        <h3>PC Écran</h3>
+        <p class="pour">PC Windows, sans casque</p>
+        <ul>
+          <li>Clavier et souris, ou manette</li>
+          <li>Brouillard, reflets et lumière en plus</li>
+          <li>Installateur Windows avec raccourci « ASILE (PC Écran) »</li>
+        </ul>
+        <a class="bouton" href="https://github.com/janintibo-art/asile-chambre17/releases/latest/download/Installer_ASILE_PC_Ecran.exe">Télécharger pour PC Écran</a>
+        <p class="fichier">Installer_ASILE_PC_Ecran.exe</p>
+      </div>
+
+      <div class="carte">
+        <h3>Quest</h3>
+        <p class="pour">Meta Quest 3 tout seul</p>
+        <ul>
+          <li>Sans PC ni câble pour jouer</li>
+          <li>Version plus légère</li>
+          <li>À installer une fois par câble (mode développeur)</li>
+        </ul>
+        <a class="bouton" href="https://github.com/janintibo-art/asile-chambre17/releases/latest/download/ASILE_Quest.apk">Télécharger pour Quest</a>
+        <p class="fichier">ASILE_Quest.apk</p>
+      </div>
+    </div>
+
+    <div class="note">
+      <strong>Windows affiche « Windows a protégé votre ordinateur » ?</strong> C'est normal pour un jeu gratuit sans éditeur : cliquez sur « Informations complémentaires » puis « Exécuter quand même ».<br><br>
+      <strong>Sur le Quest :</strong> le fichier .apk s'installe avec SideQuest ou Meta Quest Developer Hub, casque en mode développeur. Chaque nouvelle version demande de désinstaller l'ancienne avant d'installer la nouvelle (la sauvegarde du casque est alors effacée).<br><br>
+      Toutes les versions publiées : <a href="https://github.com/janintibo-art/asile-chambre17/releases">page des versions</a>.
+    </div>
+  </section>
+
+  <section id="chapitres">
+    <h2>Quatre chapitres</h2>
+    <p class="intro">Chaque chapitre a ses énigmes, ses preuves cachées, ses gags et son rapport de fin. Votre progression est sauvegardée chapitre par chapitre.</p>
+    <div class="chapitres">
+      <article class="chapitre">
+        <img src="images/chapitre1.jpg" alt="La chambre 17" loading="lazy">
+        <div><span class="num">Chapitre 1</span><h3>La chambre 17</h3><p>Un lit, une horloge arrêtée à 03:17, un digicode sans courant. Tout ce qu'il faut pour sortir est dans la pièce.</p></div>
+      </article>
+      <article class="chapitre">
+        <img src="images/chapitre2.jpg" alt="L'aile abandonnée" loading="lazy">
+        <div><span class="num">Chapitre 2</span><h3>L'aile abandonnée</h3><p>Le poste des infirmiers, les chambres voisines, un tableau électrique à remettre en marche pour atteindre les archives.</p></div>
+      </article>
+      <article class="chapitre">
+        <img src="images/chapitre3.jpg" alt="Les archives interdites" loading="lazy">
+        <div><span class="num">Chapitre 3</span><h3>Les archives interdites</h3><p>Des dossiers que quelqu'un a voulu corriger. Comparez les versions, suivez les traces et rassemblez les preuves.</p></div>
+      </article>
+      <article class="chapitre">
+        <img src="images/chapitre4.jpg" alt="Le sous-sol" loading="lazy">
+        <div><span class="num">Chapitre 4</span><h3>Le sous-sol</h3><p>Chaufferie, salle des pompes, confinement. Et vous n'êtes plus seul en bas.</p></div>
+      </article>
+    </div>
+  </section>
+
+  <section id="photos">
+    <h2>Photos</h2>
+    <p class="intro">Images prises dans le jeu (version PC Écran). Cliquez pour agrandir.</p>
+    <div class="galerie" id="galerie">
+      <button data-grand="images/grand/01.jpg"><img src="images/petit/01.jpg" alt="La chambre 17" loading="lazy" width="640" height="360"><span>La chambre 17</span></button>
+      <button data-grand="images/grand/02.jpg"><img src="images/petit/02.jpg" alt="Le réveil, face à la porte verrouillée" loading="lazy" width="640" height="360"><span>Le réveil, face à la porte verrouillée</span></button>
+      <button data-grand="images/grand/03.jpg"><img src="images/petit/03.jpg" alt="Armoire, horloge et lavabo" loading="lazy" width="640" height="360"><span>Armoire, horloge et lavabo</span></button>
+      <button data-grand="images/grand/04.jpg"><img src="images/petit/04.jpg" alt="L&#x27;horloge arrêtée à 03:17" loading="lazy" width="640" height="360"><span>L&#x27;horloge arrêtée à 03:17</span></button>
+      <button data-grand="images/grand/05.jpg"><img src="images/petit/05.jpg" alt="Sous le matelas" loading="lazy" width="640" height="360"><span>Sous le matelas</span></button>
+      <button data-grand="images/grand/06.jpg"><img src="images/petit/06.jpg" alt="Le digicode sans courant" loading="lazy" width="640" height="360"><span>Le digicode sans courant</span></button>
+      <button data-grand="images/grand/07.jpg"><img src="images/petit/07.jpg" alt="Chapitre 2 : la sortie condamnée" loading="lazy" width="640" height="360"><span>Chapitre 2 : la sortie condamnée</span></button>
+      <button data-grand="images/grand/08.jpg"><img src="images/petit/08.jpg" alt="Chapitre 2 : l&#x27;entrée de l&#x27;aile B" loading="lazy" width="640" height="360"><span>Chapitre 2 : l&#x27;entrée de l&#x27;aile B</span></button>
+      <button data-grand="images/grand/09.jpg"><img src="images/petit/09.jpg" alt="Chapitre 2 : le couloir principal" loading="lazy" width="640" height="360"><span>Chapitre 2 : le couloir principal</span></button>
+      <button data-grand="images/grand/10.jpg"><img src="images/petit/10.jpg" alt="Chapitre 2 : le poste des infirmiers" loading="lazy" width="640" height="360"><span>Chapitre 2 : le poste des infirmiers</span></button>
+      <button data-grand="images/grand/11.jpg"><img src="images/petit/11.jpg" alt="Chapitre 2 : le local technique et la grille des archives" loading="lazy" width="640" height="360"><span>Chapitre 2 : le local technique et la grille des archives</span></button>
+      <button data-grand="images/grand/12.jpg"><img src="images/petit/12.jpg" alt="Chapitre 3 : le couloir des archives" loading="lazy" width="640" height="360"><span>Chapitre 3 : le couloir des archives</span></button>
+      <button data-grand="images/grand/13.jpg"><img src="images/petit/13.jpg" alt="Chapitre 3 : la table de comparaison" loading="lazy" width="640" height="360"><span>Chapitre 3 : la table de comparaison</span></button>
+      <button data-grand="images/grand/14.jpg"><img src="images/petit/14.jpg" alt="Chapitre 3 : la salle de consultation" loading="lazy" width="640" height="360"><span>Chapitre 3 : la salle de consultation</span></button>
+      <button data-grand="images/grand/15.jpg"><img src="images/petit/15.jpg" alt="Chapitre 3 : les casiers" loading="lazy" width="640" height="360"><span>Chapitre 3 : les casiers</span></button>
+      <button data-grand="images/grand/16.jpg"><img src="images/petit/16.jpg" alt="Chapitre 4 : le couloir du sous-sol" loading="lazy" width="640" height="360"><span>Chapitre 4 : le couloir du sous-sol</span></button>
+      <button data-grand="images/grand/17.jpg"><img src="images/petit/17.jpg" alt="Chapitre 4 : la chaufferie" loading="lazy" width="640" height="360"><span>Chapitre 4 : la chaufferie</span></button>
+      <button data-grand="images/grand/18.jpg"><img src="images/petit/18.jpg" alt="Chapitre 4 : vers le confinement" loading="lazy" width="640" height="360"><span>Chapitre 4 : vers le confinement</span></button>
+      <button data-grand="images/grand/20.jpg"><img src="images/petit/20.jpg" alt="Chapitre 4 : D-41" loading="lazy" width="640" height="360"><span>Chapitre 4 : D-41</span></button>
+      <button data-grand="images/grand/21.jpg"><img src="images/petit/21.jpg" alt="Chapitre 4 : G-41, le gardien" loading="lazy" width="640" height="360"><span>Chapitre 4 : G-41, le gardien</span></button>
+    </div>
+  </section>
+
+  <section id="commandes">
+    <h2>Comment on joue</h2>
+    <div class="colonnes">
+      <div>
+        <h3>En réalité virtuelle</h3>
+        <p class="avertissement">Saisissez les objets avec la main, ouvrez les tiroirs et les portes en les tirant, tournez les vis et les molettes au poignet, tapez les codes du bout du doigt. Déplacement par téléportation ou en continu, rotation par crans ou fluide : à régler dans le menu Confort.</p>
+      </div>
+      <div>
+        <h3>Sur PC Écran</h3>
+        <table>
+          <tr><td><kbd>Z</kbd> <kbd>Q</kbd> <kbd>S</kbd> <kbd>D</kbd> ou flèches</td><td>Marcher</td></tr>
+          <tr><td>Souris</td><td>Regarder</td></tr>
+          <tr><td>Clic gauche ou <kbd>E</kbd></td><td>Prendre, utiliser</td></tr>
+          <tr><td><kbd>F</kbd></td><td>Utiliser l'objet tenu</td></tr>
+          <tr><td><kbd>R</kbd></td><td>Lire</td></tr>
+          <tr><td><kbd>G</kbd></td><td>Lâcher</td></tr>
+          <tr><td><kbd>H</kbd></td><td>Aides</td></tr>
+          <tr><td><kbd>C</kbd> maintenu</td><td>Se protéger (sous-sol)</td></tr>
+          <tr><td><kbd>F11</kbd></td><td>Plein écran</td></tr>
+          <tr><td><kbd>Tab</kbd></td><td>Carnet</td></tr>
+          <tr><td><kbd>Échap</kbd></td><td>Menu</td></tr>
+          <tr><td>Manette</td><td>Prise en charge (Xbox, PlayStation)</td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="note">
+      <strong>Pour qui ?</strong> Jeu d'horreur psychologique, sans sang. Une option « sans clignotement » retire les éclairs et les lumières qui clignotent. Des aides graduées sont proposées si vous bloquez.
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="page">
+    ASILE — Le Protocole 17 · jeu fait avec <a href="https://godotengine.org/">Godot</a> ·
+    <a href="https://github.com/janintibo-art/asile-chambre17/tree/main/licences">crédits et licences</a> ·
+    <a href="https://github.com/janintibo-art/asile-chambre17">code source</a>
+  </div>
+</footer>
+
+<div class="visionneuse" id="visionneuse" role="dialog" aria-modal="true" aria-label="Photo agrandie">
+  <button class="fermer" aria-label="Fermer">×</button>
+  <button class="fleche g" aria-label="Photo précédente">‹</button>
+  <img alt="">
+  <p></p>
+  <button class="fleche d" aria-label="Photo suivante">›</button>
+</div>
+
+<script>
+  (function () {
+    var boutons = Array.prototype.slice.call(document.querySelectorAll("#galerie button"));
+    var v = document.getElementById("visionneuse");
+    var img = v.querySelector("img"), legende = v.querySelector("p");
+    var i = 0;
+    function montrer(n) {
+      i = (n + boutons.length) % boutons.length;
+      var b = boutons[i];
+      img.src = b.dataset.grand;
+      img.alt = b.querySelector("span").textContent;
+      legende.textContent = img.alt;
+    }
+    boutons.forEach(function (b, n) {
+      b.addEventListener("click", function () { montrer(n); v.classList.add("ouverte"); v.querySelector(".fermer").focus(); });
+    });
+    function fermer() { v.classList.remove("ouverte"); boutons[i].focus(); }
+    v.querySelector(".fermer").addEventListener("click", fermer);
+    v.querySelector(".g").addEventListener("click", function () { montrer(i - 1); });
+    v.querySelector(".d").addEventListener("click", function () { montrer(i + 1); });
+    v.addEventListener("click", function (e) { if (e.target === v) fermer(); });
+    document.addEventListener("keydown", function (e) {
+      if (!v.classList.contains("ouverte")) return;
+      if (e.key === "Escape") fermer();
+      if (e.key === "ArrowLeft") montrer(i - 1);
+      if (e.key === "ArrowRight") montrer(i + 1);
+    });
+  })();
+</script>
+</body>
+</html>
