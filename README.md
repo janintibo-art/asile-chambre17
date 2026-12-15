@@ -151,6 +151,12 @@ L'artefact `asile-2-pc-vr-et-outils` contient aussi les fichiers `.bat` de test 
   - Coup de bâton accepté : un son (tissu pour D-41, métal pour G-41), une bouffée de poussière sombre (aucune avec « sans clignotement »), une vibration courte sur la main qui tient le bâton (`CombatManager.coup_porte`). Rien pour un coup refusé.
   - Réglage « Vibrations » (normales, réduites, coupées ; `Jeu.facteur_vibrations`) appliqué à toutes les vibrations, VR et manette.
   - Images de contrôle : `-- --ecran --captures=dossier --chapitre=4 --adversaires` (m01 à m10, lampe d'appoint pour l'aperçu). Tests : groupe `adversaires` (AD01–AD18).
+- Carnet d'enquête global (v36, conseils V36) : dans le carnet, « Carnet d'enquête (tous les chapitres) » dès qu'un deuxième chapitre est ouvert. Lecture seule : `Jeu.carnet_global(filtre)` rassemble les notes du chapitre en cours (état vivant) et celles des autres chapitres ouverts (leurs blocs gardés ; un bloc abîmé est ignoré), sans rien d'un chapitre pas encore ouvert. Une entrée par (chapitre, identifiant), dans l'ordre de découverte ; les preuves facultatives sont marquées ; les fragments assemblés de la chambre 17 ne sont plus listés. Filtre : tous les chapitres découverts ou un seul. `Jeu.bilans_figes()` : les rapports de sortie figés des chapitres terminés (`Jeu.lignes_bilan_de`). Relire une note ne fait que l'afficher. Manette : B revient au carnet. Images : `-- --ecran --captures=dossier --chapitre=4 --carnet` (n01 à n03, notes d'exemple). Tests : groupe `carnet_global` (CG01–CG17, sauvegardes de test isolées).
+- Finitions du sous-sol (v36) :
+  - D-41 : l'animation de marche suit la vitesse réelle (vitesse lissée, `VITESSE_MARCHE` 0,9 m/s, bornes 0,5 à 1,6) ; un pas toutes les 0,6 s d'animation (`sfx_pas_d41`, 3 variantes ; sans modèle : tous les 0,55 m) ; une respiration discrète toutes les 3,6 s (`sfx_souffle_d41`, jamais deux à la fois). Menu ouvert : la présence ne bouge plus (`Rencontre` attend `monde_actif`). Résolue : souffle et pas coupés aussitôt.
+  - G-41 : un servomoteur au réveil et à chaque attaque (`sfx_moteur_g41`), un signal court à chaque préparation (`sfx_preparation_g41`, un relais puis deux notes), le moteur qui ralentit s'il est neutralisé. Un son par état logique ; coupés à la résolution et à l'arrêt.
+  - Ambiance par zone (`scripts/ambiance_sous_sol.gd`, classe `AmbianceSousSol`) : ventilation du couloir, robinet et pompes (`amb_pompes`, seulement une fois le courant rétabli), néon et ronflement du confinement (`amb_confinement`) ; au plus 6 boucles ; les boucles à plus de 16 m du joueur sont mises en sourdine ; coups de tuyau (`sfx_cliquetis_tuyau`, 3 variantes) espacés de 9 à 20 s, sur un seul lecteur réutilisé, jamais pendant le menu.
+  - Sons faits par `outils/sons/sons.py` (mesurés, pas encore écoutés au casque). Tests : groupe `finitions` (FN01–FN16).
 - Crédits et licences (v11) : `licences/CREDITS.txt`, `licences/GODOT_COPYRIGHT.txt` (licence MIT de Godot et composants tiers du moteur, tirée du moteur par `outils/licences/extraire.gd`) et `licences/AUTRES_LICENCES.txt` (greffon OpenXR, chargeurs OpenXR, voix, polices). Ils sont copiés à côté des jeux PC, dans les installateurs et à côté de l'APK. Dans le jeu : menu, onglet « Partie », boutons « Crédits » et « Licences ».
 
 ## Organisation
@@ -170,6 +176,7 @@ scripts/
   archives.gd            chapitre 3 : les archives interdites (archives_enigmes.gd, archives_extras.gd)
   sous_sol.gd            chapitre 4 : le sous-sol, les lieux (v31) ; énigmes dans sous_sol_enigmes.gd (v32)
   combat.gd              chapitre 4 : combat fictif (santé, dégâts, difficulté), rencontre.gd, profil_ennemi.gd (v34) ; modele_adversaire.gd (v35)
+  ambiance_sous_sol.gd   chapitre 4 : ambiance sonore par zone (v36)
   jeu.gd                 état de la partie, campagne (chapitres), sauvegarde, aides graduées, réglages, bêtises et rapport de sortie
   sons.gd                sons 3D et ambiances
   joueur_vr.gd           joueur VR (déplacement, téléportation, rotation, mode assis)

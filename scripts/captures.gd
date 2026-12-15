@@ -544,6 +544,10 @@ func _sous_sol() -> void:
 	cam.current = true
 	cam.near = 0.02
 	await get_tree().create_timer(1.0).timeout
+	if OS.get_cmdline_user_args().has("--carnet"):
+		await _carnet_global(ui)
+		print("captures terminées")
+		return
 	if OS.get_cmdline_user_args().has("--adversaires"):
 		await _sous_sol_adversaires(a)
 		print("captures terminées")
@@ -969,3 +973,33 @@ func _audit7_aile(a: Aile) -> void:
 	e.basculer_couvercle(false, false)
 	vue(Vector3(11.75, 1.2, 11.75), Vector3(11.5, 0.9, 12.4), 50.0)
 	await capturer("z08_couvercle_rabattu_boite_deverrouillee", n)
+
+
+## Le carnet d'enquête global (v36, --chapitre=4 --carnet) : n01 à n03. Notes d'exemple (pas
+## celles du jeu), rangées dans les blocs des chapitres comme une vraie partie.
+func _carnet_global(ui: CanvasLayer) -> void:
+	var note := func(id: String, titre: String) -> Dictionary: return {"id": id, "titre": titre, "texte": "Exemple pour l'aperçu."}
+	Jeu.blocs[1] = {"schema_version": 1, "flags": {"porte_deverrouillee": true, "porte_ouverte": true, "chapitre_2": true},
+		"notes": [note.call("N01", "Dossier d'admission (exemple)"), note.call("L01", "Lettre sous l'oreiller (exemple)")],
+		"optional_evidence": ["N01"], "bilan": {"duree": 1420.0, "aides": 2, "preuves": 1, "betises": 3}}
+	Jeu.blocs[2] = {"schema_version": 1, "flags": {"module_1": true, "module_2": true, "module_3": true, "courant": true, "liaison": true, "grille_ouverte": true, "chapitre_3": true},
+		"notes": [note.call("N23", "Registre de l'aile (exemple)"), note.call("P22", "Preuve de l'aile (exemple)")],
+		"optional_evidence": ["P22"], "bilan": {"duree": 1880.0, "aides": 0, "preuves": 1, "betises": 1}}
+	var f3 := {}
+	for k in Jeu.CHAINE_FIN_ARCHIVES:
+		f3[k] = true
+	Jeu.blocs[3] = {"schema_version": 1, "flags": f3, "notes": [note.call("N31", "Catalogue des archives (exemple)")],
+		"bilan": {"duree": 2210.0, "aides": 1, "preuves": 0, "betises": 0}}
+	Jeu.ajouter_note("N41", "Note du sous-sol (exemple)", "Exemple pour l'aperçu.")
+	ui.visible = true
+	ui.ouvrir_menu("carnet")
+	ui.menu.changer_page("enquete")
+	ui._remplir_menu()
+	await capturer("n01_carnet_enquete_tous")
+	ui.menu.filtre_enquete = 1
+	ui._remplir_menu()
+	await capturer("n02_carnet_enquete_chambre17")
+	ui.menu.filtre_enquete = 3
+	ui._remplir_menu()
+	await capturer("n03_carnet_enquete_archives")
+	ui.fermer_menu()

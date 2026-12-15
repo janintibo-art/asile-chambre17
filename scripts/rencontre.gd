@@ -89,7 +89,8 @@ func _physics_process(delta: float) -> void:
 	var o: Objet = Jeu.objets.get("O41")
 	if not _arme and (not combat.vr or o == null or not o.tenu or o.global_position.distance_to(cible.position_reception()) > RAYON_CIBLE + RETOUR_NEUTRE):
 		_arme = true
-	if profil.vitesse > 0.0:
+	# Menu ouvert ou monde arrêté : la présence ne bouge plus (v36).
+	if profil.vitesse > 0.0 and combat.monde_actif():
 		corps.position = corps.position.move_toward(_destination, profil.vitesse * delta)
 	_accumule += delta
 	if _accumule >= 1.0 / FREQ_IA:

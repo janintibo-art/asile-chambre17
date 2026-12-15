@@ -540,6 +540,11 @@ func titre_bilan() -> String:
 func texte_rencontres() -> String:
 	# Rapport figé (fin du chapitre) : ses rencontres ; sinon l'état vivant.
 	var m: Dictionary = bilan_fige["rencontres"] if bilan_fige.has("rencontres") else _rencontres_vivantes()
+	return texte_rencontres_de(m)
+
+
+## Les rencontres d'un rapport, en une ligne (v36 : aussi pour les bilans du carnet global).
+static func texte_rencontres_de(m: Dictionary) -> String:
 	var details := []
 	if m.has("d41"):
 		details.append("présence D-41 " + str({"calmer": "calmée depuis le refuge", "combat": "neutralisée"}.get(m["d41"], "résolue")))
@@ -587,8 +592,15 @@ static func avis_aile(b: Dictionary) -> String:
 ## Les lignes du rapport de sortie affiché à la fin du chapitre.
 func lignes_bilan() -> Array:
 	var b := bilan()
-	if chapitre >= 2:
-		# Les preuves et les bêtises de l'aile s'ajouteront au rapport quand elles existeront.
+	if chapitre == 4 and not b.has("rencontres"):
+		b["rencontres"] = _rencontres_vivantes()
+	return lignes_bilan_de(b, chapitre)
+
+
+## Les lignes d'un rapport de sortie (celui du chapitre en cours ou un rapport figé d'un autre
+## chapitre, pour le carnet global de la v36).
+static func lignes_bilan_de(b: Dictionary, ch: int) -> Array:
+	if ch >= 2:
 		var r := [
 			"Durée : " + (texte_duree(b["duree"]) if b["duree"] >= 0.0 else "non mesurée"),
 			"Aides demandées : " + (str(b["aides"]) if b["aides"] > 0 else "aucune"),
@@ -597,10 +609,10 @@ func lignes_bilan() -> Array:
 			r.append("Preuves trouvées : %d sur %d" % [b["preuves"], b["preuves_total"]])
 		if int(b["betises_total"]) > 0:
 			r.append("Bêtises : %d sur %d" % [b["betises"], b["betises_total"]])
-		if chapitre == 4:
-			r.append("Rencontres résolues : %s" % texte_rencontres())
+		if ch == 4:
+			r.append("Rencontres résolues : %s" % texte_rencontres_de(b.get("rencontres", {})))
 			r.append("Avis de la sécurité : « %s »" % avis_sous_sol(b))
-		elif chapitre == 3:
+		elif ch == 3:
 			r.append("Avis de l'administration : « %s »" % avis_archives(b))
 		else:
 			r.append("Avis du personnel : « %s »" % avis_aile(b))
@@ -617,6 +629,78 @@ func lignes_bilan() -> Array:
 ## Le rapport en un seul texte, titre compris.
 func texte_bilan() -> String:
 	return titre_bilan() + "\n" + "\n".join(lignes_bilan())
+
+
+# --- Carnet d'enquête global (v36) ----------------------------------------
+
+## Notes regroupées dans une seule note assemblée : on ne montre plus les morceaux.
+const NOTES_ASSEMBLEES := {1: ["D01", "D02", "D03"]}
+const DRAPEAU_ASSEMBLEE := {1: "note_assemblee"}
+
+
+## Les notes lues dans tous les chapitres déjà ouverts, en lecture seule.
+## filtre 0 : tous ; 1 à CHAPITRES : ce chapitre seulement. Chaque entrée est une copie :
+## {"chapitre", "id", "titre", "texte", "preuve"}. Le chapitre en cours vient de l'état vivant,
+## les autres de leur bloc gardé (un bloc abîmé est ignoré). Jamais rien d'un chapitre pas
+## encore ouvert. Ordre : par chapitre, puis dans l'ordre de découverte ; une même note
+## (chapitre, identifiant) n'apparaît qu'une fois.
+func carnet_global(filtre := 0) -> Array:
+	var r := []
+	for ch in range(1, mini(chapitre_ouvert, CHAPITRES) + 1):
+		if filtre != 0 and filtre != ch:
+			continue
+		var liste: Array
+		var flags: Dictionary
+		if ch == chapitre:
+			liste = notes
+			flags = drapeaux
+		else:
+			var b = blocs.get(ch, {})
+			if not bloc_valide(b, ch):
+				continue
+			liste = b.get("notes", [])
+			flags = b.get("flags", {})
+		var masquees: Array = NOTES_ASSEMBLEES.get(ch, []) if bool(flags.get(DRAPEAU_ASSEMBLEE.get(ch, ""), false)) else []
+		var vus := {}
+		for n in liste:
+			if typeof(n) != TYPE_DICTIONARY:
+				continue
+			var id := str(n.get("id", ""))
+			if id == "" or vus.has(id) or id in masquees:
+				continue
+			vus[id] = true
+			r.append({"chapitre": ch, "id": id, "titre": str(n.get("titre", "")), "texte": str(n.get("texte", "")),
+				"preuve": id in preuves_de(ch)})
+	return r
+
+
+## Les chapitres déjà ouverts, pour le filtre du carnet global.
+func chapitres_decouverts() -> Array:
+	var r := []
+	for ch in range(1, mini(chapitre_ouvert, CHAPITRES) + 1):
+		r.append(ch)
+	return r
+
+
+## Les rapports de sortie figés des chapitres terminés : [{"chapitre", "titre", "lignes"}].
+## Le chapitre en cours ne compte que si son rapport est déjà figé ; les compteurs en cours
+## n'y figurent jamais.
+func bilans_figes() -> Array:
+	var r := []
+	for ch in range(1, mini(chapitre_ouvert, CHAPITRES) + 1):
+		var b: Dictionary = {}
+		if ch == chapitre:
+			b = bilan_fige.duplicate(true)
+		else:
+			var bloc = blocs.get(ch, {})
+			if not bloc_valide(bloc, ch) or not bool((bloc.get("flags", {}) as Dictionary).get(FINS[ch], false)):
+				continue
+			if bloc.has("bilan"):
+				b = bilan_propre(bloc["bilan"], ch)
+		if b.is_empty():
+			continue
+		r.append({"chapitre": ch, "titre": "Chapitre %d : %s" % [ch, NOMS_CHAPITRE[ch]], "lignes": lignes_bilan_de(b, ch)})
+	return r
 
 
 # --- Objets essentiels ----------------------------------------------------

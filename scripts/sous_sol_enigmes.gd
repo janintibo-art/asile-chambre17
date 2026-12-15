@@ -113,6 +113,28 @@ var boitier_ouvert := false
 var _porte_boitier: Node3D
 var _tween_boitier: Tween
 var _tablette_boitier: CollisionShape3D
+# v36 : pas et souffle de la présence, moteurs et signal du Gardien (présentation seulement).
+## Vitesse (m/s) pour laquelle l'animation « marche » a été faite : à cette vitesse, elle est
+## jouée telle quelle ; plus lente ou plus rapide, elle suit (les pieds ne glissent pas).
+const VITESSE_MARCHE := 0.9
+const BORNES_MARCHE := Vector2(0.5, 1.6)
+## Un pied pose le sol toutes les DEMI_CYCLE_MARCHE secondes d'animation (cycle de 1,2 s).
+const DEMI_CYCLE_MARCHE := 0.6
+## Sans modèle (volumes de secours) : un pas tous les PAS_SANS_MODELE mètres.
+const PAS_SANS_MODELE := 0.55
+const ECART_SOUFFLE := 3.6
+var pas_d41 := 0
+var souffles_d41 := 0
+## Sons du Gardien joués (noms), dans l'ordre.
+var sons_g41: Array = []
+var _phase_pas := -1
+var _distance_pas := 0.0
+var _souffle_t := 0.0
+var _jeton_souffle := 0
+## Vitesse de la présence, lissée (m/s) : les images et les pas de physique ne tombent pas
+## ensemble, une mesure image par image sauterait entre 0 et le double.
+var vitesse_d41 := 0.0
+const LISSAGE_VITESSE := 0.2
 # E31
 var g41: Node3D
 var _oeil_g41: MeshInstance3D
@@ -671,6 +693,8 @@ func _lancer_rencontre_g41() -> void:
 ## de bâton accepté donne un seul effet visuel (le son et la vibration partent de la rencontre).
 func _brancher_presentation(r: Rencontre, m: ModeleAdversaire) -> void:
 	r.touchee.connect(_animer_touche.bind(m))
+	r.etat_change.connect(_sons_etat.bind(r))
+	r.attaque_lancee.connect(_sons_attaque.bind(r))
 	if m == null:
 		return
 	r.etat_change.connect(_animer_etat.bind(r, m))
@@ -696,6 +720,66 @@ func _animer_etat(e: String, r: Rencontre, m: ModeleAdversaire) -> void:
 			m.jouer("recuperation")
 	elif e == "NEUTRALISE":
 		m.jouer("neutralise")
+
+
+## v36 : le Gardien se prépare (un relais, deux notes) et se remet en place ; un son par
+## état logique, jamais deux pour le même. La présence n'a que ses pas et son souffle.
+func _sons_etat(e: String, r: Rencontre) -> void:
+	if r.profil.id != "enc_g41":
+		return
+	if e == "ANTICIPATION":
+		_son_g41("sfx_preparation_g41", -8.0)
+
+
+func _sons_attaque(r: Rencontre) -> void:
+	if r.profil.id == "enc_g41":
+		_son_g41("sfx_moteur_g41", -4.0, 1.15)
+
+
+func _son_g41(nom: String, volume: float, hauteur := 1.0) -> void:
+	sons_g41.append(nom)
+	_sons_rencontres.append(Sons.jouer(nom, POSITION_G41 + Vector3(0, 1.4, 0), volume, hauteur))
+
+
+## Un pas de la présence, au sol sous elle.
+func _pas_d41() -> void:
+	pas_d41 += 1
+	_sons_rencontres.append(Sons.jouer("sfx_pas_d41", d41.global_position + Vector3(0, 0.05, 0), -12.0))
+
+
+## Les pas suivent l'animation de marche (deux par cycle) ; sans modèle, la distance parcourue.
+func _compter_pas(distance: float) -> void:
+	if modele_d41 != null:
+		if modele_d41.courante != "marche":
+			_phase_pas = -1
+			return
+		var ph := floori(modele_d41.position_animation() / DEMI_CYCLE_MARCHE)
+		if ph != _phase_pas:
+			if _phase_pas >= 0:
+				_pas_d41()
+			_phase_pas = ph
+		return
+	_distance_pas += distance
+	if _distance_pas >= PAS_SANS_MODELE:
+		_distance_pas = fmod(_distance_pas, PAS_SANS_MODELE)
+		_pas_d41()
+
+
+## Une respiration lente et discrète tant que la présence est là (jamais deux à la fois).
+func _souffler(delta: float) -> void:
+	if etat_d41 != "active" or d41 == null or not d41.visible or Jeu.a("s4_d41_resolu") or sous_sol.chapitre_fini:
+		_souffle_t = 0.0
+		return
+	_souffle_t += delta
+	if _souffle_t < ECART_SOUFFLE:
+		return
+	_souffle_t = 0.0
+	_sons_rencontres = _sons_rencontres.filter(func(j): return Sons.en_cours(int(j)))
+	if Sons.en_cours(_jeton_souffle):
+		return
+	_jeton_souffle = Sons.jouer("sfx_souffle_d41", d41.global_position + Vector3(0, 1.6, 0), -20.0)
+	_sons_rencontres.append(_jeton_souffle)
+	souffles_d41 += 1
 
 
 func _animer_attaque(r: Rencontre, m: ModeleAdversaire) -> void:
@@ -1027,6 +1111,7 @@ func declencher_g41() -> void:
 		modele_g41.jouer("balayage")
 		modele_g41.jouer("reveil")
 	_sons_rencontres.append(Sons.jouer("sfx_allumage", POSITION_G41 + Vector3(0, 1.5, 0), -2.0, 0.8))
+	_son_g41("sfx_moteur_g41", -8.0, 0.9)
 	Jeu.afficher_sous_titre(V44, 6.0)
 
 
@@ -1116,6 +1201,10 @@ func _resoudre_g41(methode: String, avec_son: bool) -> void:
 			modele_g41.poser_fin(anim)
 	if avec_son:
 		Sons.jouer("sfx_succes", POSITION_G41 + Vector3(0, 1.5, 0), -6.0)
+		if methode == "combat":
+			# Neutralisé : le moteur ralentit et s'arrête (une fois, après les sons coupés).
+			sons_g41.append("sfx_moteur_g41")
+			Sons.jouer("sfx_moteur_g41", POSITION_G41 + Vector3(0, 1.4, 0), -6.0, 0.7)
 		Jeu.dire("Gardien désactivé. La voie du sas est autorisée." if methode == "contournement" else "Gardien neutralisé : il s'éteint. La voie du sas est autorisée.", 3.5)
 		Jeu.point_controle = "s4_gardien"
 		Jeu.demander_sauvegarde()
@@ -1135,12 +1224,24 @@ func _process(delta: float) -> void:
 		g41.rotation_degrees.y = sin(_t * 0.6) * 28.0
 	if etat_d41 == "active" and d41 != null and d41.visible and rencontre_d41 == null:
 		d41.rotation_degrees.y = sin(_t * 0.9) * 8.0
-	# La présence marche quand elle se déplace, attend sinon (seulement en approche).
-	if modele_d41 != null and rencontre_d41 != null and rencontre_d41.etat == "APPROCHE" and delta > 0.0:
-		var v := Vector2(d41.position.x - _d41_avant.x, d41.position.z - _d41_avant.z).length() / delta
-		var voulu := "marche" if v > 0.15 else "attente"
-		if modele_d41.fond != voulu and modele_d41.courante in ["attente", "marche"]:
-			modele_d41.jouer(voulu)
+	# La présence marche quand elle se déplace, attend sinon (seulement en approche). v36 :
+	# l'animation suit la vitesse réelle, et les pas tombent sur l'animation.
+	if rencontre_d41 != null and rencontre_d41.etat == "APPROCHE" and delta > 0.0 and d41 != null:
+		var dist := Vector2(d41.position.x - _d41_avant.x, d41.position.z - _d41_avant.z).length()
+		vitesse_d41 = lerpf(vitesse_d41, dist / delta, 1.0 - exp(-delta / LISSAGE_VITESSE))
+		var v := vitesse_d41
+		if modele_d41 != null:
+			var voulu := "marche" if v > 0.15 else "attente"
+			if modele_d41.fond != voulu and modele_d41.courante in ["attente", "marche"]:
+				modele_d41.jouer(voulu)
+			modele_d41.regler_vitesse(clampf(v / VITESSE_MARCHE, BORNES_MARCHE.x, BORNES_MARCHE.y) if modele_d41.courante == "marche" else 1.0)
+		if not Jeu.en_pause:
+			_compter_pas(dist)
+	else:
+		vitesse_d41 = 0.0
+		if modele_d41 != null and modele_d41.vitesse() != 1.0:
+			modele_d41.regler_vitesse(1.0)
+	_souffler(delta)
 	if d41 != null:
 		_d41_avant = d41.position
 

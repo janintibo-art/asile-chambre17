@@ -135,6 +135,8 @@ var banc := Vector3(6.4, 0, 0.55)
 var mannequin := Vector3(8.7, 0, 2.3)
 var pupitre_chaufferie := Vector3(14.6, 0, 0.5)
 var pupitre_pompes := Vector3(13.0, 0, 12.55)
+## Ambiance sonore par zone (v36).
+var ambiance: AmbianceSousSol
 var boitier_confinement := Vector3(16.12, 1.35, 2.6)
 var pupitre_bypass := Vector3(21.55, 0, 8.85)
 var lecteur_sas := Vector3(21.89, 1.3, 7.05)
@@ -184,9 +186,10 @@ func _ready() -> void:
 	enigmes.construire()
 	for z in ZONES:
 		(lots[z] as Fab.Lot).valider(self, "Decor_" + z, COUCHES[z])
-	Sons.ambiance(self, "amb_ventilation", Vector3(10.0, 2.8, 6.0), -14.0, 6.0, "Ambiance")
-	Sons.ambiance(self, "amb_robinet", Vector3(13.0, 0.5, 11.0), -20.0, 3.0, "Ambiance")
-	Sons.ambiance(self, "amb_neon", Vector3(19.0, 2.8, 6.0), -18.0, 5.0, "Ambiance")
+	# Ambiance par zone (v36) : boucles par salle, pompes avec le courant, coups de tuyau espacés.
+	ambiance = AmbianceSousSol.new()
+	ambiance.fn_joueur = position_joueur
+	add_child(ambiance)
 	Sons.etouffer_couloir(false)
 	Jeu.source_pieces = etat_pieces
 

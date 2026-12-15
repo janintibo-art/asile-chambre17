@@ -292,7 +292,7 @@ func _remplir_menu() -> void:
 		var id: String = ongl[i][0]
 		var b := _bouton(panneau, ongl[i][1], Vector3(-LARGEUR / 2 + w * (i + 0.5), y, 0), Vector2(w - 0.008, 0.055), func():
 			menu.changer_page(id)
-			_remplir_menu(), id == menu.page, 24)
+			_remplir_menu(), id == menu.onglet_actif(), 24)
 		b.name = "Onglet_" + id
 	y -= 0.075
 	y = _poser_entrees(panneau, menu.entrees(), y, func(): _remplir_menu())

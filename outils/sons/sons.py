@@ -743,6 +743,145 @@ def sfx_distributeur():
 	ecrire("sfx_distributeur", x)
 
 
+# --- Sous-sol : D-41, Gardien G-41 et ambiance par zone (v36) ------------------------------
+
+def _pas_nu(f_choc, traine):
+	"""Pied nu sur le béton : un choc sourd, la plante qui claque à peine, puis le pied qui traîne."""
+	d = 0.5
+	x = np.zeros(int(d * SR))
+	choc = passe_bas(bruit(0.08), f_choc, 3) * decroissance(int(0.08 * SR), 0.018)
+	poser(x, choc / np.max(np.abs(choc)), 0.0)
+	plat = passe_bande(bruit(0.03), 900, 3200) * decroissance(int(0.03 * SR), 0.005)
+	poser(x, plat / np.max(np.abs(plat)) * 0.18, 0.004)
+	n = int(traine * SR)
+	frotte = passe_bande(bruit(traine), 500, 2600) * enveloppe(n, traine * 0.3, traine * 0.6)
+	poser(x, frotte / np.max(np.abs(frotte)) * 0.22, 0.06)
+	return reverb(x, 0.35, 0.18, 2500)
+
+
+@son
+def sfx_pas_d41():
+	ecrire("sfx_pas_d41", _pas_nu(170, 0.22))
+
+
+@son
+def sfx_pas_d41_2():
+	ecrire("sfx_pas_d41_2", _pas_nu(140, 0.3))
+
+
+@son
+def sfx_pas_d41_3():
+	ecrire("sfx_pas_d41_3", _pas_nu(200, 0.18))
+
+
+@son
+def sfx_souffle_d41():
+	"""Une respiration lente et rauque, discrète : inspiration, court arrêt, expiration qui accroche."""
+	d = 2.6
+	x = np.zeros(int(d * SR))
+	for debut, duree, f1, f2, force in ((0.0, 0.85, 700, 2600, 0.55), (1.05, 1.25, 350, 1800, 1.0)):
+		n = int(duree * SR)
+		b = rose(duree)
+		b = resonance(b, 520 if force < 1 else 380, 3) * 0.6 + passe_bande(b, f1, f2) * 0.6
+		env = np.sin(np.linspace(0, np.pi, n)) ** 1.6
+		# La gorge accroche : un léger grain irrégulier sur l'expiration.
+		if force >= 1:
+			env *= 1 + 0.35 * (passe_bas(bruit(duree), 30) / 0.05).clip(-1, 1)
+		poser(x, b / (np.max(np.abs(b)) + 1e-9) * env * force, debut)
+	ecrire("sfx_souffle_d41", reverb(passe_bas(x, 3500), 0.4, 0.15, 2500))
+
+
+@son
+def sfx_moteur_g41():
+	"""Un servomoteur fatigué : le moteur monte, les engrenages cliquettent, un petit arrêt sec."""
+	d = 0.8
+	tt = t(d)
+	f = np.interp(tt, [0, 0.12, 0.6, 0.8], [180, 420, 470, 300])
+	phase = 2 * np.pi * np.cumsum(f) / SR
+	moteur = np.sign(np.sin(phase)) * 0.4 + np.sin(2 * phase) * 0.3
+	moteur = passe_bas(moteur, 2200) * enveloppe(len(tt), 0.06, 0.15)
+	x = moteur * 0.5
+	dents = np.zeros(len(tt))
+	for q in np.arange(0.05, 0.62, 0.035):
+		poser(dents, passe_haut(bruit(0.004), 3000) * decroissance(int(0.004 * SR), 0.001), q + rng.uniform(0, 0.008))
+	x += dents * 0.25
+	stop = partiels([620, 1490], 0.15, [0.03, 0.015], [1.0, 0.4])
+	poser(x, stop * 0.5, 0.63)
+	ecrire("sfx_moteur_g41", reverb(x, 0.3, 0.12, 4000))
+
+
+@son
+def sfx_preparation_g41():
+	"""Le Gardien se prépare : un relais claque puis deux notes qui montent, courtes et sourdes."""
+	d = 0.7
+	x = np.zeros(int(d * SR))
+	poser(x, passe_haut(bruit(0.006), 2000) * decroissance(int(0.006 * SR), 0.0015) * 0.8, 0.0)
+	for k, (debut, f) in enumerate(((0.06, 440.0), (0.26, 587.0))):
+		n = int(0.16 * SR)
+		tt = np.arange(n) / SR
+		note = (np.sin(2 * np.pi * f * tt) + 0.3 * np.sin(2 * np.pi * 2 * f * tt)) * enveloppe(n, 0.01, 0.06)
+		poser(x, note * (0.6 + 0.2 * k), debut)
+	ecrire("sfx_preparation_g41", passe_bas(x, 2500))
+
+
+@son
+def amb_pompes():
+	"""Salle des pompes remise en marche : bourdonnement du moteur et coup de piston régulier (boucle)."""
+	# 6,4 s de boucle + 0,5 s de fondu (ecrire raccorde la fin sur le début) : un coup toutes les 1,6 s.
+	d = 6.9
+	tt = t(d)
+	x = np.zeros(len(tt))
+	for f, a in ((50, 1.0), (100, 0.6), (150, 0.25), (300, 0.08)):
+		x += a * np.sin(2 * np.pi * f * tt + rng.uniform(0, 6.28))
+	x *= 0.35
+	x += passe_bas(rose(d), 400) * 0.6
+	for q in np.arange(0.0, 6.4, 1.6):
+		coup = passe_bas(bruit(0.3), 160, 3) * decroissance(int(0.3 * SR), 0.07)
+		poser(x, coup / np.max(np.abs(coup)) * 0.7, q)
+		eau = passe_bande(bruit(0.6), 300, 1500) * enveloppe(int(0.6 * SR), 0.15, 0.3)
+		poser(x, eau / np.max(np.abs(eau)) * 0.2, q + 0.25)
+	ecrire("amb_pompes", x, boucle=True)
+
+
+@son
+def amb_confinement():
+	"""Confinement : un ronflement froid et lointain, à peine un sifflement électrique (boucle)."""
+	d = 8.5
+	tt = t(d)
+	x = passe_bas(rose(d), 180) * 1.0
+	x += 0.15 * np.sin(2 * np.pi * 60 * tt) + 0.05 * np.sin(2 * np.pi * 120 * tt)
+	x += passe_bande(bruit(d), 5000, 7000) * 0.01
+	x *= 1 + 0.25 * np.sin(2 * np.pi * tt / 4.0)
+	ecrire("amb_confinement", x, boucle=True)
+
+
+def _cliquetis(f, coups):
+	"""Un tuyau qui se dilate au loin : quelques coups métalliques espacés, très réverbérés."""
+	d = 1.6
+	x = np.zeros(int(d * SR))
+	p = 0.0
+	for k in range(coups):
+		coup = partiels([f, f * 2.71, f * 4.2], 0.6, [0.18, 0.08, 0.04], [1.0, 0.45, 0.2])
+		poser(x, coup * (1.0 - 0.25 * k), p)
+		p += rng.uniform(0.12, 0.28)
+	return reverb(passe_bas(x, 3000), 1.0, 0.45, 2500)
+
+
+@son
+def sfx_cliquetis_tuyau():
+	ecrire("sfx_cliquetis_tuyau", _cliquetis(240, 2))
+
+
+@son
+def sfx_cliquetis_tuyau_2():
+	ecrire("sfx_cliquetis_tuyau_2", _cliquetis(310, 3))
+
+
+@son
+def sfx_cliquetis_tuyau_3():
+	ecrire("sfx_cliquetis_tuyau_3", _cliquetis(195, 1))
+
+
 def main():
 	noms = sys.argv[1:] or list(SONS)
 	inconnus = [n for n in noms if n not in SONS]

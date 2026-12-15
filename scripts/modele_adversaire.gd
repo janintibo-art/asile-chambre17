@@ -83,6 +83,23 @@ func jouer(nom: String, duree := -1.0, puis := "") -> void:
 	lecteur.play(nom, FONDU, vitesse)
 
 
+## Vitesse de lecture en plus de celle de jouer() (v36 : la marche suit la vitesse réelle).
+func regler_vitesse(f: float) -> void:
+	if lecteur != null:
+		lecteur.speed_scale = f
+
+
+func vitesse() -> float:
+	return lecteur.speed_scale if lecteur != null else 1.0
+
+
+## Où en est l'animation en cours (secondes), pour caler les pas.
+func position_animation() -> float:
+	if lecteur == null or lecteur.current_animation == "":
+		return 0.0
+	return lecteur.current_animation_position
+
+
 ## Pose finale d'une animation, sans la jouer (relecture d'une partie : rien ne se rejoue).
 func poser_fin(nom: String) -> void:
 	if lecteur == null or not lecteur.has_animation(nom):

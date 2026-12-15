@@ -70,7 +70,7 @@ func _groupes() -> Array:
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
 		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
-		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35],
+		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36],
 	]
 
 
@@ -7190,6 +7190,302 @@ func _adversaires_v35() -> void:
 	ok(facteurs == [1.0, 0.5, 0.0, 1.0, 0.0] and coupee and vu, "AD17 réglage « Vibrations » (normales, réduites, coupées) sur PC et en VR ; coupées : aucune vibration ; une valeur hors bornes est ramenée")
 	var source := FileAccess.get_file_as_string("res://scripts/modele_adversaire.gd").to_lower()
 	ok(not source.contains("recevoir(") and not source.contains(".combat") and not source.contains("degats") and not source.contains("directeur"), "AD18 le modèle ne fait que montrer : il n'envoie aucun dégât et ne connaît pas le combat")
+	Jeu.niveau = null
+	_effacer_sauvegardes()
+	Jeu.en_vr = vr_avant
+	await get_tree().process_frame
+
+
+## Partie de test isolée pour le carnet global : chambre et aile finies, archives en cours.
+func _partie_carnet_test() -> Dictionary:
+	var n := func(id: String, titre: String) -> Dictionary: return {"id": id, "titre": titre, "texte": "Texte de " + titre}
+	return {"schema_version": 1, "flags": {"porte_deverrouillee": true, "porte_ouverte": true, "chapitre_2": true, "note_assemblee": true},
+		"notes": [n.call("N01", "Dossier N01"), n.call("D01", "Fragment 1"), n.call("D02", "Fragment 2"), n.call("D03", "Fragment 3"), n.call("N05", "Note assemblée"), n.call("X1", "Commun 1")],
+		"optional_evidence": ["N01"], "bilan": {"duree": 600.0, "aides": 1, "preuves": 1, "betises": 2},
+		"campagne": {"chapitre": 3, "ouvert": 3,
+			"aile": {"schema_version": 1, "flags": {"module_1": true, "module_2": true, "module_3": true, "courant": true, "liaison": true, "grille_ouverte": true, "chapitre_3": true},
+				"notes": [n.call("N23", "Registre N23"), n.call("P22", "Preuve P22"), n.call("X1", "Commun 2")],
+				"optional_evidence": ["P22"], "bilan": {"duree": 900.0, "aides": 0, "preuves": 1, "betises": 1}},
+			"archives": {"schema_version": 1, "flags": {"a3_catalogue": true}, "notes": [n.call("N31", "Catalogue N31")]}}}
+
+
+# CG01–CG16 : carnet d'enquête global, en lecture seule (v36)
+func _carnet_global_v36() -> void:
+	print("-- Carnet d'enquête global (v36) --")
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	_effacer_sauvegardes()
+	Jeu.appliquer_donnees(_partie_carnet_test())
+	var tout := Jeu.carnet_global()
+	var cles := tout.map(func(e): return "%d:%s" % [e["chapitre"], e["id"]])
+	ok(Jeu.chapitre == 3 and cles == ["1:N01", "1:N05", "1:X1", "2:N23", "2:P22", "2:X1", "3:N31"], "CG01 toutes les notes des chapitres ouverts, chapitre par chapitre dans l'ordre de découverte ; les fragments assemblés ne sont plus listés (%s)" % ", ".join(PackedStringArray(cles)))
+	var f2 := Jeu.carnet_global(2).map(func(e): return e["id"])
+	var f4 := Jeu.carnet_global(4)
+	ok(f2 == ["N23", "P22", "X1"] and f4.is_empty(), "CG02 filtre par chapitre : seulement ses notes ; le chapitre 4, pas encore ouvert, ne montre rien")
+	var preuves_vues := tout.filter(func(e): return e["preuve"]).map(func(e): return e["id"])
+	ok(preuves_vues == ["N01", "P22"], "CG03 les preuves facultatives sont distinguées des simples notes")
+	Jeu.blocs[2]["notes"].append({"id": "N23", "titre": "Registre N23 (relu)", "texte": "doublon"})
+	Jeu.ajouter_note("N31", "Catalogue N31", "relu")
+	var n23 := Jeu.carnet_global(2).filter(func(e): return e["id"] == "N23")
+	ok(n23.size() == 1 and n23[0]["titre"] == "Registre N23" and Jeu.carnet_global(3).size() == 1 and cles.count("1:X1") == 1 and cles.count("2:X1") == 1, "CG04 une note relue n'est pas doublée ; la même note dans deux chapitres reste deux entrées (chapitre, identifiant)")
+	Jeu.blocs[2]["notes"].pop_back()
+	var avant_fichier := JSON.stringify(Jeu.contenu_fichier())
+	var copie := Jeu.carnet_global()
+	copie[0]["titre"] = "modifié"
+	copie[0]["texte"] = "modifié"
+	copie.clear()
+	Jeu.bilans_figes().clear()
+	ok(JSON.stringify(Jeu.contenu_fichier()) == avant_fichier and Jeu.carnet_global()[0]["titre"] == "Dossier N01", "CG05 lecture seule : changer la liste reçue ne touche ni les notes ni la sauvegarde")
+	var flags_aile: Dictionary = Jeu.blocs[2]["flags"]
+	flags_aile["courant"] = "oui"
+	var sans_aile := Jeu.carnet_global().map(func(e): return e["chapitre"])
+	flags_aile["courant"] = true
+	ok(not sans_aile.has(2) and sans_aile.has(1) and sans_aile.has(3), "CG06 bloc d'un chapitre abîmé : ses notes sont ignorées, les autres restent")
+	Jeu.blocs[4] = {"schema_version": 1, "flags": {"s4_cle": true}, "notes": [{"id": "N41", "titre": "Futur", "texte": "pas encore"}]}
+	var futur := Jeu.carnet_global().filter(func(e): return e["chapitre"] == 4)
+	var futur_bilan := Jeu.bilans_figes().filter(func(b): return b["chapitre"] == 4)
+	Jeu.blocs.erase(4)
+	ok(futur.is_empty() and futur_bilan.is_empty() and Jeu.chapitres_decouverts() == [1, 2, 3], "CG07 rien d'un chapitre pas encore ouvert, même si son bloc existe dans le fichier")
+	var bilans := Jeu.bilans_figes()
+	var titres_b := bilans.map(func(b): return b["chapitre"])
+	var l1: Array = bilans[0]["lignes"] if bilans.size() > 0 else []
+	ok(titres_b == [1, 2] and l1.size() == 5 and str(l1[0]).contains("10 min") and str(l1[2]).contains("1 sur 4"), "CG08 bilans : seulement ceux des chapitres terminés, figés (le chapitre en cours n'en a pas)")
+	Jeu.figer_bilan()
+	var avec3 := Jeu.bilans_figes().map(func(b): return b["chapitre"])
+	Jeu.bilan_fige = {}
+	ok(avec3 == [1, 2, 3], "CG09 le chapitre en cours apparaît dans les bilans dès que son rapport est figé")
+	# --- Le menu ---
+	var m := Menu.new(null)
+	m.changer_page("carnet")
+	var vers: Callable
+	for e in m.entrees():
+		if e["type"] == "bouton" and str(e["texte"]).begins_with("Carnet d'enquête"):
+			vers = e["action"]
+	if vers.is_valid():
+		vers.call()
+	var e_pc := m.entrees()
+	Jeu.en_vr = true
+	var e_vr := m.entrees()
+	Jeu.en_vr = false
+	var textes := e_pc.map(func(e): return str(e["texte"]))
+	ok(m.page == "enquete" and m.onglet_actif() == "carnet" and str(textes) == str(e_vr.map(func(e): return str(e["texte"]))) and textes.has("Chapitre 1 : la chambre 17") and textes.has("Preuve : Dossier N01") and textes.has("Relire : Catalogue N31") and textes.has("Bilans des chapitres terminés") and textes.back() == "Retour au carnet", "CG10 le carnet mène au carnet d'enquête (l'onglet Carnet reste actif), identique sur PC et en VR : chapitres, notes, preuves, bilans, retour")
+	var filtres := []
+	for k in 5:
+		filtres.append(m.filtre_enquete)
+		for e in m.entrees():
+			if e["type"] == "bouton" and str(e["texte"]).begins_with("Afficher"):
+				(e["action"] as Callable).call()
+				break
+	m.filtre_enquete = 2
+	var t2 := m.entrees().map(func(e): return str(e["texte"]))
+	ok(filtres == [0, 1, 2, 3, 0] and t2.has("Relire : Registre N23") and not t2.has("Relire : Catalogue N31") and not t2.has("Chapitre 1 : la chambre 17"), "CG11 filtre : tous, puis chaque chapitre ouvert, puis tous ; un chapitre filtré ne montre que lui (et son bilan)")
+	m.filtre_enquete = 0
+	var lu := []
+	var lecteur := func(t, x): lu.append([t, x])
+	Jeu.lecture.connect(lecteur)
+	var drapeaux_avant := Jeu.drapeaux.duplicate()
+	var notes_avant := Jeu.notes.size()
+	for e in m.entrees():
+		if e["type"] == "bouton" and str(e["texte"]) == "Relire : Registre N23":
+			(e["action"] as Callable).call()
+	Jeu.lecture.disconnect(lecteur)
+	ok(lu.size() == 1 and lu[0][0] == "Registre N23" and Jeu.drapeaux == drapeaux_avant and Jeu.notes.size() == notes_avant, "CG12 relire une note d'un ancien chapitre l'affiche seulement : aucun drapeau, aucune note, aucune action de niveau")
+	var tout_texte := (str(m.entrees().map(func(e): return e["texte"])) + str(Jeu.carnet_global())).to_lower()
+	var src := FileAccess.get_file_as_string("res://scripts/menu.gd").to_lower()
+	ok(not tout_texte.contains("directeur") and not src.contains("directeur") and not tout_texte.contains("chapitre 4") and not tout_texte.contains("chapitre 5"), "CG13 le carnet ne nomme personne et n'annonce aucun chapitre futur")
+	# Manette : B revient au carnet.
+	var jpc := JoueurPC.new()
+	add_child(jpc)
+	var ipc := InterfacePC.new(jpc, m, null)
+	add_child(ipc)
+	await get_tree().process_frame
+	ipc.ouvrir_menu("carnet")
+	m.changer_page("enquete")
+	ipc._remplir_menu()
+	await get_tree().process_frame
+	var nb_boutons := ipc._boutons_contenu.size()
+	ipc.bouton_manette(JOY_BUTTON_B)
+	await get_tree().process_frame
+	ok(nb_boutons >= 9 and ipc.menu_ouvert() and m.page == "carnet", "CG14 sur PC, la page s'affiche avec ses boutons ; B (manette) ramène au carnet sans fermer le menu")
+	ipc.fermer_menu()
+	ipc.queue_free()
+	jpc.queue_free()
+	# Recommencer le chapitre en cours : ses notes partent, les autres restent.
+	Jeu.recommencer_chapitre()
+	var apres := Jeu.carnet_global().map(func(e): return e["chapitre"])
+	ok(not apres.has(3) and apres.count(1) == 3 and apres.count(2) == 3, "CG15 recommencer les archives efface seulement leurs notes ; la chambre et l'aile gardent les leurs")
+	Jeu.appliquer_donnees(_partie_carnet_test())
+	var n_avant := Jeu.carnet_global().size()
+	var change := Jeu.changer_chapitre(2)
+	var n_apres := Jeu.carnet_global().size()
+	var retour := Jeu.changer_chapitre(3)
+	ok(change and retour and Jeu.chapitre == 3 and n_avant == 7 and n_apres == 7 and Jeu.carnet_global().size() == 7, "CG16 changer de chapitre et revenir ne double aucune note")
+	# Gros carnet, données de test isolées (jamais la vraie sauvegarde).
+	var gros := _partie_carnet_test()
+	for i in 150:
+		gros["campagne"]["aile"]["notes"].append({"id": "T%03d" % i, "titre": "Note de test %d" % i, "texte": "x"})
+	Jeu.appliquer_donnees(gros)
+	m.changer_page("enquete")
+	var t0 := Time.get_ticks_usec()
+	var nb := m.entrees().size()
+	var duree_ms := (Time.get_ticks_usec() - t0) / 1000.0
+	Jeu.nouvelle_partie()
+	m.changer_page("carnet")
+	var sans_lien := not str(m.entrees().map(func(e): return e["texte"])).contains("Carnet d'enquête")
+	ok(nb > 160 and duree_ms < 200.0 and sans_lien, "CG17 un carnet de 157 notes se construit vite (%.1f ms) ; nouvelle partie : plus de lien vers le carnet global tant qu'un seul chapitre est ouvert" % duree_ms)
+	_effacer_sauvegardes()
+	Jeu.en_vr = vr_avant
+	await get_tree().process_frame
+
+
+# FN01–FN16 : pas, souffle et vitesse de D-41 ; moteurs et signal de G-41 ; ambiance par zone (v36)
+func _finitions_v36() -> void:
+	print("-- Finitions de D-41 et G-41, ambiance du sous-sol (v36) --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	Jeu.regler("difficulte", "normal")
+	var noms := ["sfx_pas_d41", "sfx_pas_d41_2", "sfx_pas_d41_3", "sfx_souffle_d41", "sfx_moteur_g41", "sfx_preparation_g41",
+		"amb_pompes", "amb_confinement", "sfx_cliquetis_tuyau", "sfx_cliquetis_tuyau_2", "sfx_cliquetis_tuyau_3"]
+	var presents := noms.filter(func(n): return Sons.flux(n) != null)
+	ok(presents.size() == noms.size() and Sons.variantes("sfx_pas_d41").size() == 3 and Sons.variantes("sfx_cliquetis_tuyau").size() == 3, "FN01 les 11 nouveaux sons existent (3 pas, 3 coups de tuyau)")
+	# --- Ambiance par zone ---
+	var s := await _sous_sol_jusqu_barriere()
+	var e: EnigmesSousSol = s.enigmes
+	var amb := s.ambiance
+	var lecteurs := amb.find_children("*", "AudioStreamPlayer3D", true, false)
+	var anciennes := s.get_children().filter(func(c): return c is AudioStreamPlayer3D)
+	ok(amb != null and amb.boucles.size() == 5 and amb.boucles.size() <= AmbianceSousSol.MAX_SOURCES and lecteurs.size() == amb.boucles.size() + 1 and anciennes.is_empty(), "FN02 une ambiance par zone : 5 boucles au plus (budget 6) et un seul lecteur pour les coups de tuyau ; plus de boucle posée en double")
+	var sans_courant := AmbianceSousSol.new()
+	Jeu.drapeaux.erase("s4_courant")
+	add_child(sans_courant)
+	await get_tree().process_frame
+	var eteinte: bool = not (sans_courant.boucles["amb_pompes"] as AudioStreamPlayer3D).playing and (sans_courant.boucles["amb_ventilation"] as AudioStreamPlayer3D).playing
+	Jeu.drapeaux["s4_courant"] = true
+	Jeu.drapeaux_changes.emit()
+	var demarre: bool = (sans_courant.boucles["amb_pompes"] as AudioStreamPlayer3D).playing
+	sans_courant.queue_free()
+	ok(eteinte and demarre and (amb.boucles["amb_pompes"] as AudioStreamPlayer3D).playing, "FN03 les pompes se taisent tant que le courant n'est pas rétabli, et tournent dès qu'il revient")
+	var c0 := amb.cliquetis
+	for k in 3:
+		amb.cogner()
+	var un_lecteur := amb.find_children("*", "AudioStreamPlayer3D", true, false).size() == lecteurs.size()
+	ok(amb.cliquetis == c0 + 3 and un_lecteur and amb.tuyau.playing and AmbianceSousSol.TUYAUX.has(amb.tuyau.position), "FN04 les coups de tuyau réutilisent le même lecteur (jamais deux à la fois), à un tuyau du plafond")
+	ok(AmbianceSousSol.ECART_TUYAUX.x >= 8.0 and AmbianceSousSol.ECART_TUYAUX.y > AmbianceSousSol.ECART_TUYAUX.x, "FN05 coups de tuyau espacés : au moins 8 s entre deux")
+	amb.fn_joueur = func(): return Vector3(1.0, 0, 6.0)
+	amb._couper_lointaines()
+	var loin_coupe: bool = (amb.boucles["amb_confinement"] as AudioStreamPlayer3D).stream_paused and not (amb.boucles["amb_ventilation"] as AudioStreamPlayer3D).stream_paused
+	amb.fn_joueur = func(): return Vector3(19.0, 0, 2.5)
+	amb._couper_lointaines()
+	var revenu: bool = not (amb.boucles["amb_confinement"] as AudioStreamPlayer3D).stream_paused
+	amb.fn_joueur = s.position_joueur
+	ok(loin_coupe and revenu and amb.boucles_actives().size() <= AmbianceSousSol.MAX_SOURCES, "FN06 une boucle trop loin du joueur se tait (rien à décoder) et reprend quand il revient")
+	Jeu.en_pause = true
+	var c1 := amb.cliquetis
+	amb._prochain = amb._t
+	await attendre(0.3)
+	var en_pause_rien := amb.cliquetis == c1
+	Jeu.en_pause = false
+	ok(en_pause_rien, "FN07 menu ouvert : aucun coup de tuyau n'est programmé")
+	# --- D-41 : marche, pas, souffle ---
+	ok(e.pas_d41 == 0 and e.souffles_d41 == 0, "FN08 présence pas encore apparue : ni pas ni souffle")
+	await _faire_apparaitre_d41(e)
+	await attendre(1.9)
+	var r: Rencontre = e.rencontre_d41
+	# Le joueur reste dans le couloir sûr : la présence marche vers la limite de son secteur.
+	var corps := _corps_test(Vector3(12.0, 0, 6.0))
+	await _images_physiques(4)
+	var marche := false
+	var bornes_ok := true
+	for i in 30:
+		await attendre(0.1)
+		if e.modele_d41.courante == "marche":
+			marche = true
+			var v: float = e.modele_d41.vitesse()
+			bornes_ok = bornes_ok and v >= EnigmesSousSol.BORNES_MARCHE.x - 0.01 and v <= EnigmesSousSol.BORNES_MARCHE.y + 0.01
+	ok(marche and e.pas_d41 >= 1 and bornes_ok, "FN09 la présence qui marche fait entendre ses pas (%d), calés sur l'animation ; vitesse d'animation dans ses bornes" % e.pas_d41)
+	# Ralentie : l'animation suit (les pieds ne glissent pas).
+	corps.global_position = Vector3(17.6, 0, 1.0)
+	await attendre(0.5)
+	corps.global_position = Vector3(1.0, 0, 6.0)
+	var vitesse_normale := r.profil.vitesse
+	r.profil.vitesse = vitesse_normale * 0.6
+	var mesures := []
+	for i in 12:
+		await attendre(0.1)
+		if e.modele_d41.courante == "marche" and r.etat == "APPROCHE":
+			mesures.append(e.modele_d41.vitesse())
+	r.profil.vitesse = vitesse_normale
+	var moyenne := 0.0
+	for x in mesures:
+		moyenne += x
+	moyenne = moyenne / maxf(1.0, mesures.size())
+	ok(mesures.size() >= 3 and absf(moyenne - 0.6) < 0.15, "FN10 vitesse de marche réduite à 60 %% : l'animation ralentit d'autant (%.2f)" % moyenne)
+	ok(e.souffles_d41 >= 1 and Sons.variantes("sfx_souffle_d41").size() == 1, "FN11 une respiration discrète revient toutes les %.1f s environ (%d entendue(s))" % [EnigmesSousSol.ECART_SOUFFLE, e.souffles_d41])
+	# Menu ouvert : la présence s'arrête, plus de pas.
+	Jeu.en_pause = true
+	var p0: Vector3 = e.d41.global_position
+	var pas0 := e.pas_d41
+	await attendre(0.6)
+	var figee: bool = e.d41.global_position.distance_to(p0) < 0.01 and e.pas_d41 == pas0
+	Jeu.en_pause = false
+	ok(figee, "FN12 menu ouvert : la présence ne bouge plus et ne fait plus de pas")
+	# Calmée depuis le refuge : souffle et pas coupés, l'animation reprend sa vitesse.
+	corps.global_position = Vector3(20.0, 0, 1.2)
+	await _images_physiques(4)
+	e.fermer_ecran_refuge(true)
+	await attendre(1.0)
+	_essayer(e.bouton_calmer)
+	await get_tree().process_frame
+	var souffles := e.souffles_d41
+	var pas1 := e.pas_d41
+	var souffle_coupe := not Sons.en_cours(e._jeton_souffle)
+	await attendre(EnigmesSousSol.ECART_SOUFFLE + 0.5)
+	ok(Jeu.a("s4_d41_resolu") and souffle_coupe and e.souffles_d41 == souffles and e.pas_d41 == pas1 and is_equal_approx(e.modele_d41.vitesse(), 1.0), "FN13 présence calmée : le souffle s'arrête tout de suite, plus de pas ni de souffle ensuite ; vitesse d'animation normale")
+	# --- G-41 ---
+	await attendre(EnigmesSousSol.DUREE_RETRAIT + 0.2)
+	e.ouvrir_boitier(false)
+	await _images_physiques(2)
+	obj("A41").saisir(prise)
+	e.declencher_g41()
+	var reveil: bool = e.sons_g41 == ["sfx_moteur_g41"]
+	await attendre(EnigmesSousSol.DELAI_G41 + 0.3)
+	var anticipations := [0]
+	e.rencontre_g41.etat_change.connect(func(x): if x == "ANTICIPATION": anticipations[0] += 1)
+	corps.global_position = Vector3(18.6, 0, 10.4)
+	await _images_physiques(4)
+	for i in 50:
+		await attendre(0.1)
+		if e.rencontre_g41.attaques >= 1:
+			break
+	await get_tree().process_frame
+	var prepa := e.sons_g41.count("sfx_preparation_g41")
+	var moteurs := e.sons_g41.count("sfx_moteur_g41")
+	ok(reveil and anticipations[0] >= 1 and prepa == anticipations[0] and moteurs == 1 + e.rencontre_g41.attaques, "FN14 G-41 : un moteur au réveil, un signal sonore par préparation (%d), un moteur par attaque (%d)" % [prepa, e.rencontre_g41.attaques])
+	corps.global_position = Vector3(21.0, 0, 8.9)
+	await _images_physiques(4)
+	var n_avant := e.sons_g41.size()
+	e.try_resolve("g41", "contournement")
+	await get_tree().process_frame
+	var aucun_actif := e._sons_rencontres.filter(func(j): return Sons.en_cours(int(j))).is_empty()
+	await attendre(1.0)
+	ok(e.sons_g41.size() == n_avant and aucun_actif, "FN15 Gardien contourné : ses sons s'arrêtent, il n'en refait plus")
+	obj("A41").lacher(false)
+	e.arreter_tout()
+	amb.arreter()
+	ok(amb.boucles_actives().is_empty() and not amb.tuyau.playing, "FN16 départ du niveau : l'ambiance se tait entièrement")
+	corps.queue_free()
+	s.queue_free()
+	await get_tree().process_frame
 	Jeu.niveau = null
 	_effacer_sauvegardes()
 	Jeu.en_vr = vr_avant

@@ -12,6 +12,8 @@ var _confirmer := false
 ## Confirmation avant de passer à l'autre chapitre (v21).
 ## Chapitre vers lequel on demande confirmation avant de partir (0 : aucun).
 var _confirmer_chapitre := 0
+## Carnet d'enquête global (v36) : 0 = tous les chapitres ouverts, sinon un seul.
+var filtre_enquete := 0
 
 
 func _init(p: Node) -> void:
@@ -28,6 +30,11 @@ func onglets() -> Array:
 	return ONGLETS
 
 
+## L'onglet à montrer actif : une sous-page garde celui d'où l'on vient (v36).
+func onglet_actif() -> String:
+	return {"enquete": "carnet", "mains": "confort"}.get(page, page)
+
+
 func entrees() -> Array:
 	match page:
 		"carnet":
@@ -42,6 +49,8 @@ func entrees() -> Array:
 			return _partie()
 		"mains":
 			return _mains()
+		"enquete":
+			return _enquete()
 	return []
 
 
@@ -136,6 +145,9 @@ func _carnet() -> Array:
 		r.append(_texte("Rien pour l'instant."))
 	if n_frag == 3 and not Jeu.a("note_assemblee"):
 		r.append(_bouton("Assembler les fragments sur le bureau", func(): principal.assembler_fragments()))
+	# Carnet d'enquête global (v36) : seulement quand un autre chapitre a déjà été ouvert.
+	if Jeu.chapitre_ouvert > 1:
+		r.append(_bouton("Carnet d'enquête (tous les chapitres)", func(): changer_page("enquete")))
 	# Bêtises (v19) : la rubrique n'apparaît qu'à la première bêtise, pour garder la surprise.
 	if not Jeu.betises.is_empty():
 		r.append(_titre("Bêtises : %d sur %d" % [Jeu.betises.size(), Jeu.betises_de(Jeu.chapitre).size()]))
@@ -144,6 +156,52 @@ func _carnet() -> Array:
 			lignes.append("• " + str(phrase))
 		r.append(_texte("\n".join(lignes)))
 	return r
+
+
+# --- Carnet d'enquête global (v36) -------------------------------------------
+
+## Lecture seule : relire une note n'agit jamais sur un niveau, seul le chapitre en cours a un
+## objectif et des aides.
+func _enquete() -> Array:
+	var r := []
+	var chapitres: Array = Jeu.chapitres_decouverts()
+	if filtre_enquete != 0 and not chapitres.has(filtre_enquete):
+		filtre_enquete = 0
+	r.append(_titre("Carnet d'enquête"))
+	r.append(_bouton("Afficher : " + _nom_filtre(filtre_enquete), func(): _filtre_suivant()))
+	var entrees := Jeu.carnet_global(filtre_enquete)
+	var ch_vu := 0
+	for e in entrees:
+		var ch: int = e["chapitre"]
+		if ch != ch_vu:
+			ch_vu = ch
+			r.append(_titre("Chapitre %d : %s" % [ch, Jeu.NOMS_CHAPITRE[ch]]))
+		var titre: String = e["titre"]
+		var texte: String = e["texte"]
+		r.append(_bouton(("Preuve : " if e["preuve"] else "Relire : ") + titre, func(): Jeu.lire(titre, texte)))
+	if entrees.is_empty():
+		r.append(_texte("Rien pour l'instant."))
+	var bilans := Jeu.bilans_figes()
+	if filtre_enquete != 0:
+		bilans = bilans.filter(func(b): return b["chapitre"] == filtre_enquete)
+	if not bilans.is_empty():
+		r.append(_titre("Bilans des chapitres terminés"))
+		for b in bilans:
+			r.append(_texte(str(b["titre"]) + "\n" + "\n".join(PackedStringArray(b["lignes"]))))
+	r.append(_bouton("Retour au carnet", func(): changer_page("carnet")))
+	return r
+
+
+func _nom_filtre(f: int) -> String:
+	if f == 0:
+		return "tous les chapitres découverts"
+	return "chapitre %d, %s" % [f, Jeu.NOMS_CHAPITRE[f]]
+
+
+func _filtre_suivant() -> void:
+	var choix := [0] + Jeu.chapitres_decouverts()
+	var i := choix.find(filtre_enquete)
+	filtre_enquete = choix[(i + 1) % choix.size()]
 
 
 # --- Aides -------------------------------------------------------------------

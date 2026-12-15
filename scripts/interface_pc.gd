@@ -418,8 +418,8 @@ func _bouton_manette(b: JoyButton) -> bool:
 			return true
 		JOY_BUTTON_B:
 			if menu_ouvert():
-				if menu.page == "mains":
-					menu.changer_page("confort")
+				if menu.page == "mains" or menu.page == "enquete":
+					menu.changer_page("confort" if menu.page == "mains" else "carnet")
 					_remplir_menu()
 				else:
 					fermer_menu()
@@ -436,7 +436,7 @@ func changer_onglet(sens: int) -> void:
 	var ids := []
 	for o in menu.onglets():
 		ids.append(o[0])
-	var i: int = ids.find(menu.page)
+	var i: int = ids.find(menu.onglet_actif())
 	if i < 0:
 		i = 0
 	menu.changer_page(ids[posmod(i + sens, ids.size())])
@@ -535,7 +535,7 @@ func _remplir_menu() -> void:
 		var b := Button.new()
 		b.text = o[1]
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if id == menu.page:
+		if id == menu.onglet_actif():
 			b.add_theme_stylebox_override("normal", _style(Color(0.45, 0.52, 0.48, 0.95), 4, 10))
 		b.pressed.connect(func():
 			menu.changer_page(id)
