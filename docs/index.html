@@ -67,6 +67,17 @@
   h2::after { content: ""; display: block; width: 64px; height: 3px; background: var(--rouge); margin-top: 10px; }
   .intro { color: var(--doux); max-width: 720px; margin: 14px 0 32px; }
 
+  .barre {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 2;
+    display: flex; justify-content: space-between; gap: 12px; padding: 14px 20px; font-size: .92rem;
+  }
+  .barre a { color: var(--texte); text-decoration: none; opacity: .85; }
+  .barre a:hover { opacity: 1; color: var(--or); }
+  .barre .coeur { color: var(--rouge-clair); }
+  .soutien { text-align: center; }
+  .soutien h2::after { margin-left: auto; margin-right: auto; }
+  .soutien .intro { margin-left: auto; margin-right: auto; }
+
   /* Téléchargements */
   .cartes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
   .carte {
@@ -139,6 +150,10 @@
 <body>
 
 <header class="haut">
+  <nav class="barre">
+    <a href="https://janintibo-art.github.io/">← Mes autres jeux et applis</a>
+    <a href="https://github.com/sponsors/janintibo-art" target="_blank" rel="noopener"><span class="coeur">♥</span> Soutenir</a>
+  </nav>
   <div>
     <img class="logo" src="images/logo.png" alt="ASILE — Le Protocole 17">
     <p class="accroche">Vous vous réveillez enfermé dans la chambre 17 d'un asile abandonné. Fouillez, résolvez les énigmes à la main et trouvez la sortie… si elle existe.</p>
@@ -281,13 +296,23 @@
     </div>
   </section>
 
+  <section id="soutenir" class="soutien">
+    <h2>Soutenir le jeu</h2>
+    <p class="intro">ASILE est gratuit et le restera. Si le jeu vous a plu, vous pouvez me soutenir sur GitHub Sponsors, même avec un petit montant : ça aide à financer le matériel et le temps passé sur les prochains chapitres.</p>
+    <div class="boutons">
+      <a class="bouton" href="https://github.com/sponsors/janintibo-art" target="_blank" rel="noopener">♥ Soutenir sur GitHub Sponsors</a>
+      <a class="bouton discret" href="https://janintibo-art.github.io/">Voir mes autres jeux et applis</a>
+    </div>
+  </section>
+
 </main>
 
 <footer>
   <div class="page">
     ASILE — Le Protocole 17 · jeu fait avec <a href="https://godotengine.org/">Godot</a> ·
     <a href="https://github.com/janintibo-art/asile-chambre17/tree/main/licences">crédits et licences</a> ·
-    <a href="https://github.com/janintibo-art/asile-chambre17">code source</a>
+    <a href="https://github.com/janintibo-art/asile-chambre17">code source</a> ·
+    <a href="https://janintibo-art.github.io/">portfolio</a>
   </div>
 </footer>
 
