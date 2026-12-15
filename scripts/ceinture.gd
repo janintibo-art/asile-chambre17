@@ -21,8 +21,11 @@ const LISSAGE_HAUTEUR := 1.2
 
 ## Le bâton est-il rangé ?
 var range := false
-## Ce qui a été fait, pour les essais : "range", "retire", "refus".
+## Ce qui a été fait, pour les essais : "range", "retire", "refus" ; seulement les MAX_HISTORIQUE
+## derniers (v38, audit n°9 GA07), et un compteur par sorte pour toute la scène.
+const MAX_HISTORIQUE := 64
 var historique: Array = []
+var compteurs := {"range": 0, "retire": 0, "refus": 0}
 var visuel: Node3D
 var _etui: MeshInstance3D
 var _baton: MeshInstance3D
@@ -61,6 +64,13 @@ func baton() -> Objet:
 	return o if o != null and is_instance_valid(o) else null
 
 
+func _noter(quoi: String) -> void:
+	historique.append(quoi)
+	if historique.size() > MAX_HISTORIQUE:
+		historique.pop_front()
+	compteurs[quoi] = int(compteurs.get(quoi, 0)) + 1
+
+
 ## La ceinture sert-elle ici ? Seulement une fois le bâton découvert.
 func disponible() -> bool:
 	var o := baton()
@@ -74,13 +84,13 @@ func peut_ranger(o: Objet) -> bool:
 ## Range le bâton tenu (porteur : la main ou le joueur PC qui le tient, ou null).
 func ranger(o: Objet) -> bool:
 	if not peut_ranger(o):
-		historique.append("refus")
+		_noter("refus")
 		return false
 	var porteur := o.porteur
 	if porteur != null and is_instance_valid(porteur) and porteur.has_method("relacher_objet"):
 		porteur.relacher_objet(o)
 	_mettre_de_cote(o)
-	historique.append("range")
+	_noter("range")
 	Sons.jouer("sfx_clic", global_position, -12.0, 0.8)
 	Jeu.demander_sauvegarde()
 	return true
@@ -91,7 +101,7 @@ func ranger(o: Objet) -> bool:
 func retirer(prise: Node3D) -> Objet:
 	var o := baton()
 	if not range or o == null or prise == null:
-		historique.append("refus")
+		_noter("refus")
 		return null
 	range = false
 	o.range_ceinture = false
@@ -100,7 +110,7 @@ func retirer(prise: Node3D) -> Objet:
 	o.saisir(prise, false)
 	_ecrire_equipement()
 	_montrer()
-	historique.append("retire")
+	_noter("retire")
 	Jeu.demander_sauvegarde()
 	return o
 
@@ -193,24 +203,25 @@ func porteur_du_baton(j) -> Node:
 func ranger_depuis(j) -> bool:
 	if porteur_du_baton(j) == null:
 		Jeu.dire("Prends d'abord le bâton en main.", 3.0)
-		historique.append("refus")
+		_noter("refus")
 		return false
 	return ranger(baton())
 
 
 func prendre_pour(j) -> bool:
 	if not range or j == null:
-		historique.append("refus")
+		_noter("refus")
 		return false
 	if j is JoueurVR:
 		var libre: MainVR = null
 		for m in [(j as JoueurVR).main_d, (j as JoueurVR).main_g]:
-			if m != null and m.tenu == null and m.geste_tenu == null:
+			# Une main libre et suivie (v38) ; sans suivi, elle ne reçoit rien.
+			if m != null and m.tenu == null and m.geste_tenu == null and m.suivi_present():
 				libre = m
 				break
 		if libre == null:
-			Jeu.dire("Les deux mains sont prises.", 3.0)
-			historique.append("refus")
+			Jeu.dire("Aucune main libre et visible pour prendre le bâton.", 3.0)
+			_noter("refus")
 			return false
 		var o := retirer(libre.prise)
 		libre.tenu = o
@@ -218,7 +229,7 @@ func prendre_pour(j) -> bool:
 		return true
 	if j.get("tenu") != null:
 		Jeu.dire("Tu tiens déjà quelque chose : pose-le d'abord.", 3.0)
-		historique.append("refus")
+		_noter("refus")
 		return false
 	var b := retirer(j.prise)
 	j.tenu = b

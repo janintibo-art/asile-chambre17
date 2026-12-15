@@ -38,7 +38,13 @@ var rencontres: Dictionary = {}
 var vr := false
 var degats_recus := 0
 var coups_pares := 0
+## Identifiants des derniers coups (v38, audit n°9 GA07 : au plus MAX_EVENEMENTS, les plus anciens
+## partent) ; pour les identifiants « source_numéro », le plus grand numéro déjà vu par source
+## suffit à refuser un ancien coup rejoué.
+const MAX_EVENEMENTS := 128
 var _evenements: Dictionary = {}
+var _ordre_evenements: Array = []
+var _dernier_par_source: Dictionary = {}
 var _derniere_touche := -10.0
 var _t := 0.0
 var _grace_jusqu_a := 0.0
@@ -95,16 +101,20 @@ func peut_agir() -> bool:
 ## Un coup porté au joueur. Rend vrai s'il a été pris en compte (paré compris).
 func recevoir(evt: Dictionary) -> bool:
 	var id := str(evt.get("id", ""))
-	if id == "" or _evenements.has(id):
+	if id == "" or deja_vu(id, str(evt.get("source", ""))):
 		return false
-	_evenements[id] = true
+	_noter_evenement(id, str(evt.get("source", "")))
+	# Dégâts illisibles, infinis, nuls ou négatifs : refusés avant l'immunité et tout signal (v38).
+	var brut = evt.get("degats")
+	if typeof(brut) not in [TYPE_FLOAT, TYPE_INT] or not is_finite(float(brut)) or float(brut) <= 0.0:
+		return false
 	if not peut_agir() or not attaques_permises():
 		return false
 	if SousSol.zone_sure(niveau.position_joueur()):
 		return false
 	if _t - _derniere_touche < IMMUNITE:
 		return false
-	var d := clampf(float(evt.get("degats", 0.0)) if typeof(evt.get("degats")) in [TYPE_FLOAT, TYPE_INT] else 0.0, 0.0, DEGATS_MAX)
+	var d := clampf(float(brut), 0.0, DEGATS_MAX)
 	_derniere_touche = _t
 	if fn_defense.is_valid() and fn_defense.call():
 		coups_pares += 1
@@ -124,6 +134,35 @@ func recevoir(evt: Dictionary) -> bool:
 	else:
 		Jeu.dire("Touché. Santé : %d / %d" % [roundi(sante), roundi(SANTE_MAX)], 2.0)
 	return true
+
+
+func deja_vu(id: String, source: String) -> bool:
+	if _evenements.has(id):
+		return true
+	var n := _numero(id, source)
+	return n >= 0 and n <= int(_dernier_par_source.get(source, -1))
+
+
+func _noter_evenement(id: String, source: String) -> void:
+	_evenements[id] = true
+	_ordre_evenements.append(id)
+	while _ordre_evenements.size() > MAX_EVENEMENTS:
+		_evenements.erase(_ordre_evenements.pop_front())
+	var n := _numero(id, source)
+	if n >= 0:
+		_dernier_par_source[source] = maxi(n, int(_dernier_par_source.get(source, -1)))
+
+
+## Le numéro d'un identifiant « source_numéro », ou -1.
+static func _numero(id: String, source: String) -> int:
+	if source == "" or not id.begins_with(source + "_"):
+		return -1
+	var reste := id.substr(source.length() + 1)
+	return int(reste) if reste.is_valid_int() else -1
+
+
+func nb_evenements() -> int:
+	return _evenements.size()
 
 
 ## Tout s'arrête (fin, défaite, changement de niveau) : plus aucune attaque.

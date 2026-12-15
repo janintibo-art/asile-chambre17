@@ -1672,21 +1672,26 @@ func _appliquer_bloc(d: Dictionary) -> void:
 	if a(fin) and d.has("bilan") and bilan_valide(d["bilan"]):
 		bilan_fige = bilan_propre(d["bilan"], chapitre)
 	# Ceinture (v37) : champ facultatif ; abîmé ou incohérent, la ceinture est vide.
-	equipement = equipement_propre(d.get("equipement"), drapeaux) if chapitre == 4 else {}
+	equipement = equipement_propre(d.get("equipement"), drapeaux, etats_objets) if chapitre == 4 else {}
 	_annonce_betise = -1.0
 	dernier_progres = _temps
 
 
 ## Équipement relu (v37) : seulement la version connue, et le bâton O41 s'il a été découvert.
 ## Tout le reste donne une ceinture vide (le bâton reprend alors sa place habituelle).
-static func equipement_propre(e, flags: Dictionary) -> Dictionary:
+## v38 (audit n°9 GA07) : la version doit être exactement l'entier connu (1,5 ou vrai : refusés),
+## et le bâton ne doit pas être noté consommé ou retiré du jeu dans l'état des objets.
+static func equipement_propre(e, flags: Dictionary, objets_relus: Dictionary = {}) -> Dictionary:
 	if typeof(e) != TYPE_DICTIONARY:
 		return {}
 	var v = e.get("version")
-	if not _nombre_fini(v) or int(v) != VERSION_EQUIPEMENT:
+	if not _nombre_fini(v) or float(v) != floorf(float(v)) or int(v) != VERSION_EQUIPEMENT:
 		return {}
 	var c = e.get("ceinture", "")
-	if typeof(c) != TYPE_STRING or c != "O41" or not bool(flags.get("s4_outil", false)):
+	if typeof(c) != TYPE_STRING or c != "O41" or typeof(flags.get("s4_outil", false)) != TYPE_BOOL or not flags.get("s4_outil", false):
+		return {}
+	var etat = objets_relus.get("O41")
+	if typeof(etat) == TYPE_DICTIONARY and (etat.get("consomme", false) == true or etat.get("actif", true) == false):
 		return {}
 	return {"version": VERSION_EQUIPEMENT, "ceinture": "O41"}
 

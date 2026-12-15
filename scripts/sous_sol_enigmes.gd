@@ -61,9 +61,9 @@ const DUREE_RETRAIT := 1.4
 ## Distance minimale entre la présence D41 et le joueur à son apparition.
 const DISTANCE_D41 := 3.0
 const POSITION_D41 := Vector3(17.3, 0, 1.1)
-## Marge autour du refuge et du renfoncement où les commandes restent utilisables (bras tendu,
-## position assise à l'ouverture).
-const MARGE_COMMANDES := 0.35
+## Bande devant l'ouverture du refuge et du renfoncement (assis à l'ouverture). Depuis la v38, c'est
+## la même que celle de la protection contre les dégâts : SousSol.abri() (sol vert peint).
+const MARGE_COMMANDES := SousSol.MARGE_OUVERTURE
 const POSITION_G41 := Vector3(17.6, 0, 11.3)
 
 var sous_sol: SousSol
@@ -859,7 +859,7 @@ func _refuge() -> void:
 	bouton_ecran = _touche("BoutonEcranRefuge", "ÉCRAN", Fab.t_pos(console + Vector3(-0.2, 0.735, 0.05), Vector3(-90, 0, 0)), Vector3(0.14, 0.07, 0.02), z, Color("#cfc8b1"), 30)
 	bouton_ecran.sur_activer = func(_t):
 		if not sous_sol.joueur_dans("refuge"):
-			_refus("Entre dans le refuge pour utiliser sa console.")
+			_refus("Entre dans le refuge (sur le sol vert) pour utiliser sa console.")
 			return
 		fermer_ecran_refuge(not _ecran_voulu_ferme)
 	bouton_calmer = _touche("BoutonCalmer", "CALMER", Fab.t_pos(console + Vector3(0.2, 0.735, 0.05), Vector3(-90, 0, 0)), Vector3(0.14, 0.07, 0.02), z, Color("#7fae86"), 30)
@@ -907,7 +907,7 @@ func calmer() -> void:
 		Jeu.dire("Aucune présence détectée pour l'instant." if etat_d41 == "attente" else "La présence approche. Ferme l'écran et attends qu'elle apparaisse.", 3.0)
 		return
 	if not sous_sol.joueur_dans("refuge"):
-		_refus("Entre dans le refuge pour utiliser sa console.")
+		_refus("Entre dans le refuge (sur le sol vert) pour utiliser sa console.")
 		return
 	if not ecran_refuge_ferme:
 		_refus("Ferme d'abord l'écran du refuge (touche ÉCRAN) et attends qu'il soit descendu.")
@@ -1171,7 +1171,7 @@ func appuyer_bypass(nom: String) -> void:
 		Jeu.dire("Le Gardien est au repos : rien à contourner pour l'instant.", 3.0)
 		return
 	if not sous_sol.joueur_dans("renfoncement"):
-		_refus("Le pupitre ne répond que depuis la zone protégée.")
+		_refus("Le pupitre ne répond que depuis la zone protégée (sur le sol vert).")
 		return
 	saisie_bypass.append(nom)
 	var n := saisie_bypass.size()

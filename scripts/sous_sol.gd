@@ -34,6 +34,11 @@ const RETOUR := "RETOUR PAR LE MENU\nCHAPITRE 3"
 const REFUGE := Rect2(19.0, 0.5, 2.0, 1.5)
 ## Le renfoncement protégé du monte-charge, à droite en entrant (ouvert côté ouest).
 const RENFONCEMENT := Rect2(20.5, 8.09, 1.41, 1.6)
+## Règle unique de protection (v38, audit n°9 GA03) : on est protégé quand le corps (les pieds,
+## pas la tête ni les mains) est sur le sol vert peint, c'est-à-dire dans le refuge ou le
+## renfoncement, ou à moins de MARGE_OUVERTURE devant leur ouverture. La même règle décide des
+## dégâts, des attaques, du changement de difficulté et des commandes (CALMER, contournement).
+const MARGE_OUVERTURE := 0.35
 ## Points de reprise du sous-sol (v33), par identifiant : où l'on reprend une partie relue, et
 ## les étapes qui doivent être faites. Un point inconnu, pas encore débloqué ou encombré au
 ## moment de la reprise ramène à l'entrée. La position du joueur n'est jamais enregistrée.
@@ -652,7 +657,10 @@ func _confinement() -> void:
 	for x in [REFUGE.position.x, REFUGE.end.x]:
 		_bloc(z, Vector3(0.08, 2.2, REFUGE.size.y + 0.4), Vector3(x, 1.1, (REFUGE.position.y + REFUGE.end.y) / 2 - 0.2), paroi)
 	_lot(z).boite(Vector3(REFUGE.size.x + 0.08, 0.06, REFUGE.size.y + 0.4), Fab.t_pos(Vector3(REFUGE.get_center().x, 2.23, (REFUGE.position.y + REFUGE.end.y) / 2 - 0.2)), paroi)
-	_lot(z).boite(Vector3(REFUGE.size.x - 0.1, 0.004, REFUGE.size.y), Fab.t_pos(Vector3(REFUGE.get_center().x, 0.003, REFUGE.get_center().y)), Fab.simple("refuge_sol", Color("#5f7f62"), 0.8))
+	# Sol vert : exactement la surface où l'on est protégé (v38), bande devant l'ouverture comprise.
+	var sol_r := abri("refuge")
+	_lot(z).boite(Vector3(sol_r.size.x - 0.1, 0.004, sol_r.size.y), Fab.t_pos(Vector3(sol_r.get_center().x, 0.003, sol_r.get_center().y)), Fab.simple("refuge_sol", Color("#5f7f62"), 0.8))
+	_lot(z).boite(Vector3(sol_r.size.x - 0.1, 0.006, 0.05), Fab.t_pos(Vector3(sol_r.get_center().x, 0.004, sol_r.end.y - 0.025)), Fab.simple("ligne_abri", Color("#cfe6c4"), 0.6))
 	_lot(z).boite(Vector3(1.2, 0.18, 0.02), Fab.t_pos(Vector3(REFUGE.get_center().x, 2.4, REFUGE.end.y + 0.02)), Fab.simple("plaque_verte", Color("#2f5a3a"), 0.7))
 	_ecrit("REFUGE DE CONTRÔLE", Vector3(REFUGE.get_center().x, 2.4, REFUGE.end.y + 0.032), Vector3.ZERO, 40, 0.0011, Color("#e9e2cf"))
 	var console := Vector3(REFUGE.get_center().x, 0, REFUGE.position.y - 0.15)
@@ -709,7 +717,9 @@ func _monte_charge() -> void:
 	_bloc(z, Vector3(RENFONCEMENT.size.x, 2.2, 0.1), Vector3(RENFONCEMENT.get_center().x, 1.1, RENFONCEMENT.end.y), paroi)
 	_ecrit("ZONE PROTÉGÉE", Vector3(RENFONCEMENT.position.x + 0.3, 2.0, RENFONCEMENT.end.y - 0.06), Vector3(0, 180, 0), 32, 0.001, Color("#e9e2cf"))
 	etiquette_bypass = _pupitre(z, pupitre_bypass, -90.0, "CONTOURNEMENT\nHORS SERVICE")
-	_lot(z).boite(Vector3(RENFONCEMENT.size.x - 0.1, 0.004, RENFONCEMENT.size.y - 0.1), Fab.t_pos(Vector3(RENFONCEMENT.get_center().x, 0.003, RENFONCEMENT.get_center().y)), Fab.simple("refuge_sol", Color("#5f7f62"), 0.8))
+	var sol_f := abri("renfoncement")
+	_lot(z).boite(Vector3(sol_f.size.x - 0.1, 0.004, sol_f.size.y - 0.1), Fab.t_pos(Vector3(sol_f.get_center().x + 0.05, 0.003, sol_f.get_center().y)), Fab.simple("refuge_sol", Color("#5f7f62"), 0.8))
+	_lot(z).boite(Vector3(0.05, 0.006, sol_f.size.y - 0.1), Fab.t_pos(Vector3(sol_f.position.x + 0.025, 0.004, sol_f.get_center().y)), Fab.simple("ligne_abri", Color("#cfe6c4"), 0.6))
 
 
 func _sas_labo() -> void:
@@ -882,7 +892,15 @@ static func zone_sure(p: Vector3) -> bool:
 
 static func zone_protegee(p: Vector3) -> bool:
 	var q := Vector2(p.x, p.z)
-	return REFUGE.has_point(q) or RENFONCEMENT.has_point(q)
+	return abri("refuge").has_point(q) or abri("renfoncement").has_point(q)
+
+
+## Le sol protégé : le refuge (ouvert au sud) ou le renfoncement (ouvert à l'ouest), avec la
+## bande peinte devant l'ouverture.
+static func abri(nom: String) -> Rect2:
+	if nom == "refuge":
+		return Rect2(REFUGE.position, REFUGE.size + Vector2(0, MARGE_OUVERTURE))
+	return Rect2(RENFONCEMENT.position - Vector2(MARGE_OUVERTURE, 0), RENFONCEMENT.size + Vector2(MARGE_OUVERTURE, 0))
 
 
 ## Le point de reprise est-il connu et débloqué par la partie en mémoire ?
@@ -918,10 +936,11 @@ func _volume_libre(pos: Vector3) -> bool:
 	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
-## Le corps du joueur est-il dans le refuge ou le renfoncement (marge des commandes comprise) ?
+## Le joueur est-il protégé dans le refuge ou le renfoncement ? Même règle que les dégâts (v38) :
+## la position du corps, sur le sol vert.
 func joueur_dans(nom: String) -> bool:
-	var z: Area3D = zone_refuge if nom == "refuge" else zone_renfoncement
-	return z != null and z.has_overlapping_bodies()
+	var p := position_joueur()
+	return abri(nom).has_point(Vector2(p.x, p.z))
 
 
 ## Position du corps du joueur (au sol), sinon de la caméra ; le départ à défaut.
@@ -1043,8 +1062,8 @@ func _seuil() -> void:
 func _zones_rencontres() -> void:
 	zone_secteur = _zone_joueur("ZoneSecteur", Rect2(16.09, 0.09, 5.82, 12.82))
 	zone_monte_charge = _zone_joueur("ZoneMonteCharge", ZONES["monte_charge"])
-	zone_refuge = _zone_joueur("ZoneRefuge", REFUGE.grow(EnigmesSousSol.MARGE_COMMANDES))
-	zone_renfoncement = _zone_joueur("ZoneRenfoncement", RENFONCEMENT.grow(EnigmesSousSol.MARGE_COMMANDES))
+	zone_refuge = _zone_joueur("ZoneRefuge", abri("refuge"))
+	zone_renfoncement = _zone_joueur("ZoneRenfoncement", abri("renfoncement"))
 	zone_niveau = _zone_joueur("ZoneNiveau", Rect2(0, 0, 26, 13))
 	zone_secteur.body_entered.connect(func(_b):
 		if enigmes != null:

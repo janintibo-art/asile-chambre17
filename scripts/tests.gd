@@ -70,7 +70,7 @@ func _groupes() -> Array:
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
 		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
-		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37],
+		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38],
 	]
 
 
@@ -5967,7 +5967,7 @@ func _sous_sol_v31() -> void:
 		zones_ok = zones_ok and (s.lampes[z][0] as OmniLight3D).light_cull_mask == (int(SousSol.COUCHES[z]) | 3)
 	ok(zones_ok and s.get_node_or_null("Decor_couloir_sur_0") != null and verrous_v32 and Jeu.objets.keys().size() == 5 and Jeu.objets.has("K41") and Jeu.objets.has("A41"), "SS01 dix lieux construits, chacun avec sa lumière qui n'éclaire que lui ; cinq objets du chapitre (v32), maintenance et barrière verrouillées au départ")
 	ok(SousSol.nom_zone(SousSol.DEPART) == "entree" and SousSol.zone_sure(SousSol.DEPART) and is_equal_approx(SousSol.CAP_DEPART, -PI / 2) and SousSol.H == 3.0 and SousSol.L_PORTE == 1.2, "SS02 départ (2 ; 0 ; 6) dans l'entrée, zone sûre, regard vers l'est ; plafond à 3 m, portes de 1,20 m")
-	ok(SousSol.zone_sure(Vector3(7, 0, 2)) and SousSol.zone_sure(Vector3(13, 0, 10)) and not SousSol.zone_sure(Vector3(19, 0, 2)) and not SousSol.zone_sure(Vector3(19, 0, 6)) and not SousSol.zone_sure(Vector3(19, 0, 10)), "SS03 zones sûres : entrée, couloir sûr, maintenance, chaufferie, réserve, pompes ; le confinement, son couloir et le monte-charge ne le sont pas")
+	ok(SousSol.zone_sure(Vector3(7, 0, 2)) and SousSol.zone_sure(Vector3(13, 0, 10)) and not SousSol.zone_sure(Vector3(17.5, 0, 2)) and not SousSol.zone_sure(Vector3(19, 0, 6)) and not SousSol.zone_sure(Vector3(19, 0, 10)), "SS03 zones sûres : entrée, couloir sûr, maintenance, chaufferie, réserve, pompes ; le confinement, son couloir et le monte-charge ne le sont pas")
 	var permis := true
 	for z in SousSol.ZONES:
 		if z == "sas_labo":
@@ -6664,7 +6664,7 @@ func _combat_v34() -> void:
 	var enorme := c.recevoir({"id": "x3", "degats": 1000.0})
 	c._t += CombatManager.IMMUNITE + 0.01
 	var bizarre := c.recevoir({"id": "x4", "degats": "beaucoup"})
-	ok(enorme and is_equal_approx(c.sante, 88.0 - CombatManager.DEGATS_MAX) and bizarre and is_equal_approx(c.sante, 88.0 - CombatManager.DEGATS_MAX), "CB04 dégâts bornés (50 au plus), une valeur illisible ne fait rien")
+	ok(enorme and is_equal_approx(c.sante, 88.0 - CombatManager.DEGATS_MAX) and not bizarre and is_equal_approx(c.sante, 88.0 - CombatManager.DEGATS_MAX), "CB04 dégâts bornés (50 au plus), une valeur illisible ne fait rien")
 	c.sante = CombatManager.SANTE_MAX
 	var refus := []
 	corps.global_position = Vector3(20.0, 0, 1.2)
@@ -7383,6 +7383,7 @@ func _finitions_v36() -> void:
 	ok(AmbianceSousSol.ECART_TUYAUX.x >= 8.0 and AmbianceSousSol.ECART_TUYAUX.y > AmbianceSousSol.ECART_TUYAUX.x, "FN05 coups de tuyau espacés : au moins 8 s entre deux")
 	amb.fn_joueur = func(): return Vector3(1.0, 0, 6.0)
 	amb._couper_lointaines()
+	amb._fondre(AmbianceSousSol.FONDU + 0.1)
 	var loin_coupe: bool = (amb.boucles["amb_confinement"] as AudioStreamPlayer3D).stream_paused and not (amb.boucles["amb_ventilation"] as AudioStreamPlayer3D).stream_paused
 	amb.fn_joueur = func(): return Vector3(19.0, 0, 2.5)
 	amb._couper_lointaines()
@@ -7711,3 +7712,492 @@ func _eclairage_v37() -> void:
 	await get_tree().process_frame
 	Jeu.niveau = null
 	_effacer_sauvegardes()
+
+
+# SV01–SV08 : perte du suivi d'une manette (v38, audit n°9 GA01). Les vraies mains VR reçoivent
+# de vrais événements de bouton (_appui / _relache), comme le ferait OpenXR.
+func _suivi_v38() -> void:
+	print("-- Suivi des manettes perdu puis revenu (v38) --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	_effacer_sauvegardes()
+	var s := await _sous_sol_jusqu_barriere()
+	var ce := s.ceinture
+	var o := obj("O41")
+	o.saisir(prise)
+	o.lacher(false)
+	await _images_physiques(3)
+	var j := _joueur_vr_test()
+	var md = j.main_d
+	var mg = j.main_g
+	j.camera.global_position = o.global_position + Vector3(0, 0.6, 0.4)
+	_main_vers(md, o.global_position)
+	md.set_meta("suivi_test", false)
+	var refus0: int = md.refus_suivi
+	md._appui("grip_click")
+	md._appui("trigger_click")
+	md._appui("ax_button")
+	var ignore: bool = md.tenu == null and not o.tenu and md.refus_suivi == refus0 + 3
+	md.remove_meta("suivi_test")
+	md._appui("grip_click")
+	ok(ignore and md.tenu == o and o.tenu, "SV01 manette non suivie : prise, gâchette et bouton A ne font rien ; suivi revenu, un nouvel appui prend le bâton")
+	# Relâché à la hanche sans suivi : jamais rangé, lâché sans élan.
+	Jeu.en_vr = true
+	ce.visuel.global_position = md.prise.global_position
+	md.set_meta("suivi_test", false)
+	md._relache("grip_click")
+	var non_range: bool = not ce.range and not o.range_ceinture and md.tenu == null and not o.tenu and o.linear_velocity.length() < 0.001
+	md.remove_meta("suivi_test")
+	ok(non_range, "SV02 grip relâché à la hanche alors que la manette n'est plus suivie : le bâton n'est pas rangé, il tombe sans élan")
+	_main_vers(md, o.global_position)
+	md._appui("grip_click")
+	ce.visuel.global_position = md.prise.global_position
+	md._relache("grip_click")
+	var range_suivi: bool = ce.range and md.tenu == null
+	ok(range_suivi, "SV03 même geste avec le suivi : le bâton se range à la ceinture (le refus de SV02 vient bien du suivi)")
+	# Retrait par le menu (et par la hanche) : seulement vers une main suivie.
+	var jv := JoueurVR.new()
+	jv.main_d = md
+	jv.main_g = mg
+	md.set_meta("suivi_test", false)
+	mg.tenu = obj("K41")
+	var refus_menu: bool = not ce.prendre_pour(jv) and ce.range and md.tenu == null
+	mg.tenu = null
+	var vers_mg: bool = ce.prendre_pour(jv) and mg.tenu == o and md.tenu == null
+	md.remove_meta("suivi_test")
+	ok(refus_menu and vers_mg, "SV04 bâton repris depuis le menu : jamais dans une main non suivie ; la main libre et suivie le reçoit, sinon refus")
+	# Garde : une main non suivie ne protège pas.
+	var cam := XRCamera3D.new()
+	add_child(cam)
+	cam.global_transform = j.camera.global_transform
+	jv.camera = cam
+	o.global_position = cam.global_position + cam.global_basis * Vector3(0, -0.1, -0.35)
+	var garde_suivie := jv.defense_active()
+	mg.set_meta("suivi_test", false)
+	var garde_perdue := jv.defense_active()
+	mg.remove_meta("suivi_test")
+	ok(garde_suivie and not garde_perdue, "SV05 bâton devant le visage : il protège si la main est suivie, plus du tout si elle ne l'est plus")
+	# Retour du suivi : historique effacé, court recalage sans aimantation ni coup.
+	for k in 4:
+		o._historique.append([o.global_position + Vector3(0.3 * k, 0, 0), Jeu.temps() + 0.01 * k])
+	mg.set_meta("suivi_test", false)
+	mg._verifier_suivi()
+	var garde_objet: bool = mg.tenu == o and o.tenu
+	mg.remove_meta("suivi_test")
+	mg._verifier_suivi()
+	var recale: bool = o._historique.is_empty() and mg._rebase_jusqu_a > Jeu.temps_reel() and mg._rebase_jusqu_a <= Jeu.temps_reel() + MainVR.REBASE_SUIVI + 0.01
+	await attendre(MainVR.REBASE_SUIVI + 0.1)
+	ok(garde_objet and recale and mg._rebase_jusqu_a < Jeu.temps_reel(), "SV06 suivi perdu : l'objet reste dans la main, figé ; revenu : son élan est oublié et la main se recale %.2f s avant d'agir" % MainVR.REBASE_SUIVI)
+	# Menu : le bouton du menu reste utilisable même sans suivi (pour se mettre en pause).
+	mg.set_meta("suivi_test", false)
+	var avant_menu: bool = j.interface.menu
+	mg._appui("by_button")
+	var menu_ok: bool = j.interface.menu != avant_menu
+	mg._appui("by_button")
+	mg.remove_meta("suivi_test")
+	ok(menu_ok, "SV07 sans suivi, le bouton du menu marche encore (pause toujours possible)")
+	# Relâché sans suivi en dehors de la hanche : même règle partout.
+	var lache_libre := true
+	mg.set_meta("suivi_test", false)
+	mg._relache("grip_click")
+	lache_libre = mg.tenu == null and not o.tenu and o.linear_velocity.length() < 0.001
+	mg.remove_meta("suivi_test")
+	ok(lache_libre, "SV08 objet relâché sans suivi, loin de la hanche : il tombe là, sans être lancé")
+	jv.main_d = null
+	jv.main_g = null
+	jv.camera = null
+	cam.queue_free()
+	jv.free()
+	_ranger_joueur_vr(j)
+	s.queue_free()
+	await get_tree().process_frame
+	Jeu.niveau = null
+	_effacer_sauvegardes()
+	Jeu.en_vr = vr_avant
+	await get_tree().process_frame
+
+
+## Suit pas à pas le trajet calculé de c vers d (pas de 5 cm) ; rend [arrivé, segments sûrs].
+func _suivre_trajet(r: Rencontre, c: Vector3, d: Vector3) -> Array:
+	var sur := true
+	for k in 600:
+		if c.distance_to(d) < 0.02:
+			return [true, sur]
+		var n := r.prochain_point(c, d)
+		if r.en_attente:
+			return [false, sur]
+		var pas := c.move_toward(n, 0.05)
+		for z in r.profil.interdits:
+			sur = sur and not Rencontre.segment_coupe(z, Vector2(c.x, c.z), Vector2(pas.x, pas.z))
+		sur = sur and r.profil.zone.grow(0.03).has_point(Vector2(pas.x, pas.z))
+		c = pas
+	return [false, sur]
+
+
+# TJ01–TJ07 : trajet de la présence D-41 (v38, audit n°9 GA02)
+func _trajet_v38() -> void:
+	print("-- Trajet de D-41 : points de passage, contrôle de chaque pas (v38) --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	var pd := ProfilEnnemi.d41()
+	var interdit: Rect2 = pd.interdits[0]
+	var diag := Rencontre.segment_coupe(interdit, Vector2(18.0, 1.0), Vector2(21.0, 3.0))
+	var bande := Rencontre.segment_coupe(interdit, Vector2(17.0, 3.2), Vector2(21.3, 3.2))
+	var sortie := Rencontre.segment_coupe(interdit, Vector2(20.0, 1.2), Vector2(20.0, 3.2))
+	ok(diag and not bande and not sortie, "TJ01 un segment de (18 ; 1) à (21 ; 3) coupe les abords du refuge, même si ses deux bouts sont permis (le défaut de l'audit) ; longer le sud ne coupe rien ; sortir d'une zone interdite reste permis")
+	# Tous les trajets d'un départ à une destination permise : jamais à travers le refuge.
+	var seul := Node3D.new()
+	var rs := Rencontre.new(pd, null, seul)
+	var departs: Array = EnigmesSousSol.POSITIONS_D41.duplicate()
+	departs.append_array([Vector3(18.2, 0, 0.6), Vector3(21.5, 0, 2.7), Vector3(16.5, 0, 3.5)])
+	var essais := 0
+	var arrives := 0
+	var surs := true
+	for d0 in departs:
+		for x in [16.6, 17.5, 18.3, 19.5, 20.5, 21.4]:
+			for zz in [0.6, 1.5, 2.7, 3.4]:
+				var d := Vector3(x, 0, zz)
+				if interdit.has_point(Vector2(x, zz)):
+					continue
+				essais += 1
+				var res := _suivre_trajet(rs, d0, d)
+				if res[0]:
+					arrives += 1
+				surs = surs and res[1]
+	ok(surs and arrives == essais, "TJ02 %d trajets (départs des trois trappes et coins, destinations sur une grille) : %d arrivent, aucun pas ne coupe le refuge ni ne sort du confinement" % [essais, arrives])
+	# Pas de chemin : attendre sur place.
+	var pc := ProfilEnnemi.new()
+	pc.id = "essai"
+	pc.vitesse = 1.0
+	pc.zone = Rect2(0, 0, 4, 1)
+	pc.interdits = [Rect2(1.5, -1, 1, 3)]
+	var rc := Rencontre.new(pc, null, seul)
+	var reste := rc.prochain_point(Vector3(0.5, 0, 0.5), Vector3(3.5, 0, 0.5))
+	ok(rc.en_attente and reste.is_equal_approx(Vector3(0.5, 0, 0.5)), "TJ03 aucun chemin sûr (zone coupée en deux) : l'adversaire attend sur place, il ne force pas le passage")
+	rs.free()
+	rc.free()
+	seul.free()
+	# --- En jeu : la vraie présence, un joueur qui se téléporte d'un côté à l'autre ---
+	Jeu.regler("difficulte", "exploration")
+	_effacer_sauvegardes()
+	var s := await _sous_sol_d41_active()
+	var e: EnigmesSousSol = s.enigmes
+	var r: Rencontre = e.rencontre_d41
+	var corps := _corps_test(Vector3(17.0, 0, 3.0))
+	var points: Array[Vector3] = []
+	var parcouru := 0.0
+	var dans_interdit := false
+	var coupe := false
+	var hors_zone := false
+	for p in [Vector3(21.2, 0, 3.3), Vector3(20.0, 0, 1.2), Vector3(16.8, 0, 0.8), Vector3(21.3, 0, 3.4), Vector3(19.0, 0, 6.0), Vector3(17.2, 0, 2.0)]:
+		corps.global_position = p
+		for k in 120:
+			await get_tree().physics_frame
+			var q: Vector3 = r.corps.position
+			if not points.is_empty():
+				var a: Vector3 = points[points.size() - 1]
+				parcouru += a.distance_to(q)
+				coupe = coupe or Rencontre.segment_coupe(interdit, Vector2(a.x, a.z), Vector2(q.x, q.z))
+			dans_interdit = dans_interdit or interdit.has_point(Vector2(q.x, q.z))
+			hors_zone = hors_zone or not pd.zone.grow(0.03).has_point(Vector2(q.x, q.z))
+			points.append(q)
+	ok(parcouru > 3.0 and not dans_interdit and not coupe and not hors_zone, "TJ04 joueur téléporté six fois (coins, refuge, derrière la paroi du couloir) : la présence parcourt %.1f m, jamais dans les abords du refuge ni à travers, jamais hors du confinement (%d positions)" % [parcouru, points.size()])
+	# Une paroi imprévue au milieu : le pas qui la traverserait est refusé.
+	var mur := StaticBody3D.new()
+	mur.collision_layer = Interaction.MASQUE_MONDE
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(0.1, 2.0, 4.0)
+	cs.shape = bx
+	mur.add_child(cs)
+	add_child(mur)
+	mur.global_position = Vector3(17.6, 1.0, 2.0)
+	await get_tree().physics_frame
+	var bloque := not r.segment_permis(Vector3(17.2, 0, 3.0), Vector3(18.0, 0, 3.0)) and r.segment_permis(Vector3(17.2, 0, 3.0), Vector3(17.2, 0, 1.0))
+	mur.queue_free()
+	ok(bloque, "TJ05 une paroi entre deux points permis : le segment est refusé (contrôle par rayon à hauteur du corps)")
+	# Pause de reprise : la présence ne bouge plus du tout.
+	corps.global_position = Vector3(21.3, 0, 3.4)
+	await attendre(0.3)
+	var c := s.combat
+	c._grace_jusqu_a = c._t + 1.0
+	r._prochain = r.corps.position + Vector3(-1, 0, 0)
+	var avant: Vector3 = r.corps.position
+	for k in 20:
+		await get_tree().physics_frame
+	var fige: bool = r.corps.position.is_equal_approx(avant)
+	ok(fige, "TJ06 pendant la seconde de répit qui suit une reprise, la présence ne se déplace plus")
+	# Le Gardien reste fixe, sa cible alignée sur son socle.
+	var pg := ProfilEnnemi.g41()
+	var fixe := pg.vitesse == 0.0 and pg.zone.size == Vector2.ZERO
+	ok(fixe, "TJ07 le Gardien G-41 garde un profil immobile (vitesse nulle, zone ponctuelle sur son socle) : le trajet ne le concerne pas")
+	corps.queue_free()
+	s.queue_free()
+	await get_tree().process_frame
+	Jeu.niveau = null
+	Jeu.regler("difficulte", "normal")
+	_effacer_sauvegardes()
+	Jeu.en_vr = vr_avant
+	await get_tree().process_frame
+
+
+# GP01–GP05 : une seule règle de protection (v38, audit n°9 GA03)
+func _protection_v38() -> void:
+	print("-- Une seule règle de protection : le corps sur le sol vert (v38) --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	Jeu.regler("difficulte", "normal")
+	var R := SousSol.REFUGE
+	var M := SousSol.MARGE_OUVERTURE
+	var dedans := SousSol.zone_protegee(Vector3(R.position.x + 0.01, 0, R.position.y + 0.01)) and SousSol.zone_protegee(Vector3(R.get_center().x, 0, R.end.y + M - 0.01))
+	var dehors := not SousSol.zone_protegee(Vector3(R.get_center().x, 0, R.end.y + M + 0.01)) and not SousSol.zone_protegee(Vector3(R.position.x - 0.2, 0, R.get_center().y)) and not SousSol.zone_protegee(Vector3(R.end.x + 0.2, 0, R.get_center().y))
+	var F := SousSol.RENFONCEMENT
+	var renf := SousSol.zone_protegee(Vector3(F.position.x - M + 0.01, 0, F.get_center().y)) and not SousSol.zone_protegee(Vector3(F.position.x - M - 0.01, 0, F.get_center().y)) and not SousSol.zone_protegee(Vector3(F.get_center().x, 0, F.end.y + 0.2))
+	ok(dedans and dehors and renf and EnigmesSousSol.MARGE_COMMANDES == M, "GP01 bords exacts : protégé dans le refuge et sur la bande de %d cm devant son ouverture ; pas à côté de ses parois (derrière le mur, on n'est pas à l'abri) ; même chose pour le renfoncement" % int(M * 100))
+	_effacer_sauvegardes()
+	var s := await _sous_sol_d41_active()
+	var c := s.combat
+	var e: EnigmesSousSol = s.enigmes
+	var corps := _corps_test(Vector3(14.6, 0, 6.0))
+	var accord := true
+	var essais := 0
+	for x in [R.position.x - 0.36, R.position.x - 0.1, R.position.x + 0.05, R.get_center().x, R.end.x - 0.05, R.end.x + 0.1]:
+		for zz in [R.position.y + 0.1, R.get_center().y, R.end.y + 0.1, R.end.y + M - 0.03, R.end.y + M + 0.05, R.end.y + 0.6]:
+			corps.global_position = Vector3(x, 0, zz)
+			await _images_physiques(2)
+			var p := s.position_joueur()
+			var protege := SousSol.zone_protegee(p)
+			c._t += 2.0
+			var avant := c.sante
+			var compte := c.recevoir({"id": "gp_%d" % essais, "degats": 1.0})
+			c.sante = avant
+			accord = accord and (s.joueur_dans("refuge") == protege) and (compte != protege)
+			essais += 1
+	ok(accord, "GP02 %d positions autour du refuge : la console accepte exactement là où les dégâts sont refusés (une seule règle, plus de marge différente)" % essais)
+	# Tête dedans, corps dehors (et l'inverse) : c'est le corps qui compte.
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.current = true
+	cam.global_position = Vector3(R.get_center().x, 1.6, R.get_center().y)
+	corps.global_position = Vector3(R.position.x - 0.5, 0, R.get_center().y)
+	await _images_physiques(2)
+	var tete_dedans := not s.joueur_dans("refuge") and not SousSol.zone_protegee(s.position_joueur())
+	cam.global_position = Vector3(R.position.x - 0.5, 1.6, R.get_center().y)
+	corps.global_position = Vector3(R.get_center().x, 0, R.get_center().y)
+	await _images_physiques(2)
+	var corps_dedans := s.joueur_dans("refuge") and SousSol.zone_protegee(s.position_joueur())
+	cam.queue_free()
+	ok(tete_dedans and corps_dedans, "GP03 tête dans le refuge, corps dehors : pas protégé ; corps dedans, tête penchée dehors : protégé (le corps décide, comme pour la console)")
+	# Entrer dans le refuge pendant l'anticipation : l'attaque est annulée, aucun dégât.
+	var r: Rencontre = e.rencontre_d41
+	corps.global_position = Vector3(17.6, 0, 3.2)
+	var vu := false
+	for k in 300:
+		await get_tree().physics_frame
+		if r.etat == "ANTICIPATION":
+			vu = true
+			break
+	var degats0 := c.degats_recus
+	var sante0 := c.sante
+	corps.global_position = Vector3(R.get_center().x, 0, R.get_center().y)
+	await attendre(2.5)
+	ok(vu and c.degats_recus == degats0 and is_equal_approx(c.sante, sante0) and r.etat != "ANTICIPATION", "GP04 entrer dans le refuge pendant que la présence prépare son attaque : l'attaque est annulée, aucun dégât ni signal retardé")
+	corps.queue_free()
+	# Garde : une main, changement de main, bâton rangé.
+	var o := obj("O41")
+	var jv := JoueurVR.new()
+	var md := _main_test(false)
+	var mg := _main_test(true)
+	jv.main_d = md
+	jv.main_g = mg
+	var xc := XRCamera3D.new()
+	add_child(xc)
+	xc.global_position = Vector3(14.0, 1.6, 6.0)
+	jv.camera = xc
+	o.saisir(mg.prise)
+	mg.tenu = o
+	o.global_position = xc.global_position + Vector3(0, -0.1, -0.35)
+	var une_main := jv.defense_active()
+	mg.tenu = null
+	o.saisir(md.prise)
+	md.tenu = o
+	o.global_position = xc.global_position + Vector3(0, -0.1, -0.35)
+	var autre_main := jv.defense_active()
+	md.tenu = null
+	o.porteur = null
+	o.tenu = true
+	s.ceinture.ranger(o)
+	var rangee := not jv.defense_active()
+	ok(une_main and autre_main and rangee, "GP05 garde avec le bâton devant soi d'une main, puis de l'autre : elle protège ; bâton rangé à la ceinture : aucune garde")
+	jv.main_d = null
+	jv.main_g = null
+	jv.camera = null
+	jv.free()
+	xc.queue_free()
+	md.queue_free()
+	mg.queue_free()
+	s.queue_free()
+	await get_tree().process_frame
+	Jeu.niveau = null
+	_effacer_sauvegardes()
+	Jeu.en_vr = vr_avant
+	await get_tree().process_frame
+
+
+# AU01–AU11 : pompes, équipement, journaux bornés, résumé du parcours (v38, audit n°9 GA05–GA07)
+func _audit9_v38() -> void:
+	print("-- Audit n°9 : pompes, équipement, journaux bornés, parcours (v38) --")
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	_effacer_sauvegardes()
+	var s := await _sous_sol_jusqu_barriere()
+	# --- GA06 : courant rétabli loin des pompes, puis on s'approche ---
+	var avait_courant := Jeu.a("s4_courant")
+	Jeu.drapeaux.erase("s4_courant")
+	var amb := AmbianceSousSol.new()
+	add_child(amb)
+	amb.set_process(false)
+	var pompes: AudioStreamPlayer3D = amb.boucles["amb_pompes"]
+	var pos_p := Vector3(pompes.position.x, 0, pompes.position.z)
+	amb.fn_joueur = func(): return pos_p + Vector3(-20.0, 0, 0)
+	amb._couper_lointaines()
+	amb._fondre(1.0)
+	Jeu.drapeaux["s4_courant"] = true
+	Jeu.drapeaux_changes.emit()
+	var loin_alimentee: bool = amb.alimentee("amb_pompes") and not amb.a_portee("amb_pompes") and not amb.en_lecture("amb_pompes")
+	amb.fn_joueur = func(): return pos_p + Vector3(-3.0, 0, 0)
+	amb._couper_lointaines()
+	var demarre: bool = amb.en_lecture("amb_pompes")
+	# Le serveur audio enregistre la lecture à l'image suivante (avant, une pause ne tiendrait pas).
+	await _images_physiques(3)
+	ok(loin_alimentee and demarre, "AU01 courant rétabli loin des pompes : alimentées mais hors de portée, elles se taisent ; on s'approche : elles démarrent vraiment (plus seulement « dépausées »)")
+	# Hystérésis 15 / 17 m.
+	var d_test := func(d: float) -> bool:
+		amb.fn_joueur = func(): return pos_p + Vector3(-d, 0, 0)
+		amb._couper_lointaines()
+		return amb.a_portee("amb_pompes")
+	var h := [d_test.call(16.0), d_test.call(16.9), d_test.call(17.2), d_test.call(16.0), d_test.call(15.2), d_test.call(14.8)]
+	ok(h == [true, true, false, false, false, true], "AU02 hystérésis : à portée jusqu'à %d m en s'éloignant, de retour seulement sous %d m (%s)" % [int(AmbianceSousSol.SORTIE_PORTEE), int(AmbianceSousSol.ENTREE_PORTEE), str(h)])
+	# Fondu.
+	amb._fondre(AmbianceSousSol.FONDU + 0.1)
+	var base: float = amb.etats["amb_pompes"]["base"]
+	var monte := is_equal_approx(pompes.volume_db, base)
+	d_test.call(18.0)
+	amb._fondre(AmbianceSousSol.FONDU * 0.4)
+	var en_cours: bool = pompes.playing and not pompes.stream_paused and pompes.volume_db < base
+	amb._fondre(AmbianceSousSol.FONDU)
+	await get_tree().process_frame
+	amb._fondre(0.02)
+	var tue: bool = pompes.stream_paused
+	ok(monte and en_cours and tue, "AU03 une boucle monte et descend en %.1f s (pas de coupure sèche), puis se met en pause" % AmbianceSousSol.FONDU)
+	Jeu.drapeaux.erase("s4_courant")
+	Jeu.drapeaux_changes.emit()
+	d_test.call(2.0)
+	amb._fondre(AmbianceSousSol.FONDU + 0.1)
+	var coupee: bool = not pompes.playing and not pompes.stream_paused
+	amb.arreter()
+	ok(coupee and amb.boucles_actives().is_empty(), "AU04 courant coupé : la boucle s'arrête (après son fondu) ; départ du niveau : tout se tait")
+	amb.queue_free()
+	if avait_courant:
+		Jeu.drapeaux["s4_courant"] = true
+	# --- GA07 : équipement relu ---
+	var f := {"s4_outil": true}
+	var refus := 0
+	for e in [{"version": 1.5, "ceinture": "O41"}, {"version": true, "ceinture": "O41"}, {"version": "1", "ceinture": "O41"}, {"version": INF, "ceinture": "O41"}, {"version": 1.0000001, "ceinture": "O41"}]:
+		if Jeu.equipement_propre(e, f).is_empty():
+			refus += 1
+	var json_ok := Jeu.equipement_propre({"version": 1.0, "ceinture": "O41"}, f) == {"version": 1, "ceinture": "O41"}
+	var consomme := Jeu.equipement_propre({"version": 1, "ceinture": "O41"}, f, {"O41": {"consomme": true}}).is_empty()
+	var inactif := Jeu.equipement_propre({"version": 1, "ceinture": "O41"}, f, {"O41": {"actif": false}}).is_empty()
+	var drapeau_bizarre := Jeu.equipement_propre({"version": 1, "ceinture": "O41"}, {"s4_outil": 1}).is_empty()
+	ok(refus == 5 and json_ok and consomme and inactif and drapeau_bizarre, "AU05 équipement : version 1,5, vrai, texte, infinie ou presque 1 refusée ; 1,0 (relu d'un fichier) acceptée ; bâton consommé ou retiré du jeu : ceinture vide")
+	var ce := s.ceinture
+	var o := obj("O41")
+	o.saisir(prise)
+	var cycles := true
+	for k in 1000:
+		cycles = cycles and ce.ranger(o) and ce.retirer(prise) == o
+	ok(cycles and ce.historique.size() <= Ceinture.MAX_HISTORIQUE and ce.compteurs["range"] >= 1000 and _nb_o41() == 1 and o.tenu, "AU06 mille cycles ranger / retirer : journal limité à %d entrées (%d), compteurs complets, un seul O41" % [Ceinture.MAX_HISTORIQUE, ce.historique.size()])
+	o.lacher(false)
+	# Dix reprises de suite avec le bâton rangé.
+	o.saisir(prise)
+	ce.ranger(o)
+	Jeu.sauvegarder()
+	var reprises := 0
+	for k in 10:
+		s = await _sous_sol_relu(s)
+		if s.ceinture.range and _nb_o41() == 1 and obj("O41").range_ceinture:
+			reprises += 1
+		Jeu.sauvegarder()
+	ok(reprises == 10, "AU07 dix reprises de suite (comme dix défaites) avec le bâton rangé : toujours rangé, toujours un seul O41")
+	# --- GA07 : combat ---
+	var c := s.combat
+	var corps := _corps_test(Vector3(17.6, 0, 3.0))
+	await _images_physiques(3)
+	for k in 1000:
+		c._noter_evenement("enc_d41_%d" % k, "enc_d41")
+	var ancien := c.recevoir({"id": "enc_d41_3", "source": "enc_d41", "degats": 12.0})
+	var autre := c.deja_vu("x_libre", "")
+	ok(c.nb_evenements() <= CombatManager.MAX_EVENEMENTS and not ancien and not autre, "AU08 mille coups : la liste des coups vus reste à %d au plus ; un ancien coup rejoué (numéro déjà dépassé) est toujours refusé" % CombatManager.MAX_EVENEMENTS)
+	c._t += 5.0
+	var touches := [0]
+	var compter := func(_d, _p): touches[0] += 1
+	c.touche.connect(compter)
+	var sante0 := c.sante
+	var der0 := c._derniere_touche
+	var mauvais := 0
+	var i := 0
+	for d in [NAN, INF, -INF, 0.0, -5.0, "12", null, true]:
+		i += 1
+		if not c.recevoir({"id": "mauvais_%d" % i, "degats": d}):
+			mauvais += 1
+	var vrai := c.recevoir({"id": "bon_1", "degats": 5.0})
+	c.touche.disconnect(compter)
+	ok(mauvais == 8 and is_equal_approx(c.sante, sante0 - 5.0) and touches[0] == 1 and der0 != c._derniere_touche and vrai, "AU09 dégâts NaN, infinis, nuls, négatifs ou d'un mauvais type : refusés avant l'immunité et sans aucun signal ; un vrai coup juste après compte normalement")
+	corps.queue_free()
+	# --- GA05 : résumé du parcours ---
+	var pm := Parcours.new()
+	pm.sha = "abc1234"
+	add_child(pm)
+	pm.set_process(false)
+	var cond := "\n".join(PackedStringArray(pm.conditions()))
+	var cles_ok := true
+	for cle in ["type;", "commit;abc1234", "profil;PC écran", "moteur;Godot", "rendu;", "resolution;", "vsync;", "gpu;", "cible;60 images/s", "warmup;"]:
+		cles_ok = cles_ok and cond.contains(cle)
+	var seuil_ok := is_equal_approx(Parcours.seuil_lente_ms(), 25.0)
+	var na := Parcours._n(Parcours.percentile([], 0.5)) == "N/A"
+	pm.queue_free()
+	ok(cles_ok and seuil_ok and na and Parcours.IMAGES_MIN >= 30, "AU10 résumé du parcours : conditions écrites (commit, profil, moteur, rendu, résolution, VSync, GPU, cible) ; image lente = plus de 25 ms pour une cible de 60 images/s (pas la fréquence du moniteur) ; rien de mesuré : N/A")
+	# Les arguments du parcours sont des réglages de diagnostic : ils n'entrent jamais dans la sauvegarde.
+	var essai := Jeu.mode_essai(PackedStringArray(["--ecran", "--parcours=5", "--parcours-combat", "--sha=abc"])) and Jeu.mode_essai(PackedStringArray(["--parcours"])) and not Jeu.mode_essai(PackedStringArray(["--ecran", "--sha=abc"]))
+	ok(essai, "AU11 le parcours (avec ou sans scène de combat) reste en mode essai : fichiers test_, jamais la vraie partie ni les vrais réglages")
+	s.queue_free()
+	await get_tree().process_frame
+	Jeu.niveau = null
+	_effacer_sauvegardes()
+	Jeu.en_vr = vr_avant
+	await get_tree().process_frame

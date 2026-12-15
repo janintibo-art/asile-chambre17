@@ -37,6 +37,13 @@ var _doigts: Array = []
 var _phalanges: Array = []
 var _pouce: Node3D
 var _index: Node3D
+## Suivi de la manette (v38, audit n°9 GA01) : perdu, la main ne déclenche plus rien ; revenu,
+## elle attend REBASE_SUIVI secondes (position recalée) avant d'agir sur le monde.
+const REBASE_SUIVI := 0.25
+var suivi_avant := true
+var _rebase_jusqu_a := 0.0
+## Événements refusés faute de suivi (pour les essais).
+var refus_suivi := 0
 ## Réglage des mains (v17) : déplace, tourne et agrandit le gant et ses points de prise.
 var reglage: Node3D
 var decalage := Transform3D.IDENTITY
@@ -285,8 +292,11 @@ func _physics_process(_delta: float) -> void:
 	_viser()
 	_pose_du_gant()
 	_placer_marques()
-	if not peut_interagir_monde():
+	_verifier_suivi()
+	if not peut_interagir_monde() or not suivi_present():
 		_suspendre()
+		return
+	if Jeu.temps_reel() < _rebase_jusqu_a:
 		return
 	if geste_tenu != null:
 		_suivre_geste()
@@ -383,6 +393,29 @@ func position_tete():
 	if tete is Node3D and (tete as Node3D).is_inside_tree():
 		return (tete as Node3D).global_position
 	return null
+
+
+## Suivi perdu : tout geste en cours s'annule ; l'objet tenu reste dans la main, figé (maintien sûr).
+## Suivi revenu : l'historique de mouvement de l'objet est effacé (pas d'élan inventé) et la main
+## attend un court instant avant d'agir (pas de coup ni d'aimantation sur le saut de position).
+func _verifier_suivi() -> void:
+	var s := suivi_present()
+	if s == suivi_avant:
+		return
+	suivi_avant = s
+	if not s:
+		_suspendre()
+		return
+	if tenu != null:
+		tenu.rebaser()
+	_rebase_jusqu_a = Jeu.temps_reel() + REBASE_SUIVI
+
+
+## Les commandes de cette main peuvent-elles agir sur le monde ? (Menus et lectures : voir _gachette.)
+## Un nouvel appui après le retour du suivi est voulu (retour neutre) : il agit tout de suite ;
+## seules les actions continues (aimantation, coup, doigt) attendent la fin du recalage.
+func entree_monde_permise() -> bool:
+	return suivi_present() and peut_interagir_monde()
 
 
 ## La manette est-elle suivie ? Sans suivi (manette cachée, hors champ), sa position ne veut
@@ -510,14 +543,22 @@ func _poke() -> void:
 
 
 func _appui(nom: String) -> void:
+	_verifier_suivi()
+	# Sans suivi, un appui ne fait rien (sauf le menu) : il faudra rappuyer une fois la main revue.
+	if not suivi_present() and nom != "by_button" and nom != "menu_button":
+		refus_suivi += 1
+		return
+	# Un nouvel appui, la main revue : c'est le retour au neutre voulu, plus besoin d'attendre.
+	if nom in ["grip_click", "trigger_click", "ax_button"]:
+		_rebase_jusqu_a = 0.0
 	match nom:
 		"grip_click":
-			if peut_interagir_monde():
+			if entree_monde_permise():
 				_saisir()
 		"trigger_click":
 			_gachette()
 		"ax_button":
-			if tenu != null and peut_interagir_monde():
+			if tenu != null and entree_monde_permise():
 				tenu.utiliser()
 		"by_button", "menu_button":
 			if gauche:
@@ -525,14 +566,22 @@ func _appui(nom: String) -> void:
 
 
 func _relache(nom: String) -> void:
+	_verifier_suivi()
 	if nom == "grip_click" and geste_tenu != null:
 		lacher_geste()
 		return
 	if nom == "grip_click" and tenu != null:
 		var o := tenu
+		# Relâché sans suivi (v38) : l'objet tombe là où la main a été vue, sans élan, et ne se
+		# range jamais à la ceinture (la position de la main n'est plus sûre).
+		if not suivi_present():
+			refus_suivi += 1
+			tenu = null
+			o.lacher(false)
+			return
 		# Lâché près de la hanche (sous-sol, v37) : le bâton se range à la ceinture.
 		var ce := ceinture()
-		if ce != null and peut_interagir_monde() and ce.peut_ranger(o) and ce.a_portee(prise.global_position):
+		if ce != null and entree_monde_permise() and ce.peut_ranger(o) and ce.a_portee(prise.global_position):
 			if ce.ranger(o):
 				vibrer(0.35, 0.05)
 				return
@@ -661,7 +710,7 @@ func _gachette() -> void:
 			cible.activer(null)
 			vibrer(0.3, 0.03)
 		return
-	if not peut_interagir_monde():
+	if not entree_monde_permise():
 		return
 	if tenu != null and tenu.a_usage():
 		if cible != null and Interaction.peut_recevoir(cible, tenu):

@@ -177,6 +177,11 @@ func saisir(nouveau_porteur: Node3D, garder_pose := false) -> void:
 	Sons.jouer("sfx_papier" if texte_lecture != "" else "sfx_clic", global_position, -10.0)
 
 
+## La main vient d'être recalée (suivi revenu, v38) : plus d'élan calculé sur l'ancienne position.
+func rebaser() -> void:
+	_historique.clear()
+
+
 func quand_saisi() -> void:
 	pass
 

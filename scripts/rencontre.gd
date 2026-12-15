@@ -41,6 +41,17 @@ var _accumule := 0.0
 var _arme := true
 var _dernier_coup := -10.0
 var _destination := Vector3.ZERO
+## Trajet (v38, audit n°9 GA02) : le prochain point vers lequel le corps avance (la destination
+## elle-même, ou un point de passage autour du refuge). Chaque pas est contrôlé ; sans chemin sûr,
+## l'adversaire attend sur place.
+var _prochain := Vector3.ZERO
+var en_attente := false
+## Pas refusés (segment qui couperait une zone interdite ou une paroi) : diagnostic pour les essais.
+var pas_refuses := 0
+## Hauteur des rayons de contrôle des parois (taille du modèle).
+const HAUTEUR_CONTROLE := 0.9
+## Écart des points de passage aux coins des zones interdites.
+const ECART_COINS := 0.12
 
 
 func _init(p: ProfilEnnemi = null, c: CombatManager = null, noeud: Node3D = null) -> void:
@@ -54,6 +65,7 @@ func _init(p: ProfilEnnemi = null, c: CombatManager = null, noeud: Node3D = null
 
 func _ready() -> void:
 	_destination = corps.position
+	_prochain = corps.position
 	cible = Bouton.new()
 	cible.name = "Cible"
 	cible.nom = "Adversaire"
@@ -89,9 +101,9 @@ func _physics_process(delta: float) -> void:
 	var o: Objet = Jeu.objets.get("O41")
 	if not _arme and (not combat.vr or o == null or not o.tenu or o.global_position.distance_to(cible.position_reception()) > RAYON_CIBLE + RETOUR_NEUTRE):
 		_arme = true
-	# Menu ouvert ou monde arrêté : la présence ne bouge plus (v36).
-	if profil.vitesse > 0.0 and combat.monde_actif():
-		corps.position = corps.position.move_toward(_destination, profil.vitesse * delta)
+	# Menu ouvert, monde arrêté ou pause de reprise : la présence ne bouge plus (v36, v38).
+	if profil.vitesse > 0.0 and combat.peut_agir():
+		_avancer(delta)
 	_accumule += delta
 	if _accumule >= 1.0 / FREQ_IA:
 		_penser(_accumule)
@@ -118,6 +130,7 @@ func _penser(dt: float) -> void:
 		return
 	var j := combat.niveau.position_joueur()
 	_destination = point_permis(j)
+	_prochain = prochain_point(corps.position, _destination)
 	_regarder(j)
 	match etat:
 		"APPROCHE":
@@ -178,6 +191,114 @@ func point_permis(j: Vector3) -> Vector3:
 		if (r as Rect2).has_point(p):
 			p = _hors_de(r, p)
 	return Vector3(p.x, c.y, p.y)
+
+
+## Un pas vers le prochain point, seulement si le segment parcouru reste permis.
+func _avancer(delta: float) -> void:
+	var c := corps.position
+	if c.distance_to(_prochain) < 0.01:
+		if _prochain.distance_to(_destination) < 0.01:
+			return
+		# Point de passage atteint : la suite du trajet.
+		_prochain = prochain_point(c, _destination)
+	var suivant := c.move_toward(_prochain, profil.vitesse * delta)
+	if suivant.is_equal_approx(c):
+		return
+	if segment_permis(c, suivant):
+		corps.position = suivant
+	else:
+		pas_refuses += 1
+		_prochain = c
+		en_attente = true
+
+
+## Le segment de a à b (positions du corps) est-il sûr : dans la zone, sans couper de zone
+## interdite (refuge et abords), sans traverser de paroi ?
+func segment_permis(a: Vector3, b: Vector3) -> bool:
+	var a2 := Vector2(a.x, a.z)
+	var b2 := Vector2(b.x, b.z)
+	if not profil.zone.grow(0.02).has_point(b2):
+		return false
+	for r in profil.interdits:
+		if segment_coupe(r, a2, b2):
+			return false
+	if corps == null or not corps.is_inside_tree():
+		return true
+	var base := (corps.get_parent() as Node3D).global_transform if corps.get_parent() is Node3D else Transform3D.IDENTITY
+	var haut := Vector3(0, HAUTEUR_CONTROLE, 0)
+	return Interaction.chemin_libre(corps.get_world_3d().direct_space_state, base * (a + haut), base * (b + haut), 0.0)
+
+
+## Le segment entre-t-il dans le rectangle ? (Sortir d'un rectangle où l'on se trouve déjà est
+## permis : un corps placé là par une ancienne version doit pouvoir en sortir.)
+static func segment_coupe(r: Rect2, a: Vector2, b: Vector2) -> bool:
+	if r.has_point(b):
+		return true
+	if r.has_point(a):
+		return false
+	var coins := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	for i in 4:
+		if Geometry2D.segment_intersects_segment(a, b, coins[i], coins[(i + 1) % 4]) != null:
+			return true
+	return false
+
+
+## Points de passage : les coins des zones interdites, un peu écartés, ramenés dans la zone.
+func points_de_passage() -> Array[Vector3]:
+	var res: Array[Vector3] = []
+	var z := profil.zone.grow(-0.02)
+	for r in profil.interdits:
+		var g := (r as Rect2).grow(ECART_COINS)
+		for q in [g.position, Vector2(g.end.x, g.position.y), g.end, Vector2(g.position.x, g.end.y)]:
+			var p := Vector2(clampf(q.x, z.position.x, z.end.x), clampf(q.y, z.position.y, z.end.y))
+			var libre := true
+			for r2 in profil.interdits:
+				libre = libre and not (r2 as Rect2).has_point(p)
+			if libre:
+				res.append(Vector3(p.x, corps.position.y if corps != null else 0.0, p.y))
+	return res
+
+
+## Le prochain point à viser pour aller de c à d : d lui-même si le segment est sûr, sinon le
+## premier point d'un plus court chemin par les points de passage ; c (attendre) s'il n'y en a pas.
+func prochain_point(c: Vector3, d: Vector3) -> Vector3:
+	en_attente = false
+	if c.distance_to(d) < 0.01 or segment_permis(c, d):
+		return d
+	var noeuds: Array[Vector3] = [c]
+	noeuds.append_array(points_de_passage())
+	noeuds.append(d)
+	var n := noeuds.size()
+	var dist: Array[float] = []
+	var avant: Array[int] = []
+	var fait: Array[bool] = []
+	for i in n:
+		dist.append(INF)
+		avant.append(-1)
+		fait.append(false)
+	dist[0] = 0.0
+	for _k in n:
+		var u := -1
+		for i in n:
+			if not fait[i] and dist[i] < INF and (u < 0 or dist[i] < dist[u]):
+				u = i
+		if u < 0 or u == n - 1:
+			break
+		fait[u] = true
+		for v in n:
+			if fait[v] or v == u:
+				continue
+			var nd := dist[u] + noeuds[u].distance_to(noeuds[v])
+			if nd < dist[v] and segment_permis(noeuds[u], noeuds[v]):
+				dist[v] = nd
+				avant[v] = u
+	if avant[n - 1] < 0:
+		en_attente = true
+		return c
+	var k := n - 1
+	while avant[k] != 0:
+		k = avant[k]
+	return noeuds[k]
 
 
 static func _hors_de(r: Rect2, p: Vector2) -> Vector2:

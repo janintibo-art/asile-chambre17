@@ -112,6 +112,18 @@ func _process(_delta: float) -> void:
 		_t_fenetre = maintenant
 
 
+## Ferme la fenêtre en cours tout de suite (changement d'étape du parcours, v38) : ses images
+## restent attribuées à l'étape qui finit (colonne fenetre_s : fenêtre incomplète, plus courte
+## qu'une seconde), et la fenêtre suivante repart de zéro.
+func couper_fenetre() -> void:
+	if not actif or _t_image == 0:
+		return
+	var maintenant := Time.get_ticks_usec()
+	if not _durees.is_empty():
+		_ecrire_ligne((maintenant - _t_fenetre) / 1000000.0)
+	_t_fenetre = maintenant
+
+
 ## Images par seconde d'une fenêtre : le nombre d'images divisé par sa durée réelle.
 static func images_par_seconde(images: int, duree_s: float) -> float:
 	return float(images) / duree_s if duree_s > 0.0 else 0.0

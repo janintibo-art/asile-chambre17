@@ -84,6 +84,9 @@ func defense_active() -> bool:
 	for m in [main_g, main_d]:
 		if m == null or m.tenu == null or m.tenu.id_objet != "O41":
 			continue
+		# Main non suivie (v38) : sa position ne veut rien dire, elle ne protège pas.
+		if not m.suivi_present():
+			continue
 		if CombatManager.difficulte() == "assiste":
 			return true
 		if camera == null:

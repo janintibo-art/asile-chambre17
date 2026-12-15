@@ -21,11 +21,21 @@ const TUYAUX := [Vector3(7.0, 2.7, 6.0), Vector3(12.5, 2.7, 1.5), Vector3(13.0, 
 	Vector3(18.5, 2.7, 6.0), Vector3(6.5, 2.7, 10.5)]
 ## Écart entre deux coups de tuyau (secondes, tiré au hasard dans cette plage).
 const ECART_TUYAUX := Vector2(9.0, 20.0)
-## Au-delà, une boucle est mise en sourdine.
+## Au-delà, une boucle est mise en sourdine (portée des lecteurs).
 const DISTANCE_COUPURE := 16.0
+## v38 (audit n°9 GA06) : hystérésis de portée. Une boucle revient à moins de ENTREE_PORTEE et ne
+## repart qu'au-delà de SORTIE_PORTEE (pas de battement en marchant à la limite) ; elle monte et
+## descend en FONDU secondes avant d'être mise en pause ou arrêtée.
+const ENTREE_PORTEE := 15.0
+const SORTIE_PORTEE := 17.0
+const FONDU := 0.5
+const SILENCE_DB := -50.0
 const PERIODE_CONTROLE := 0.25
 
 var boucles := {}
+## Par boucle : {"base": volume voulu (dB), "drapeau": ce qui l'alimente, "portee": à portée}.
+## Trois états séparés : alimentée (drapeau), à portée (hystérésis), en lecture (lecteur).
+var etats := {}
 var tuyau: AudioStreamPlayer3D
 ## Coups de tuyau joués depuis l'arrivée (pour les tests).
 var cliquetis := 0
@@ -47,10 +57,11 @@ func _ready() -> void:
 		var p := Sons.ambiance(self, b[0], b[1], b[2], b[3], "Ambiance")
 		p.max_distance = DISTANCE_COUPURE + 2.0
 		p.name = "Boucle_" + str(b[0])
-		if b[4] != "" and not Jeu.a(b[4]):
+		boucles[b[0]] = p
+		etats[b[0]] = {"base": float(b[2]), "drapeau": str(b[4]), "portee": true}
+		if not alimentee(b[0]):
 			p.autoplay = false
 			p.stop()
-		boucles[b[0]] = p
 	tuyau = AudioStreamPlayer3D.new()
 	tuyau.name = "Tuyau"
 	tuyau.bus = "Ambiance"
@@ -66,14 +77,67 @@ func _exit_tree() -> void:
 		Jeu.drapeaux_changes.disconnect(_sur_drapeaux)
 
 
-## Un drapeau vient d'être posé : la boucle qu'il commande démarre (une seule fois).
+## Un drapeau vient de changer : chaque boucle rejoint l'état voulu (courant rétabli à distance
+## compris : elle démarrera quand le joueur sera à portée).
 func _sur_drapeaux() -> void:
 	if not actif:
 		return
-	for b in BOUCLES:
-		var p: AudioStreamPlayer3D = boucles.get(b[0])
-		if p != null and b[4] != "" and Jeu.a(b[4]) and not p.playing and not p.stream_paused:
+	_converger()
+
+
+func alimentee(nom: String) -> bool:
+	var d: String = etats[nom]["drapeau"]
+	return d == "" or Jeu.a(d)
+
+
+func a_portee(nom: String) -> bool:
+	return bool(etats[nom]["portee"])
+
+
+func en_lecture(nom: String) -> bool:
+	var p: AudioStreamPlayer3D = boucles[nom]
+	return p.playing and not p.stream_paused
+
+
+func voulue(nom: String) -> bool:
+	return actif and alimentee(nom) and a_portee(nom)
+
+
+## Ce qui doit se faire entendre démarre ou reprend tout de suite (en montant depuis le silence) ;
+## ce qui doit se taire descend d'abord (_fondre), puis est mis en pause ou arrêté.
+func _converger() -> void:
+	for nom in boucles:
+		var p: AudioStreamPlayer3D = boucles[nom]
+		if not voulue(nom):
+			continue
+		if p.stream_paused:
+			p.stream_paused = false
+		if not p.playing:
+			p.volume_db = SILENCE_DB
 			p.play()
+
+
+func _fondre(delta: float) -> void:
+	for nom in boucles:
+		var p: AudioStreamPlayer3D = boucles[nom]
+		if p.stream_paused:
+			# En pause (hors de portée) et plus alimentée : elle est arrêtée pour de bon.
+			if not alimentee(nom) or not actif:
+				p.stream_paused = false
+				p.stop()
+			continue
+		if not p.playing:
+			continue
+		var base: float = etats[nom]["base"]
+		var v := voulue(nom)
+		p.volume_db = move_toward(p.volume_db, base if v else SILENCE_DB, (base - SILENCE_DB) / FONDU * delta)
+		if v or p.volume_db > SILENCE_DB + 0.01:
+			continue
+		if not alimentee(nom):
+			p.stream_paused = false
+			p.stop()
+		elif not p.stream_paused:
+			p.stream_paused = true
 
 
 func _process(delta: float) -> void:
@@ -84,6 +148,7 @@ func _process(delta: float) -> void:
 	if _controle >= PERIODE_CONTROLE:
 		_controle = 0.0
 		_couper_lointaines()
+	_fondre(delta)
 	# Menu ouvert : le monde attend, aucun coup de tuyau n'est programmé pendant ce temps.
 	if Jeu.en_pause:
 		_prochain += delta
@@ -114,15 +179,19 @@ func _joueur() -> Vector3:
 	return fn_joueur.call() if fn_joueur.is_valid() else Vector3.INF
 
 
+## Portée de chaque boucle (avec hystérésis), puis chacune rejoint l'état voulu.
 func _couper_lointaines() -> void:
 	var j := _joueur()
 	if j == Vector3.INF:
 		return
 	for nom in boucles:
 		var p: AudioStreamPlayer3D = boucles[nom]
-		var loin := Vector2(p.position.x, p.position.z).distance_to(Vector2(j.x, j.z)) > DISTANCE_COUPURE
-		if p.stream_paused != loin:
-			p.stream_paused = loin
+		var d := Vector2(p.position.x, p.position.z).distance_to(Vector2(j.x, j.z))
+		if a_portee(nom) and d > SORTIE_PORTEE:
+			etats[nom]["portee"] = false
+		elif not a_portee(nom) and d < ENTREE_PORTEE:
+			etats[nom]["portee"] = true
+	_converger()
 
 
 ## Boucles qui se font entendre en ce moment.
@@ -140,5 +209,6 @@ func arreter() -> void:
 	actif = false
 	set_process(false)
 	for nom in boucles:
+		(boucles[nom] as AudioStreamPlayer3D).stream_paused = false
 		(boucles[nom] as AudioStreamPlayer3D).stop()
 	tuyau.stop()
