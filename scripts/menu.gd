@@ -115,6 +115,13 @@ func _carnet() -> Array:
 			objets.append("Modules du pupitre des pompes : %d" % modules)
 		if Jeu.a("s4_a41"):
 			objets.append("Autorisation L-04")
+	if Jeu.chapitre == 5 and Jeu.a("s5_o51"):
+		# Laboratoire (v41) : le stabilisateur et ses charges (trois à chaque reprise).
+		var n = Jeu.niveau
+		var ch := Stabilisateur.CHARGES_MAX
+		if is_instance_valid(n) and n is Laboratoire and (n as Laboratoire).stabilisateur != null:
+			ch = (n as Laboratoire).stabilisateur.charges
+		objets.append("Stabilisateur O51 : %d / %d charges" % [ch, Stabilisateur.CHARGES_MAX])
 	if Jeu.a("cle") and not Jeu.a("tiroir_ouvert"):
 		objets.append("Petite clé")
 	if Jeu.a("uv"):
@@ -281,6 +288,8 @@ func combat_courant() -> CombatManager:
 	var n = Jeu.niveau
 	if is_instance_valid(n) and n is SousSol and (n as SousSol).combat != null:
 		return (n as SousSol).combat
+	if is_instance_valid(n) and n is Laboratoire and (n as Laboratoire).combat != null:
+		return (n as Laboratoire).combat
 	return null
 
 
@@ -292,13 +301,13 @@ func _difficulte() -> Dictionary:
 	var choix: Array = Jeu.CHOIX["difficulte"]
 	var i := maxi(0, choix.find(CombatManager.difficulte()))
 	var suivant: String = choix[(i + 1) % choix.size()]
-	return _bouton("Difficulté des rencontres (sous-sol) : %s" % LIBELLES_DIFFICULTE[i], func(): changer_difficulte(suivant))
+	return _bouton("Difficulté des rencontres (sous-sol, laboratoire) : %s" % LIBELLES_DIFFICULTE[i], func(): changer_difficulte(suivant))
 
 
 ## Rend vrai si la difficulté a changé.
 func changer_difficulte(valeur: String) -> bool:
 	var cm := combat_courant()
-	if cm != null and cm.rencontre_active() != "" and not SousSol.zone_sure(cm.niveau.position_joueur()):
+	if cm != null and cm.rencontre_active() != "" and not cm.niveau.zone_sure(cm.niveau.position_joueur()):
 		Jeu.dire("Rejoins une zone sûre pour changer la difficulté.", 3.0)
 		return false
 	Jeu.regler("difficulte", valeur)
@@ -325,6 +334,7 @@ func _confort() -> Array:
 		r.append(_cycle("vitesse", VALEURS["vitesse"], ["lent", "normal", "rapide"], "Vitesse de marche"))
 		r.append(_oui_non("malaise_doux", LIBELLE_MALAISE_DOUX))
 		r.append(_texte("Sous-sol : avec le bâton de service en main, clic sur un adversaire pour le frapper, C (ou RB) maintenu pour se protéger."))
+		r.append(_texte("Laboratoire : avec le stabilisateur O51 en main, F (ou X) ou clic sur l'adversaire pour une impulsion ; trois charges, RECHARGER en préparation ou dans un refuge (trois charges à chaque reprise)."))
 		r.append(_cycle("vibrations", VALEURS["vibrations"], ["normales", "réduites", "coupées"], "Vibrations de la manette"))
 		r.append(_difficulte())
 		return r

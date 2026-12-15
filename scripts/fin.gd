@@ -52,7 +52,7 @@ const SUITE_4 := "La suite t'attend derrière la porte blindée : le chapitre 5,
 ## Passage au chapitre 5 (v39 : le laboratoire se visite ; énigmes en v40, rencontres en v41).
 const BOUTON_LABO := "Continuer : chapitre 5, le Protocole 17"
 const TITRE_LABO := "Chapitre 5 : le Protocole 17"
-const TEXTE_LABO := "La porte blindée du laboratoire L-04 s'ouvre. Ses deux rencontres se résolvent depuis les refuges, sans se battre ; dans cette version, elles n'attaquent pas encore. Ton passage au sous-sol et son rapport sont gardés : tu pourras y revenir par le menu Partie."
+const TEXTE_LABO := "La porte blindée du laboratoire L-04 s'ouvre. Ses deux rencontres se résolvent avec ou sans combat : depuis les refuges, sans se battre, ou avec le stabilisateur O51. Ton passage au sous-sol et son rapport sont gardés : tu pourras y revenir par le menu Partie."
 const INTRO_LABO := "Voix du sas : « Matricule 17 reconnu. Vous êtes en retard pour votre propre expérience. »"
 # Fin du chapitre 5 (v40) : textes du dossier.
 const TITRE_5 := "Chapitre 5 terminé"

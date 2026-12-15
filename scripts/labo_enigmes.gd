@@ -9,14 +9,15 @@ extends Node
 ##   E35  le souvenir impossible : la phase de la référence (AVANT / APRÈS) change la plaque ;
 ##        RELEVER dans chaque phase (N52A, N52B), puis 241 au comparateur imprime B51 (ESSAI).
 ##   E36  la Rémanence R-51 : depuis le refuge de la chambre d'essai, ISOLER en APRÈS, puis
-##        STABILISER en AVANT. v40 : voie pacifique seulement, R-51 n'attaque jamais (le combat
-##        et l'outil O51 arrivent en v41).
+##        STABILISER en AVANT ; ou (v41) deux impulsions du stabilisateur O51 en AVANT
+##        (labo_rencontres.gd, stabilisateur.gd).
 ##   E37  les originaux : le coffre s'ouvre après R-51 ; D51 au lecteur de la salle des originaux
 ##        ouvre la porte (le dossier reste en main).
 ##   E38  l'enregistrement : D51 dans le terminal d'archives, LECTURE (V54, N54, N54B), puis
 ##        B52 (NOYAU) et N55.
 ##   E39  le Conservateur P-51 : depuis le refuge du noyau, séquence 1 en AVANT (ONDE, CERCLE),
-##        séquence 2 en APRÈS (LOSANGE, ANNEAU) ; L51 sort à la console. v40 : pupitre seulement.
+##        séquence 2 en APRÈS (LOSANGE, ANNEAU) ; ou (v41) deux impulsions d'O51 par séquence,
+##        dans sa phase ; méthodes mixtes permises. L51 sort à la console.
 ##   E40  la dernière porte : L51 au lecteur de la sortie ; le sas franchi termine le chapitre
 ##        (Laboratoire.franchir_seuil).
 ##
@@ -61,7 +62,7 @@ const METHODES_PAR := {"r51": ["stabilisation", "combat"], "p51_s1": ["pupitre",
 ## Lumière de la référence : chaude AVANT, froide APRÈS (jamais d'éclair).
 const LUMIERE_AVANT := Color("#efd9a8")
 const LUMIERE_APRES := Color("#dfe4e8")
-const POSITION_R51 := Vector3(35.9, 0, 9.9)
+const POSITION_R51 := Vector3(35.4, 0, 11.0)
 const CENTRE_NOYAU := Vector3(40.0, 0, 11.2)
 const OUVERTURE_TIROIR := 0.3
 
@@ -701,6 +702,8 @@ func entrer_essai() -> void:
 	Jeu.poser("s5_r51_vu")
 	Jeu.point_controle = "labo_avant_r51"
 	_montrer_r51()
+	if labo.rencontres != null:
+		labo.rencontres.activer_r51()
 	Sons.jouer("sfx_gresillement", POSITION_R51 + Vector3(0, 1.2, 0), -12.0)
 	Jeu.afficher_sous_titre(V53, 6.0)
 	Jeu.demander_sauvegarde()
@@ -768,6 +771,8 @@ func resoudre_r51(methode: String, avec_son: bool) -> void:
 	Jeu.poser("s5_r51_resolu")
 	methodes["r51"] = methode
 	Jeu.point_controle = "labo_apres_r51"
+	if labo.rencontres != null:
+		labo.rencontres.r51_resolue()
 	_montrer_r51()
 	_montrer_coffre()
 	if avec_son:
@@ -969,6 +974,8 @@ func entrer_noyau() -> void:
 	if not Jeu.a("s5_p51_s1"):
 		Jeu.point_controle = "labo_avant_p51"
 	_montrer_phase_noyau(phase_noyau.appliquee_avant)
+	if labo.rencontres != null:
+		labo.rencontres.activer_p51()
 	Sons.jouer("sfx_allumage", CENTRE_NOYAU + Vector3(0, 1.5, 0), -8.0)
 	Jeu.afficher_sous_titre(V55, 5.0)
 	Jeu.demander_sauvegarde()
@@ -1038,6 +1045,9 @@ func resoudre_sequence(s: int, methode: String, avec_son: bool) -> void:
 	Jeu.poser(drapeau)
 	methodes["p51_s1" if s == 0 else "p51_s2"] = methode
 	Jeu.point_controle = "labo_apres_s1" if s == 0 else "labo_apres_p51"
+	saisie_p51 = []
+	if labo.rencontres != null:
+		labo.rencontres.sequence_resolue(s)
 	if s == 1:
 		_imprimer("L51", avec_son)
 		labo.etiquettes["console_sortie"].text = "CONSOLE DE SORTIE\nCOPIE L51 DISPONIBLE"

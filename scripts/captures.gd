@@ -1059,6 +1059,10 @@ func _laboratoire() -> void:
 	cam.current = true
 	cam.near = 0.02
 	await get_tree().create_timer(1.0).timeout
+	if OS.get_cmdline_user_args().has("--combat"):
+		await _laboratoire_combat(a)
+		print("captures terminées")
+		return
 	if OS.get_cmdline_user_args().has("--enigmes"):
 		await _laboratoire_enigmes(a)
 		print("captures terminées")
@@ -1135,7 +1139,7 @@ func _laboratoire_enigmes(a: Laboratoire) -> void:
 	e.ouvrir("essai", false)
 	Jeu.poser("s5_r51_vu")
 	e._montrer_phase_essai(false)
-	vue(Vector3(33.9, 1.62, 9.2), Vector3(35.9, 1.1, 9.9))
+	vue(Vector3(33.9, 1.62, 9.2), Vector3(35.4, 1.1, 11.0))
 	await capturer("q05_essai_R51_APRES_depuis_le_refuge")
 	e.phase_essai.demander(true, false)
 	await capturer("q06_essai_R51_AVANT_trace_materialisee")
@@ -1170,3 +1174,44 @@ func _laboratoire_enigmes(a: Laboratoire) -> void:
 	x._montrer_tampons()
 	vue(Vector3(27.9, 1.5, 2.9), Vector3(27.5, 1.0, 2.1))
 	await capturer("q15_gag_feuille_tamponnee")
+
+
+## Le combat du laboratoire (v41, --chapitre=5 --combat) : w01 à w07. Modèles provisoires
+## (volumes simples) ; les états sont posés directement, sans son.
+func _laboratoire_combat(a: Laboratoire) -> void:
+	var e := a.enigmes
+	var r := a.rencontres
+	var s := a.stabilisateur
+	a.regler_blindee(true, false)
+	for nom in ["reference", "essai", "noyau"]:
+		e.ouvrir(nom, false)
+	vue(Vector3(28.7, 1.45, 11.3), Vector3(28.0, 0.95, 12.3))
+	await capturer("w01_preparation_stabilisateur_O51", 40)
+	vue(Vector3(30.6, 1.5, 11.2), Vector3(31.4, 1.0, 12.3))
+	await capturer("w02_preparation_recharge_O51")
+	Jeu.poser("s5_r51_vu")
+	e._montrer_phase_essai(false)
+	r.activer_r51()
+	e.r51.position = EnigmesLabo.POSITION_R51
+	e.phase_essai.demander(true, false)
+	r._signal_r51.visible = true
+	vue(Vector3(33.6, 1.62, 12.2), Vector3(35.4, 1.2, 11.0))
+	await capturer("w03_R51_AVANT_preparation_visible")
+	s._montrer_faisceau(Vector3(33.9, 1.3, 12.0), r.r51.cible.position_reception())
+	s._fin_faisceau = INF
+	await capturer("w04_impulsion_O51_faisceau")
+	s._faisceau.visible = false
+	vue(Vector3(33.7, 1.5, 9.2), Vector3(32.75, 0.9, 9.2))
+	await capturer("w05_pupitre_du_refuge_avec_RECHARGER")
+	Jeu.poser("s5_p51_vu")
+	r.activer_p51()
+	e.phase_noyau.demander(true, false)
+	r._signal_p51.visible = true
+	r._texte_p51.text = "PRÉPARATION — QUITTER LA PORTÉE"
+	vue(Vector3(41.8, 1.62, 12.4), Vector3(40.0, 1.4, 11.2))
+	await capturer("w06_P51_sequence1_AVANT_preparation")
+	r._signal_p51.visible = false
+	r._texte_p51.text = ""
+	e.resoudre_sequence(0, "combat", false)
+	e.phase_noyau.demander(false, false)
+	await capturer("w07_P51_sequence2_APRES")

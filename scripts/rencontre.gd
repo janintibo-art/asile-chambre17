@@ -36,6 +36,17 @@ var fn_signal: Callable
 ## Hauteur de la cible au-dessus du sol du corps.
 var hauteur_cible := 1.1
 var attaques := 0
+## v41 : l'outil qui frappe (O41, le bâton, au contact ; O51, le stabilisateur, à distance par
+## fn_outil). Avec un outil à distance, la cible ne reçoit rien : la gâchette appelle l'outil.
+var id_outil := "O41"
+var outil_a_distance := false
+var fn_outil: Callable
+## v41 : la rencontre peut-elle menacer maintenant (phase appliquée, délai de grâce) ? Sinon
+## elle ne bouge pas, n'attaque pas, ne peut pas être frappée et toute préparation s'annule.
+var fn_peut_menacer: Callable
+var texte_cible := "Frapper avec le bâton"
+var texte_sans_outil := "Adversaire (le bâton de service permet de se défendre)"
+var message_sans_outil := "Sans le bâton, mieux vaut rejoindre la zone protégée."
 var _minuteur := 0.0
 var _accumule := 0.0
 var _arme := true
@@ -77,12 +88,16 @@ func _ready() -> void:
 	cible.fn_invite = func(tenu):
 		if not active():
 			return ""
-		return "Frapper avec le bâton" if tenu != null and tenu.id_objet == "O41" else "Adversaire (le bâton de service permet de se défendre)"
-	cible.condition_recevoir = func(o): return o.id_objet == "O41" and peut_etre_frappe()
+		return texte_cible if tenu != null and tenu.id_objet == id_outil else texte_sans_outil
+	cible.condition_recevoir = func(o): return not outil_a_distance and o.id_objet == id_outil and peut_etre_frappe()
 	cible.sur_recevoir = func(o): frapper(o)
-	cible.sur_activer = func(_t):
-		if active():
-			Jeu.dire("Sans le bâton, mieux vaut rejoindre la zone protégée.", 3.0)
+	cible.sur_activer = func(t):
+		if not active():
+			return
+		if outil_a_distance and t != null and t.id_objet == id_outil and fn_outil.is_valid():
+			fn_outil.call()
+		else:
+			Jeu.dire(message_sans_outil, 3.0)
 	combat.rencontres[profil.id] = self
 
 
@@ -91,18 +106,23 @@ func active() -> bool:
 
 
 func peut_etre_frappe() -> bool:
-	return active() and _arme and combat.temps() - _dernier_coup >= DELAI_OUTIL and combat.peut_agir()
+	return active() and menace() and _arme and combat.temps() - _dernier_coup >= DELAI_OUTIL and combat.peut_agir()
+
+
+## La rencontre est-elle dans l'état où elle agit (v41 : phase et délai de grâce) ?
+func menace() -> bool:
+	return not fn_peut_menacer.is_valid() or bool(fn_peut_menacer.call())
 
 
 func _physics_process(delta: float) -> void:
 	if not active():
 		return
 	# L'outil doit ressortir de la cible avant de pouvoir frapper de nouveau (pas d'oscillation).
-	var o: Objet = Jeu.objets.get("O41")
+	var o: Objet = Jeu.objets.get(id_outil)
 	if not _arme and (not combat.vr or o == null or not o.tenu or o.global_position.distance_to(cible.position_reception()) > RAYON_CIBLE + RETOUR_NEUTRE):
 		_arme = true
 	# Menu ouvert, monde arrêté ou pause de reprise : la présence ne bouge plus (v36, v38).
-	if profil.vitesse > 0.0 and combat.peut_agir():
+	if profil.vitesse > 0.0 and combat.peut_agir() and menace() and (profil.poursuit_en_exploration or CombatManager.attaques_permises()):
 		_avancer(delta)
 	_accumule += delta
 	if _accumule >= 1.0 / FREQ_IA:
@@ -112,7 +132,9 @@ func _physics_process(delta: float) -> void:
 
 ## Le joueur est-il à découvert : hors zone sûre, attaques permises ?
 func _joueur_expose(j: Vector3) -> bool:
-	return CombatManager.attaques_permises() and not SousSol.zone_sure(j)
+	if profil.zone_joueur.size != Vector2.ZERO and not profil.zone_joueur.has_point(Vector2(j.x, j.z)):
+		return false
+	return CombatManager.attaques_permises() and not combat.niveau.zone_sure(j)
 
 
 func _a_portee(j: Vector3, marge := 0.0) -> bool:
@@ -124,11 +146,11 @@ func _a_portee(j: Vector3, marge := 0.0) -> bool:
 
 
 func _penser(dt: float) -> void:
-	if not combat.peut_agir():
+	if not combat.peut_agir() or not menace():
 		if etat == "ANTICIPATION":
 			_annuler_anticipation()
 		return
-	var j := combat.niveau.position_joueur()
+	var j: Vector3 = combat.niveau.position_joueur()
 	_destination = point_permis(j)
 	_prochain = prochain_point(corps.position, _destination)
 	_regarder(j)
@@ -166,7 +188,7 @@ func _attaquer(j: Vector3) -> void:
 	attaques += 1
 	attaque_lancee.emit()
 	# Vérifié au moment même du coup : à portée, rien entre les deux, joueur exposé.
-	if _joueur_expose(j) and _a_portee(j, 0.2):
+	if menace() and _joueur_expose(j) and _a_portee(j, 0.2):
 		combat.recevoir({"id": "%s_%d" % [profil.id, attaques], "source": profil.id, "degats": profil.degats * CombatManager.facteur_degats()})
 
 
@@ -364,3 +386,12 @@ func _etat(e: String) -> void:
 		return
 	etat = e
 	etat_change.emit(e)
+
+
+## La cible existe-t-elle pour les coups (v41 : retirée hors de la bonne phase) ?
+func regler_cible(oui: bool) -> void:
+	if cible == null or not is_instance_valid(cible):
+		return
+	var actif := oui and active()
+	cible.desactive = not actif
+	cible.collision_layer = Interactif.COUCHE if actif else 0

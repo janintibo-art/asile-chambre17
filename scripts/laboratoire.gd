@@ -122,6 +122,10 @@ var pupitres: Dictionary = {}
 var etiquettes: Dictionary = {}
 var enigmes: EnigmesLabo
 var extras: ExtrasLabo
+## v41 : le combat fictif (même moteur que le sous-sol), O51 et les rencontres R-51 / P-51.
+var combat: CombatManager
+var stabilisateur: Stabilisateur
+var rencontres: RencontresLabo
 var zone_essai: Area3D
 var zone_noyau: Area3D
 var seuil_sortie: Area3D
@@ -167,6 +171,9 @@ func _ready() -> void:
 	var r: Rect2 = ZONES["sas_sortie"]
 	seuil_sortie = _zone_joueur("SeuilSortie", Rect2(r.position.x + 0.6, r.position.y, r.size.x - 0.6, r.size.y))
 	seuil_sortie.body_entered.connect(func(_b): franchir_seuil())
+	combat = CombatManager.new(self)
+	combat.name = "Combat"
+	add_child(combat)
 	enigmes = EnigmesLabo.new(self)
 	enigmes.name = "Enigmes"
 	add_child(enigmes)
@@ -175,6 +182,17 @@ func _ready() -> void:
 	extras.name = "Extras"
 	add_child(extras)
 	extras.construire()
+	stabilisateur = Stabilisateur.new(self)
+	stabilisateur.name = "Stabilisateur"
+	add_child(stabilisateur)
+	stabilisateur.construire()
+	for z in ["essai", "noyau"]:
+		stabilisateur.ajouter_recharge(enigmes._sur_pupitre(z, 0.0, -0.235), z)
+	rencontres = RencontresLabo.new(self)
+	rencontres.name = "Rencontres"
+	add_child(rencontres)
+	rencontres.construire()
+	stabilisateur.fn_cibles = rencontres.cibles
 	zone_essai.body_entered.connect(func(_b): enigmes.entrer_essai())
 	zone_noyau.body_entered.connect(func(_b): enigmes.entrer_noyau())
 	for z in ZONES:
@@ -832,17 +850,23 @@ func arreter_narration() -> void:
 		enigmes.arreter_tout()
 	if extras != null:
 		extras.arreter_tout()
+	if rencontres != null:
+		rencontres.arreter_tout()
+	if stabilisateur != null:
+		stabilisateur.arreter_tout()
 
 
 func etat_pieces() -> Dictionary:
 	var d: Dictionary = enigmes.etat_pieces() if enigmes != null else {}
 	if extras != null:
 		d.merge(extras.etat_pieces())
+	if stabilisateur != null:
+		d.merge(stabilisateur.etat_pieces())
 	return d
 
 
 static func pieces_valides(d) -> bool:
-	return EnigmesLabo.pieces_valides(d) and ExtrasLabo.pieces_valides(d)
+	return EnigmesLabo.pieces_valides(d) and ExtrasLabo.pieces_valides(d) and Stabilisateur.pieces_valides(d)
 
 
 ## Remet le laboratoire dans l'état de la partie relue, sans son ni animation. La porte blindée
@@ -851,6 +875,8 @@ func restaurer_etat() -> void:
 	regler_blindee(Jeu.intro_terminee, false)
 	enigmes.restaurer_etat()
 	extras.restaurer_etat()
+	stabilisateur.restaurer_etat()
+	rencontres.restaurer_etat()
 	if Jeu.a("chapitre_6"):
 		chapitre_fini = true
 		Jeu.figer_bilan()
@@ -870,6 +896,12 @@ func _zone_joueur(nom: String, r: Rect2) -> Area3D:
 	a.position = Vector3(r.get_center().x, 1.0, r.get_center().y)
 	add_child(a)
 	return a
+
+
+## Avant d'écrire la reprise d'une défaite (v41) : salles des rencontres non résolues en APRÈS.
+func preparer_reprise() -> void:
+	if rencontres != null:
+		rencontres.preparer_reprise()
 
 
 ## Fin du chapitre 5 (E40) : le corps entier dans le sas de sortie, porte ouverte par L51. Une

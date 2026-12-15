@@ -70,7 +70,7 @@ func _groupes() -> Array:
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
 		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
-		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40],
+		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41],
 	]
 
 
@@ -8435,7 +8435,7 @@ func _laboratoire_v39() -> void:
 		zones_ok = zones_ok and Laboratoire.nom_zone(centre) == z and l.dans_limites(centre + Vector3(0, 1, 0)) and l.lampes.has(z)
 		for lampe in l.lampes[z]:
 			zones_ok = zones_ok and (lampe as OmniLight3D).light_cull_mask == (int(Laboratoire.COUCHES[z]) | 3)
-	ok(zones_ok and l.get_node_or_null("Decor_couloir_0") != null and Jeu.objets.size() == 7 and Jeu.objets.has("T51") and Jeu.objets.has("L51"), "LB01 neuf lieux construits (sas, couloir, accueil, référence, originaux, préparation, chambre d'essai, noyau, sas de sortie), chacun avec sa lumière qui n'éclaire que lui ; sept objets du chapitre (v40)")
+	ok(zones_ok and l.get_node_or_null("Decor_couloir_0") != null and Jeu.objets.size() == 8 and Jeu.objets.has("T51") and Jeu.objets.has("L51") and Jeu.objets.has("O51"), "LB01 neuf lieux construits (sas, couloir, accueil, référence, originaux, préparation, chambre d'essai, noyau, sas de sortie), chacun avec sa lumière qui n'éclaire que lui ; huit objets du chapitre (sept en v40, + O51 en v41)")
 	ok(Laboratoire.nom_zone(Laboratoire.DEPART) == "sas_entree" and Laboratoire.zone_sure(Laboratoire.DEPART) and is_equal_approx(Laboratoire.CAP_DEPART, -PI / 2) and Laboratoire.EMPRISE == Rect2(22, 0, 26, 13) and Laboratoire.H == 3.0, "LB02 départ (24 ; 0 ; 6) dans le sas, zone sûre, regard vers l'est ; emprise X 22–48, Z 0–13")
 	var sures := Laboratoire.zone_sure(Vector3(29, 0, 2)) and Laboratoire.zone_sure(Vector3(35, 0, 6)) and Laboratoire.zone_sure(Vector3(29, 0, 10)) and Laboratoire.zone_sure(Vector3(46, 0, 6))
 	var pas_sures := not Laboratoire.zone_sure(Vector3(36, 0, 11)) and not Laboratoire.zone_sure(Vector3(39, 0, 11))
@@ -8980,7 +8980,7 @@ func _labo_rencontres_v40() -> void:
 	for o in Jeu.objets.values():
 		if (o as Objet).id_objet == "L51":
 			l51s += 1
-	ok(Jeu.a("s5_p51_s2") and obj("L51").actif and l51s == 1 and e.methodes == {"r51": "stabilisation", "p51_s1": "pupitre", "p51_s2": "pupitre"} and Jeu.point_controle == "labo_apres_p51" and l.find_children("*", "Rencontre", true, false).is_empty() and l.find_children("*", "CombatManager", true, false).is_empty(), "LE31 L5-36 S1 puis S2 au pupitre (Exploration) : une seule autorisation L51, aucune frappe, aucun combat")
+	ok(Jeu.a("s5_p51_s2") and obj("L51").actif and l51s == 1 and e.methodes == {"r51": "stabilisation", "p51_s1": "pupitre", "p51_s2": "pupitre"} and Jeu.point_controle == "labo_apres_p51" and l.combat.rencontres.is_empty() and l.combat.degats_recus == 0 and l.stabilisateur.impulsions == 0 and not l.combat.vaincu, "LE31 L5-36 S1 puis S2 au pupitre (Exploration) : une seule autorisation L51, aucune frappe, aucun combat (v41 : plus aucune rencontre en cours, aucun dégât, aucune impulsion)")
 	Jeu.reglages["difficulte"] = diff_avant
 	# L5-38 : L51 au lecteur, le corps entier dans le sas : une seule fin.
 	var fins := [0]
@@ -9128,3 +9128,499 @@ func _labo_normalisation_v40() -> void:
 	l.restaurer_etat()
 	ok(Jeu.etape_courante() == "E33" and not obj("T51").actif and not obj("M52").actif and obj("M51").actif and Laboratoire.pieces_valides(l.etat_pieces()) and not l.porte_ouverte("reference"), "LE44 L5-42 partie de la v39 relue : tout recommence à E33, aucun objet d'avance, état valide")
 	await _fin_labo_v40()
+
+
+# =========================================================================
+# v41 : le combat du laboratoire (O51, R-51, P-51) ; recette L5-43 à L5-67
+# =========================================================================
+
+## Une main factice dont le suivi peut se perdre (L5-46).
+class FausseMain extends Node3D:
+	var suivi := true
+
+	func suivi_present() -> bool:
+		return suivi
+
+	func relacher_objet(_o: Objet) -> void:
+		pass
+
+
+## Vise depuis un point vers un autre (origine et direction de l'impulsion).
+func _viser_o51(l: Laboratoire, depuis: Vector3, vers: Vector3) -> void:
+	l.stabilisateur.fn_visee = func(): return [depuis, vers - depuis]
+
+
+func _vers_r51(l: Laboratoire) -> Vector3:
+	return l.rencontres.r51.cible.position_reception()
+
+
+## Laboratoire avancé jusqu'à l'étape n (sans combat), O51 pris en main.
+func _labo_v41(n: int) -> Laboratoire:
+	var l := await _labo_v40_depart()
+	for k in range(1, n + 1):
+		await _etape_labo_v40(l, k)
+	return l
+
+
+## Entre dans la chambre d'essai (R-51 apparaît), puis va au point donné.
+func _entrer_essai_v41(l: Laboratoire, ou: Vector3) -> void:
+	_placer_corps_labo(Vector3(37.0, 0, 8.7))
+	await _images_physiques(4)
+	l.enigmes.entrer_essai()
+	_placer_corps_labo(ou)
+	await _images_physiques(3)
+
+
+func _phase_essai_v41(l: Laboratoire, avant: bool) -> void:
+	l.enigmes.phase_essai.demander(avant, false)
+	await attendre(RencontresLabo.GRACE_R51 + 0.25)
+
+
+func _labo_combat_v41() -> void:
+	print("-- Le laboratoire L-04 : O51 et la Rémanence R-51 (v41) --")
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	var diff_avant = Jeu.reglages.get("difficulte", "normal")
+	Jeu.reglages["difficulte"] = "exploration"
+	var l := await _labo_v41(0)
+	var s := l.stabilisateur
+	# L5-43 : O51 visible au départ, un seul, trois charges.
+	var o51 := obj("O51")
+	var compte := 0
+	for o in Jeu.objets.values():
+		if (o as Objet).id_objet == "O51":
+			compte += 1
+	var visible_depart: bool = o51.actif and Laboratoire.nom_zone(o51.global_position) == "preparation" and not Jeu.a("s5_o51")
+	o51 = _prendre_labo("O51")
+	var m := Menu.new(null)
+	var carnet := str(m._carnet())
+	ok(visible_depart and compte == 1 and Jeu.a("s5_o51") and s.charges == 3 and o51.tenu and carnet.contains("Stabilisateur O51 : 3 / 3 charges") and Jeu.objets_rappelables().is_empty(), "LC01 L5-43 O51 posé en préparation dès le départ, un seul exemplaire ; pris en main : trois charges, affiché dans le carnet")
+	# L5-44 : avant toute rencontre, dans le vide.
+	_viser_o51(l, Vector3(29, 1.3, 10), Vector3(29, 1.3, 6))
+	var vide := s.impulsion()
+	ok(vide == "aucune_cible" and s.charges == 3 and s.impulsions == 0, "LC02 L5-44 impulsion dans le vide : aucune charge, aucun coup")
+	o51.lacher(false)
+	var non_tenu := s.impulsion()
+	ok(non_tenu == "non_tenu" and s.charges == 3, "LC03 outil posé : la gâchette ne fait rien (jamais d'impulsion sans l'outil en main)")
+	await _fin_labo_v40()
+	# La chambre d'essai, R-51 présente.
+	l = await _labo_v41(6)
+	s = l.stabilisateur
+	o51 = _prendre_labo("O51")
+	await _entrer_essai_v41(l, Vector3(37.4, 0, 9.0))
+	var r: Rencontre = l.rencontres.r51
+	var apparue: bool = r != null and Jeu.a("s5_r51_vu")
+	l.enigmes.r51.position = EnigmesLabo.POSITION_R51
+	await _images_physiques(2)
+	# L5-51 : en APRÈS, aucune cible.
+	_viser_o51(l, Vector3(36.6, 1.3, 11.6), _vers_r51(l))
+	var apres := s.impulsion()
+	ok(apparue and apres == "hors_phase" and s.charges == 3 and r.cible.desactive and r.cible.collision_layer == 0 and r.charges == 2, "LC04 L5-51 R-51 en APRÈS : pas de cible (aucune collision), « Hors phase. », aucune charge dépensée")
+	# L5-51 : pendant la transition et pendant la grâce, toujours rien.
+	l.enigmes.phase_essai.demander(true, true)
+	var trans := s.impulsion()
+	await attendre(PhaseLocale.DUREE + 0.1)
+	var grace := s.impulsion()
+	await attendre(RencontresLabo.GRACE_R51)
+	await _images_physiques(2)
+	ok(trans == "hors_phase" and grace == "hors_phase" and s.charges == 3 and not r.cible.desactive, "LC05 L5-51 pendant la transition puis la seconde de grâce : refus sans dépense ; ensuite la cible existe")
+	# L5-44 : à travers une cage (obstacle), puis hors de portée.
+	_viser_o51(l, Vector3(37.4, 1.3, 9.0), _vers_r51(l))
+	var mur := s.impulsion()
+	_viser_o51(l, Vector3(37.4, 1.3, 8.4), _vers_r51(l) + Vector3(0, 0, 0))
+	var loin_p := Vector3(35.4, 1.3, 6.5)
+	_viser_o51(l, loin_p, _vers_r51(l))
+	var loin := s.impulsion()
+	ok(mur == "obstacle" and loin == "hors_portee" and s.charges == 3 and r.charges == 2, "LC06 L5-44 à travers la cage de mesure : « Pas de ligne libre » ; à plus de 4 m : « Cible hors portée. » ; aucune charge ni coup")
+	# L5-46 : suivi perdu (le joueur à découvert, face à la trace).
+	_placer_corps_labo(Vector3(36.6, 0, 11.6))
+	await _images_physiques(3)
+	var main := FausseMain.new()
+	add_child(main)
+	o51.lacher(false)
+	o51.saisir(main)
+	main.suivi = false
+	_viser_o51(l, Vector3(36.6, 1.3, 11.6), _vers_r51(l))
+	var sans_suivi := s.impulsion()
+	main.suivi = true
+	ok(sans_suivi == "suivi" and s.charges == 3 and r.charges == 2, "LC07 L5-46 main non suivie : aucun coup ; il faudra un nouvel appui une fois la main revue")
+	# L5-45 / L5-54 : deux appuis immédiats, un seul accepté ; le second après le délai.
+	var coups := [0]
+	l.combat.coup_porte.connect(func(_id): coups[0] += 1)
+	var a1 := s.impulsion()
+	var a2 := s.impulsion()
+	var apres_un: bool = r.charges == 1 and s.charges == 2 and coups[0] == 1
+	await attendre(Stabilisateur.DELAI + 0.05)
+	var a3 := s.impulsion()
+	await get_tree().process_frame
+	ok(a1 == "ok" and a2 == "delai" and apres_un, "LC08 L5-45 deux appuis dans le même instant : une seule impulsion acceptée, un seul retour (vibration), une charge dépensée")
+	ok(a3 == "ok" and Jeu.a("s5_r51_resolu") and l.enigmes.methodes.get("r51") == "combat" and s.charges == 1 and coups[0] == 2 and not r.active() and r.cible.collision_layer == 0 and Jeu.point_controle == "labo_apres_r51" and l.enigmes.coffre.fn_invite.call(null) == "Ouvrir le coffre", "LC09 L5-54 deux impulsions acceptées en AVANT : R-51 dissipée par le combat (une fois), sa cible disparaît, coffre déverrouillé, reprise au refuge")
+	# L5-55 : la stabilisation arrive ensuite : rien ne change, rien n'est débloqué deux fois.
+	l.enigmes.resoudre_r51("stabilisation", true)
+	await attendre(Stabilisateur.DELAI + 0.05)
+	var a4 := s.impulsion()
+	l.enigmes.coffre.sur_activer.call(null)
+	l.enigmes.coffre.sur_activer.call(null)
+	ok(l.enigmes.methodes.get("r51") == "combat" and _compte_notes("N53") == 1 and a4 == "aucune_cible" and s.charges == 1 and str(Jeu.lignes_bilan()).contains("Rémanence") , "LC10 L5-55 stabilisation après l'impulsion terminale : la méthode reste « combat », un seul déblocage, plus aucune cible")
+	# L5-49 : recharge hors refuge refusée, au refuge acceptée (trois au plus), en préparation aussi.
+	var hors := s.recharger(true)
+	_placer_corps_labo(Vector3(33.4, 0, 9.2))
+	await _images_physiques(3)
+	var au_refuge := s.recharger(true)
+	var deja := s.recharger(true)
+	ok(not hors and au_refuge and not deja and s.charges == 3, "LC11 L5-49 RECHARGER à découvert : refusé ; au refuge : trois charges, jamais plus")
+	# L5-48 : rappel (découvert, posé) sans recharge.
+	o51.lacher(false)
+	main.queue_free()
+	s.charges = 1
+	o51.global_position = Vector3(36, -6, 11)
+	var rappelable := Jeu.objets_rappelables().has("O51")
+	var rappel := Jeu.rappeler("O51")
+	ok(rappelable and rappel and s.charges == 1 and o51.global_position.y > -0.5, "LC12 L5-48 O51 découvert puis perdu : rappelé à sa place, sans recharge")
+	o51 = _prendre_labo("O51")
+	ok(not Jeu.objets_rappelables().has("O51"), "LC13 L5-48 O51 en main : pas de rappel (aucun doublon)")
+	# L5-47 : prendre / poser vingt fois : un seul objet.
+	for k in 20:
+		o51.lacher(false)
+		o51 = _prendre_labo("O51")
+	compte = 0
+	for o in Jeu.objets.values():
+		if (o as Objet).id_objet == "O51":
+			compte += 1
+	ok(compte == 1 and l.find_children("O51*", "", true, false).size() == 1, "LC14 L5-47 prendre et poser O51 vingt fois : toujours un seul objet (la ceinture du chapitre 5 viendra plus tard : aucun bouton de rangement n'est proposé)")
+	await _fin_labo_v40()
+	# L5-50 : apparition loin du joueur ; sinon attente.
+	l = await _labo_v41(6)
+	_placer_corps_labo(Vector3(36.6, 0, 11.0))
+	await _images_physiques(4)
+	l.enigmes.entrer_essai()
+	var attend: bool = l.rencontres.r51 == null and l.rencontres.r51_en_attente
+	_placer_corps_labo(Vector3(33.4, 0, 9.2))
+	await _images_physiques(4)
+	await get_tree().process_frame
+	var r2: Rencontre = l.rencontres.r51
+	var d := 0.0
+	if r2 != null:
+		d = Vector2(r2.corps.position.x, r2.corps.position.z).distance_to(Vector2(33.4, 9.2))
+	var tous_loin := true
+	for p in [Vector3(33.4, 0, 9.2), Vector3(34.0, 0, 12.0), Vector3(37.0, 0, 8.7), Vector3(33.0, 0, 11.5)]:
+		var q := RencontresLabo.point_apparition_r51(p)
+		tous_loin = tous_loin and q != Vector3.INF and Vector2(q.x, q.z).distance_to(Vector2(p.x, p.z)) >= 3.0 and not Laboratoire.zone_protegee(q)
+	ok(attend and r2 != null and d >= 3.0 and tous_loin, "LC15 L5-50 joueur trop près de tous les points : R-51 attend ; dès qu'un point libre est à 3 m ou plus, elle apparaît là, jamais dans le refuge")
+	await _fin_labo_v40()
+	Jeu.reglages["difficulte"] = diff_avant
+	Jeu.en_vr = vr_avant
+
+
+func _labo_combat2_v41() -> void:
+	print("-- Le laboratoire L-04 : attaques, défaite, P-51 (v41) --")
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	var diff_avant = Jeu.reglages.get("difficulte", "normal")
+	Jeu.reglages["difficulte"] = "normal"
+	var l := await _labo_v41(6)
+	await _entrer_essai_v41(l, Vector3(33.4, 0, 9.2))
+	var r: Rencontre = l.rencontres.r51
+	# L5-51 : APRÈS, joueur à découvert tout près : aucune attaque.
+	_placer_corps_labo(r.corps.global_position + Vector3(-0.9, 0, 0))
+	await attendre(2.5)
+	ok(r.attaques == 0 and l.combat.sante == CombatManager.SANTE_MAX and r.etat == "APPROCHE", "LC20 L5-51 R-51 en APRÈS, joueur exposé à côté pendant 2,5 s : aucune attaque, aucun dégât")
+	# L5-52 : en AVANT, elle approche ; trajet contrôlé à chaque image.
+	_placer_corps_labo(Vector3(33.4, 0, 9.2))
+	await _images_physiques(2)
+	await _phase_essai_v41(l, true)
+	var hors_zone := 0
+	var positions := []
+	for p in [Vector3(34.0, 0, 12.3), Vector3(37.3, 0, 12.4), Vector3(37.3, 0, 8.6), Vector3(33.4, 0, 9.2)]:
+		_placer_corps_labo(p)
+		for k in 90:
+			await get_tree().physics_frame
+			var c := r.corps.position
+			positions.append(c)
+			var c2 := Vector2(c.x, c.z)
+			var dedans := r.profil.zone.grow(0.03).has_point(c2)
+			for z in r.profil.interdits:
+				dedans = dedans and not (z as Rect2).has_point(c2)
+			if not dedans:
+				hors_zone += 1
+			if l.combat.sante < CombatManager.SANTE_MAX:
+				l.combat.sante = CombatManager.SANTE_MAX
+	var bouge: bool = (positions[0] as Vector3).distance_to(positions[positions.size() - 1]) > 0.3
+	ok(hors_zone == 0 and bouge and not Laboratoire.zone_protegee(r.corps.position), "LC21 L5-52 R-51 en AVANT suit le joueur dans la chambre (vers les quatre coins) : jamais hors de la salle, jamais dans le refuge élargi, les cages ni le coffre")
+	# L5-53 : une préparation, puis changement de phase : annulée, aucune attaque différée.
+	l.combat.sante = CombatManager.SANTE_MAX
+	var a_avant := r.attaques
+	_placer_corps_labo(r.corps.global_position + Vector3(0, 0, 0.9) if r.corps.global_position.z < 11.6 else r.corps.global_position + Vector3(0, 0, -0.9))
+	var vu_anticipation := false
+	for k in 90:
+		await get_tree().physics_frame
+		if r.etat == "ANTICIPATION":
+			vu_anticipation = true
+			break
+	var signal_vu: bool = l.rencontres._signal_r51.visible
+	l.enigmes.phase_essai.demander(false, true)
+	await get_tree().physics_frame
+	await attendre(2.0)
+	ok(vu_anticipation and signal_vu and r.etat == "APPROCHE" and r.attaques == a_avant and l.combat.sante == CombatManager.SANTE_MAX and not l.rencontres._signal_r51.visible, "LC22 L5-53 préparation visible (bande claire), puis changement de phase : annulée, aucune attaque différée, aucun dégât")
+	# L5-53 : préparation puis refuge.
+	await attendre(PhaseLocale.DUREE)
+	await _phase_essai_v41(l, true)
+	_placer_corps_labo(r.corps.global_position + Vector3(0, 0, 0.9) if r.corps.global_position.z < 11.6 else r.corps.global_position + Vector3(0, 0, -0.9))
+	vu_anticipation = false
+	for k in 90:
+		await get_tree().physics_frame
+		if r.etat == "ANTICIPATION":
+			vu_anticipation = true
+			break
+	a_avant = r.attaques
+	_placer_corps_labo(Vector3(33.4, 0, 9.2))
+	await attendre(2.0)
+	ok(vu_anticipation and r.attaques == a_avant and l.combat.sante == CombatManager.SANTE_MAX, "LC23 L5-53 préparation puis retour au refuge : annulée, aucun coup")
+	# L5-53 : préparation puis menu (monde arrêté).
+	_placer_corps_labo(r.corps.global_position + Vector3(0, 0, 0.9) if r.corps.global_position.z < 11.6 else r.corps.global_position + Vector3(0, 0, -0.9))
+	vu_anticipation = false
+	for k in 90:
+		await get_tree().physics_frame
+		if r.etat == "ANTICIPATION":
+			vu_anticipation = true
+			break
+	a_avant = r.attaques
+	var menu := [true]
+	l.combat.fn_actif = func(): return not menu[0]
+	await attendre(2.0)
+	var pendant_menu: bool = r.attaques == a_avant and r.etat == "APPROCHE"
+	menu[0] = false
+	await get_tree().physics_frame
+	await get_tree().process_frame
+	var grace_retour: bool = l.combat.peut_agir() == false
+	l.combat.fn_actif = Callable()
+	ok(vu_anticipation and pendant_menu and grace_retour and l.combat.sante == CombatManager.SANTE_MAX, "LC24 L5-53 préparation puis menu : annulée, rien ne bouge ; au retour, une seconde sans attaque")
+	# Une vraie attaque à découvert (normal) : dégât de 10, une seule fois.
+	await attendre(CombatManager.GRACE_REPRISE + 0.1)
+	_placer_corps_labo(r.corps.global_position + Vector3(0, 0, 0.9) if r.corps.global_position.z < 11.6 else r.corps.global_position + Vector3(0, 0, -0.9))
+	var touche := false
+	for k in 360:
+		await get_tree().physics_frame
+		if l.combat.sante < CombatManager.SANTE_MAX:
+			touche = true
+			break
+	ok(touche and is_equal_approx(l.combat.sante, CombatManager.SANTE_MAX - 10.0), "LC25 R-51 en AVANT, joueur exposé à portée : après sa préparation, un coup de 10 (normal)")
+	# L5-60 : défaite pendant R-51 (isoler acquis) : reprise au refuge, APRÈS, santé pleine, trois charges.
+	l.enigmes.phase_essai.demander(false, false)
+	_placer_corps_labo(Vector3(33.4, 0, 9.2))
+	await _images_physiques(3)
+	l.enigmes.isoler()
+	var o51 := _prendre_labo("O51")
+	l.stabilisateur.charges = 0
+	l.enigmes.phase_essai.demander(true, false)
+	_placer_corps_labo(Vector3(36.0, 0, 11.6))
+	await _images_physiques(3)
+	var defaites := [0]
+	l.combat.defaite.connect(func(): defaites[0] += 1)
+	await attendre(CombatManager.IMMUNITE)
+	l.combat.recevoir({"id": "test_1", "source": "test", "degats": 50.0})
+	await attendre(CombatManager.IMMUNITE + 0.05)
+	l.combat.recevoir({"id": "test_2", "source": "test", "degats": 50.0})
+	var vaincu: bool = l.combat.vaincu and defaites[0] == 1
+	l.arreter_narration()
+	l.preparer_reprise()
+	l = await _labo_recharge(l)
+	var e := l.enigmes
+	var o51s := 0
+	for o in Jeu.objets.values():
+		if (o as Objet).id_objet == "O51":
+			o51s += 1
+	ok(vaincu and l.combat.sante == CombatManager.SANTE_MAX and not l.combat.vaincu and Jeu.a("s5_r51_isole") and not Jeu.a("s5_r51_resolu") and e.phase_essai.stable(false) and l.stabilisateur.charges == 3 and Jeu.point_controle == "labo_avant_r51" and Laboratoire.zone_protegee(l.ancre_reprise(Jeu.point_controle)[0]) and l.rencontres.r51 != null and l.rencontres.r51.charges == 2 and o51s == 1, "LC26 L5-60/61 défaite pendant R-51, O51 en main sans charge : reprise au refuge, phase APRÈS, santé pleine, trois charges, ISOLER gardé, R-51 repart de zéro ; un seul O51")
+	await _fin_labo_v40()
+	# L5-62 : Exploration : aucun dégât, aucune poursuite ; la voie sans combat suffit.
+	Jeu.reglages["difficulte"] = "exploration"
+	l = await _labo_v41(6)
+	await _entrer_essai_v41(l, Vector3(33.4, 0, 9.2))
+	r = l.rencontres.r51
+	await _phase_essai_v41(l, true)
+	var depart := r.corps.position
+	_placer_corps_labo(r.corps.global_position + Vector3(-0.8, 0, 0))
+	await attendre(3.0)
+	var calme: bool = r.attaques == 0 and l.combat.sante == CombatManager.SANTE_MAX and r.corps.position.distance_to(depart) < 0.01
+	var refus_degat: bool = not l.combat.recevoir({"id": "x_1", "source": "x", "degats": 10.0})
+	for n in range(7, 14):
+		await _etape_labo_v40(l, n)
+		if n == 7:
+			_placer_corps_labo(Vector3(33.4, 0, 9.2))
+	ok(calme and refus_degat and Jeu.a("s5_l51_valide") and l.enigmes.methodes == {"r51": "stabilisation", "p51_s1": "pupitre", "p51_s2": "pupitre"} and l.combat.degats_recus == 0, "LC27 L5-62 Exploration : R-51 en AVANT ne bouge pas et ne frappe jamais ; tout le chapitre se finit par les pupitres, sans dégât")
+	await _fin_labo_v40()
+	# L5-63 : changer la difficulté à découvert pendant une rencontre : refusé ; au refuge : accepté.
+	Jeu.reglages["difficulte"] = "normal"
+	l = await _labo_v41(6)
+	await _entrer_essai_v41(l, Vector3(36.0, 0, 12.3))
+	var m := Menu.new(null)
+	var refuse: bool = not m.changer_difficulte("assiste")
+	_placer_corps_labo(Vector3(33.4, 0, 9.2))
+	await _images_physiques(3)
+	var accepte := m.changer_difficulte("assiste")
+	ok(refuse and accepte and CombatManager.difficulte() == "assiste" and l.combat.sante == CombatManager.SANTE_MAX, "LC28 L5-63 difficulté changée à découvert pendant la rencontre : refusé ; depuis le refuge : accepté, aucune attaque")
+	# L5-66 : fin ou changement de niveau au milieu d'une préparation : tout s'arrête.
+	Jeu.reglages["difficulte"] = "normal"
+	r = l.rencontres.r51
+	await _phase_essai_v41(l, true)
+	_placer_corps_labo(r.corps.global_position + Vector3(0, 0, 0.9) if r.corps.global_position.z < 11.6 else r.corps.global_position + Vector3(0, 0, -0.9))
+	for k in 90:
+		await get_tree().physics_frame
+		if r.etat == "ANTICIPATION":
+			break
+	var a0 := r.attaques
+	l.arreter_narration()
+	await attendre(2.0)
+	ok(r.etat == "ARRET" and r.attaques == a0 and not l.rencontres._signal_r51.visible and r.cible.desactive and not l.rencontres.is_processing() and l.combat.sante == CombatManager.SANTE_MAX, "LC29 L5-66 arrêt du niveau pendant une préparation : la rencontre s'arrête, plus de signal, de cible ni d'attaque")
+	await _fin_labo_v40()
+	Jeu.reglages["difficulte"] = diff_avant
+	Jeu.en_vr = vr_avant
+
+
+## P-51 au stabilisateur (L5-56 à L5-59), défaites après S1 et en S2 (L5-60).
+func _labo_p51_v41() -> void:
+	print("-- Le laboratoire L-04 : le Conservateur P-51 au stabilisateur (v41) --")
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	var diff_avant = Jeu.reglages.get("difficulte", "normal")
+	Jeu.reglages["difficulte"] = "exploration"
+	var tireur := Vector3(41.0, 0, 12.4)
+	# L5-56 : S1 au stabilisateur, S2 au pupitre.
+	var l := await _labo_v41(10)
+	var e := l.enigmes
+	var s := l.stabilisateur
+	var o51 := _prendre_labo("O51")
+	var p: Rencontre = l.rencontres.p51
+	var seq0: bool = p != null and l.rencontres.p51_sequence == 0
+	var id_s1 := p.get_instance_id()
+	_placer_corps_labo(tireur)
+	await _images_physiques(3)
+	_viser_o51(l, tireur + Vector3(0, 1.3, 0), p.cible.position_reception())
+	var mauvaise := s.impulsion()
+	e.phase_noyau.demander(true, false)
+	await attendre(1.0)
+	var grace := s.impulsion()
+	await attendre(RencontresLabo.GRACE_P51 - 1.0 + 0.2)
+	await _images_physiques(2)
+	var c1 := s.impulsion()
+	await attendre(Stabilisateur.DELAI + 0.05)
+	var c2 := s.impulsion()
+	await get_tree().process_frame
+	var s1_combat: bool = Jeu.a("s5_p51_s1") and e.methodes.get("p51_s1") == "combat" and Jeu.point_controle == "labo_apres_s1"
+	var suivante: Rencontre = l.rencontres.p51
+	ok(seq0 and mauvaise == "hors_phase" and grace == "hors_phase" and c1 == "ok" and c2 == "ok" and s1_combat and suivante != null and l.rencontres.p51_sequence == 1 and suivante.get_instance_id() != id_s1, "LC30 L5-56/59 S1 : refus en APRÈS puis pendant la grâce de 1,5 s ; deux impulsions en AVANT : séquence 1 « combat », sauvegardée ; la séquence 2 attend")
+	# S2 inactive tant que la phase n'est pas APRÈS stable depuis 1,5 s.
+	await attendre(Stabilisateur.DELAI + 0.05)
+	_viser_o51(l, tireur + Vector3(0, 1.3, 0), suivante.cible.position_reception())
+	var s2_tot := s.impulsion()
+	_placer_corps_labo(Vector3(42.7, 0, 9.3))
+	await _images_physiques(3)
+	e.demander_phase_noyau(false)
+	await attendre(PhaseLocale.DUREE + 0.2)
+	e.appuyer_motif("LOSANGE")
+	e.appuyer_motif("ANNEAU")
+	ok(s2_tot == "hors_phase" and Jeu.a("s5_p51_s2") and e.methodes == {"r51": "stabilisation", "p51_s1": "combat", "p51_s2": "pupitre"} and l.rencontres.p51 == null and obj("L51").actif and str(Jeu.texte_p51(e.methodes)) == "arrêté (séquence 1 au stabilisateur, séquence 2 au pupitre)", "LC31 L5-56 S1 au stabilisateur puis S2 au pupitre : méthodes mixtes enregistrées, une L51, plus aucune rencontre")
+	await _fin_labo_v40()
+	# L5-57 : S1 au pupitre, S2 au stabilisateur ; L5-58 avec une recharge entre les coups.
+	l = await _labo_v41(11)
+	e = l.enigmes
+	s = l.stabilisateur
+	o51 = _prendre_labo("O51")
+	s.charges = 1
+	e.phase_noyau.demander(false, false)
+	await attendre(RencontresLabo.GRACE_P51 + 0.2)
+	p = l.rencontres.p51
+	_placer_corps_labo(tireur)
+	await _images_physiques(3)
+	_viser_o51(l, tireur + Vector3(0, 1.3, 0), p.cible.position_reception())
+	var k1 := s.impulsion()
+	await attendre(Stabilisateur.DELAI + 0.05)
+	var vide := s.impulsion()
+	_placer_corps_labo(Vector3(42.7, 0, 9.3))
+	await _images_physiques(3)
+	var recharge := s.recharger(true)
+	_placer_corps_labo(tireur)
+	await _images_physiques(3)
+	var k2 := s.impulsion()
+	await get_tree().process_frame
+	var l51s := 0
+	for o in Jeu.objets.values():
+		if (o as Objet).id_objet == "L51":
+			l51s += 1
+	ok(k1 == "ok" and vide == "charges" and recharge and k2 == "ok" and Jeu.a("s5_p51_s2") and e.methodes.get("p51_s1") == "pupitre" and e.methodes.get("p51_s2") == "combat" and obj("L51").actif and l51s == 1, "LC32 L5-57/58 S1 au pupitre puis S2 au stabilisateur, à court de charges : « Aucune charge », RECHARGER au refuge, puis le coup final ; une seule L51")
+	# L5-55 / pupitre après la fin de S2 : rien ne change.
+	e.resoudre_sequence(1, "pupitre", true)
+	ok(e.methodes.get("p51_s2") == "combat" and l51s == 1, "LC33 L5-55 un second moyen après la fin d'une séquence : la première méthode reste, rien en double")
+	await _fin_labo_v40()
+	# L5-59 : une attaque préparée puis phase incorrecte : pas de dégât.
+	Jeu.reglages["difficulte"] = "normal"
+	l = await _labo_v41(10)
+	e = l.enigmes
+	p = l.rencontres.p51
+	e.phase_noyau.demander(true, false)
+	await attendre(RencontresLabo.GRACE_P51 + 0.2)
+	_placer_corps_labo(Vector3(41.6, 0, 11.4))
+	var vu := false
+	for k in 90:
+		await get_tree().physics_frame
+		if p.etat == "ANTICIPATION":
+			vu = true
+			break
+	var signal_p: bool = l.rencontres._signal_p51.visible and l.rencontres._texte_p51.text != ""
+	e.phase_noyau.demander(false, true)
+	await attendre(3.0)
+	ok(vu and signal_p and p.attaques == 0 and l.combat.sante == CombatManager.SANTE_MAX and not l.rencontres._signal_p51.visible, "LC34 L5-59 P-51 prépare (anneau et texte « PRÉPARATION »), puis le noyau change de phase : aucune attaque, aucun dégât")
+	# L5-60 : défaite en S1 puis reprise : S1 non acquise, santé pleine, refuge, APRÈS.
+	e.phase_noyau.demander(true, false)
+	await attendre(0.2)
+	l.combat.recevoir({"id": "t_1", "source": "t", "degats": 50.0})
+	await attendre(CombatManager.IMMUNITE + 0.05)
+	l.combat.recevoir({"id": "t_2", "source": "t", "degats": 50.0})
+	var vaincu := l.combat.vaincu
+	l.arreter_narration()
+	l.preparer_reprise()
+	l = await _labo_recharge(l)
+	ok(vaincu and not Jeu.a("s5_p51_s1") and l.enigmes.phase_noyau.stable(false) and l.combat.sante == CombatManager.SANTE_MAX and Jeu.point_controle == "labo_avant_p51" and l.rencontres.p51_sequence == 0, "LC35 L5-60 défaite pendant S1 : reprise au refuge du noyau, APRÈS, santé pleine, la séquence 1 repart du début")
+	# L5-60 : après S1, défaite en S2 : S1 reste acquise.
+	_placer_corps_labo(Vector3(42.7, 0, 9.3))
+	await _images_physiques(3)
+	await _etape_labo_v40(l, 11)
+	_placer_corps_labo(Vector3(41.6, 0, 11.4))
+	await _images_physiques(3)
+	l.enigmes.phase_noyau.demander(false, false)
+	await attendre(0.2)
+	l.combat.recevoir({"id": "u_1", "source": "u", "degats": 50.0})
+	await attendre(CombatManager.IMMUNITE + 0.05)
+	l.combat.recevoir({"id": "u_2", "source": "u", "degats": 50.0})
+	vaincu = l.combat.vaincu
+	l.arreter_narration()
+	l.preparer_reprise()
+	l = await _labo_recharge(l)
+	ok(vaincu and Jeu.a("s5_p51_s1") and not Jeu.a("s5_p51_s2") and Jeu.point_controle == "labo_apres_s1" and l.rencontres.p51_sequence == 1 and l.rencontres.p51.charges == 2 and l.combat.sante == CombatManager.SANTE_MAX and not obj("L51").actif, "LC36 L5-60 défaite en S2 : la séquence 1 reste acquise, la 2 repart du début, reprise au refuge, santé pleine")
+	await _fin_labo_v40()
+	# L5-64 : un retour pour un coup accepté, aucun pour un refus.
+	Jeu.reglages["difficulte"] = "exploration"
+	l = await _labo_v41(10)
+	o51 = _prendre_labo("O51")
+	var retours := [0]
+	l.combat.coup_porte.connect(func(_id): retours[0] += 1)
+	p = l.rencontres.p51
+	_placer_corps_labo(tireur)
+	await _images_physiques(3)
+	_viser_o51(l, tireur + Vector3(0, 1.3, 0), p.cible.position_reception())
+	l.stabilisateur.impulsion()
+	var apres_refus: int = retours[0]
+	l.enigmes.phase_noyau.demander(true, false)
+	await attendre(RencontresLabo.GRACE_P51 + 0.2)
+	l.stabilisateur.impulsion()
+	ok(apres_refus == 0 and retours[0] == 1, "LC37 L5-64 coup refusé : aucun retour ; coup accepté : un seul (la vibration suit le réglage Vibrations)")
+	# Sauvegarde des charges : entier 0..3 ; à la reprise, trois.
+	var bons: bool = Laboratoire.pieces_valides({"charges_o51": 0}) and Laboratoire.pieces_valides({"charges_o51": 3})
+	var mauvais: bool = not Laboratoire.pieces_valides({"charges_o51": 4}) and not Laboratoire.pieces_valides({"charges_o51": -1}) and not Laboratoire.pieces_valides({"charges_o51": 1.5}) and not Laboratoire.pieces_valides({"charges_o51": "3"})
+	Jeu.sauvegarder()
+	var dans_fichier := int(_fichier_courant()["campagne"]["laboratoire"]["room_state"].get("charges_o51", -1))
+	l = await _labo_recharge(l)
+	ok(bons and mauvais and l.stabilisateur.charges == 3 and dans_fichier == 2, "LC38 charges d'O51 dans la sauvegarde : entier de 0 à 3 seulement ; toute reprise repart avec trois charges")
+	await _fin_labo_v40()
+	Jeu.reglages["difficulte"] = diff_avant
+	Jeu.en_vr = vr_avant

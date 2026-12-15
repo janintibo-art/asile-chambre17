@@ -842,7 +842,9 @@ const ORDRE_RAPPEL := ["K01", "UV01", "B01", "T01", "F01", "D01", "D02", "D03",
 	# cassette, trace, badge.
 	"T31", "D31", "D32", "D33", "R31", "C31", "TR31", "B31",
 	# Sous-sol (v32) : clé, bâton de service, modules, autorisation L-04 (jamais consommée).
-	"K41", "O41", "M41", "M42", "A41"]
+	"K41", "O41", "M41", "M42", "A41",
+	# Laboratoire (v41) : le stabilisateur O51.
+	"O51"]
 
 
 ## Objets essentiels que l'on peut rappeler à tout moment : déjà pris en main une fois

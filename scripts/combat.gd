@@ -26,7 +26,9 @@ const NOMS_DIFFICULTE := {"exploration": "exploration (aucune attaque)", "assist
 ## Anticipation minimale d'une attaque, quelle que soit la difficulté.
 const ANTICIPATION_MIN := 0.8
 
-var niveau: SousSol
+## Le niveau qui porte le combat (v41 : sous-sol ou laboratoire). Il fournit position_joueur(),
+## zone_sure(p) et chapitre_fini.
+var niveau: Node3D
 var sante := SANTE_MAX
 var vaincu := false
 ## Le monde est-il actif (pas de pause, menu, lecture ni écran) ? Branché par la scène principale.
@@ -51,7 +53,7 @@ var _grace_jusqu_a := 0.0
 var _etait_actif := true
 
 
-func _init(n: SousSol = null) -> void:
+func _init(n: Node3D = null) -> void:
 	niveau = n
 
 
@@ -110,7 +112,7 @@ func recevoir(evt: Dictionary) -> bool:
 		return false
 	if not peut_agir() or not attaques_permises():
 		return false
-	if SousSol.zone_sure(niveau.position_joueur()):
+	if niveau.zone_sure(niveau.position_joueur()):
 		return false
 	if _t - _derniere_touche < IMMUNITE:
 		return false

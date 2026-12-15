@@ -19,6 +19,10 @@ extends Resource
 ## Rectangle (X, Z) où il a le droit d'aller, et ceux qu'il ne touche jamais.
 @export var zone := Rect2()
 @export var interdits: Array[Rect2] = []
+## Rectangle (X, Z) où doit se trouver le joueur pour être attaqué (v41) ; vide : partout.
+@export var zone_joueur := Rect2()
+## En mode Exploration, s'approche-t-il quand même du joueur (v41 : R-51 non) ?
+@export var poursuit_en_exploration := true
 ## Son d'un coup de bâton accepté (v35) : tissu pour la présence, métal pour le Gardien.
 @export var son_impact := "sfx_impact_tissu"
 
@@ -50,5 +54,44 @@ static func g41() -> ProfilEnnemi:
 	p.vitesse = 0.0
 	p.zone = Rect2(EnigmesSousSol.POSITION_G41.x, EnigmesSousSol.POSITION_G41.z, 0, 0)
 	p.interdits = [SousSol.RENFONCEMENT.grow(0.3)]
+	p.son_impact = "sfx_impact_metal"
+	return p
+
+
+## La Rémanence R-51 (v41, chapitre 5) : valeurs de prototype du dossier, à équilibrer au casque.
+static func r51() -> ProfilEnnemi:
+	var p := ProfilEnnemi.new()
+	p.id = "enc_r51"
+	p.charges = 2
+	p.degats = 10.0
+	p.anticipation = 1.4
+	p.recuperation = 1.8
+	p.portee = 1.3
+	p.vitesse = 0.7
+	# La chambre d'essai, à 30 cm des murs ; jamais le refuge élargi ni le coffre.
+	p.zone = (Laboratoire.ZONES["essai"] as Rect2).grow(-0.3)
+	p.interdits = [Laboratoire.abri("essai").grow(0.6), Rect2(34.35, 12.2, 0.9, 0.75)]
+	p.zone_joueur = Laboratoire.ZONES["essai"]
+	p.poursuit_en_exploration = false
+	# Les deux cages de mesure (et leurs abords).
+	for c in [Vector2(36.4, 10.0), Vector2(36.4, 12.0)]:
+		p.interdits.append(Rect2(c - Vector2(0.8, 0.8), Vector2(1.6, 1.6)))
+	p.son_impact = "sfx_gresillement"
+	return p
+
+
+## Le Conservateur P-51 (v41) : machine fixe, une rencontre par séquence (S1 en AVANT, S2 en
+## APRÈS).
+static func p51(sequence: int) -> ProfilEnnemi:
+	var p := ProfilEnnemi.new()
+	p.id = "enc_p51_s%d" % (sequence + 1)
+	p.charges = 2
+	p.degats = 14.0 if sequence == 0 else 18.0
+	p.anticipation = 1.6 if sequence == 0 else 1.9
+	p.recuperation = 2.0 if sequence == 0 else 2.4
+	p.portee = 2.3 if sequence == 0 else 2.6
+	p.vitesse = 0.0
+	p.zone = Rect2(EnigmesLabo.CENTRE_NOYAU.x, EnigmesLabo.CENTRE_NOYAU.z, 0, 0)
+	p.zone_joueur = Laboratoire.ZONES["noyau"]
 	p.son_impact = "sfx_impact_metal"
 	return p
