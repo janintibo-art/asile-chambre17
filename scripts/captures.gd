@@ -1059,6 +1059,10 @@ func _laboratoire() -> void:
 	cam.current = true
 	cam.near = 0.02
 	await get_tree().create_timer(1.0).timeout
+	if OS.get_cmdline_user_args().has("--enigmes"):
+		await _laboratoire_enigmes(a)
+		print("captures terminées")
+		return
 	a.regler_blindee(false, false)
 	vue(Vector3(23.0, 1.62, 6.0), Vector3(27.0, 1.3, 6.0))
 	await capturer("k01_sas_porte_blindee_fermee", 40)
@@ -1105,3 +1109,64 @@ func _laboratoire() -> void:
 	await capturer("k13_plan_vu_de_dessus")
 	soleil.queue_free()
 	print("captures terminées")
+
+
+## Les énigmes du laboratoire (v40, --chapitre=5 --enigmes) : q01 à q15, dans l'ordre de la
+## partie. Chaque étape est posée par les fonctions des énigmes, sans son.
+func _laboratoire_enigmes(a: Laboratoire) -> void:
+	var e := a.enigmes
+	var x := a.extras
+	a.regler_blindee(true, false)
+	e.consulter(false)
+	vue(Vector3(27.6, 1.6, 1.9), Vector3(27.2, 0.85, 0.6))
+	await capturer("q01_accueil_terminal_T51_imprime", 40)
+	e.ouvrir("reference", false)
+	e.ouvrir_tiroir(true, false)
+	e.valider_sync(false)
+	vue(Vector3(35.0, 1.62, 3.5), Vector3(35.0, 1.15, 0.2))
+	await capturer("q02_reference_plaques_synchronisees_APRES")
+	e.phase_ref.demander(true, false)
+	await capturer("q03_reference_phase_AVANT")
+	e.noter_releve(true, false)
+	e.noter_releve(false, false)
+	e.imprimer_b51(false)
+	vue(Vector3(36.2, 1.5, 2.6), Vector3(37.3, 0.9, 2.4))
+	await capturer("q04_comparateur_badge_ESSAI")
+	e.ouvrir("essai", false)
+	Jeu.poser("s5_r51_vu")
+	e._montrer_phase_essai(false)
+	vue(Vector3(33.9, 1.62, 9.2), Vector3(35.9, 1.1, 9.9))
+	await capturer("q05_essai_R51_APRES_depuis_le_refuge")
+	e.phase_essai.demander(true, false)
+	await capturer("q06_essai_R51_AVANT_trace_materialisee")
+	vue(Vector3(33.7, 1.5, 9.2), Vector3(32.75, 0.9, 9.2))
+	await capturer("q07_essai_pupitre_du_refuge")
+	e.resoudre_r51("stabilisation", false)
+	e.ouvrir_coffre(false)
+	vue(Vector3(34.6, 1.5, 10.6), Vector3(34.8, 0.45, 12.5))
+	await capturer("q08_coffre_ouvert_D51")
+	e.ouvrir("originaux", false)
+	e.inserer_d51(null, false)
+	e.lire_original(false)
+	vue(Vector3(40.1, 1.5, 3.2), Vector3(39.0, 0.9, 3.0))
+	await capturer("q09_terminal_d_archives_B52")
+	e.ouvrir("noyau", false)
+	Jeu.poser("s5_p51_vu")
+	e.phase_noyau.demander(true, false)
+	vue(Vector3(42.7, 1.62, 9.3), Vector3(40.0, 1.5, 11.2))
+	await capturer("q10_noyau_conservateur_AVANT")
+	e.phase_noyau.demander(false, false)
+	await capturer("q11_noyau_conservateur_APRES")
+	vue(Vector3(42.5, 1.5, 9.3), Vector3(43.25, 0.9, 9.3))
+	await capturer("q12_noyau_pupitre_du_refuge")
+	e.resoudre_sequence(0, "pupitre", false)
+	e.resoudre_sequence(1, "pupitre", false)
+	vue(Vector3(39.6, 1.45, 9.9), Vector3(38.7, 0.85, 9.2))
+	await capturer("q13_console_de_sortie_L51")
+	e.ouvrir("sortie", false)
+	vue(Vector3(42.6, 1.62, 6.0), Vector3(44.2, 1.3, 6.0))
+	await capturer("q14_sortie_ouverte_signal_vert")
+	x.tampons = ExtrasLabo.MAX_TAMPONS
+	x._montrer_tampons()
+	vue(Vector3(27.9, 1.5, 2.9), Vector3(27.5, 1.0, 2.1))
+	await capturer("q15_gag_feuille_tamponnee")

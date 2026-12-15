@@ -48,9 +48,15 @@ const BETISES_ARCHIVES := {
 ## Chapitre 4 : les preuves et les bêtises du sous-sol arriveront avec son décor (v34).
 const PREUVES_SOUS_SOL := []
 const BETISES_SOUS_SOL := {}
-## Chapitre 5 : le laboratoire L-04 (v39 : les lieux ; preuves P51–P54 et bêtises en v40).
-const PREUVES_LABO := []
-const BETISES_LABO := {}
+## Chapitre 5 : le laboratoire L-04 (v40) : registre, photographies, boîte d'étiquettes, bon.
+const PREUVES_LABO := ["P51", "P52", "P53", "P54"]
+## Bêtises du laboratoire (v40).
+const BETISES_LABO := {
+	"tampon": "A rendu un document deux fois plus confidentiel.",
+	"etiquette": "A fait imprimer l'étiquette d'une étiquette manquante.",
+	"imprimante": "A testé une imprimante sans papier.",
+	"interphone": "A appelé le service mémoire sans se souvenir de rien.",
+}
 
 var drapeaux: Dictionary = {}
 var notes: Array = []
@@ -113,7 +119,7 @@ const REGISTRE := {
 	5: {"cle": "laboratoire", "fin": "chapitre_6", "depart": "labo_entree", "nom": "le Protocole 17", "titre_bilan": TITRE_BILAN_LABO,
 		"preuves": PREUVES_LABO, "betises": BETISES_LABO, "aides": AIDES_LABO, "recommencer": "Recommencer le laboratoire",
 		"aller_vers": "au laboratoire (chapitre 5)", "rien": "Plus rien à résoudre au laboratoire.",
-		"chaine_fin": []},
+		"chaine_fin": CHAINE_FIN_LABO},
 }
 
 
@@ -396,8 +402,25 @@ static func betises_de(ch: int) -> Dictionary:
 
 func objectif() -> String:
 	if chapitre == 5:
-		# v39 : le laboratoire se visite ; ses énigmes arrivent en v40 (aucune fausse progression).
-		return "Explorer le laboratoire L-04. Il se visite seulement pour l'instant : ses énigmes arriveront dans une prochaine version."
+		if a("chapitre_6"):
+			return "Le laboratoire a livré ses originaux. La suite arrivera dans une prochaine version."
+		if a("s5_l51_valide"):
+			return "Franchir le sas de sortie."
+		if a("s5_p51_s2"):
+			return "Prendre la copie L51 et la présenter au lecteur de la sortie."
+		if a("s5_noyau"):
+			return "Arrêter le Conservateur depuis le refuge du noyau."
+		if a("s5_lecture"):
+			return "Entrer dans le noyau avec le badge NOYAU."
+		if a("s5_originaux"):
+			return "Lire l'original au terminal d'archives."
+		if a("s5_r51_resolu"):
+			return "Ouvrir le coffre et porter l'original à la salle des originaux."
+		if a("s5_essai"):
+			return "Traiter la trace de la chambre d'essai, depuis le refuge."
+		if a("s5_reference"):
+			return "Synchroniser les références et retrouver la bonne séquence."
+		return "Retrouver les enregistrements originaux et sortir du secteur L-04."
 	if chapitre == 4:
 		if a("chapitre_5"):
 			return "Le laboratoire L-04 est ouvert. La suite arrivera dans une prochaine version."
@@ -543,7 +566,22 @@ func _calculer_bilan() -> Dictionary:
 	if chapitre == 4:
 		# v33 : la manière dont chaque rencontre a été résolue est figée avec le rapport.
 		b["rencontres"] = _rencontres_vivantes()
+	elif chapitre == 5:
+		b["rencontres"] = _rencontres_labo_vivantes()
 	return b
+
+
+## Méthodes de résolution du laboratoire (R-51, séquences de P-51), d'après l'état vivant.
+func _rencontres_labo_vivantes() -> Dictionary:
+	var m = _pieces_vivantes().get("methodes", {})
+	if typeof(m) != TYPE_DICTIONARY:
+		m = {}
+	var r := {}
+	for c in [["r51", "s5_r51_resolu", "stabilisation"], ["p51_s1", "s5_p51_s1", "pupitre"], ["p51_s2", "s5_p51_s2", "pupitre"]]:
+		if a(c[1]):
+			var x = m.get(c[0], c[2])
+			r[c[0]] = str(x) if typeof(x) == TYPE_STRING and EnigmesLabo.METHODES_PAR[c[0]].has(x) else c[2]
+	return r
 
 
 ## « 41 s », « 23 min 05 s », « 1 h 02 min ».
@@ -615,6 +653,22 @@ static func avis_sous_sol(b: Dictionary) -> String:
 	return avis
 
 
+## La Rémanence dans un rapport du laboratoire (la manière ne change rien à la fin).
+static func texte_r51(m: Dictionary) -> String:
+	if not m.has("r51"):
+		return "non résolue"
+	return {"stabilisation": "stabilisée", "combat": "dissipée par le stabilisateur"}.get(m["r51"], "résolue")
+
+
+## Le Conservateur dans un rapport du laboratoire, séquence par séquence.
+static func texte_p51(m: Dictionary) -> String:
+	var d := []
+	for k in [["p51_s1", "séquence 1"], ["p51_s2", "séquence 2"]]:
+		if m.has(k[0]):
+			d.append("%s %s" % [k[1], {"pupitre": "au pupitre", "combat": "au stabilisateur"}.get(m[k[0]], "résolue")])
+	return "arrêté (" + ", ".join(PackedStringArray(d)) + ")" if d.size() == 2 else ("en cours (" + ", ".join(PackedStringArray(d)) + ")" if not d.is_empty() else "non résolu")
+
+
 ## Avis du laboratoire L-04 (chapitre 5) : jamais de jugement selon le nombre de coups.
 static func avis_labo(b: Dictionary) -> String:
 	var avis := "Session 17 enregistrée."
@@ -651,6 +705,8 @@ func lignes_bilan() -> Array:
 	var b := bilan()
 	if chapitre == 4 and not b.has("rencontres"):
 		b["rencontres"] = _rencontres_vivantes()
+	elif chapitre == 5 and not b.has("rencontres"):
+		b["rencontres"] = _rencontres_labo_vivantes()
 	return lignes_bilan_de(b, chapitre)
 
 
@@ -667,6 +723,8 @@ static func lignes_bilan_de(b: Dictionary, ch: int) -> Array:
 		if int(b["betises_total"]) > 0:
 			r.append("Bêtises : %d sur %d" % [b["betises"], b["betises_total"]])
 		if ch == 5:
+			r.append("Rémanence : %s" % texte_r51(b.get("rencontres", {})))
+			r.append("Conservateur : %s" % texte_p51(b.get("rencontres", {})))
 			r.append("Avis du laboratoire : « %s »" % avis_labo(b))
 		elif ch == 4:
 			r.append("Rencontres résolues : %s" % texte_rencontres_de(b.get("rencontres", {})))
@@ -859,8 +917,78 @@ func aides_table() -> Dictionary:
 	return registre(chapitre)["aides"]
 
 
-## Aides du laboratoire : E33 à E40 en v40 (v39 : rien à résoudre, le laboratoire se visite).
-const AIDES_LABO := {}
+## Aides du laboratoire (v40), énigmes E33 à E40. Les variantes « b » et « c » servent quand une
+## étape est à moitié faite. Le code du comparateur n'est donné qu'au troisième niveau.
+const AIDES_LABO := {
+	"E33": ["Le transfert attend.", "Le terminal vert de l'accueil.", "Appuie sur CONSULTER au terminal de l'accueil, puis prends le ticket T51 dans le bac."],
+	"E33b": ["Le ticket ouvre une porte.", "Le lecteur de la salle de référence, dans le couloir.", "Présente le ticket T51 au lecteur, à droite de la porte RÉFÉRENCE."],
+	"E34": ["Le pupitre attend deux plaques.", "Une est en préparation, l'autre dans la salle de référence.", "Place la plaque ONDE (tablette de la préparation) et la plaque ANNEAU (tiroir de la référence) dans leurs logements, puis SYNC."],
+	"E34b": ["Les deux plaques sont en place.", "Le pupitre a un bouton pour les relier.", "Appuie sur SYNC, au pupitre de la référence."],
+	"E35": ["La plaque n'a pas toujours dit la même chose.", "Le pupitre change la phase de la salle : relève la plaque dans chaque phase.", "Appuie sur RELEVER en AVANT et en APRÈS, puis traduis la séquence avec la table."],
+	"E35b": ["Tu as les deux relevés.", "Remplace chaque symbole de la séquence par son chiffre.", "Tape 241 au comparateur, puis OK."],
+	"E35c": ["Le badge ESSAI est imprimé.", "Regarde le bac du comparateur.", "Prends le badge ESSAI et présente-le au lecteur de la chambre d'essai."],
+	"E36": ["La trace n'agit pas en phase APRÈS.", "Le pupitre est dans le refuge.", "Depuis le refuge : ISOLER en phase APRÈS, puis passe en AVANT et STABILISER."],
+	"E36b": ["La trace est isolée.", "Il reste la référence.", "Passe le pupitre du refuge en AVANT, attends la phase, puis STABILISER."],
+	"E37": ["La trace a libéré quelque chose.", "Le coffre de la chambre d'essai.", "Ouvre le coffre, prends le dossier D51 et présente-le au lecteur de la salle des originaux."],
+	"E38": ["L'original doit être lu.", "Le terminal d'archives de la salle des originaux.", "Insère D51 dans le terminal, puis appuie sur LECTURE."],
+	"E38b": ["Le badge NOYAU est imprimé.", "Regarde le bac du terminal d'archives.", "Prends le badge NOYAU et présente-le au lecteur du noyau."],
+	"E39": ["Le Conservateur suit deux motifs.", "La note N55, et le pupitre du refuge du noyau.", "Depuis le refuge : en AVANT, ONDE puis CERCLE ; ensuite en APRÈS, LOSANGE puis ANNEAU."],
+	"E39b": ["La première séquence est résolue.", "La seconde se fait dans l'autre phase.", "Passe le pupitre en APRÈS, puis LOSANGE et ANNEAU, depuis le refuge."],
+	"E40": ["La copie de sortie est imprimée.", "La console du noyau, puis la porte au bout du couloir.", "Prends L51 à la console de sortie et présente-la au lecteur de la sortie."],
+	"E40b": ["La sortie est ouverte.", "Le sas est devant toi.", "Entre entièrement dans le sas de sortie."],
+}
+
+
+## Étape du laboratoire à aider : ce qui reste réellement à faire.
+func _etape_labo() -> String:
+	if a("chapitre_6"):
+		return ""
+	if a("s5_l51_valide"):
+		return "E40b"
+	if a("s5_p51_s2"):
+		return "E40"
+	if a("s5_p51_s1"):
+		return "E39b"
+	if a("s5_noyau"):
+		return "E39"
+	if a("s5_lecture"):
+		return "E38b"
+	if a("s5_originaux"):
+		return "E38"
+	if a("s5_r51_resolu"):
+		return "E37"
+	if a("s5_r51_isole"):
+		return "E36b"
+	if a("s5_essai"):
+		return "E36"
+	if a("s5_b51_imprime"):
+		return "E35c"
+	if a("s5_sync"):
+		return "E35b" if a("s5_releve_avant") and a("s5_releve_apres") else "E35"
+	if a("s5_reference"):
+		var l = _pieces_vivantes().get("logements", ["", ""])
+		if typeof(l) == TYPE_ARRAY and l.size() == 2 and str(l[0]) != "" and str(l[1]) != "":
+			return "E34b"
+		return "E34"
+	return "E33b" if a("s5_transfert") else "E33"
+
+
+## Étapes du laboratoire exigées pour que sa fin compte (migration vers le chapitre 6).
+const CHAINE_FIN_LABO := ["chapitre_6", "s5_transfert", "s5_reference", "s5_sync", "s5_releve_avant", "s5_releve_apres",
+	"s5_b51_imprime", "s5_essai", "s5_r51_isole", "s5_r51_resolu", "s5_originaux", "s5_lecture", "s5_noyau",
+	"s5_p51_s1", "s5_p51_s2", "s5_l51_valide"]
+## Ordre du laboratoire (v40) : chaque étape demande les précédentes (normalisation des
+## sauvegardes incohérentes, du début vers la fin).
+const ORDRE_LABO := [["s5_reference", ["s5_transfert"]], ["s5_sync", ["s5_reference"]],
+	["s5_releve_avant", ["s5_sync"]], ["s5_releve_apres", ["s5_sync"]],
+	["s5_b51_imprime", ["s5_releve_avant", "s5_releve_apres"]], ["s5_essai", ["s5_b51_imprime"]],
+	["s5_r51_vu", ["s5_essai"]], ["s5_r51_isole", ["s5_r51_vu"]], ["s5_r51_resolu", ["s5_r51_isole"]],
+	["s5_originaux", ["s5_r51_resolu"]], ["s5_lecture", ["s5_originaux"]], ["s5_noyau", ["s5_lecture"]],
+	["s5_p51_vu", ["s5_noyau"]], ["s5_p51_s1", ["s5_p51_vu"]], ["s5_p51_s2", ["s5_p51_s1"]],
+	["s5_l51_valide", ["s5_p51_s2"]], ["chapitre_6", ["s5_l51_valide"]]]
+## Un objet ne peut pas avoir été pris avant d'exister.
+const PRISES_LABO := [["s5_t51", "s5_transfert"], ["s5_m52", "s5_reference"], ["s5_b51", "s5_b51_imprime"],
+	["s5_d51", "s5_r51_resolu"], ["s5_b52", "s5_lecture"], ["s5_l51", "s5_p51_s2"]]
 
 
 ## Aides du sous-sol (v32), énigmes E25 à E32. E26 (l'entraînement) est facultative : l'aide
@@ -1013,7 +1141,7 @@ func _etape_aile() -> String:
 
 func etape_courante() -> String:
 	if chapitre == 5:
-		return ""
+		return _etape_labo()
 	if chapitre == 4:
 		return _etape_sous_sol()
 	if chapitre == 3:
@@ -1511,6 +1639,14 @@ static func bilan_propre(b: Dictionary, ch := 1) -> Dictionary:
 	}
 	if ch == 4:
 		r["rencontres"] = rencontres_propres(b.get("rencontres"))
+	elif ch == 5:
+		var m = b.get("rencontres", {})
+		var propre := {}
+		if typeof(m) == TYPE_DICTIONARY:
+			for id in EnigmesLabo.METHODES_PAR:
+				if m.has(id) and typeof(m[id]) == TYPE_STRING and EnigmesLabo.METHODES_PAR[id].has(m[id]):
+					propre[id] = m[id]
+		r["rencontres"] = propre
 	return r
 
 
@@ -1702,6 +1838,16 @@ func _appliquer_bloc(d: Dictionary) -> void:
 			for avant in c[1]:
 				if a(c[0]) and not a(avant):
 					drapeaux.erase(c[0])
+	elif chapitre == 5:
+		# Laboratoire (v40) : du début vers la fin, une étape sans ses prérequis est retirée ;
+		# un objet pris avant d'exister aussi (il reviendra à sa place).
+		for c in ORDRE_LABO:
+			for avant in c[1]:
+				if a(c[0]) and not a(avant):
+					drapeaux.erase(c[0])
+		for c in PRISES_LABO:
+			if a(c[0]) and not a(c[1]):
+				drapeaux.erase(c[0])
 	elif chapitre == 3:
 		# Archives (v27) : chaque étape validée demande la précédente. La consultation demande
 		# la comparaison des dossiers et l'écoute de la bande.

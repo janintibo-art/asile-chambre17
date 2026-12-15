@@ -70,7 +70,7 @@ func _groupes() -> Array:
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
 		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
-		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39],
+		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40],
 	]
 
 
@@ -8335,7 +8335,7 @@ func _registre_v39() -> void:
 	_ecrire(Jeu.CHEMIN_SAUVEGARDE, JSON.stringify(base))
 	Jeu.appliquer_donnees(Jeu.examiner_sauvegarde()["donnees"])
 	var bilan := Jeu.lignes_bilan_de(Jeu.bilan(), 5)
-	ok(Jeu.objectif().contains("laboratoire L-04") and Jeu.etape_courante() == "" and Jeu.titre_bilan() == Jeu.TITRE_BILAN_LABO and str(bilan).contains("Avis du laboratoire"), "RG11 au laboratoire : objectif « Explorer le laboratoire L-04 » (visite seulement), aucune étape d'aide, rapport « Laboratoire L-04 »")
+	ok(Jeu.objectif().contains("L-04") and Jeu.etape_courante() == "E33" and Jeu.titre_bilan() == Jeu.TITRE_BILAN_LABO and str(bilan).contains("Avis du laboratoire"), "RG11 au laboratoire : objectif du secteur L-04, première aide E33 (v40), rapport « Laboratoire L-04 »")
 	# --- Écrans ---
 	Jeu.changer_chapitre(4)
 	Jeu.reprise_directe = false
@@ -8344,12 +8344,12 @@ func _registre_v39() -> void:
 	p._ecran_fin_sous_sol()
 	var fin4: Array = ecran.noms()
 	ecran.appuyer(Fin.BOUTON_LABO)
-	var avert: bool = ecran.titre == Fin.TITRE_LABO and ecran.texte.contains("gardés") and ecran.texte.contains("se visite seulement")
+	var avert: bool = ecran.titre == Fin.TITRE_LABO and ecran.texte.contains("gardés") and ecran.texte.contains("sans se battre")
 	ecran.appuyer("Retour au rapport")
 	var revenu: bool = ecran.titre == Fin.TITRE_4
 	ecran.appuyer(Fin.BOUTON_LABO)
 	ecran.appuyer("Entrer dans le laboratoire")
-	ok(fin4.has(Fin.BOUTON_LABO) and avert and revenu and p.recharges == 1 and Jeu.chapitre == 5 and Jeu.reprise_directe, "RG12 écran de fin du sous-sol : « Continuer : chapitre 5 » prévient que le laboratoire se visite seulement et que le sous-sol est gardé, puis y conduit")
+	ok(fin4.has(Fin.BOUTON_LABO) and avert and revenu and p.recharges == 1 and Jeu.chapitre == 5 and Jeu.reprise_directe, "RG12 écran de fin du sous-sol : « Continuer : chapitre 5 » prévient que les rencontres se résolvent sans se battre et que le sous-sol est gardé, puis y conduit")
 	Jeu.reprise_directe = false
 	p.queue_free()
 	var p5 := _principal_essai(5)
@@ -8435,7 +8435,7 @@ func _laboratoire_v39() -> void:
 		zones_ok = zones_ok and Laboratoire.nom_zone(centre) == z and l.dans_limites(centre + Vector3(0, 1, 0)) and l.lampes.has(z)
 		for lampe in l.lampes[z]:
 			zones_ok = zones_ok and (lampe as OmniLight3D).light_cull_mask == (int(Laboratoire.COUCHES[z]) | 3)
-	ok(zones_ok and l.get_node_or_null("Decor_couloir_0") != null and Jeu.objets.is_empty(), "LB01 neuf lieux construits (sas, couloir, accueil, référence, originaux, préparation, chambre d'essai, noyau, sas de sortie), chacun avec sa lumière qui n'éclaire que lui ; aucun objet en v39")
+	ok(zones_ok and l.get_node_or_null("Decor_couloir_0") != null and Jeu.objets.size() == 7 and Jeu.objets.has("T51") and Jeu.objets.has("L51"), "LB01 neuf lieux construits (sas, couloir, accueil, référence, originaux, préparation, chambre d'essai, noyau, sas de sortie), chacun avec sa lumière qui n'éclaire que lui ; sept objets du chapitre (v40)")
 	ok(Laboratoire.nom_zone(Laboratoire.DEPART) == "sas_entree" and Laboratoire.zone_sure(Laboratoire.DEPART) and is_equal_approx(Laboratoire.CAP_DEPART, -PI / 2) and Laboratoire.EMPRISE == Rect2(22, 0, 26, 13) and Laboratoire.H == 3.0, "LB02 départ (24 ; 0 ; 6) dans le sas, zone sûre, regard vers l'est ; emprise X 22–48, Z 0–13")
 	var sures := Laboratoire.zone_sure(Vector3(29, 0, 2)) and Laboratoire.zone_sure(Vector3(35, 0, 6)) and Laboratoire.zone_sure(Vector3(29, 0, 10)) and Laboratoire.zone_sure(Vector3(46, 0, 6))
 	var pas_sures := not Laboratoire.zone_sure(Vector3(36, 0, 11)) and not Laboratoire.zone_sure(Vector3(39, 0, 11))
@@ -8520,7 +8520,7 @@ func _laboratoire_v39() -> void:
 	# Points de reprise.
 	var r_ent: Array = l.ancre_reprise("labo_entree")
 	var r_inc: Array = l.ancre_reprise("noyau_refuge")
-	ok(r_ent[0] == Laboratoire.DEPART and r_inc[0] == Laboratoire.DEPART and Laboratoire.ancre_valide("labo_entree") and not Laboratoire.ancre_valide("noyau_refuge") and Laboratoire.ANCRES.size() == 1, "LB09 point de reprise : l'entrée seulement en v39 ; un point inconnu ramène à l'entrée")
+	ok(r_ent[0] == Laboratoire.DEPART and r_inc[0] == Laboratoire.DEPART and Laboratoire.ancre_valide("labo_entree") and not Laboratoire.ancre_valide("noyau_refuge") and not Laboratoire.ancre_valide("labo_avant_r51") and Laboratoire.ANCRES.size() == 6, "LB09 points de reprise : au départ seule l'entrée vaut (ceux des refuges attendent leur rencontre) ; un point inconnu ramène à l'entrée")
 	# Sauvegarde et relecture : la porte blindée suit l'arrivée.
 	Jeu.intro_terminee = true
 	Jeu.sauvegarder()
@@ -8534,9 +8534,9 @@ func _laboratoire_v39() -> void:
 	var relu_ouvert: bool = l2.blindee_ouverte and l2.destination_permise(Vector3(30, 0, 6))
 	Jeu.intro_terminee = false
 	l2.restaurer_etat()
-	ok(Jeu.bloc_valide(bloc, 5) and bloc["checkpoint"] == "labo_entree" and (bloc.get("room_state", {}) as Dictionary).is_empty() and relu_ouvert and not l2.blindee_ouverte, "LB10 sauvegarde du laboratoire : bloc valide, reprise à l'entrée ; arrivée passée, la porte blindée reste ouverte ; sinon l'introduction la rouvrira")
+	ok(Jeu.bloc_valide(bloc, 5) and bloc["checkpoint"] == "labo_entree" and Laboratoire.pieces_valides(bloc.get("room_state", {})) and relu_ouvert and not l2.blindee_ouverte, "LB10 sauvegarde du laboratoire : bloc valide, reprise à l'entrée ; arrivée passée, la porte blindée reste ouverte ; sinon l'introduction la rouvrira")
 	# Zones de mesure et protection.
-	ok(Laboratoire.nom_zone(Vector3(35, 0, 2)) == "reference" and Laboratoire.nom_zone(Vector3(40, 0, 11)) == "noyau" and Laboratoire.nom_zone(Vector3(10, 0, 6)) == "" and not l2.dans_meuble_ferme(Vector3(40, 1, 11)) and l2.etat_pieces().is_empty() and Laboratoire.pieces_valides({}) and not Laboratoire.pieces_valides([]), "LB11 noms de zones pour les mesures ; aucun meuble fermé, aucun état de décor en v39")
+	ok(Laboratoire.nom_zone(Vector3(35, 0, 2)) == "reference" and Laboratoire.nom_zone(Vector3(40, 0, 11)) == "noyau" and Laboratoire.nom_zone(Vector3(10, 0, 6)) == "" and not l2.dans_meuble_ferme(Vector3(40, 1, 11)) and l2.dans_meuble_ferme(Vector3(33.0, 0.6, 3.1)) and Laboratoire.pieces_valides(l2.etat_pieces()) and Laboratoire.pieces_valides({}) and not Laboratoire.pieces_valides([]), "LB11 noms de zones pour les mesures ; tiroir de la référence fermé : rien ne s'y prend ; état du décor valide")
 	var labels := []
 	for n in l2.find_children("*", "Label3D", true, false):
 		labels.append((n as Label3D).text)
@@ -8547,3 +8547,584 @@ func _laboratoire_v39() -> void:
 	_effacer_sauvegardes()
 	Jeu.nouvelle_partie()
 	Jeu.en_vr = vr_avant
+
+
+# =========================================================================
+# v40 : les énigmes du laboratoire (E33 à E40), voies sans combat ; recette L5-17 à L5-42
+# =========================================================================
+
+var _corps_labo: CharacterBody3D
+
+
+## Un laboratoire neuf au chapitre 5, arrivée passée (porte blindée ouverte).
+func _labo_v40_depart() -> Laboratoire:
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	if Jeu.niveau != null and is_instance_valid(Jeu.niveau):
+		Jeu.niveau.queue_free()
+		await get_tree().process_frame
+	_effacer_sauvegardes()
+	_partie_sous_sol_finie()
+	Jeu.changer_chapitre(5)
+	Jeu.reprise_directe = false
+	Jeu.intro_terminee = true
+	var l := await _nouveau_labo()
+	l.restaurer_etat()
+	_placer_corps_labo(Vector3(29.0, 0, 6.0))
+	await _images_physiques(3)
+	return l
+
+
+func _placer_corps_labo(p: Vector3) -> void:
+	if _corps_labo == null or not is_instance_valid(_corps_labo):
+		_corps_labo = _corps_test(p)
+	_corps_labo.global_position = p
+	_corps_labo.velocity = Vector3.ZERO
+
+
+func _fin_labo_v40() -> void:
+	if _corps_labo != null and is_instance_valid(_corps_labo):
+		_corps_labo.queue_free()
+	_corps_labo = null
+	if Jeu.niveau != null and is_instance_valid(Jeu.niveau):
+		Jeu.niveau.queue_free()
+	await get_tree().process_frame
+	Jeu.niveau = null
+	Jeu.reglages["sans_clignotement"] = false
+	_effacer_sauvegardes()
+	Jeu.nouvelle_partie()
+
+
+## Sauvegarde, détruit le laboratoire, relit le fichier et reconstruit (comme une reprise).
+func _labo_recharge(l: Laboratoire) -> Laboratoire:
+	for o in Jeu.objets.values():
+		if o != null and is_instance_valid(o) and (o as Objet).tenu:
+			(o as Objet).lacher(false)
+	Jeu.sauvegarder()
+	l.queue_free()
+	await get_tree().process_frame
+	var ex: Dictionary = Jeu.examiner_sauvegarde()
+	Jeu.appliquer_donnees(ex["donnees"])
+	var l2 := await _nouveau_labo()
+	l2.restaurer_etat()
+	await _images_physiques(2)
+	return l2
+
+
+## Le dernier message affiché par un appel (les refus répétés ne sont pas filtrés ici).
+func _msg_labo(e: EnigmesLabo, f: Callable) -> String:
+	e._dernier_refus = -10.0
+	e._dernier_texte_refus = ""
+	_dernier_message = ""
+	f.call()
+	return _dernier_message
+
+
+func _compte_notes(id: String) -> int:
+	var n := 0
+	for x in Jeu.notes:
+		if x["id"] == id:
+			n += 1
+	return n
+
+
+func _prendre_labo(id: String) -> Objet:
+	for o in Jeu.objets.values():
+		if o != null and is_instance_valid(o) and (o as Objet).tenu:
+			(o as Objet).lacher(false)
+	var o: Objet = obj(id)
+	if o != null and o.actif and not o.consomme:
+		o.saisir(prise)
+	return o
+
+
+## Fait avancer le laboratoire d'une étape, par les mêmes fonctions que le joueur (sans son).
+## Étapes : 1 transfert, 2 référence, 3 plaques + SYNC, 4 relevés, 5 B51, 6 essai, 7 R-51,
+## 8 coffre + originaux, 9 lecture, 10 noyau, 11 séquence 1, 12 séquence 2, 13 sortie.
+func _etape_labo_v40(l: Laboratoire, n: int) -> void:
+	var e := l.enigmes
+	match n:
+		1:
+			e.consulter(false)
+		2:
+			var t := _prendre_labo("T51")
+			Interaction.utiliser_sur(e.lecteurs["reference"], t)
+		3:
+			var m1 := _prendre_labo("M51")
+			Interaction.utiliser_sur(e.boutons_logements[0], m1)
+			e.ouvrir_tiroir(true, false)
+			var m2 := _prendre_labo("M52")
+			Interaction.utiliser_sur(e.boutons_logements[1], m2)
+			e.sync()
+		4:
+			e.phase_ref.demander(true, false)
+			e.relever()
+			e.phase_ref.demander(false, false)
+			e.relever()
+		5:
+			for c in ["2", "4", "1", "OK"]:
+				e.taper(c)
+		6:
+			var b := _prendre_labo("B51")
+			Interaction.utiliser_sur(e.lecteurs["essai"], b)
+			b.lacher(false)
+		7:
+			_placer_corps_labo(Vector3(33.4, 0, 9.2))
+			await _images_physiques(3)
+			e.entrer_essai()
+			e.phase_essai.demander(false, false)
+			e.isoler()
+			e.phase_essai.demander(true, false)
+			e.stabiliser()
+		8:
+			e.coffre.sur_activer.call(null)
+			var d := _prendre_labo("D51")
+			Interaction.utiliser_sur(e.lecteurs["originaux"], d)
+		9:
+			var d := _prendre_labo("D51")
+			Interaction.utiliser_sur(e.fente, d)
+			e.lecture()
+		10:
+			var b := _prendre_labo("B52")
+			Interaction.utiliser_sur(e.lecteurs["noyau"], b)
+			b.lacher(false)
+			_placer_corps_labo(Vector3(42.7, 0, 9.3))
+			await _images_physiques(3)
+			e.entrer_noyau()
+		11:
+			e.phase_noyau.demander(true, false)
+			e.appuyer_motif("ONDE")
+			e.appuyer_motif("CERCLE")
+		12:
+			e.phase_noyau.demander(false, false)
+			e.appuyer_motif("LOSANGE")
+			e.appuyer_motif("ANNEAU")
+		13:
+			var l51 := _prendre_labo("L51")
+			Interaction.utiliser_sur(e.lecteurs["sortie"], l51)
+	await get_tree().process_frame
+
+
+func _labo_enigmes_v40() -> void:
+	print("-- Le laboratoire L-04 : E33 à E35 (v40) --")
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	var l := await _labo_v40_depart()
+	var e := l.enigmes
+	# E33 / L5-17 : CONSULTER dix fois.
+	var t51 := obj("T51")
+	var cache: bool = not t51.actif
+	for k in 10:
+		e.bouton_consulter.sur_activer.call(null)
+	var t51s := 0
+	for o in Jeu.objets.values():
+		if (o as Objet).id_objet == "T51":
+			t51s += 1
+	ok(cache and t51.actif and t51s == 1 and _compte_notes("N51") == 1 and Jeu.a("s5_transfert") and _dernier_message.begins_with("Transfert déjà imprimé"), "LE01 L5-17 CONSULTER dix fois : un seul ticket T51 (invisible avant), une seule note N51 ; ensuite le terminal le rappelle")
+	ok(Jeu.etape_courante() == "E33b" and Jeu.texte_aide("E33b", 2).contains("T51"), "LE02 aide après CONSULTER : présenter le ticket au lecteur de la référence")
+	# L5-18 : mauvais objet au lecteur, puis main vide ; rien n'est pris.
+	var m51 := _prendre_labo("M51")
+	var refus1 := _msg_labo(e, func(): Interaction.utiliser_sur(e.lecteurs["reference"], m51))
+	var refus2 := _msg_labo(e, func(): Interaction.utiliser_sur(e.lecteurs["reference"], null))
+	ok(refus1 == "Ticket L-04 requis." and refus2 == "Ticket L-04 requis." and not m51.consomme and m51.tenu and not Jeu.a("s5_reference") and not l.porte_ouverte("reference"), "LE03 L5-18 plaque M51 ou main vide au lecteur de la référence : refus, rien n'est consommé, la porte reste fermée")
+	m51.lacher(false)
+	t51 = _prendre_labo("T51")
+	Interaction.utiliser_sur(e.lecteurs["reference"], t51)
+	await attendre(Laboratoire.DUREE_PORTE + 0.3)
+	ok(Jeu.a("s5_reference") and t51.consomme and l.zone_accessible("reference") and e.lecteurs["reference"].fn_invite.call(null) == "Lecteur (accès autorisé)", "LE04 E33 T51 au lecteur : la porte de la référence s'ouvre, le ticket est capturé")
+	# E34 / L5-19 : mauvais logement, retrait avant SYNC.
+	var m52 := obj("M52")
+	var m52_cache: bool = not m52.actif and e.dans_meuble_ferme(Vector3(33.0, 0.6, 3.0))
+	e.ouvrir_tiroir(true, false)
+	var m52_visible: bool = m52.actif and not e.dans_meuble_ferme(Vector3(33.0, 0.6, 3.0))
+	m51 = _prendre_labo("M51")
+	var mauvais := _msg_labo(e, func(): Interaction.utiliser_sur(e.boutons_logements[1], m51))
+	var refus_mauvais: bool = mauvais.begins_with("Mauvais logement") and e.logements == ["", ""] and not m51.consomme
+	Interaction.utiliser_sur(e.boutons_logements[0], m51)
+	var place: bool = e.logements[0] == "M51" and m51.consomme
+	e.boutons_logements[0].sur_activer.call(null)
+	var repris: bool = e.logements[0] == "" and not m51.consomme and m51.actif
+	m51 = _prendre_labo("M51")
+	Interaction.utiliser_sur(e.boutons_logements[0], m51)
+	ok(m52_cache and m52_visible and refus_mauvais and place and repris and e.logements[0] == "M51", "LE05 L5-19 M52 cachée dans le tiroir fermé ; M51 refusée dans le logement ANNEAU, acceptée dans le sien ; reprise avant SYNC sans perte, puis replacée")
+	# L5-20 : SYNC avec une plaque, puis aucune (après retrait).
+	var s1 := _msg_labo(e, func(): e.sync())
+	e.boutons_logements[0].sur_activer.call(null)
+	var s0 := _msg_labo(e, func(): e.sync())
+	ok(s1 == "Il manque la plaque ANNEAU." and s0 == "Il manque la plaque ONDE." and not Jeu.a("s5_sync"), "LE06 L5-20 SYNC avec une plaque puis aucune : chaque fois la plaque manquante est nommée ; rien n'est validé")
+	var relever_tot := _msg_labo(e, func(): e.relever())
+	var phase_tot := _msg_labo(e, func(): e.demander_phase_ref(true))
+	ok(relever_tot.begins_with("Rien à relever") and phase_tot.begins_with("Le pupitre attend") and not e.phase_ref.cible_avant, "LE07 avant SYNC : ni relevé ni changement de phase")
+	m51 = _prendre_labo("M51")
+	Interaction.utiliser_sur(e.boutons_logements[0], m51)
+	m52 = _prendre_labo("M52")
+	Interaction.utiliser_sur(e.boutons_logements[1], m52)
+	e.sync()
+	# L5-21 : plaques fixées.
+	e.boutons_logements[0].sur_activer.call(null)
+	e.retirer_plaque(1)
+	var deja := _msg_labo(e, func(): e.sync())
+	ok(Jeu.a("s5_sync") and e.logements == ["M51", "M52"] and m51.consomme and m52.consomme and deja == "Références déjà synchronisées." and l.etiquettes["plaque_reference"].text.begins_with("APRÈS"), "LE08 L5-21 SYNC : les deux plaques restent fixées (aucun retrait), un second SYNC ne refait rien ; la plaque montre la phase APRÈS")
+	# L5-22 : onze bascules rapides, la dernière demande compte.
+	for k in 11:
+		e.demander_phase_ref(k % 2 == 0)
+	var pendant: bool = e.phase_ref.en_transition() or e.phase_ref.appliquee_avant == false
+	# L5-23 : RELEVER pendant la transition.
+	var r_trans := _msg_labo(e, func(): e.relever())
+	var aucun: bool = not Jeu.a("s5_releve_avant") and not Jeu.a("s5_releve_apres")
+	await attendre(PhaseLocale.DUREE + 0.3)
+	ok(pendant and e.phase_ref.stable(true) and l.etiquettes["plaque_reference"].text.begins_with("AVANT") and l.etiquettes["pupitre_reference"].text == "PHASE : AVANT", "LE09 L5-22 onze bascules rapides : la dernière demande (AVANT) est appliquée ; plaque et pupitre cohérents")
+	ok(r_trans == "Attendre la fin du changement de phase." and aucun, "LE10 L5-23 RELEVER pendant une transition : refus, aucun relevé prématuré")
+	# L5-24 : relevés dans les deux ordres (AVANT d'abord ici), répétés.
+	e.relever()
+	e.relever()
+	e.phase_ref.demander(false, false)
+	e.relever()
+	var redit := _msg_labo(e, func(): e.relever())
+	ok(_compte_notes("N52A") == 1 and _compte_notes("N52B") == 1 and redit == "Déjà relevé.", "LE11 L5-24 relevés AVANT puis APRÈS, répétés : deux notes, aucun doublon")
+	# L5-25 : 241 avant les relevés (sur une autre partie), mauvais code, bon code.
+	var l2 := await _labo_v40_depart()
+	e = l2.enigmes
+	for n in [1, 2, 3]:
+		await _etape_labo_v40(l2, n)
+	e.phase_ref.demander(false, false)
+	e.relever()
+	for c in ["2", "4", "1", "OK"]:
+		e.taper(c)
+	var r_sans := _dernier_message
+	var b51 := obj("B51")
+	var rien: bool = not b51.actif and not Jeu.a("s5_b51_imprime") and e.saisie == ""
+	e.phase_ref.demander(true, false)
+	e.relever()
+	var ordre_inverse: bool = _compte_notes("N52A") == 1 and _compte_notes("N52B") == 1
+	e._dernier_refus = -10.0
+	for c in ["1", "4", "2", "OK"]:
+		e.taper(c)
+	var r_faux := _dernier_message
+	var rien2: bool = not b51.actif and e.saisie == ""
+	for c in ["9", "EFF.", "2", "4", "1", "7", "OK"]:
+		e.taper(c)
+	e.taper("OK")
+	ok(r_sans == "Deux relevés requis." and rien and r_faux.begins_with("Séquence refusée") and rien2, "LE12 L5-25 241 avant les deux relevés puis mauvais code : refus sans pénalité, saisie remise à zéro, aucun badge")
+	var b51s := 0
+	for o in Jeu.objets.values():
+		if (o as Objet).id_objet == "B51":
+			b51s += 1
+	ok(ordre_inverse and Jeu.a("s5_b51_imprime") and b51.actif and b51s == 1 and _dernier_message.begins_with("Correspondance déjà trouvée") and l2.etiquettes["comparateur"].text.contains("BADGE ESSAI IMPRIMÉ"), "LE13 L5-24/25 relevés dans l'autre ordre (APRÈS puis AVANT) ; 241 (quatrième chiffre ignoré, EFF. efface) : un seul badge ESSAI ; un second OK ne réimprime rien")
+	# L5-26 : sauvegarde au milieu d'une transition.
+	e.demander_phase_ref(false)
+	e.demander_phase_ref(true)
+	e.demander_phase_ref(false)
+	var en_cours: bool = e.phase_ref.en_transition()
+	var l3 := await _labo_recharge(l2)
+	e = l3.enigmes
+	ok(en_cours and not e.phase_ref.en_transition() and e.phase_ref.stable(false) and l3.etiquettes["plaque_reference"].text.begins_with("APRÈS") and Jeu.a("s5_b51_imprime") and obj("B51").actif, "LE14 L5-26 sauvegarde au milieu d'une transition vers APRÈS : à la reprise, APRÈS stable, sans transition, rien de perdu")
+	# L5-27 : sans clignotement.
+	Jeu.reglages["sans_clignotement"] = true
+	e.demander_phase_ref(true)
+	var immediat: bool = e.phase_ref.stable(true) and not e.phase_ref.en_transition() and l3.etiquettes["plaque_reference"].text.contains("ONDE → ○ CERCLE")
+	e.demander_phase_ref(false)
+	var immediat2: bool = e.phase_ref.stable(false) and l3.etiquettes["plaque_reference"].text.contains("= 2")
+	Jeu.reglages["sans_clignotement"] = false
+	ok(immediat and immediat2, "LE15 L5-27 sans clignotement : la phase change tout de suite, l'indice est lisible dans les deux phases")
+	# L5-28 : relire N52A / N52B depuis le sous-sol ; la phase du laboratoire ne bouge pas.
+	Jeu.sauvegarder()
+	var phase_fichier: String = str(_fichier_courant()["campagne"]["laboratoire"]["room_state"].get("phase_ref", ""))
+	Jeu.changer_chapitre(4)
+	var global := str(Jeu.carnet_global(5))
+	var au_sous_sol := Jeu.chapitre == 4
+	Jeu.changer_chapitre(5)
+	var phase_retour: String = str(_fichier_courant()["campagne"]["laboratoire"]["room_state"].get("phase_ref", ""))
+	ok(au_sous_sol and Jeu.chapitre == 5 and global.contains("N52A") and global.contains("N52B") and phase_fichier == "APRES" and phase_retour == "APRES" and e.phase_ref.stable(false), "LE16 L5-28 depuis le sous-sol, le carnet global relit N52A et N52B ; la phase du laboratoire ne change pas")
+	l3.queue_free()
+	await get_tree().process_frame
+	# L5-29 : B51 au mauvais lecteur, puis rappel après une chute.
+	var l4 := await _nouveau_labo()
+	l4.restaurer_etat()
+	e = l4.enigmes
+	b51 = _prendre_labo("B51")
+	var mauvais_lecteur := _msg_labo(e, func(): Interaction.utiliser_sur(e.lecteurs["noyau"], b51))
+	var mauvais2 := _msg_labo(e, func(): Interaction.utiliser_sur(e.lecteurs["originaux"], b51))
+	b51.lacher(false)
+	b51.global_position = Vector3(35, -6, 6)
+	await _images_physiques(2)
+	var perdu: bool = b51.est_perdu(true)
+	b51.recuperer()
+	b51s = 0
+	for o in Jeu.objets.values():
+		if (o as Objet).id_objet == "B51":
+			b51s += 1
+	ok(mauvais_lecteur == "Badge NOYAU requis." and mauvais2 == "Dossier original requis." and not b51.consomme and not Jeu.a("s5_noyau") and perdu and b51s == 1 and b51.global_position.y > -0.5 and l4.dans_limites(b51.global_position), "LE17 L5-29 B51 au lecteur du noyau ou des originaux : refus ; tombé hors du niveau, il revient une seule fois à sa place")
+	b51 = _prendre_labo("B51")
+	Interaction.utiliser_sur(e.lecteurs["essai"], b51)
+	ok(Jeu.a("s5_essai") and not b51.consomme and Jeu.etape_courante() == "E36", "LE18 E35 B51 au lecteur de la chambre d'essai : la porte s'ouvre, le badge reste en main ; aide E36")
+	await _fin_labo_v40()
+	Jeu.en_vr = vr_avant
+
+
+func _labo_rencontres_v40() -> void:
+	print("-- Le laboratoire L-04 : E36 à E40, preuves, bêtises, reprise (v40) --")
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	var l := await _labo_v40_depart()
+	var e := l.enigmes
+	for n in range(1, 7):
+		await _etape_labo_v40(l, n)
+	# L5-32 (avant) : le coffre est fermé, D51 n'existe pas encore.
+	var d51 := obj("D51")
+	var coffre_refus := _msg_labo(e, func(): e.coffre.sur_activer.call(null))
+	ok(Jeu.a("s5_essai") and not d51.actif and not e.coffre_ouvert and coffre_refus.begins_with("Coffre verrouillé") and e.dans_meuble_ferme(Vector3(34.8, 0.4, 12.6)), "LE20 L5-32 avant la Rémanence : coffre verrouillé, dossier D51 inaccessible")
+	# Entrer dans la chambre d'essai, hors du refuge.
+	_placer_corps_labo(Vector3(36.0, 0, 11.0))
+	await _images_physiques(4)
+	var vu: bool = Jeu.a("s5_r51_vu") and Jeu.point_controle == "labo_avant_r51" and e.r51.visible and Laboratoire.ancre_valide("labo_avant_r51")
+	# L5-31 : commandes hors du refuge.
+	var hors1 := _msg_labo(e, func(): e.isoler())
+	var hors2 := _msg_labo(e, func(): e.demander_phase_essai(true))
+	var hors3 := _msg_labo(e, func(): e.stabiliser())
+	ok(vu and hors1 == "Depuis le refuge uniquement." and hors2 == hors1 and hors3 == hors1 and not Jeu.a("s5_r51_isole") and not e.phase_essai.cible_avant, "LE21 E36 entrer dans la chambre d'essai : la trace apparaît (point de reprise au refuge) ; L5-31 hors du refuge, aucune commande ne passe")
+	_placer_corps_labo(Vector3(33.4, 0, 9.2))
+	await _images_physiques(3)
+	var sans_isoler := _msg_labo(e, func(): e.stabiliser())
+	e.demander_phase_essai(true)
+	await attendre(PhaseLocale.DUREE + 0.3)
+	var isoler_avant := _msg_labo(e, func(): e.isoler())
+	var stab_avant := _msg_labo(e, func(): e.stabiliser())
+	ok(sans_isoler == "Isoler d'abord." and isoler_avant == "ISOLER se fait en phase APRÈS." and stab_avant == "Isoler d'abord." and not Jeu.a("s5_r51_isole") and not Jeu.a("s5_r51_resolu") and e._r51_avant.visible, "LE22 L5-31 au refuge : STABILISER sans ISOLER, ISOLER en AVANT : aucune progression ; en AVANT la trace est matérialisée")
+	# L5-30 : ISOLER en APRÈS, puis STABILISER en AVANT.
+	e.demander_phase_essai(false)
+	var pendant := _msg_labo(e, func(): e.isoler())
+	await attendre(PhaseLocale.DUREE + 0.3)
+	e.isoler()
+	var isole: bool = Jeu.a("s5_r51_isole") and e._r51_apres.visible
+	var stab_apres := _msg_labo(e, func(): e.stabiliser())
+	e.demander_phase_essai(true)
+	await attendre(PhaseLocale.DUREE + 0.3)
+	e.stabiliser()
+	var fichier := _fichier_courant()
+	var bloc: Dictionary = fichier["campagne"]["laboratoire"]
+	ok(pendant == "Attendre la phase appliquée." and isole and stab_apres == "STABILISER se fait en phase AVANT." and Jeu.a("s5_r51_resolu") and not e.r51.visible and e.methodes.get("r51") == "stabilisation" and bloc["checkpoint"] == "labo_apres_r51" and bool(bloc["flags"].get("s5_r51_resolu", false)), "LE23 L5-30 ISOLER en APRÈS puis STABILISER en AVANT : la trace se dissipe, méthode « stabilisation », sauvegarde au refuge aussitôt")
+	ok(e.coffre.fn_invite.call(null) == "Ouvrir le coffre" and _msg_labo(e, func(): e.isoler()) == "Trace stabilisée." and Jeu.etape_courante() == "E37", "LE24 après R-51 : le coffre s'ouvre, les commandes ne font plus rien ; aide E37")
+	# L5-32 (après) : D51 unique.
+	e.coffre.sur_activer.call(null)
+	e.coffre.sur_activer.call(null)
+	var d51s := 0
+	for o in Jeu.objets.values():
+		if (o as Objet).id_objet == "D51":
+			d51s += 1
+	ok(e.coffre_ouvert and d51.actif and d51s == 1 and _compte_notes("N53") == 1 and not e.dans_meuble_ferme(Vector3(34.8, 0.4, 12.6)), "LE25 L5-32 coffre ouvert après la résolution : un seul D51, posé dessus, note N53")
+	# L5-33 : D51 au lecteur des originaux, au terminal, LECTURE.
+	d51 = _prendre_labo("D51")
+	var fente_tot := e.fente.peut_recevoir(d51)
+	Interaction.utiliser_sur(e.lecteurs["originaux"], d51)
+	var en_main: bool = d51.tenu and not d51.consomme and Jeu.a("s5_originaux")
+	var lect_vide := _msg_labo(e, func(): e.lecture())
+	Interaction.utiliser_sur(e.fente, d51)
+	var gag_avant: int = Jeu.betises.size()
+	e.bouton_lecture.sur_activer.call(null)
+	# L5-41 : pendant V54, l'interphone répond occupé et rien n'est compté ; les autres gags se taisent.
+	var occupe := _msg_labo(e, func(): l.extras.appeler(true))
+	var lecture_prio: bool = e.lecture_en_cours() and l.extras._sons_gags.is_empty() and Jeu.betises.size() == gag_avant
+	e.bouton_lecture.sur_activer.call(null)
+	var b52s := 0
+	for o in Jeu.objets.values():
+		if (o as Objet).id_objet == "B52":
+			b52s += 1
+	ok(not fente_tot and en_main and lect_vide == "Insérer un original." and d51.consomme and e.d51_insere and Jeu.a("s5_lecture") and b52s == 1 and obj("B52").actif and _compte_notes("N54") == 1 and _compte_notes("N54B") == 1 and _compte_notes("N55") == 1, "LE26 L5-33 D51 au lecteur (reste en main), dans le terminal (fixé), LECTURE deux fois : N54, N54B, N55 et le badge NOYAU une seule fois")
+	ok(occupe == "La ligne est occupée." and lecture_prio and Jeu.etape_courante() == "E38b", "LE27 L5-41 interphone pendant la lecture de V54 : « La ligne est occupée. », rien n'est compté, aucun son de gag ne couvre la lecture")
+	# L5-34 : V54 lisible sans le son ; aucune identité certaine.
+	var tout := EnigmesLabo.V54 + EnigmesLabo.TEXTE_N54 + EnigmesLabo.TEXTE_N54B
+	ok(EnigmesLabo.V54.contains(EnigmesLabo.TEXTE_N54) and EnigmesLabo.TEXTE_N54B.contains("non certifiée") and not tout.to_lower().contains("directeur") and not tout.contains("Tu es") and EnigmesLabo.DUREE_V54 >= 15.0, "LE28 L5-34 V54 : transcription complète en sous-titre et dans le carnet ; la signature « P-17 / accès direction » reste non certifiée, personne n'est nommé")
+	# E39 / L5-35 : P-51.
+	var b52 := _prendre_labo("B52")
+	Interaction.utiliser_sur(e.lecteurs["noyau"], b52)
+	b52.lacher(false)
+	var veille := _msg_labo(e, func(): e.appuyer_motif("ONDE"))
+	_placer_corps_labo(Vector3(40.0, 0, 11.0))
+	await _images_physiques(4)
+	var eveil: bool = Jeu.a("s5_p51_vu") and Jeu.point_controle == "labo_avant_p51"
+	var hors := _msg_labo(e, func(): e.appuyer_motif("ONDE"))
+	_placer_corps_labo(Vector3(42.7, 0, 9.3))
+	await _images_physiques(3)
+	# S2 avant S1 : en APRÈS, LOSANGE.
+	var s2_avant := _msg_labo(e, func(): e.appuyer_motif("LOSANGE"))
+	e.demander_phase_noyau(true)
+	await attendre(PhaseLocale.DUREE + 0.3)
+	e.appuyer_motif("ONDE")
+	var une: bool = e.saisie_p51 == ["ONDE"]
+	var mauvais_motif := _msg_labo(e, func(): e.appuyer_motif("ANNEAU"))
+	var remise: bool = e.saisie_p51.is_empty() and not Jeu.a("s5_p51_s1")
+	ok(veille == "Le Conservateur est en veille." and eveil and hors == "Depuis le refuge uniquement." and s2_avant.begins_with("Séquence locale réinitialisée. Séquence 1/2 : phase AVANT") and une and mauvais_motif == "Séquence locale réinitialisée." and remise and Jeu.a("s5_noyau"), "LE29 L5-35 P-51 : en veille avant d'entrer ; hors du refuge refusé ; S2 avant S1 ou mauvais motif : seule la saisie locale repart de zéro")
+	# L5-36 : S1 puis S2 au pupitre, en Exploration.
+	var diff_avant = Jeu.reglages.get("difficulte", "normal")
+	Jeu.reglages["difficulte"] = "exploration"
+	e.appuyer_motif("ONDE")
+	e.appuyer_motif("CERCLE")
+	var s1_ok: bool = Jeu.a("s5_p51_s1") and not Jeu.a("s5_p51_s2") and Jeu.point_controle == "labo_apres_s1" and not obj("L51").actif
+	# L5-37 : sauvegarde et reprise après S1.
+	l = await _labo_recharge(l)
+	e = l.enigmes
+	var repris: bool = Jeu.a("s5_p51_s1") and not Jeu.a("s5_p51_s2") and Jeu.point_controle == "labo_apres_s1" and e.sequence_courante() == 1 and e.phase_noyau.stable(true) and Laboratoire.zone_protegee(l.ancre_reprise("labo_apres_s1")[0]) and not obj("L51").actif and Jeu.etape_courante() == "E39b"
+	ok(s1_ok and repris, "LE30 L5-37 S1 résolue puis reprise : S1 acquise, S2 à faire, reprise au refuge du noyau (zone protégée), pas encore de L51")
+	e.demander_phase_noyau(false)
+	await attendre(PhaseLocale.DUREE + 0.3)
+	e.appuyer_motif("LOSANGE")
+	e.appuyer_motif("ANNEAU")
+	e.appuyer_motif("LOSANGE")
+	e.resoudre_sequence(1, "pupitre", false)
+	var l51s := 0
+	for o in Jeu.objets.values():
+		if (o as Objet).id_objet == "L51":
+			l51s += 1
+	ok(Jeu.a("s5_p51_s2") and obj("L51").actif and l51s == 1 and e.methodes == {"r51": "stabilisation", "p51_s1": "pupitre", "p51_s2": "pupitre"} and Jeu.point_controle == "labo_apres_p51" and l.find_children("*", "Rencontre", true, false).is_empty() and l.find_children("*", "CombatManager", true, false).is_empty(), "LE31 L5-36 S1 puis S2 au pupitre (Exploration) : une seule autorisation L51, aucune frappe, aucun combat")
+	Jeu.reglages["difficulte"] = diff_avant
+	# L5-38 : L51 au lecteur, le corps entier dans le sas : une seule fin.
+	var fins := [0]
+	l.fin_chapitre.connect(func(): fins[0] += 1)
+	var l51 := _prendre_labo("L51")
+	Interaction.utiliser_sur(e.lecteurs["sortie"], l51)
+	await attendre(Laboratoire.DUREE_PORTE + 0.3)
+	var avant_seuil: bool = fins[0] == 0 and Jeu.a("s5_l51_valide") and not Jeu.a("chapitre_6")
+	ok(avant_seuil and l.destination_permise(Vector3(46, 0, 6)), "LE32 E40 L51 au lecteur de la sortie : la porte s'ouvre, le sas devient accessible ; la fin attend le seuil")
+	_placer_corps_labo(Vector3(46.0, 0, 6.0))
+	await _images_physiques(4)
+	l.franchir_seuil()
+	_placer_corps_labo(Vector3(43.0, 0, 6.0))
+	await _images_physiques(3)
+	_placer_corps_labo(Vector3(46.0, 0, 6.0))
+	await _images_physiques(4)
+	var f := _fichier_courant()
+	var bilan: Dictionary = Jeu.bilan_fige.duplicate(true)
+	ok(fins[0] == 1 and Jeu.a("chapitre_6") and Jeu.point_controle == "chapitre_6" and _compte_notes("N56") == 1 and not bilan.is_empty() and (bilan.get("rencontres", {}) as Dictionary).get("r51") == "stabilisation" and bool(f["campagne"]["laboratoire"]["flags"].get("chapitre_6", false)), "LE33 L5-38 le corps entier dans le sas (et une seconde fois) : une seule fin, N56, rapport figé avec les méthodes, chapitre_6 posé et sauvegardé")
+	var lignes := str(Jeu.lignes_bilan())
+	ok(lignes.contains("Rémanence : stabilisée") and lignes.contains("Conservateur : arrêté (séquence 1 au pupitre, séquence 2 au pupitre)"), "LE34 rapport du laboratoire : la Rémanence stabilisée, le Conservateur arrêté au pupitre")
+	# L5-39 : quitter pendant la narration finale puis reprendre.
+	l = await _labo_recharge(l)
+	var fins2 := [0]
+	l.fin_chapitre.connect(func(): fins2[0] += 1)
+	await _images_physiques(4)
+	l.franchir_seuil()
+	ok(l.chapitre_fini and fins2[0] == 0 and Jeu.bilan_fige == bilan and _compte_notes("N56") == 1, "LE35 L5-39 reprise après la fin : rapport intact, aucune scène rejouée, aucune seconde fin")
+	await _fin_labo_v40()
+	# L5-40 : quatre preuves et quatre bêtises, dans le désordre.
+	l = await _labo_v40_depart()
+	var x := l.extras
+	l.enigmes.phase_ref.demander(false, false)
+	x.lire_bon(false)
+	x.distribuer(false)
+	await attendre(0.9)
+	x.regarder_photo()
+	x.tamponner(false)
+	await attendre(0.9)
+	x.boite_etiquettes.sur_activer.call(null)
+	x.registre.sur_activer.call(null)
+	var trois: bool = Jeu.preuves.size() == 3 and not Jeu.preuves.has("P52")
+	l.enigmes.phase_ref.demander(true, false)
+	x.regarder_photo()
+	x.regarder_photo()
+	x.registre.sur_activer.call(null)
+	x.tester_imprimante(false)
+	await attendre(0.9)
+	x.appeler(false)
+	await attendre(0.9)
+	for k in 6:
+		x.tamponner(false)
+		x._fin_gag = -10.0
+		x.distribuer(false)
+		x._fin_gag = -10.0
+	var aucun_progres := true
+	for d in Jeu.CHAINE_FIN_LABO:
+		aucun_progres = aucun_progres and not Jeu.a(d)
+	ok(trois and Jeu.preuves.size() == 4 and Jeu.preuves.has("P52") and _compte_notes("P52") == 1 and Jeu.betises.size() == 4 and x.tampons == ExtrasLabo.MAX_TAMPONS and x.etiquettes == ExtrasLabo.MAX_ETIQUETTES and aucun_progres and Jeu.etape_courante() == "E33", "LE36 L5-40 quatre preuves (P52 après les deux phases de la photo) et quatre bêtises, dans le désordre et répétées : comptées une fois chacune, tampons et étiquettes plafonnés, aucune étape avancée")
+	l = await _labo_recharge(l)
+	ok(l.extras.tampons == ExtrasLabo.MAX_TAMPONS and l.extras.etiquettes == ExtrasLabo.MAX_ETIQUETTES and l.extras.tiroir_bon_ouvert and Jeu.preuves.size() == 4 and Jeu.betises.size() == 4, "LE37 preuves et bêtises gardées à la reprise")
+	await _fin_labo_v40()
+	# L5-42 : fichiers incohérents.
+	await _labo_normalisation_v40()
+	# Parcours complet E33 → E40, sauvegarde relue à chaque étape.
+	l = await _labo_v40_depart()
+	var etapes_ok := true
+	var detail := ""
+	var attendus := ["s5_transfert", "s5_reference", "s5_sync", "s5_releve_apres", "s5_b51_imprime", "s5_essai", "s5_r51_resolu", "s5_originaux", "s5_lecture", "s5_p51_vu", "s5_p51_s1", "s5_p51_s2", "s5_l51_valide"]
+	for n in range(1, 14):
+		await _etape_labo_v40(l, n)
+		l = await _labo_recharge(l)
+		var bon := Jeu.a(attendus[n - 1]) and Laboratoire.pieces_valides(Jeu.etats_pieces)
+		if not bon:
+			etapes_ok = false
+			detail += " %d" % n
+	_placer_corps_labo(Vector3(46.0, 0, 6.0))
+	await _images_physiques(5)
+	var tous := true
+	for d in Jeu.CHAINE_FIN_LABO:
+		tous = tous and Jeu.a(d)
+	ok(etapes_ok and tous and l.chapitre_fini and Jeu.chapitre_ouvert == 5 and Jeu.objets["T51"].consomme, "LE38 parcours complet E33 → E40 sans combat, la sauvegarde relue après chaque étape : rien ne se perd, la chaîne de fin est complète" + (" (échec aux étapes" + detail + ")" if detail != "" else ""))
+	await _fin_labo_v40()
+	Jeu.en_vr = vr_avant
+
+
+## L5-42 : anciennes parties et fichiers incohérents (phases, plaques, méthodes, étapes sautées).
+func _labo_normalisation_v40() -> void:
+	var l := await _labo_v40_depart()
+	for n in range(1, 4):
+		await _etape_labo_v40(l, n)
+	Jeu.sauvegarder()
+	var base := _fichier_courant()
+	l.queue_free()
+	await get_tree().process_frame
+	Jeu.niveau = null
+	# 1. Pièces impossibles : phase inconnue, plaque dans le mauvais logement, méthode inconnue.
+	var c1: Dictionary = base.duplicate(true)
+	c1["campagne"]["laboratoire"]["room_state"]["phase_ref"] = "PENDANT"
+	c1["campagne"]["laboratoire"]["room_state"]["logements"] = ["M52", "M51"]
+	c1["campagne"]["laboratoire"]["room_state"]["methodes"] = {"r51": "fuite"}
+	ok(not Laboratoire.pieces_valides(c1["campagne"]["laboratoire"]["room_state"]) and Laboratoire.pieces_valides(base["campagne"]["laboratoire"]["room_state"]), "LE40 L5-42 une phase inconnue, des plaques inversées ou une méthode inventée rendent l'état du décor invalide")
+	Jeu.appliquer_donnees(c1)
+	l = await _nouveau_labo()
+	l.restaurer_etat()
+	ok(Jeu.a("s5_sync") and l.enigmes.logements == ["M51", "M52"] and l.enigmes.phase_ref.stable(false) and l.enigmes.methodes.is_empty(), "LE41 décor invalide relu : l'étape validée (SYNC) remet les plaques à leur place, phase APRÈS stable, aucune méthode inventée")
+	l.queue_free()
+	await get_tree().process_frame
+	# 2. Étapes sautées : la fin, la sortie et R-51 sans le reste.
+	var c2: Dictionary = base.duplicate(true)
+	var fl: Dictionary = c2["campagne"]["laboratoire"]["flags"]
+	for d in ["s5_r51_resolu", "s5_p51_s2", "s5_l51_valide", "chapitre_6", "s5_l51", "s5_d51"]:
+		fl[d] = true
+	c2["campagne"]["laboratoire"]["room_state"]["methodes"] = {"r51": "combat"}
+	Jeu.appliquer_donnees(c2)
+	l = await _nouveau_labo()
+	l.restaurer_etat()
+	var fins := [0]
+	l.fin_chapitre.connect(func(): fins[0] += 1)
+	_placer_corps_labo(Vector3(46.0, 0, 6.0))
+	await _images_physiques(4)
+	ok(Jeu.a("s5_sync") and not Jeu.a("s5_r51_resolu") and not Jeu.a("s5_l51_valide") and not Jeu.a("chapitre_6") and not Jeu.a("s5_d51") and not l.porte_ouverte("sortie") and not l.chapitre_fini and fins[0] == 0 and not obj("L51").actif and not obj("D51").actif and l.enigmes.methodes.is_empty() and Jeu.etape_courante() == "E35", "LE42 L5-42 étapes sautées dans le fichier (R-51, P-51, sortie, chapitre_6) : retirées, aucune fin injustifiée, aucun objet d'avance ; reprise à E35")
+	l.queue_free()
+	await get_tree().process_frame
+	# 3. Plaque déclarée en place sans avoir été prise.
+	var c3: Dictionary = base.duplicate(true)
+	c3["campagne"]["laboratoire"]["flags"].erase("s5_sync")
+	c3["campagne"]["laboratoire"]["flags"].erase("s5_m52")
+	c3["campagne"]["laboratoire"]["room_state"]["logements"] = ["M51", "M52"]
+	c3["campagne"]["laboratoire"]["room_state"]["tiroir_ref"] = false
+	Jeu.appliquer_donnees(c3)
+	l = await _nouveau_labo()
+	l.restaurer_etat()
+	var m52 := obj("M52")
+	ok(l.enigmes.logements == ["M51", ""] and not m52.consomme and not m52.actif and not Jeu.a("s5_sync") and Jeu.etape_courante() == "E34", "LE43 L5-42 plaque M52 « en place » sans avoir été prise : elle reste dans son tiroir, rien n'est en double ni perdu")
+	# 4. Ancienne partie de la v39 (bloc du laboratoire sans état d'énigme).
+	l.queue_free()
+	await get_tree().process_frame
+	var c4: Dictionary = base.duplicate(true)
+	c4["campagne"]["laboratoire"]["flags"] = {}
+	c4["campagne"]["laboratoire"]["room_state"] = {}
+	c4["campagne"]["laboratoire"]["notes"] = []
+	Jeu.appliquer_donnees(c4)
+	l = await _nouveau_labo()
+	l.restaurer_etat()
+	ok(Jeu.etape_courante() == "E33" and not obj("T51").actif and not obj("M52").actif and obj("M51").actif and Laboratoire.pieces_valides(l.etat_pieces()) and not l.porte_ouverte("reference"), "LE44 L5-42 partie de la v39 relue : tout recommence à E33, aucun objet d'avance, état valide")
+	await _fin_labo_v40()

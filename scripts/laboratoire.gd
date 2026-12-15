@@ -1,7 +1,7 @@
 class_name Laboratoire
 extends Node3D
-## Chapitre 5 : le laboratoire L-04, « Le Protocole 17 » (v39 : les lieux, sans énigmes ni
-## rencontres ; énigmes E33 à E40 en v40, rencontres R-51 et P-51 en v41).
+## Chapitre 5 : le laboratoire L-04, « Le Protocole 17 » (v39 : les lieux ; v40 : énigmes E33 à
+## E40 dans labo_enigmes.gd, preuves et gags dans labo_extras.gd ; v41 : combats R-51 et P-51).
 ##
 ## Le joueur arrive dans le sas L-04, reproduit tel qu'il était au bout du sous-sol : la porte du
 ## sous-sol est fermée derrière lui (retour par le menu), la porte blindée s'ouvre devant lui.
@@ -84,10 +84,15 @@ const MESSAGES_VERROU := {
 	"sous_sol": "La porte du sous-sol s'est refermée derrière toi. Pour y revenir : menu Partie.",
 	"service": "Condamnée. Quelque chose bloque cette porte de l'autre côté.",
 }
-## Points de reprise (x, z, cap) et ce qu'ils exigent. v39 : seule l'entrée existe ; ceux du
-## dossier (refuges d'essai et du noyau) arriveront avec les rencontres, sous leurs conditions.
+## Points de reprise (x, z, cap) et ce qu'ils exigent (v40). Ceux des refuges sont dans le sol
+## vert, à 30 cm au moins du pupitre ; ils ne servent qu'une fois la rencontre déclenchée.
 const ANCRES := {
 	"labo_entree": {"pos": Vector3(24.0, 0.0, 6.0), "cap": -PI / 2, "conditions": []},
+	"labo_avant_r51": {"pos": Vector3(33.6, 0.0, 9.2), "cap": PI / 2, "conditions": ["s5_essai", "s5_r51_vu"]},
+	"labo_apres_r51": {"pos": Vector3(33.6, 0.0, 9.2), "cap": PI / 2, "conditions": ["s5_r51_resolu"]},
+	"labo_avant_p51": {"pos": Vector3(42.4, 0.0, 9.3), "cap": -PI / 2, "conditions": ["s5_noyau", "s5_p51_vu"]},
+	"labo_apres_s1": {"pos": Vector3(42.4, 0.0, 9.3), "cap": -PI / 2, "conditions": ["s5_p51_s1"]},
+	"labo_apres_p51": {"pos": Vector3(42.4, 0.0, 9.3), "cap": -PI / 2, "conditions": ["s5_p51_s2"]},
 }
 ## Annonce du sas (V51), en sous-titre en v39.
 const ANNONCE := "Voix du sas : « Matricule 17 reconnu. Vous êtes en retard pour votre propre expérience. »"
@@ -112,6 +117,14 @@ var _tween_blindee: Tween
 var _sol: ShaderMaterial
 var _en_ouverture := {}
 var _ouvertes := {}
+## Repères des pupitres et étiquettes du décor que les énigmes mettent à jour (v40).
+var pupitres: Dictionary = {}
+var etiquettes: Dictionary = {}
+var enigmes: EnigmesLabo
+var extras: ExtrasLabo
+var zone_essai: Area3D
+var zone_noyau: Area3D
+var seuil_sortie: Area3D
 
 
 func _ready() -> void:
@@ -148,6 +161,22 @@ func _ready() -> void:
 	_sas_sortie()
 	_lumieres()
 	zone_niveau = _zone_joueur("ZoneNiveau", EMPRISE)
+	zone_essai = _zone_joueur("ZoneEssai", (ZONES["essai"] as Rect2).grow(-0.3))
+	zone_noyau = _zone_joueur("ZoneNoyau", (ZONES["noyau"] as Rect2).grow(-0.3))
+	# Fin du chapitre : le corps entier dans le sas de sortie (à 60 cm de la porte au moins).
+	var r: Rect2 = ZONES["sas_sortie"]
+	seuil_sortie = _zone_joueur("SeuilSortie", Rect2(r.position.x + 0.6, r.position.y, r.size.x - 0.6, r.size.y))
+	seuil_sortie.body_entered.connect(func(_b): franchir_seuil())
+	enigmes = EnigmesLabo.new(self)
+	enigmes.name = "Enigmes"
+	add_child(enigmes)
+	enigmes.construire()
+	extras = ExtrasLabo.new(self)
+	extras.name = "Extras"
+	add_child(extras)
+	extras.construire()
+	zone_essai.body_entered.connect(func(_b): enigmes.entrer_essai())
+	zone_noyau.body_entered.connect(func(_b): enigmes.entrer_noyau())
 	for z in ZONES:
 		(lots[z] as Fab.Lot).valider(self, "Decor_" + z, COUCHES[z])
 	Sons.etouffer_couloir(false)
@@ -453,12 +482,14 @@ func _bandes(zone: String, centre: Vector3, longueur: float, le_long_de_z: bool)
 ## Pupitre incliné (commande fictive), hauteur de commande 0,96 m : rien ne s'actionne en v39.
 func _pupitre(zone: String, pos: Vector3, angle: float, etiquette: String) -> Label3D:
 	var t := Fab.t_pos(pos, Vector3(0, angle, 0))
+	pupitres[zone] = t
 	var metal := Fab.simple("pupitre_gris", Color("#7b8077"), 0.6, 0.3)
 	_lot(zone).boite(Vector3(0.9, 0.9, 0.5), t * Fab.t_pos(Vector3(0, 0.45, 0)), metal)
 	_lot(zone).boite(Vector3(0.9, 0.04, 0.55), t * Fab.t_pos(Vector3(0, 0.96, 0.03), Vector3(20, 0, 0)), Fab.simple("pupitre_plateau", Color("#3f4541"), 0.7))
 	Fab.collision(monde, Vector3(0.9, 1.0, 0.55), pos + Vector3(0, 0.5, 0), Vector3(0, angle, 0))
 	var l := _ecrit(etiquette, Vector3.ZERO, Vector3.ZERO, 36, 0.001, Color("#e9e2cf"))
-	l.transform = t * Fab.t_pos(Vector3(0, 0.99, 0.06), Vector3(-70, 0, 0))
+	l.transform = t * Fab.t_pos(Vector3(0, 0.99, 0.06), Vector3(-70, 0, 0)) * Fab.t_pos(Vector3(0, 0.14, 0.004))
+	etiquettes["pupitre_" + zone] = l
 	return l
 
 
@@ -548,7 +579,7 @@ func _accueil() -> void:
 	var z := "accueil"
 	# Comptoir, terminal de transfert, téléphone, paperasse, lampe crème.
 	_bloc(z, Vector3(3.0, 1.0, 0.6), Vector3(28.6, 0.5, 2.0), Fab.m_bois())
-	_terminal(z, Vector3(27.2, 0, 0.6), 0.0, "L-04 :\nTRANSFERT EN ATTENTE")
+	etiquettes["terminal_accueil"] = _terminal(z, Vector3(27.2, 0, 0.6), 0.0, "L-04 :\nTRANSFERT EN ATTENTE")
 	_lot(z).boite(Vector3(0.22, 0.08, 0.18), Fab.t_pos(Vector3(29.4, 1.04, 2.0)), Fab.simple("telephone", Color("#2a2c27"), 0.6))
 	for i in 4:
 		_lot(z).boite(Vector3(0.3, 0.012, 0.21), Fab.t_pos(Vector3(27.8 + i * 0.35, 1.006 + i * 0.002, 1.95), Vector3(0, 8 * i - 10, 0)), Fab.m_papier())
@@ -561,23 +592,24 @@ func _accueil() -> void:
 func _reference() -> void:
 	var z := "reference"
 	# Pupitre de phase au centre, deux logements au mur nord, comparateur à l'est.
-	_pupitre(z, Vector3(35.0, 0, 1.9), 180.0, "PHASE : APRÈS\nHORS SERVICE")
+	_pupitre(z, Vector3(35.0, 0, 1.9), 180.0, "RÉFÉRENCES\nNON SYNCHRONISÉES")
 	var plaque := Fab.simple("logement", Color("#3f4541"), 0.6, 0.3)
 	for k in 2:
 		var x := 34.3 + k * 1.4
 		_lot(z).boite(Vector3(0.36, 0.5, 0.06), Fab.t_pos(Vector3(x, 1.3, 0.12)), plaque)
-		_ecrit(["ONDE — M51", "ANNEAU — M52"][k], Vector3(x, 1.65, 0.16), Vector3.ZERO, 26, 0.0008, Color("#22241f"))
+		_ecrit(["ONDE — M51", "ANNEAU — M52"][k], Vector3(x, 1.65, 0.16), Vector3.ZERO, 32, 0.0011, Color("#22241f"))
 	_lot(z).boite(Vector3(1.6, 0.9, 0.02), Fab.t_pos(Vector3(35.0, 2.2, 0.11)), Fab.simple("plaque_reference", Color("#d8d4c6"), 0.7))
-	_ecrit("PLAQUE DE RÉFÉRENCE", Vector3(35.0, 2.55, 0.125), Vector3.ZERO, 28, 0.0009, Color("#22241f"))
-	_terminal(z, Vector3(37.3, 0, 2.4), -90.0, "COMPARATEUR\n_ _ _")
+	_ecrit("PLAQUE DE RÉFÉRENCE", Vector3(35.0, 2.56, 0.125), Vector3.ZERO, 36, 0.0012, Color("#22241f"))
+	etiquettes["plaque_reference"] = _ecrit("", Vector3(35.0, 2.13, 0.125), Vector3.ZERO, 48, 0.0016, Color("#22241f"))
+	etiquettes["comparateur"] = _terminal(z, Vector3(37.3, 0, 2.4), -90.0, "COMPARATEUR\n_ _ _")
+	# Bureau de la référence : son tiroir (plaque M52) est dans labo_enigmes.gd.
 	_bloc(z, Vector3(1.2, 0.75, 0.6), Vector3(33.0, 0.375, 3.3), Fab.m_bois())
-	_ecrit("AVANT  /  APRÈS", Vector3(33.0, 0.9, 3.3), Vector3(-90, 0, 0), 26, 0.0009, Color("#22241f"))
 
 
 func _originaux() -> void:
 	var z := "originaux"
 	_rayonnage(z, Vector3(41.0, 0, 0.4), 5.2)
-	_terminal(z, Vector3(39.0, 0, 3.0), 90.0, "ARCHIVES MAGNÉTIQUES\nINSÉRER UN ORIGINAL")
+	etiquettes["terminal_originaux"] = _terminal(z, Vector3(39.0, 0, 3.0), 90.0, "ARCHIVES MAGNÉTIQUES\nINSÉRER UN ORIGINAL")
 	_bloc(z, Vector3(0.6, 0.75, 1.2), Vector3(43.4, 0.375, 2.6), Fab.m_bois())
 	_ecrit("CONSERVATION DES ORIGINAUX", Vector3(41.0, 2.55, 0.66), Vector3.ZERO, 30, 0.0009, Color("#22241f"))
 
@@ -598,7 +630,7 @@ func _preparation() -> void:
 func _essai() -> void:
 	var z := "essai"
 	_refuge(z, REFUGE_ESSAI, true)
-	_pupitre(z, Vector3(32.75, 0, 9.2), 90.0, "ISOLER / STABILISER\nHORS SERVICE")
+	_pupitre(z, Vector3(32.75, 0, 9.2), 90.0, "TRACE : AUCUNE")
 	# Cages de mesure vides (montants fins, rien de transparent superposé).
 	var metal := Fab.m_metal_brut()
 	for c in [Vector3(36.4, 0, 10.0), Vector3(36.4, 0, 12.0)]:
@@ -607,32 +639,33 @@ func _essai() -> void:
 				_lot(z).cylindre(0.02, 2.2, Fab.t_pos(c + Vector3(dx, 1.1, dz)), metal, 6)
 		_lot(z).boite(Vector3(1.04, 0.04, 1.04), Fab.t_pos(c + Vector3(0, 2.2, 0)), metal)
 		Fab.collision(monde, Vector3(1.0, 2.2, 1.0), c + Vector3(0, 1.1, 0))
-	# Coffre du dossier D51, fermé.
-	_bloc(z, Vector3(0.8, 0.6, 0.5), Vector3(34.8, 0.3, 12.55), Fab.simple("coffre", Color("#5d6a62"), 0.5, 0.5))
-	_ecrit("COFFRE — SESSION 17", Vector3(34.8, 0.75, 12.29), Vector3(0, 180, 0), 24, 0.0008, Color("#e9e2cf"))
+	# Coffre du dossier D51 : sa caisse ; la porte et la serrure sont dans labo_enigmes.gd.
+	_bloc(z, Vector3(0.8, 0.6, 0.5), Vector3(34.8, 0.3, 12.6), Fab.simple("coffre", Color("#5d6a62"), 0.5, 0.5))
+	_ecrit("COFFRE — SESSION 17", Vector3(34.8, 0.75, 12.34), Vector3(0, 180, 0), 24, 0.0008, Color("#e9e2cf"))
 
 
 func _noyau() -> void:
 	var z := "noyau"
 	_refuge(z, REFUGE_NOYAU, false)
-	_pupitre(z, Vector3(43.25, 0, 9.3), -90.0, "PHASE / SÉQUENCE\nHORS SERVICE")
+	_pupitre(z, Vector3(43.25, 0, 9.3), -90.0, "CONSERVATEUR\nEN VEILLE")
 	# L'appareil : métal anthracite, anneaux lumineux fixes (jamais de clignotement).
 	var c := Vector3(40.0, 0, 11.2)
 	_lot(z).cylindre(0.9, 0.3, Fab.t_pos(c + Vector3(0, 0.15, 0)), Fab.simple("socle_noyau", Color("#2e3133"), 0.5, 0.6), 20)
 	_lot(z).cylindre(0.45, 2.3, Fab.t_pos(c + Vector3(0, 1.45, 0)), Fab.simple("colonne_noyau", Color("#3a3d40"), 0.45, 0.6), 16)
-	for i in 3:
-		_lot(z).cylindre(0.62, 0.05, Fab.t_pos(c + Vector3(0, 0.9 + i * 0.6, 0)), Fab.emissif("anneau_noyau", Color("#6fa8b8"), 0.8), 24)
+	# Les anneaux lumineux (fixes, jamais de clignotement) sont dans labo_enigmes.gd : ils changent
+	# de forme et de couleur avec la phase du noyau.
 	Fab.collision(monde, Vector3(1.8, 2.6, 1.8), c + Vector3(0, 1.3, 0))
-	_ecrit("CONSERVATEUR P-51 — HORS TENSION", Vector3(40.0, 2.75, 12.89), Vector3(0, 180, 0), 30, 0.0009, Color("#e9e2cf"))
-	_terminal(z, Vector3(38.6, 0, 9.0), 90.0, "CONSOLE DE SORTIE\nCOPIE INDISPONIBLE")
+	etiquettes["conservateur"] = _ecrit("CONSERVATEUR P-51 — EN VEILLE", Vector3(40.0, 2.75, 12.89), Vector3(0, 180, 0), 30, 0.0009, Color("#e9e2cf"))
+	etiquettes["console_sortie"] = _terminal(z, Vector3(38.6, 0, 9.0), 90.0, "CONSOLE DE SORTIE\nCOPIE INDISPONIBLE")
 
 
 func _sas_sortie() -> void:
 	var z := "sas_sortie"
 	_bandes(z, Vector3(46.0, 0, 6.0), 3.4, true)
-	# Lecteur de sortie (L51), signal de porte au rouge.
-	_lot(z).boite(Vector3(0.16, 0.22, 0.05), Fab.t_pos(Vector3(43.85, 1.3, 7.05)), Fab.m_metal_brut())
-	_lot(z).boite(Vector3(0.12, 0.12, 0.02), Fab.t_pos(Vector3(46.0, 2.6, 4.11)), Fab.emissif("signal_rouge", Color("#8d2f28"), 1.2))
+	# Signal de porte : rouge, vert une fois L51 validée (le lecteur est dans labo_enigmes.gd).
+	var signal_porte := Fab.boite(self, Vector3(0.12, 0.12, 0.02), Vector3(46.0, 2.6, 4.11), Fab.emissif("signal_rouge", Color("#8d2f28"), 1.2))
+	signal_porte.layers = COUCHES[z]
+	signal_porte.name = "SignalSortie"
 	_ecrit("SORTIE DE SERVICE — ACCÈS RESTREINT", Vector3(46.0, 2.35, 4.11), Vector3.ZERO, 26, 0.0009, Color("#22241f"))
 
 
@@ -786,29 +819,38 @@ func dans_limites(p: Vector3) -> bool:
 	return false
 
 
-## v39 : aucun meuble ne s'ouvre encore (coffre et tiroirs en v40).
-func dans_meuble_ferme(_p: Vector3) -> bool:
-	return false
+## Les mains VR ne prennent rien dans le tiroir de la référence ni dans le coffre fermés.
+func dans_meuble_ferme(p: Vector3) -> bool:
+	return enigmes != null and enigmes.dans_meuble_ferme(p)
 
 
+## Fin du chapitre ou changement de niveau : plus d'animation, de voix ni de gag.
 func arreter_narration() -> void:
 	if _tween_blindee != null and _tween_blindee.is_valid():
 		_tween_blindee.kill()
+	if enigmes != null:
+		enigmes.arreter_tout()
+	if extras != null:
+		extras.arreter_tout()
 
 
-## v39 : rien à garder dans le décor (les énigmes de la v40 y écriront leur état).
 func etat_pieces() -> Dictionary:
-	return {}
+	var d: Dictionary = enigmes.etat_pieces() if enigmes != null else {}
+	if extras != null:
+		d.merge(extras.etat_pieces())
+	return d
 
 
 static func pieces_valides(d) -> bool:
-	return typeof(d) == TYPE_DICTIONARY
+	return EnigmesLabo.pieces_valides(d) and ExtrasLabo.pieces_valides(d)
 
 
-## Remet le laboratoire dans l'état de la partie relue. La porte blindée est ouverte une fois
-## l'arrivée passée ; sinon l'introduction l'ouvre.
+## Remet le laboratoire dans l'état de la partie relue, sans son ni animation. La porte blindée
+## est ouverte une fois l'arrivée passée ; sinon l'introduction l'ouvre.
 func restaurer_etat() -> void:
 	regler_blindee(Jeu.intro_terminee, false)
+	enigmes.restaurer_etat()
+	extras.restaurer_etat()
 	if Jeu.a("chapitre_6"):
 		chapitre_fini = true
 		Jeu.figer_bilan()
@@ -830,14 +872,49 @@ func _zone_joueur(nom: String, r: Rect2) -> Area3D:
 	return a
 
 
-## Fin du chapitre 5 : pas encore possible en v39 (la sortie attend L51, qui arrive en v40).
+## Fin du chapitre 5 (E40) : le corps entier dans le sas de sortie, porte ouverte par L51. Une
+## seule fois : N56, voix et gags arrêtés, rapport figé, chapitre_6, sauvegarde.
 func franchir_seuil() -> void:
 	if chapitre_fini or not porte_ouverte("sortie") or not Jeu.a("s5_l51_valide"):
 		return
 	chapitre_fini = true
 	arreter_narration()
+	Jeu.ajouter_note("N56", EnigmesLabo.TITRE_N56, EnigmesLabo.TEXTE_N56)
 	Jeu.figer_bilan()
 	Jeu.poser("chapitre_6")
 	Jeu.point_controle = "chapitre_6"
 	Jeu.sauvegarder()
 	fin_chapitre.emit()
+
+
+# =========================================================================
+# Objets à prendre (comme au sous-sol)
+# =========================================================================
+
+func objet(id: String, nom: String, taille: Vector3, mat: Material, pos: Vector3, rot := Vector3.ZERO, parent: Node3D = null, essentiel := false) -> Objet:
+	var o := Objet.new()
+	o.id_objet = id
+	o.nom = nom
+	o.name = id
+	o.essentiel = essentiel
+	var mi := MeshInstance3D.new()
+	mi.name = "Surface"
+	var bm := BoxMesh.new()
+	bm.size = taille
+	mi.mesh = bm
+	mi.material_override = mat
+	var cs := CollisionShape3D.new()
+	var sb := BoxShape3D.new()
+	sb.size = Vector3(maxf(taille.x, 0.01), maxf(taille.y, 0.01), maxf(taille.z, 0.01))
+	cs.shape = sb
+	o.add_child(mi)
+	o.add_child(cs)
+	if parent == null:
+		objets_noeud.add_child(o)
+		o.global_transform = Fab.t_pos(pos, rot)
+		o.ancre_secours = o.global_transform
+	else:
+		parent.add_child(o)
+		o.position = pos
+		o.rotation_degrees = rot
+	return o

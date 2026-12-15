@@ -972,16 +972,22 @@ func _proposer_labo() -> void:
 		[["Entrer dans le laboratoire", func(): aller_au_chapitre(5)], ["Retour au rapport d'intervention", func(): _ecran_fin_sous_sol()]])
 
 
-## Fin du chapitre 5 : pas encore possible en v39 (la sortie du laboratoire reste fermée).
+## Fin du chapitre 5 (v40) : la note du seuil (N56) en sous-titre, puis le fondu et le rapport.
 func _fin_laboratoire() -> void:
 	if _fin:
 		return
 	_fin = true
-	_intro_active = false
+	if _intro_active:
+		_intro_active = false
+		Jeu.intro_terminee = true
 	haut_parleur.stop()
-	_bloquer(true)
-	interface.fondre(0.0, 1.0, Fin.DUREE_FONDU)
 	var tw := create_tween()
+	tw.tween_interval(0.8)
+	tw.tween_callback(func(): Jeu.afficher_sous_titre(EnigmesLabo.TEXTE_N56, 6.0))
+	tw.tween_interval(6.2)
+	tw.tween_callback(func():
+		_bloquer(true)
+		interface.fondre(0.0, 1.0, Fin.DUREE_FONDU))
 	tw.tween_interval(Fin.DUREE_FONDU + 0.3)
 	tw.tween_callback(_ecran_fin_laboratoire)
 
