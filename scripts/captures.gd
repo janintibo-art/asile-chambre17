@@ -1,7 +1,7 @@
 extends Node
 ## Prend des captures d'écran de la chambre (lancé avec --captures=<dossier>),
 ## ou de l'aile abandonnée (avec en plus --chapitre=2), des archives (--chapitre=3) ou du
-## sous-sol (--chapitre=4).
+## sous-sol (--chapitre=4) ou du laboratoire L-04 (--chapitre=5).
 
 var principal: Node
 var dossier := ""
@@ -45,6 +45,10 @@ func _lancer() -> void:
 		return
 	if principal.archives != null:
 		await _archives()
+		get_tree().quit()
+		return
+	if principal.laboratoire != null:
+		await _laboratoire()
 		get_tree().quit()
 		return
 	if principal.sous_sol != null:
@@ -1038,3 +1042,66 @@ func _sous_sol_eclairage(a: SousSol) -> void:
 	for v in apres:
 		vue(v[1], v[2])
 		await capturer(v[0])
+
+
+## Le laboratoire L-04 (avec --chapitre=5, v39) : images k01 à k12 des neuf lieux, puis le plan
+## vu de dessus. La porte blindée est ouverte comme après l'annonce du sas.
+func _laboratoire() -> void:
+	var a: Laboratoire = principal.laboratoire
+	var ui: CanvasLayer = principal.interface
+	ui.regler_fondu(0.0)
+	ui.visible = false
+	Jeu.chapitre_ouvert = 5
+	Jeu.chapitre = 5
+	Jeu.recommencer_chapitre()
+	cam = Camera3D.new()
+	add_child(cam)
+	cam.current = true
+	cam.near = 0.02
+	await get_tree().create_timer(1.0).timeout
+	a.regler_blindee(false, false)
+	vue(Vector3(23.0, 1.62, 6.0), Vector3(27.0, 1.3, 6.0))
+	await capturer("k01_sas_porte_blindee_fermee", 40)
+	a.regler_blindee(true, false)
+	vue(Vector3(23.0, 1.62, 6.6), Vector3(30.0, 1.3, 6.0))
+	await capturer("k02_sas_porte_blindee_ouverte")
+	vue(Vector3(25.2, 1.62, 6.6), Vector3(22.2, 1.2, 5.6))
+	await capturer("k03_sas_porte_du_sous_sol_condamnee")
+	vue(Vector3(27.0, 1.62, 6.0), Vector3(43.8, 1.3, 6.0))
+	await capturer("k04_couloir_sur_portes_fermees")
+	# Les salles fermées (L5-13) sont ouvertes pour la visite des images.
+	for nom in ["reference", "originaux", "essai", "noyau"]:
+		a.ouvrir_porte(nom, false)
+	vue(Vector3(29.0, 1.62, 4.6), Vector3(29.0, 1.0, 0.6))
+	await capturer("k05_accueil_transferts")
+	vue(Vector3(35.0, 1.62, 4.6), Vector3(35.0, 1.0, 0.6))
+	await capturer("k06_salle_de_reference")
+	vue(Vector3(41.0, 1.62, 4.6), Vector3(41.0, 1.0, 0.6))
+	await capturer("k07_salle_des_originaux")
+	vue(Vector3(29.0, 1.62, 7.4), Vector3(29.0, 1.0, 12.6))
+	await capturer("k08_preparation")
+	vue(Vector3(37.2, 1.62, 12.3), Vector3(33.4, 1.0, 9.2))
+	await capturer("k09_chambre_d_essai_et_refuge")
+	vue(Vector3(39.0, 1.62, 9.0), Vector3(42.6, 1.0, 10.0))
+	await capturer("k10_noyau_et_refuge")
+	vue(Vector3(42.6, 1.62, 6.0), Vector3(44.2, 1.3, 6.0))
+	await capturer("k11_sortie_verrouillee_L51")
+	# Le sas de sortie, vu à travers son mur : on ouvre la porte le temps de l'image seulement.
+	a.ouvrir_porte("sortie", false)
+	vue(Vector3(44.6, 1.62, 6.0), Vector3(47.9, 1.3, 6.0))
+	await capturer("k12_sas_de_sortie_porte_de_service")
+	# Plan vu de dessus : plafonds cachés, lumière uniforme.
+	for n in a.get_children():
+		if n is MeshInstance3D and String(n.name).begins_with("Decor_") and (n as MeshInstance3D).material_override == Fab.m_plafond():
+			(n as MeshInstance3D).visible = false
+	var soleil := DirectionalLight3D.new()
+	soleil.rotation_degrees = Vector3(-90, 0, 0)
+	soleil.light_energy = 1.2
+	add_child(soleil)
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 15.0
+	cam.global_position = Vector3(35.0, 12.0, 6.5)
+	cam.rotation_degrees = Vector3(-90, 0, 0)
+	await capturer("k13_plan_vu_de_dessus")
+	soleil.queue_free()
+	print("captures terminées")

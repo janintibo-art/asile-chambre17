@@ -220,7 +220,7 @@ func _aides() -> Array:
 	r.append(_titre("Aide graduée"))
 	var etape := Jeu.etape_courante()
 	if etape == "":
-		r.append(_texte(RIEN_A_RESOUDRE.get(Jeu.chapitre, "Plus rien à résoudre ici.")))
+		r.append(_texte(texte_chapitre(Jeu.chapitre, "rien", "Plus rien à résoudre ici.")))
 		return r
 	if Jeu.aide_disponible():
 		var niveau: int = Jeu.niveau_aide.get(etape, 0)
@@ -425,11 +425,11 @@ func _affichage() -> Array:
 
 # --- Partie ------------------------------------------------------------------
 
-## Textes du menu Partie pour chaque chapitre (v31 : tables plutôt que listes de trois).
-const RECOMMENCER := {1: "Recommencer la chambre 17", 2: "Recommencer l'aile abandonnée", 3: "Recommencer les archives", 4: "Recommencer le sous-sol"}
-const ALLER_VERS := {1: "à la chambre 17", 2: "à l'aile abandonnée", 3: "aux archives (chapitre 3)", 4: "au sous-sol (chapitre 4)"}
-const RIEN_A_RESOUDRE := {1: "Plus rien à résoudre dans cette chambre.", 2: "Plus rien à résoudre dans cette aile.",
-	3: "Plus rien à résoudre dans les archives.", 4: "Plus rien à résoudre au sous-sol."}
+## Textes du menu Partie pour chaque chapitre : lus dans le registre des chapitres (v39).
+static func texte_chapitre(ch: int, cle: String, defaut: String) -> String:
+	if ch < 1 or ch > Jeu.CHAPITRES:
+		return defaut
+	return str(Jeu.registre(ch).get(cle, defaut))
 
 
 func _partie() -> Array:
@@ -447,7 +447,7 @@ func _partie() -> Array:
 		r.append(_bouton("Confirmer : tout recommencer ?", func(): principal.recommencer()))
 		r.append(_bouton("Annuler", func(): _confirmer = false))
 	else:
-		r.append(_bouton(RECOMMENCER.get(Jeu.chapitre, "Recommencer ce chapitre"), func(): _confirmer = true))
+		r.append(_bouton(texte_chapitre(Jeu.chapitre, "recommencer", "Recommencer ce chapitre"), func(): _confirmer = true))
 	# Autres chapitres (v21, v26) : proposés seulement s'ils sont ouverts, et après confirmation.
 	if _confirmer_chapitre != 0:
 		var vers := _confirmer_chapitre
@@ -457,7 +457,7 @@ func _partie() -> Array:
 		for autre in range(1, Jeu.chapitre_ouvert + 1):
 			if autre == Jeu.chapitre:
 				continue
-			var texte: String = ALLER_VERS.get(autre, "au chapitre %d" % autre)
+			var texte: String = texte_chapitre(autre, "aller_vers", "au chapitre %d" % autre)
 			r.append(_bouton(("Revenir " if autre < Jeu.chapitre else "Aller ") + texte, func(): _confirmer_chapitre = autre))
 	r.append(_bouton("Quitter le jeu", func(): principal.quitter()))
 	match Jeu.etat_sauvegarde():

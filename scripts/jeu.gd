@@ -48,6 +48,9 @@ const BETISES_ARCHIVES := {
 ## Chapitre 4 : les preuves et les bêtises du sous-sol arriveront avec son décor (v34).
 const PREUVES_SOUS_SOL := []
 const BETISES_SOUS_SOL := {}
+## Chapitre 5 : le laboratoire L-04 (v39 : les lieux ; preuves P51–P54 et bêtises en v40).
+const PREUVES_LABO := []
+const BETISES_LABO := {}
 
 var drapeaux: Dictionary = {}
 var notes: Array = []
@@ -74,14 +77,48 @@ var source_pieces: Callable
 
 ## Campagne (v21). Chapitre en cours : 1 (la chambre 17) ou 2 (l'aile abandonnée).
 ## Tout ce qui précède (drapeaux, carnet, durée, objets...) est l'état du chapitre en cours.
-const CHAPITRES := 4
+const CHAPITRES := 5
 ## Où est rangé chaque chapitre dans le fichier : la chambre 17 à la racine, les autres sous
 ## « campagne » (v26).
-const CLES_BLOC := {2: "aile", 3: "archives", 4: "sous_sol"}
+const CLES_BLOC := {2: "aile", 3: "archives", 4: "sous_sol", 5: "laboratoire"}
 ## Drapeau posé quand un chapitre est terminé, et point de départ de chaque chapitre.
-const FINS := {1: "chapitre_2", 2: "chapitre_3", 3: "chapitre_4", 4: "chapitre_5"}
-const DEPARTS := {1: "chambre17", 2: "aile_entree", 3: "archives_entree", 4: "sous_sol_entree"}
-const NOMS_CHAPITRE := {1: "la chambre 17", 2: "l'aile abandonnée", 3: "les archives interdites", 4: "le sous-sol"}
+const FINS := {1: "chapitre_2", 2: "chapitre_3", 3: "chapitre_4", 4: "chapitre_5", 5: "chapitre_6"}
+const DEPARTS := {1: "chambre17", 2: "aile_entree", 3: "archives_entree", 4: "sous_sol_entree", 5: "labo_entree"}
+const NOMS_CHAPITRE := {1: "la chambre 17", 2: "l'aile abandonnée", 3: "les archives interdites", 4: "le sous-sol", 5: "le Protocole 17"}
+## Registre des chapitres (v39, audit n°9 GA09) : tout ce qui change d'un chapitre à l'autre, à un
+## seul endroit. Les tables ci-dessus restent (anciens appels, format du fichier) et doivent
+## concorder avec lui (test RG01). Ajouter un chapitre = une entrée ici, son niveau dans
+## Principal, son bloc dans la sauvegarde.
+##   cle : bloc dans « campagne » ("" : racine du fichier) ; fin : drapeau de fin ; depart : point
+##   de départ ; nom ; titre_bilan ; preuves ; betises ; aides ; recommencer / aller_vers : menu
+##   Partie ; rien : quand tout est résolu ; chaine_fin : étapes exigées pour qu'une fin relue
+##   ouvre le chapitre suivant (migration).
+const REGISTRE := {
+	1: {"cle": "", "fin": "chapitre_2", "depart": "chambre17", "nom": "la chambre 17", "titre_bilan": TITRE_BILAN,
+		"preuves": PREUVES, "betises": BETISES, "aides": AIDES, "recommencer": "Recommencer la chambre 17",
+		"aller_vers": "à la chambre 17", "rien": "Plus rien à résoudre dans cette chambre.",
+		"chaine_fin": ["chapitre_2", "porte_ouverte", "porte_deverrouillee"]},
+	2: {"cle": "aile", "fin": "chapitre_3", "depart": "aile_entree", "nom": "l'aile abandonnée", "titre_bilan": TITRE_BILAN_AILE,
+		"preuves": PREUVES_AILE, "betises": BETISES_AILE, "aides": AIDES_AILE, "recommencer": "Recommencer l'aile abandonnée",
+		"aller_vers": "à l'aile abandonnée", "rien": "Plus rien à résoudre dans cette aile.",
+		"chaine_fin": ["chapitre_3", "grille_ouverte", "courant", "liaison"]},
+	3: {"cle": "archives", "fin": "chapitre_4", "depart": "archives_entree", "nom": "les archives interdites", "titre_bilan": TITRE_BILAN_ARCHIVES,
+		"preuves": PREUVES_ARCHIVES, "betises": BETISES_ARCHIVES, "aides": AIDES_ARCHIVES, "recommencer": "Recommencer les archives",
+		"aller_vers": "aux archives (chapitre 3)", "rien": "Plus rien à résoudre dans les archives.",
+		"chaine_fin": CHAINE_FIN_ARCHIVES},
+	4: {"cle": "sous_sol", "fin": "chapitre_5", "depart": "sous_sol_entree", "nom": "le sous-sol", "titre_bilan": TITRE_BILAN_SOUS_SOL,
+		"preuves": PREUVES_SOUS_SOL, "betises": BETISES_SOUS_SOL, "aides": AIDES_SOUS_SOL, "recommencer": "Recommencer le sous-sol",
+		"aller_vers": "au sous-sol (chapitre 4)", "rien": "Plus rien à résoudre au sous-sol.",
+		"chaine_fin": CHAINE_FIN_SOUS_SOL},
+	5: {"cle": "laboratoire", "fin": "chapitre_6", "depart": "labo_entree", "nom": "le Protocole 17", "titre_bilan": TITRE_BILAN_LABO,
+		"preuves": PREUVES_LABO, "betises": BETISES_LABO, "aides": AIDES_LABO, "recommencer": "Recommencer le laboratoire",
+		"aller_vers": "au laboratoire (chapitre 5)", "rien": "Plus rien à résoudre au laboratoire.",
+		"chaine_fin": []},
+}
+
+
+static func registre(ch: int) -> Dictionary:
+	return REGISTRE[clampi(ch, 1, CHAPITRES)]
 var chapitre := 1
 ## Plus haut chapitre ouvert : le 2 s'ouvre quand le joueur est sorti de la chambre 17.
 ## Rejouer la chambre ne le referme pas.
@@ -350,14 +387,17 @@ func drapeau_fin() -> String:
 
 
 static func preuves_de(ch: int) -> Array:
-	return [PREUVES, PREUVES_AILE, PREUVES_ARCHIVES, PREUVES_SOUS_SOL][clampi(ch, 1, CHAPITRES) - 1]
+	return registre(ch)["preuves"]
 
 
 static func betises_de(ch: int) -> Dictionary:
-	return [BETISES, BETISES_AILE, BETISES_ARCHIVES, BETISES_SOUS_SOL][clampi(ch, 1, CHAPITRES) - 1]
+	return registre(ch)["betises"]
 
 
 func objectif() -> String:
+	if chapitre == 5:
+		# v39 : le laboratoire se visite ; ses énigmes arrivent en v40 (aucune fausse progression).
+		return "Explorer le laboratoire L-04. Il se visite seulement pour l'instant : ses énigmes arriveront dans une prochaine version."
 	if chapitre == 4:
 		if a("chapitre_5"):
 			return "Le laboratoire L-04 est ouvert. La suite arrivera dans une prochaine version."
@@ -538,10 +578,11 @@ const TITRE_BILAN := "Rapport de sortie du patient 17"
 const TITRE_BILAN_AILE := "Rapport d'exploration — Secteur B"
 const TITRE_BILAN_ARCHIVES := "Rapport de consultation — Archives"
 const TITRE_BILAN_SOUS_SOL := "Rapport d'intervention — Niveau -1"
+const TITRE_BILAN_LABO := "Rapport de session — Laboratoire L-04"
 
 
 func titre_bilan() -> String:
-	return [TITRE_BILAN, TITRE_BILAN_AILE, TITRE_BILAN_ARCHIVES, TITRE_BILAN_SOUS_SOL][clampi(chapitre, 1, CHAPITRES) - 1]
+	return registre(chapitre)["titre_bilan"]
 
 
 ## Rencontres du sous-sol : combien sont résolues, et comment (la manière ne change rien à la fin).
@@ -571,6 +612,14 @@ static func avis_sous_sol(b: Dictionary) -> String:
 		avis = "Le patient a dérangé le matériel de maintenance."
 	if int(b.get("preuves_total", 0)) > 0 and int(b.get("preuves", 0)) >= int(b.get("preuves_total", 0)):
 		avis += " Transferts consultés sans autorisation."
+	return avis
+
+
+## Avis du laboratoire L-04 (chapitre 5) : jamais de jugement selon le nombre de coups.
+static func avis_labo(b: Dictionary) -> String:
+	var avis := "Session 17 enregistrée."
+	if int(b.get("preuves_total", 0)) > 0 and int(b.get("preuves", 0)) >= int(b.get("preuves_total", 0)):
+		avis += " Divergences consultées sans autorisation."
 	return avis
 
 
@@ -617,7 +666,9 @@ static func lignes_bilan_de(b: Dictionary, ch: int) -> Array:
 			r.append("Preuves trouvées : %d sur %d" % [b["preuves"], b["preuves_total"]])
 		if int(b["betises_total"]) > 0:
 			r.append("Bêtises : %d sur %d" % [b["betises"], b["betises_total"]])
-		if ch == 4:
+		if ch == 5:
+			r.append("Avis du laboratoire : « %s »" % avis_labo(b))
+		elif ch == 4:
 			r.append("Rencontres résolues : %s" % texte_rencontres_de(b.get("rencontres", {})))
 			r.append("Avis de la sécurité : « %s »" % avis_sous_sol(b))
 		elif ch == 3:
@@ -805,7 +856,11 @@ const AIDES_AILE := {
 
 
 func aides_table() -> Dictionary:
-	return [AIDES, AIDES_AILE, AIDES_ARCHIVES, AIDES_SOUS_SOL][clampi(chapitre, 1, CHAPITRES) - 1]
+	return registre(chapitre)["aides"]
+
+
+## Aides du laboratoire : E33 à E40 en v40 (v39 : rien à résoudre, le laboratoire se visite).
+const AIDES_LABO := {}
 
 
 ## Aides du sous-sol (v32), énigmes E25 à E32. E26 (l'entraînement) est facultative : l'aide
@@ -957,6 +1012,8 @@ func _etape_aile() -> String:
 
 
 func etape_courante() -> String:
+	if chapitre == 5:
+		return ""
 	if chapitre == 4:
 		return _etape_sous_sol()
 	if chapitre == 3:
@@ -1412,6 +1469,7 @@ static func bloc_valide(d, ch := 1) -> bool:
 		2: pieces_ok = Aile.pieces_valides(pieces)
 		3: pieces_ok = Archives.pieces_valides(pieces)
 		4: pieces_ok = SousSol.pieces_valides(pieces)
+		5: pieces_ok = Laboratoire.pieces_valides(pieces)
 	if not pieces_ok:
 		return false
 	# Ajouts de la version 19 : absents des sauvegardes plus anciennes.
@@ -1539,6 +1597,10 @@ func appliquer_donnees(d: Dictionary) -> void:
 	var aile: Dictionary = campagne.get("aile", {})
 	chapitre = chapitre_de(d)
 	chapitre_ouvert = clampi(int(campagne.get("ouvert", 1)), chapitre, CHAPITRES)
+	# Sauvegarde d'avant la version 39 : le sous-sol terminé (toute sa chaîne validée) ouvre le
+	# chapitre 5. Sans ces traces (sous-sol rejoué depuis), rien n'est inventé.
+	if sous_sol_termine((campagne.get("sous_sol", {}) as Dictionary).get("flags", {})):
+		chapitre_ouvert = maxi(chapitre_ouvert, 5)
 	# Sauvegarde d'avant la version 31 : les archives terminées (toute la chaîne des énigmes
 	# validée) ouvrent le chapitre 4. Le chapitre en cours ne change pas.
 	if archives_terminees((campagne.get("archives", {}) as Dictionary).get("flags", {})):
@@ -1579,6 +1641,21 @@ func recommencer_chapitre() -> void:
 ## Étapes des archives exigées pour que la fin du chapitre 3 compte (v31).
 const CHAINE_FIN_ARCHIVES := ["chapitre_4", "a3_porte", "a3_armoire", "a3_trace", "a3_consultation",
 	"a3_comparaison", "a3_bande_lue", "a3_catalogue"]
+
+
+## Étapes du sous-sol exigées pour que sa fin ouvre le laboratoire (v39). Le tutoriel (E26),
+## les preuves et les bêtises ne comptent pas.
+const CHAINE_FIN_SOUS_SOL := ["chapitre_5", "s4_cle", "s4_maintenance", "s4_m41", "s4_m42", "s4_courant",
+	"s4_confinement", "s4_d41_resolu", "s4_a41", "s4_g41_resolu", "s4_sas"]
+
+
+static func sous_sol_termine(f) -> bool:
+	if typeof(f) != TYPE_DICTIONARY:
+		return false
+	for k in CHAINE_FIN_SOUS_SOL:
+		if f.get(k, false) != true:
+			return false
+	return true
 
 
 ## Vrai si les drapeaux des archives montrent le chapitre 3 fini avec toute sa chaîne.
@@ -1651,6 +1728,9 @@ func _appliquer_bloc(d: Dictionary) -> void:
 		# abîmé ou pas encore atteint ramène à l'entrée sans rien effacer.
 		var cp = d.get("checkpoint", "")
 		point_controle = str(cp) if typeof(cp) == TYPE_STRING and SousSol.ancre_valide(str(cp)) else DEPARTS[chapitre]
+	elif chapitre == 5:
+		var cp5 = d.get("checkpoint", "")
+		point_controle = str(cp5) if typeof(cp5) == TYPE_STRING and Laboratoire.ancre_valide(str(cp5)) else DEPARTS[chapitre]
 	else:
 		point_controle = DEPARTS[chapitre]
 	etats_objets = d.get("essential_object_locations", {})

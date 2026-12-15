@@ -12,6 +12,8 @@ var aile: Aile
 var archives: Archives
 ## Chapitre 4 : le sous-sol (null ailleurs).
 var sous_sol: SousSol
+## Chapitre 5 : le laboratoire L-04 (v39, null ailleurs).
+var laboratoire: Laboratoire
 ## Chapitre dont le décor est construit : 1 à 4.
 var chapitre_construit := 1
 var joueur: Node3D
@@ -36,6 +38,7 @@ var _intro_etape := 0
 var _intro_fin_aile := 20.0
 var _intro_fin_archives := 20.0
 var _intro_fin_sous_sol := 20.0
+var _intro_fin_labo := 20.0
 var _fin := false
 
 
@@ -227,7 +230,17 @@ func _construire() -> void:
 	haut_parleur.bus = "Voix"
 	haut_parleur.unit_size = 8.0
 	haut_parleur.max_distance = 30.0
-	if chapitre_construit == 4:
+	if chapitre_construit == 5:
+		laboratoire = Laboratoire.new()
+		laboratoire.name = "Laboratoire"
+		add_child(laboratoire)
+		Jeu.niveau = laboratoire
+		depart = Laboratoire.DEPART
+		cap = Laboratoire.CAP_DEPART
+		laboratoire.fin_chapitre.connect(_fin_laboratoire)
+		add_child(haut_parleur)
+		haut_parleur.position = Laboratoire.HAUT_PARLEUR
+	elif chapitre_construit == 4:
 		sous_sol = SousSol.new()
 		sous_sol.name = "SousSol"
 		add_child(sous_sol)
@@ -333,8 +346,11 @@ func _demarrer() -> void:
 		_:
 			var d: Dictionary = ex["donnees"]
 			var texte := "Une partie est en cours."
-			if Jeu.chapitre_de(d) == 2:
+			var ch_d := Jeu.chapitre_de(d)
+			if ch_d == 2:
 				texte = "Une partie est en cours dans l'aile abandonnée (chapitre 2)."
+			elif ch_d >= 3:
+				texte = "Une partie est en cours : chapitre %d, %s." % [ch_d, Jeu.NOMS_CHAPITRE[ch_d]]
 			if ex["statut"] == "precedente":
 				texte = "La dernière sauvegarde était incomplète : la copie précédente sera utilisée."
 			interface.ouvrir_ecran("ASILE — Le Protocole 17" if Jeu.en_vr else "", texte,
@@ -385,7 +401,9 @@ func _engager_depart(candidat: Dictionary, sans_ecrire := false) -> void:
 		return
 	Jeu.chrono_actif = true
 	_bloquer(false)
-	if chapitre_construit == 4:
+	if chapitre_construit == 5:
+		_lancer_intro_labo()
+	elif chapitre_construit == 4:
 		_lancer_intro_sous_sol()
 	elif chapitre_construit == 3:
 		_lancer_intro_archives()
@@ -413,6 +431,8 @@ func _echec_depart(candidat: Dictionary) -> void:
 func _revenir() -> void:
 	if not Jeu.session_ouverte:
 		_demarrer()
+	elif _fin and chapitre_construit == 5 and Jeu.a("chapitre_6"):
+		_ecran_fin_laboratoire()
 	elif _fin and chapitre_construit == 4 and Jeu.a("chapitre_5"):
 		_ecran_fin_sous_sol()
 	elif _fin and chapitre_construit == 3 and Jeu.a("chapitre_4"):
@@ -464,6 +484,23 @@ func _placer_joueur(pos: Vector3, cap: float) -> void:
 ## La partie en mémoire (Jeu) reprend dans le décor construit.
 func _reprendre() -> void:
 	interface.fermer_ecran()
+	if chapitre_construit == 5:
+		laboratoire.restaurer_etat()
+		var ancre5: Array = laboratoire.ancre_reprise(Jeu.point_controle)
+		_placer_joueur(ancre5[0], ancre5[1])
+		Jeu.chrono_actif = true
+		_bloquer(false)
+		if Jeu.a("chapitre_6"):
+			_fin = true
+			interface.regler_fondu(1.0)
+			_ecran_fin_laboratoire()
+			return
+		if Jeu.intro_terminee:
+			interface.fondre(1.0, 0.0, 2.0)
+			Jeu.dire(Jeu.objectif(), 5.0)
+		else:
+			_lancer_intro_labo()
+		return
 	if chapitre_construit == 4:
 		sous_sol.restaurer_etat()
 		# v33 : reprise au dernier point de reprise débloqué (l'entrée sinon).
@@ -566,6 +603,39 @@ func _lancer_intro_sous_sol() -> void:
 		sous_sol.ouvrir_ascenseur(false)
 
 
+## Arrivée au laboratoire (v39) : le joueur est dans le sas reproduit, la porte du sous-sol
+## fermée derrière lui ; la porte blindée s'ouvre devant, puis la voix du sas (sous-titre).
+func _lancer_intro_labo() -> void:
+	_intro_active = true
+	_intro_t0 = Jeu.temps()
+	_intro_etape = 0
+	interface.fondre(1.0, 0.0, 4.0)
+	if laboratoire != null:
+		laboratoire.regler_blindee(false, false)
+
+
+func _intro_labo(t: float) -> void:
+	match _intro_etape:
+		0:
+			if t > 2.0:
+				if laboratoire != null:
+					laboratoire.regler_blindee(true, true)
+				_intro_etape = 1
+		1:
+			# V51, 0,8 s après le début de l'ouverture : sous-titre seul (pas encore de voix).
+			if t > 2.8:
+				Sons.jouer("sfx_gresillement", haut_parleur.global_position, -10.0)
+				Jeu.afficher_sous_titre(Fin.INTRO_LABO, 6.0)
+				_intro_fin_labo = t + 6.5
+				_intro_etape = 2
+		2:
+			if t > _intro_fin_labo:
+				Jeu.dire(Jeu.objectif(), 6.0)
+				_intro_active = false
+				Jeu.intro_terminee = true
+				Jeu.demander_sauvegarde()
+
+
 func _intro_sous_sol(t: float) -> void:
 	match _intro_etape:
 		0:
@@ -646,6 +716,9 @@ func _process(_delta: float) -> void:
 	if not _intro_active:
 		return
 	var t := Jeu.temps() - _intro_t0
+	if chapitre_construit == 5:
+		_intro_labo(t)
+		return
 	if chapitre_construit == 4:
 		_intro_sous_sol(t)
 		return
@@ -818,7 +891,7 @@ func _ecran_fin_sous_sol() -> void:
 	_bloquer(true)
 	interface.regler_fondu(1.0)
 	interface.ouvrir_ecran(Fin.TITRE_4, Fin.TEXTE_4,
-		[["Rejouer le sous-sol", func(): recommencer()], ["Revenir aux archives", func(): aller_au_chapitre(3)], ["Revenir à l'aile abandonnée", func(): aller_au_chapitre(2)], ["Revenir à la chambre 17", func(): aller_au_chapitre(1)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
+		[["Rejouer le sous-sol", func(): recommencer()], [Fin.BOUTON_LABO, func(): _proposer_labo()], ["Revenir aux archives", func(): aller_au_chapitre(3)], ["Revenir à l'aile abandonnée", func(): aller_au_chapitre(2)], ["Revenir à la chambre 17", func(): aller_au_chapitre(1)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
 	interface.fondre(1.0, 0.82, 2.0)
 
 
@@ -891,6 +964,36 @@ func reprendre_apres_defaite(exploration: bool) -> void:
 	if not ecrit:
 		Jeu.dire(Fin.TEXTE_DEFAITE_SANS_ECRITURE, 6.0)
 	_reconstruire()
+
+
+## Avant le chapitre 5 (v39) : il se visite seulement ; le sous-sol et son rapport sont gardés.
+func _proposer_labo() -> void:
+	interface.ouvrir_ecran(Fin.TITRE_LABO, Fin.TEXTE_LABO,
+		[["Entrer dans le laboratoire", func(): aller_au_chapitre(5)], ["Retour au rapport d'intervention", func(): _ecran_fin_sous_sol()]])
+
+
+## Fin du chapitre 5 : pas encore possible en v39 (la sortie du laboratoire reste fermée).
+func _fin_laboratoire() -> void:
+	if _fin:
+		return
+	_fin = true
+	_intro_active = false
+	haut_parleur.stop()
+	_bloquer(true)
+	interface.fondre(0.0, 1.0, Fin.DUREE_FONDU)
+	var tw := create_tween()
+	tw.tween_interval(Fin.DUREE_FONDU + 0.3)
+	tw.tween_callback(_ecran_fin_laboratoire)
+
+
+## Écran « Chapitre 5 terminé » : rejouer, revenir aux chapitres ouverts, quitter. Pas de bouton
+## Continuer tant que le chapitre 6 n'existe pas.
+func _ecran_fin_laboratoire() -> void:
+	_bloquer(true)
+	interface.regler_fondu(1.0)
+	interface.ouvrir_ecran(Fin.TITRE_5, Fin.TEXTE_5,
+		[["Rejouer le laboratoire", func(): recommencer()], ["Revenir au sous-sol", func(): aller_au_chapitre(4)], ["Revenir aux archives", func(): aller_au_chapitre(3)], ["Revenir à l'aile abandonnée", func(): aller_au_chapitre(2)], ["Revenir à la chambre 17", func(): aller_au_chapitre(1)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
+	interface.fondre(1.0, 0.82, 2.0)
 
 
 ## Avant le chapitre 4 : il se visite seulement en v31 ; les archives sont gardées.

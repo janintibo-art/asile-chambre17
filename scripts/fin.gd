@@ -37,7 +37,7 @@ const SUITE_3 := "La suite t'attend derrière la porte du vestibule : le chapitr
 ## Passage au chapitre 4 (v31 : les lieux, sans énigmes ni rencontres).
 const BOUTON_SOUS_SOL := "Continuer : chapitre 4, le sous-sol"
 const TITRE_SOUS_SOL := "Chapitre 4 : le sous-sol"
-const TEXTE_SOUS_SOL := "Derrière la porte du vestibule, un ascenseur de service descend au niveau -1. Le sous-sol se joue en entier : ses deux rencontres sont provisoires et se résolvent sans se battre, depuis des pupitres ; le combat arrivera dans une prochaine version. Ta consultation des archives et son rapport sont gardés : tu pourras y revenir par le menu Partie."
+const TEXTE_SOUS_SOL := "Derrière la porte du vestibule, un ascenseur de service descend au niveau -1. Deux rencontres t'y attendent, chacune résoluble en se battant ou sans se battre. Ta consultation des archives et son rapport sont gardés : tu pourras y revenir par le menu Partie."
 const INTRO_SOUS_SOL := "[Les portes de l'ascenseur s'ouvrent sur le niveau -1]"
 # Fin du chapitre 4 (pas encore jouable en v31)
 const TITRE_4 := "Chapitre 4 terminé"
@@ -48,7 +48,16 @@ const TEXTE_DEFAITE := "Tu reprends au dernier point sûr. Les énigmes résolue
 const TEXTE_DEFAITE_SANS_ECRITURE := "Tu reprends au dernier point sûr. La sauvegarde n'a pas pu être écrite pour l'instant : ta progression est gardée en mémoire et le jeu réessaiera à la prochaine étape."
 const BOUTON_REPRENDRE := "Reprendre au dernier point sûr"
 const BOUTON_EXPLORATION := "Passer en mode exploration et reprendre"
-const SUITE_4 := "Chapitre 5 : à venir dans une prochaine version."
+const SUITE_4 := "La suite t'attend derrière la porte blindée : le chapitre 5, le Protocole 17."
+## Passage au chapitre 5 (v39 : le laboratoire se visite ; énigmes en v40, rencontres en v41).
+const BOUTON_LABO := "Continuer : chapitre 5, le Protocole 17"
+const TITRE_LABO := "Chapitre 5 : le Protocole 17 (en construction)"
+const TEXTE_LABO := "La porte blindée du laboratoire L-04 s'ouvre. Dans cette version, le laboratoire se visite seulement : ses énigmes et ses rencontres arriveront dans les prochaines versions, et sa sortie reste fermée. Ton passage au sous-sol et son rapport sont gardés : tu pourras y revenir par le menu Partie."
+const INTRO_LABO := "Voix du sas : « Matricule 17 reconnu. Vous êtes en retard pour votre propre expérience. »"
+# Fin du chapitre 5 (v40) : textes du dossier.
+const TITRE_5 := "Chapitre 5 terminé"
+const TEXTE_5 := "Le laboratoire a livré ses originaux. Une sortie de service reste à explorer."
+const SUITE_5 := "Chapitre 6 : à venir dans une prochaine version."
 const ANNONCE_ARCHIVES := "Haut-parleur : « Accès autorisé. Dossier du patient 17… en cours de recherche. »"
 const IMPRIMANTE := "[Derrière la grille, une imprimante se met en route]"
 ## La sirène part d'abord, la voix un instant après.
@@ -172,5 +181,5 @@ static func entrees_rapport() -> Array:
 	return [
 		{"type": "titre", "texte": Jeu.titre_bilan()},
 		{"type": "texte", "texte": "\n".join(Jeu.lignes_bilan())},
-		{"type": "texte", "texte": [SUITE, SUITE_2, SUITE_3, SUITE_4][clampi(Jeu.chapitre, 1, Jeu.CHAPITRES) - 1], "espace": true},
+		{"type": "texte", "texte": [SUITE, SUITE_2, SUITE_3, SUITE_4, SUITE_5][clampi(Jeu.chapitre, 1, Jeu.CHAPITRES) - 1], "espace": true},
 	]
