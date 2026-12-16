@@ -63,6 +63,9 @@ const BETISES_LABO := {
 	"imprimante": "A testé une imprimante sans papier.",
 	"interphone": "A appelé le service mémoire sans se souvenir de rien.",
 }
+## Chapitre 6 : la sortie de service (v46 : les lieux ; preuves P61–P64 et bêtises en v47).
+const PREUVES_SORTIE := []
+const BETISES_SORTIE := {}
 
 var drapeaux: Dictionary = {}
 var notes: Array = []
@@ -89,14 +92,14 @@ var source_pieces: Callable
 
 ## Campagne (v21). Chapitre en cours : 1 (la chambre 17) ou 2 (l'aile abandonnée).
 ## Tout ce qui précède (drapeaux, carnet, durée, objets...) est l'état du chapitre en cours.
-const CHAPITRES := 5
+const CHAPITRES := 6
 ## Où est rangé chaque chapitre dans le fichier : la chambre 17 à la racine, les autres sous
 ## « campagne » (v26).
-const CLES_BLOC := {2: "aile", 3: "archives", 4: "sous_sol", 5: "laboratoire"}
+const CLES_BLOC := {2: "aile", 3: "archives", 4: "sous_sol", 5: "laboratoire", 6: "sortie_service"}
 ## Drapeau posé quand un chapitre est terminé, et point de départ de chaque chapitre.
-const FINS := {1: "chapitre_2", 2: "chapitre_3", 3: "chapitre_4", 4: "chapitre_5", 5: "chapitre_6"}
-const DEPARTS := {1: "chambre17", 2: "aile_entree", 3: "archives_entree", 4: "sous_sol_entree", 5: "labo_entree"}
-const NOMS_CHAPITRE := {1: "la chambre 17", 2: "l'aile abandonnée", 3: "les archives interdites", 4: "le sous-sol", 5: "le Protocole 17"}
+const FINS := {1: "chapitre_2", 2: "chapitre_3", 3: "chapitre_4", 4: "chapitre_5", 5: "chapitre_6", 6: "chapitre_7"}
+const DEPARTS := {1: "chambre17", 2: "aile_entree", 3: "archives_entree", 4: "sous_sol_entree", 5: "labo_entree", 6: "sortie_entree"}
+const NOMS_CHAPITRE := {1: "la chambre 17", 2: "l'aile abandonnée", 3: "les archives interdites", 4: "le sous-sol", 5: "le Protocole 17", 6: "la dernière porte"}
 ## Registre des chapitres (v39, audit n°9 GA09) : tout ce qui change d'un chapitre à l'autre, à un
 ## seul endroit. Les tables ci-dessus restent (anciens appels, format du fichier) et doivent
 ## concorder avec lui (test RG01). Ajouter un chapitre = une entrée ici, son niveau dans
@@ -126,6 +129,10 @@ const REGISTRE := {
 		"preuves": PREUVES_LABO, "betises": BETISES_LABO, "aides": AIDES_LABO, "recommencer": "Recommencer le laboratoire",
 		"aller_vers": "au laboratoire (chapitre 5)", "rien": "Plus rien à résoudre au laboratoire.",
 		"chaine_fin": CHAINE_FIN_LABO},
+	6: {"cle": "sortie_service", "fin": "chapitre_7", "depart": "sortie_entree", "nom": "la dernière porte", "titre_bilan": TITRE_BILAN_SORTIE,
+		"preuves": PREUVES_SORTIE, "betises": BETISES_SORTIE, "aides": AIDES_SORTIE, "recommencer": "Recommencer la sortie de service",
+		"aller_vers": "à la sortie de service (chapitre 6)", "rien": "Plus rien à résoudre à la sortie de service.",
+		"chaine_fin": CHAINE_FIN_SORTIE},
 }
 
 
@@ -413,9 +420,12 @@ static func betises_de(ch: int) -> Dictionary:
 
 
 func objectif() -> String:
+	if chapitre == 6:
+		# v46 : la sortie de service se visite ; ses énigmes arrivent en v47 (aucune fausse progression).
+		return "Explorer la sortie de service. Elle se visite seulement pour l'instant : ses énigmes arriveront dans une prochaine version."
 	if chapitre == 5:
 		if a("chapitre_6"):
-			return "Le laboratoire a livré ses originaux. La suite arrivera dans une prochaine version."
+			return "Le laboratoire a livré ses originaux. La sortie de service est ouverte : chapitre 6, la dernière porte."
 		if a("s5_l51_valide"):
 			return "Franchir le sas de sortie."
 		if a("s5_p51_s2"):
@@ -435,7 +445,7 @@ func objectif() -> String:
 		return "Retrouver les enregistrements originaux et sortir du secteur L-04."
 	if chapitre == 4:
 		if a("chapitre_5"):
-			return "Le laboratoire L-04 est ouvert. La suite arrivera dans une prochaine version."
+			return "Le laboratoire L-04 est ouvert : chapitre 5, le Protocole 17."
 		if a("s4_sas"):
 			return "Franchir le sas du laboratoire."
 		if a("s4_g41_resolu"):
@@ -629,6 +639,7 @@ const TITRE_BILAN_AILE := "Rapport d'exploration — Secteur B"
 const TITRE_BILAN_ARCHIVES := "Rapport de consultation — Archives"
 const TITRE_BILAN_SOUS_SOL := "Rapport d'intervention — Niveau -1"
 const TITRE_BILAN_LABO := "Rapport de session — Laboratoire L-04"
+const TITRE_BILAN_SORTIE := "Rapport de sortie — Sortie de service"
 
 
 func titre_bilan() -> String:
@@ -679,6 +690,15 @@ static func texte_p51(m: Dictionary) -> String:
 		if m.has(k[0]):
 			d.append("%s %s" % [k[1], {"pupitre": "au pupitre", "combat": "au stabilisateur"}.get(m[k[0]], "résolue")])
 	return "arrêté (" + ", ".join(PackedStringArray(d)) + ")" if d.size() == 2 else ("en cours (" + ", ".join(PackedStringArray(d)) + ")" if not d.is_empty() else "non résolu")
+
+
+## Avis du service des sorties (chapitre 6, v46 : le rapport n'existe pas encore ; méthode G-61 et
+## priorité T-06 arrivent avec E45–E46).
+static func avis_sortie(b: Dictionary) -> String:
+	var avis := "Sortie enregistrée."
+	if int(b.get("preuves_total", 0)) > 0 and int(b.get("preuves", 0)) >= int(b.get("preuves_total", 0)):
+		avis += " Le décor a été examiné de trop près."
+	return avis
 
 
 ## Avis du laboratoire L-04 (chapitre 5) : jamais de jugement selon le nombre de coups.
@@ -734,7 +754,9 @@ static func lignes_bilan_de(b: Dictionary, ch: int) -> Array:
 			r.append("Preuves trouvées : %d sur %d" % [b["preuves"], b["preuves_total"]])
 		if int(b["betises_total"]) > 0:
 			r.append("Bêtises : %d sur %d" % [b["betises"], b["betises_total"]])
-		if ch == 5:
+		if ch == 6:
+			r.append("Avis du service des sorties : « %s »" % avis_sortie(b))
+		elif ch == 5:
 			r.append("Rémanence : %s" % texte_r51(b.get("rencontres", {})))
 			r.append("Conservateur : %s" % texte_p51(b.get("rencontres", {})))
 			r.append("Avis du laboratoire : « %s »" % avis_labo(b))
@@ -987,6 +1009,22 @@ func _etape_labo() -> String:
 	return "E33b" if a("s5_transfert") else "E33"
 
 
+## Aides de la sortie de service : E41 à E48 en v47 (v46 : rien à résoudre, elle se visite).
+const AIDES_SORTIE := {}
+## Étapes de la sortie de service exigées pour que sa fin compte (dossier, 03 : chaîne complète).
+## O61, les preuves et les bêtises ne comptent pas.
+const CHAINE_FIN_SORTIE := ["chapitre_7", "s6_transfert", "s6_hall", "s6_photo", "s6_boucle", "s6_contradiction",
+	"s6_controle", "s6_avant", "s6_apres", "s6_derivation", "s6_g61_vu", "s6_g61_resolu", "s6_contact", "s6_choix",
+	"s6_l61_valide"]
+## Ordre de la sortie de service (dossier, 03) : chaque étape demande les précédentes ; une étape
+## sans ses prérequis est retirée avec tout ce qui en dépend (ordre du début vers la fin).
+const ORDRE_SORTIE := [["s6_hall", ["s6_transfert"]], ["s6_photo", ["s6_hall"]], ["s6_boucle", ["s6_hall"]],
+	["s6_contradiction", ["s6_photo", "s6_boucle"]], ["s6_controle", ["s6_contradiction"]],
+	["s6_avant", ["s6_controle"]], ["s6_apres", ["s6_controle"]], ["s6_derivation", ["s6_avant", "s6_apres"]],
+	["s6_g61_vu", ["s6_derivation"]], ["s6_g61_resolu", ["s6_g61_vu"]], ["s6_contact", ["s6_g61_resolu"]],
+	["s6_choix", ["s6_contact"]], ["s6_l61_valide", ["s6_choix"]], ["chapitre_7", ["s6_l61_valide"]]]
+
+
 ## Étapes du laboratoire exigées pour que sa fin compte (migration vers le chapitre 6).
 const CHAINE_FIN_LABO := ["chapitre_6", "s5_transfert", "s5_reference", "s5_sync", "s5_releve_avant", "s5_releve_apres",
 	"s5_b51_imprime", "s5_essai", "s5_r51_isole", "s5_r51_resolu", "s5_originaux", "s5_lecture", "s5_noyau",
@@ -1154,6 +1192,8 @@ func _etape_aile() -> String:
 
 
 func etape_courante() -> String:
+	if chapitre == 6:
+		return ""
 	if chapitre == 5:
 		return _etape_labo()
 	if chapitre == 4:
@@ -1636,6 +1676,7 @@ static func bloc_valide(d, ch := 1) -> bool:
 		3: pieces_ok = Archives.pieces_valides(pieces)
 		4: pieces_ok = SousSol.pieces_valides(pieces)
 		5: pieces_ok = Laboratoire.pieces_valides(pieces)
+		6: pieces_ok = SortieService.pieces_valides(pieces)
 	if not pieces_ok:
 		return false
 	# Ajouts de la version 19 : absents des sauvegardes plus anciennes.
@@ -1771,6 +1812,10 @@ func appliquer_donnees(d: Dictionary) -> void:
 	var aile: Dictionary = campagne.get("aile", {})
 	chapitre = chapitre_de(d)
 	chapitre_ouvert = clampi(int(campagne.get("ouvert", 1)), chapitre, CHAPITRES)
+	# Sauvegarde d'avant la version 46 : le laboratoire terminé (toute sa chaîne validée, méthodes
+	# des rencontres reconnues) ouvre le chapitre 6. Un drapeau de fin isolé n'ouvre rien.
+	if labo_termine(campagne.get("laboratoire", {})):
+		chapitre_ouvert = maxi(chapitre_ouvert, 6)
 	# Sauvegarde d'avant la version 39 : le sous-sol terminé (toute sa chaîne validée) ouvre le
 	# chapitre 5. Sans ces traces (sous-sol rejoué depuis), rien n'est inventé.
 	if sous_sol_termine((campagne.get("sous_sol", {}) as Dictionary).get("flags", {})):
@@ -1821,6 +1866,33 @@ const CHAINE_FIN_ARCHIVES := ["chapitre_4", "a3_porte", "a3_armoire", "a3_trace"
 ## les preuves et les bêtises ne comptent pas.
 const CHAINE_FIN_SOUS_SOL := ["chapitre_5", "s4_cle", "s4_maintenance", "s4_m41", "s4_m42", "s4_courant",
 	"s4_confinement", "s4_d41_resolu", "s4_a41", "s4_g41_resolu", "s4_sas"]
+
+
+## Vrai si un bloc du laboratoire montre le chapitre 5 fini : toute sa chaîne d'étapes, et des
+## méthodes de rencontre connues (combat ou pacifique) quand elles sont écrites (v46).
+static func labo_termine(bloc) -> bool:
+	if typeof(bloc) != TYPE_DICTIONARY:
+		return false
+	var f = (bloc as Dictionary).get("flags", {})
+	if typeof(f) != TYPE_DICTIONARY:
+		return false
+	for k in CHAINE_FIN_LABO:
+		if f.get(k, false) != true:
+			return false
+	# Chaque étape avec ses prérequis (ordre du laboratoire, rencontres vues comprises).
+	for c in ORDRE_LABO:
+		if f.get(c[0], false) != true:
+			return false
+	var pieces = (bloc as Dictionary).get("room_state", {})
+	if typeof(pieces) != TYPE_DICTIONARY:
+		return false
+	var m = (pieces as Dictionary).get("methodes", {})
+	if typeof(m) != TYPE_DICTIONARY:
+		return false
+	for k in m:
+		if not EnigmesLabo.METHODES_PAR.has(k) or not EnigmesLabo.METHODES_PAR[k].has(m[k]):
+			return false
+	return true
 
 
 static func sous_sol_termine(f) -> bool:
@@ -1876,6 +1948,14 @@ func _appliquer_bloc(d: Dictionary) -> void:
 			for avant in c[1]:
 				if a(c[0]) and not a(avant):
 					drapeaux.erase(c[0])
+	elif chapitre == 6:
+		# Sortie de service (v46) : du début vers la fin, une étape sans ses prérequis est retirée.
+		# La fin (chapitre_7) n'existe pas avant la v47 : elle est toujours retirée (L6-16).
+		for c in ORDRE_SORTIE:
+			for avant in c[1]:
+				if a(c[0]) and not a(avant):
+					drapeaux.erase(c[0])
+		drapeaux.erase("chapitre_7")
 	elif chapitre == 5:
 		# Laboratoire (v40) : du début vers la fin, une étape sans ses prérequis est retirée ;
 		# un objet pris avant d'exister aussi (il reviendra à sa place).
@@ -1915,6 +1995,9 @@ func _appliquer_bloc(d: Dictionary) -> void:
 	elif chapitre == 5:
 		var cp5 = d.get("checkpoint", "")
 		point_controle = str(cp5) if typeof(cp5) == TYPE_STRING and Laboratoire.ancre_valide(str(cp5)) else DEPARTS[chapitre]
+	elif chapitre == 6:
+		var cp6 = d.get("checkpoint", "")
+		point_controle = str(cp6) if typeof(cp6) == TYPE_STRING and SortieService.ancre_valide(str(cp6)) else DEPARTS[chapitre]
 	else:
 		point_controle = DEPARTS[chapitre]
 	etats_objets = d.get("essential_object_locations", {})

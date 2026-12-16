@@ -14,6 +14,8 @@ var archives: Archives
 var sous_sol: SousSol
 ## Chapitre 5 : le laboratoire L-04 (v39, null ailleurs).
 var laboratoire: Laboratoire
+## Chapitre 6 : la sortie de service (v46, null ailleurs).
+var sortie: SortieService
 ## Chapitre dont le décor est construit : 1 à 4.
 var chapitre_construit := 1
 var joueur: Node3D
@@ -39,6 +41,7 @@ var _intro_fin_aile := 20.0
 var _intro_fin_archives := 20.0
 var _intro_fin_sous_sol := 20.0
 var _intro_fin_labo := 20.0
+var _intro_fin_sortie := 20.0
 var _fin := false
 
 
@@ -243,7 +246,16 @@ func _construire() -> void:
 	haut_parleur.bus = "Voix"
 	haut_parleur.unit_size = 8.0
 	haut_parleur.max_distance = 30.0
-	if chapitre_construit == 5:
+	if chapitre_construit == 6:
+		sortie = SortieService.new()
+		sortie.name = "SortieService"
+		add_child(sortie)
+		Jeu.niveau = sortie
+		depart = SortieService.DEPART
+		cap = SortieService.CAP_DEPART
+		add_child(haut_parleur)
+		haut_parleur.position = SortieService.HAUT_PARLEUR
+	elif chapitre_construit == 5:
 		laboratoire = Laboratoire.new()
 		laboratoire.name = "Laboratoire"
 		add_child(laboratoire)
@@ -414,7 +426,9 @@ func _engager_depart(candidat: Dictionary, sans_ecrire := false) -> void:
 		return
 	Jeu.chrono_actif = true
 	_bloquer(false)
-	if chapitre_construit == 5:
+	if chapitre_construit == 6:
+		_lancer_intro_sortie()
+	elif chapitre_construit == 5:
 		_lancer_intro_labo()
 	elif chapitre_construit == 4:
 		_lancer_intro_sous_sol()
@@ -497,6 +511,19 @@ func _placer_joueur(pos: Vector3, cap: float) -> void:
 ## La partie en mémoire (Jeu) reprend dans le décor construit.
 func _reprendre() -> void:
 	interface.fermer_ecran()
+	if chapitre_construit == 6:
+		# v46 : la sortie de service n'a pas encore de fin (aucun écran de fin à rouvrir).
+		sortie.restaurer_etat()
+		var ancre6: Array = sortie.ancre_reprise(Jeu.point_controle)
+		_placer_joueur(ancre6[0], ancre6[1])
+		Jeu.chrono_actif = true
+		_bloquer(false)
+		if Jeu.intro_terminee:
+			interface.fondre(1.0, 0.0, 2.0)
+			Jeu.dire(Jeu.objectif(), 5.0)
+		else:
+			_lancer_intro_sortie()
+		return
 	if chapitre_construit == 5:
 		laboratoire.restaurer_etat()
 		var ancre5: Array = laboratoire.ancre_reprise(Jeu.point_controle)
@@ -649,6 +676,37 @@ func _intro_labo(t: float) -> void:
 				Jeu.demander_sauvegarde()
 
 
+## Arrivée à la sortie de service (v46) : le joueur est dans le sas reproduit du laboratoire, la
+## porte du laboratoire fermée derrière lui ; la porte de service s'ouvre devant (2 s, le passage
+## se libère quand elle est assez ouverte, la caméra ne bouge pas), puis V61 en sous-titre.
+func _lancer_intro_sortie() -> void:
+	_intro_active = true
+	_intro_t0 = Jeu.temps()
+	_intro_etape = 0
+	interface.fondre(1.0, 0.0, 4.0)
+
+
+func _intro_sortie(t: float) -> void:
+	match _intro_etape:
+		0:
+			if t > 2.0:
+				if sortie != null:
+					sortie.ouvrir_service(true)
+				_intro_etape = 1
+		1:
+			if t > 2.8:
+				Sons.jouer("sfx_gresillement", haut_parleur.global_position, -10.0)
+				Jeu.afficher_sous_titre(Fin.INTRO_SORTIE, 7.0)
+				_intro_fin_sortie = t + 7.5
+				_intro_etape = 2
+		2:
+			if t > _intro_fin_sortie:
+				Jeu.dire(Jeu.objectif(), 6.0)
+				_intro_active = false
+				Jeu.intro_terminee = true
+				Jeu.demander_sauvegarde()
+
+
 func _intro_sous_sol(t: float) -> void:
 	match _intro_etape:
 		0:
@@ -729,6 +787,9 @@ func _process(_delta: float) -> void:
 	if not _intro_active:
 		return
 	var t := Jeu.temps() - _intro_t0
+	if chapitre_construit == 6:
+		_intro_sortie(t)
+		return
 	if chapitre_construit == 5:
 		_intro_labo(t)
 		return
@@ -986,6 +1047,12 @@ func reprendre_apres_defaite(exploration: bool) -> void:
 	_reconstruire()
 
 
+## Avant le chapitre 6 (v46) : il se visite seulement ; le laboratoire et son rapport sont gardés.
+func _proposer_sortie() -> void:
+	interface.ouvrir_ecran(Fin.TITRE_SORTIE, Fin.TEXTE_SORTIE,
+		[["Passer la porte de service", func(): aller_au_chapitre(6)], ["Retour au rapport de session", func(): _ecran_fin_laboratoire()]])
+
+
 ## Avant le chapitre 5 (v39) : il se visite seulement ; le sous-sol et son rapport sont gardés.
 func _proposer_labo() -> void:
 	interface.ouvrir_ecran(Fin.TITRE_LABO, Fin.TEXTE_LABO,
@@ -1012,13 +1079,13 @@ func _fin_laboratoire() -> void:
 	tw.tween_callback(_ecran_fin_laboratoire)
 
 
-## Écran « Chapitre 5 terminé » : rejouer, revenir aux chapitres ouverts, quitter. Pas de bouton
-## Continuer tant que le chapitre 6 n'existe pas.
+## Écran « Chapitre 5 terminé » : rejouer, continuer vers le chapitre 6 (v46), revenir aux
+## chapitres ouverts, quitter.
 func _ecran_fin_laboratoire() -> void:
 	_bloquer(true)
 	interface.regler_fondu(1.0)
 	interface.ouvrir_ecran(Fin.TITRE_5, Fin.TEXTE_5,
-		[["Rejouer le laboratoire", func(): recommencer()], ["Revenir au sous-sol", func(): aller_au_chapitre(4)], ["Revenir aux archives", func(): aller_au_chapitre(3)], ["Revenir à l'aile abandonnée", func(): aller_au_chapitre(2)], ["Revenir à la chambre 17", func(): aller_au_chapitre(1)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
+		[["Rejouer le laboratoire", func(): recommencer()], [Fin.BOUTON_SORTIE, func(): _proposer_sortie()], ["Revenir au sous-sol", func(): aller_au_chapitre(4)], ["Revenir aux archives", func(): aller_au_chapitre(3)], ["Revenir à l'aile abandonnée", func(): aller_au_chapitre(2)], ["Revenir à la chambre 17", func(): aller_au_chapitre(1)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
 	interface.fondre(1.0, 0.82, 2.0)
 
 

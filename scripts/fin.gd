@@ -57,7 +57,16 @@ const INTRO_LABO := "Voix du sas : « Matricule 17 reconnu. Vous êtes en retard
 # Fin du chapitre 5 (v40) : textes du dossier.
 const TITRE_5 := "Chapitre 5 terminé"
 const TEXTE_5 := "Le laboratoire a livré ses originaux. Une sortie de service reste à explorer."
-const SUITE_5 := "Chapitre 6 : à venir dans une prochaine version."
+const SUITE_5 := "La suite t'attend derrière la porte de service : le chapitre 6, la dernière porte."
+## Passage au chapitre 6 (v46 : la sortie de service se visite ; énigmes en v47, Veilleur en v48).
+const BOUTON_SORTIE := "Continuer : chapitre 6, la dernière porte"
+const TITRE_SORTIE := "Chapitre 6 : la dernière porte (en construction)"
+const TEXTE_SORTIE := "La porte de service s'ouvre sur une sortie trop belle pour être vraie. Dans cette version, la sortie de service se visite seulement : ses énigmes et son gardien arriveront dans les prochaines versions, et la cour reste fermée. Ton passage au laboratoire et son rapport sont gardés : tu pourras y revenir par le menu Partie."
+const INTRO_SORTIE := "Haut-parleur : « Félicitations, patient 17. Votre procédure est terminée. Nous vous souhaitons une excellente réintégration dans le monde extérieur. »"
+# Fin du chapitre 6 (v47) : l'acte I se termine, pas le jeu.
+const TITRE_6 := "Acte I terminé — La cour du silence"
+const TEXTE_6 := "La cour existe. Le périmètre est fermé."
+const SUITE_6 := "Chapitre 7 : la cour du silence, à venir dans une prochaine version."
 const ANNONCE_ARCHIVES := "Haut-parleur : « Accès autorisé. Dossier du patient 17… en cours de recherche. »"
 const IMPRIMANTE := "[Derrière la grille, une imprimante se met en route]"
 ## La sirène part d'abord, la voix un instant après.
@@ -181,5 +190,5 @@ static func entrees_rapport() -> Array:
 	return [
 		{"type": "titre", "texte": Jeu.titre_bilan()},
 		{"type": "texte", "texte": "\n".join(Jeu.lignes_bilan())},
-		{"type": "texte", "texte": [SUITE, SUITE_2, SUITE_3, SUITE_4, SUITE_5][clampi(Jeu.chapitre, 1, Jeu.CHAPITRES) - 1], "espace": true},
+		{"type": "texte", "texte": [SUITE, SUITE_2, SUITE_3, SUITE_4, SUITE_5, SUITE_6][clampi(Jeu.chapitre, 1, Jeu.CHAPITRES) - 1], "espace": true},
 	]

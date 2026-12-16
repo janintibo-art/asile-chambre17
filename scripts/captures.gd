@@ -1,7 +1,8 @@
 extends Node
 ## Prend des captures d'écran de la chambre (lancé avec --captures=<dossier>),
 ## ou de l'aile abandonnée (avec en plus --chapitre=2), des archives (--chapitre=3) ou du
-## sous-sol (--chapitre=4) ou du laboratoire L-04 (--chapitre=5).
+## sous-sol (--chapitre=4), du laboratoire L-04 (--chapitre=5) ou de la sortie de service
+## (--chapitre=6).
 
 var principal: Node
 var dossier := ""
@@ -49,6 +50,10 @@ func _lancer() -> void:
 		return
 	if principal.laboratoire != null:
 		await _laboratoire()
+		get_tree().quit()
+		return
+	if principal.sortie != null:
+		await _sortie()
 		get_tree().quit()
 		return
 	if principal.sous_sol != null:
@@ -616,7 +621,7 @@ func _sous_sol() -> void:
 	soleil.light_energy = 1.2
 	add_child(soleil)
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = 15.5
+	cam.size = 16.5
 	cam.global_position = Vector3(13.0, 12.0, 6.5)
 	cam.rotation_degrees = Vector3(-90, 0, 0)
 	await capturer("s16_plan_vu_de_dessus")
@@ -1101,6 +1106,10 @@ func _laboratoire() -> void:
 		await _laboratoire_enigmes(a)
 		print("captures terminées")
 		return
+	if OS.get_cmdline_user_args().has("--fin"):
+		await _laboratoire_fin()
+		print("captures terminées")
+		return
 	a.regler_blindee(false, false)
 	vue(Vector3(23.0, 1.62, 6.0), Vector3(27.0, 1.3, 6.0))
 	await capturer("k01_sas_porte_blindee_fermee", 40)
@@ -1145,6 +1154,87 @@ func _laboratoire() -> void:
 	cam.global_position = Vector3(35.0, 12.0, 6.5)
 	cam.rotation_degrees = Vector3(-90, 0, 0)
 	await capturer("k13_plan_vu_de_dessus")
+	soleil.queue_free()
+	print("captures terminées")
+
+
+## Fin du chapitre 5 (v46, --chapitre=5 --fin) : g01 l'écran de fin avec le bouton Continuer vers
+## le chapitre 6, g02 l'écran qui le présente (L6-08).
+func _laboratoire_fin() -> void:
+	var ui: CanvasLayer = principal.interface
+	cam.current = false
+	ui.visible = true
+	for k in Jeu.CHAINE_FIN_LABO:
+		Jeu.drapeaux[k] = true
+	Jeu.duree_jeu = 1730.0
+	Jeu.figer_bilan()
+	principal._ecran_fin_laboratoire()
+	await get_tree().create_timer(2.6).timeout
+	await capturer("g01_fin_du_chapitre_5_continuer")
+	principal._proposer_sortie()
+	await get_tree().create_timer(0.5).timeout
+	await capturer("g02_presentation_du_chapitre_6")
+
+
+## La sortie de service (avec --chapitre=6, v46) : f01 à f14 des dix lieux, puis le plan vu de
+## dessus. Les portes fermées (L6-12) sont d'abord montrées fermées, puis ouvertes le temps des
+## images seulement.
+func _sortie() -> void:
+	var a: SortieService = principal.sortie
+	var ui: CanvasLayer = principal.interface
+	ui.regler_fondu(0.0)
+	ui.visible = false
+	Jeu.chapitre_ouvert = 6
+	Jeu.chapitre = 6
+	Jeu.recommencer_chapitre()
+	cam = Camera3D.new()
+	add_child(cam)
+	cam.current = true
+	cam.near = 0.02
+	await get_tree().create_timer(1.0).timeout
+	vue(Vector3(44.6, 1.62, 6.6), Vector3(48.0, 1.3, 6.0))
+	await capturer("f01_sas_porte_de_service_fermee", 40)
+	a.ouvrir_service(false)
+	vue(Vector3(44.6, 1.62, 6.0), Vector3(56.0, 1.3, 6.0))
+	await capturer("f02_sas_porte_de_service_ouverte")
+	vue(Vector3(47.4, 1.62, 6.6), Vector3(44.2, 1.2, 5.6))
+	await capturer("f03_sas_porte_du_laboratoire_condamnee")
+	vue(Vector3(48.6, 1.62, 6.6), Vector3(65.8, 1.3, 5.6))
+	await capturer("f04_galerie_portes_fermees")
+	vue(Vector3(53.3, 1.62, 3.5), Vector3(49.6, 1.1, 0.8))
+	await capturer("f05_poste_de_securite")
+	vue(Vector3(58.9, 1.62, 3.5), Vector3(55.6, 1.3, 0.4))
+	await capturer("f06_orientation")
+	vue(Vector3(53.5, 1.62, 9.4), Vector3(49.4, 1.0, 12.2))
+	await capturer("f07_vestiaire")
+	for nom in ["controle", "liaison", "atelier", "hall", "cour"]:
+		a.ouvrir_porte(nom, false)
+	vue(Vector3(63.0, 1.62, 4.6), Vector3(63.0, 1.2, 0.2))
+	await capturer("f08_controle")
+	vue(Vector3(57.0, 1.62, 7.4), Vector3(57.0, 0.9, 12.6))
+	await capturer("f09_liaison")
+	vue(Vector3(65.5, 1.62, 12.5), Vector3(61.2, 0.9, 9.3))
+	await capturer("f10_atelier_refuge_et_quai")
+	vue(Vector3(63.0, 1.62, 9.0), Vector3(66.0, 1.2, 10.5))
+	await capturer("f11_atelier_porte_de_la_cour")
+	vue(Vector3(66.6, 1.62, 6.0), Vector3(71.9, 1.4, 6.0))
+	await capturer("f12_faux_hall_vitrage")
+	vue(Vector3(71.2, 1.62, 7.4), Vector3(66.2, 1.4, 4.6))
+	await capturer("f13_faux_hall_vers_la_galerie")
+	vue(Vector3(66.6, 1.62, 10.5), Vector3(71.9, 1.6, 11.0))
+	await capturer("f14_sas_de_la_cour_perimetre")
+	for n in a.get_children():
+		if n is MeshInstance3D and String(n.name).begins_with("Decor_") and (n as MeshInstance3D).material_override == Fab.m_plafond():
+			(n as MeshInstance3D).visible = false
+	var soleil := DirectionalLight3D.new()
+	soleil.rotation_degrees = Vector3(-90, 0, 0)
+	soleil.light_energy = 1.2
+	add_child(soleil)
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 16.5
+	cam.global_position = Vector3(58.0, 12.0, 6.5)
+	cam.rotation_degrees = Vector3(-90, 0, 0)
+	await capturer("f15_plan_vu_de_dessus")
 	soleil.queue_free()
 	print("captures terminées")
 
