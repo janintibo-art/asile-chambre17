@@ -20,7 +20,9 @@ const DRAPEAUX_PRISE := {"K01": "cle", "UV01": "uv", "B01": "pile", "F01": "fusi
 	# Sous-sol (v32) : clé de la maintenance, bâton de service, modules du pupitre, autorisation L-04
 	"K41": "s4_cle", "O41": "s4_outil", "M41": "s4_m41", "M42": "s4_m42", "A41": "s4_a41",
 	# Laboratoire (v40) : ticket, plaques, badges, dossier original, autorisation de sortie
-	"T51": "s5_t51", "M51": "s5_m51", "M52": "s5_m52", "B51": "s5_b51", "D51": "s5_d51", "B52": "s5_b52", "L51": "s5_l51", "O51": "s5_o51"}
+	"T51": "s5_t51", "M51": "s5_m51", "M52": "s5_m52", "B51": "s5_b51", "D51": "s5_d51", "B52": "s5_b52", "L51": "s5_l51", "O51": "s5_o51",
+	# Sortie de service (v47) : ticket de sortie, carte du contrôle, autorisation de la cour
+	"T61": "s6_t61", "C61": "s6_c61", "L61": "s6_l61"}
 
 @export var id_objet := ""
 @export var nom := ""

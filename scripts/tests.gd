@@ -70,7 +70,7 @@ func _groupes() -> Array:
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
 		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
-		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41], ["deplacement", _deplacement_v42], ["sous_sol_extras", _sous_sol_extras_v44], ["labo_ceinture", _labo_ceinture_v45], ["campagne6", _campagne6_v46], ["sortie", _sortie_v46],
+		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41], ["deplacement", _deplacement_v42], ["sous_sol_extras", _sous_sol_extras_v44], ["labo_ceinture", _labo_ceinture_v45], ["campagne6", _campagne6_v46], ["sortie", _sortie_v46], ["sortie_enigmes", _sortie_enigmes_v47], ["sortie_g61", _sortie_g61_v47], ["sortie_fin", _sortie_fin_v47],
 	]
 
 
@@ -10041,13 +10041,13 @@ func _campagne6_v46() -> void:
 	p5._ecran_fin_laboratoire()
 	var noms5: Array = e5.noms()
 	e5.appuyer(Fin.BOUTON_SORTIE)
-	var presente: bool = e5.titre == Fin.TITRE_SORTIE and e5.texte.contains("gardés") and e5.texte.contains("se visite seulement")
+	var presente: bool = e5.titre == Fin.TITRE_SORTIE and e5.texte.contains("gardés") and e5.texte.contains("décor") and not e5.texte.contains("se visite seulement")
 	e5.appuyer("Retour au rapport")
 	var revenu: bool = e5.titre == Fin.TITRE_5
 	e5.appuyer(Fin.BOUTON_SORTIE)
 	e5.appuyer("Passer la porte de service")
 	var rapport_garde: bool = (Jeu.blocs.get(5, {}) as Dictionary).get("bilan", {}).size() > 0 and Jeu.lignes_bilan_de(Jeu.blocs[5]["bilan"], 5) == rapport_avant
-	ok(noms5[1] == Fin.BOUTON_SORTIE and noms5.has("Revenir au sous-sol") and noms5.has("Quitter") and presente and revenu and p5.recharges == 1 and Jeu.chapitre == 6 and rapport_garde, "CA11 L6-08 écran « Chapitre 5 terminé » : « Continuer : chapitre 6 » présente la sortie de service (elle se visite, le laboratoire est gardé), puis y conduit ; le rapport du laboratoire reste identique")
+	ok(noms5[1] == Fin.BOUTON_SORTIE and noms5.has("Revenir au sous-sol") and noms5.has("Quitter") and presente and revenu and p5.recharges == 1 and Jeu.chapitre == 6 and rapport_garde, "CA11 L6-08 écran « Chapitre 5 terminé » : « Continuer : chapitre 6 » présente la sortie de service (v47 : plus « se visite seulement » ; le laboratoire est gardé), puis y conduit ; le rapport du laboratoire reste identique")
 	p5.queue_free()
 	Jeu.reprise_directe = false
 	# Textes : plus de « campagne terminée », jamais le nom du responsable.
@@ -10092,7 +10092,10 @@ func _sortie_v46() -> void:
 			zones_ok = zones_ok and (lampe as OmniLight3D).light_cull_mask == (int(SortieService.COUCHES[noms[i]]) | 3) and not (lampe as OmniLight3D).shadow_enabled
 		for j in range(i + 1, noms.size()):
 			zones_ok = zones_ok and not r.intersects(SortieService.ZONES[noms[j]])
-	ok(zones_ok and SortieService.EMPRISE == Rect2(44, 0, 28, 13) and Jeu.objets.is_empty(), "SV01 L6-11 dix lieux (emprise X 44–72, Z 0–13), sans chevauchement, chacun avec une à trois lumières sans ombre qui n'éclairent que lui ; aucun objet avant la v47")
+	var objets_caches := Jeu.objets.size() == 3
+	for id in ["T61", "C61", "L61"]:
+		objets_caches = objets_caches and Jeu.objets.has(id) and not (Jeu.objets[id] as Objet).actif
+	ok(zones_ok and SortieService.EMPRISE == Rect2(44, 0, 28, 13) and objets_caches, "SV01 L6-11 dix lieux (emprise X 44–72, Z 0–13), sans chevauchement, chacun avec une à trois lumières sans ombre qui n'éclairent que lui ; v47 : seules les trois autorisations T61, C61, L61 existent, cachées tant qu'elles ne sont pas délivrées")
 	# L6-09 : le sas reproduit.
 	ok(SortieService.ZONES["sas_labo"] == Laboratoire.ZONES["sas_sortie"] and SortieService.DEPART == Vector3(46, 0, 6) and is_equal_approx(SortieService.CAP_DEPART, -PI / 2) and SortieService.PORTES["service"]["centre"] == Laboratoire.PORTES["service"]["centre"] and SortieService.PORTES["laboratoire"]["etat"] == "condamnee" and SortieService.nom_zone(SortieService.DEPART) == "sas_labo" and s.volume_libre(SortieService.DEPART), "SV02 L6-09 même sas que la sortie du laboratoire (X 44–48), arrivée (46 ; 0 ; 6) regard vers l'est, place libre ; porte du laboratoire condamnée")
 	_dernier_message = ""
@@ -10197,7 +10200,7 @@ func _sortie_v46() -> void:
 	for n in s.find_children("*", "Label3D", true, false):
 		var t: String = (n as Label3D).text
 		labels.append(t)
-		if t.contains("HORS SERVICE"):
+		if t.begins_with("PHASE :") or t.contains("VEILLEUR EN RONDE"):
 			commandes = commandes and (n as Label3D).global_position.y > 0.85 and (n as Label3D).global_position.y < 1.15
 	var plaques := true
 	for nom in SortieService.PORTES:
@@ -10209,9 +10212,7 @@ func _sortie_v46() -> void:
 	corps.global_position = Vector3(69.0, 0, 10.5)
 	await _images_physiques(3)
 	s.franchir_seuil()
-	Jeu.drapeaux["s6_l61_valide"] = true
-	s.franchir_seuil()
-	ok(fins[0] == 0 and not Jeu.a("chapitre_7") and not s.chapitre_fini and Jeu.bilan_fige.is_empty() and Jeu.chapitre_ouvert == 6, "SV13 L6-16 pas de fausse fin : dans le sas de la cour ouvert, même avec une autorisation forcée, ni chapitre_7, ni rapport, ni chapitre au-delà")
+	ok(fins[0] == 0 and not Jeu.a("chapitre_7") and not s.chapitre_fini and Jeu.bilan_fige.is_empty() and Jeu.chapitre_ouvert == 6, "SV13 L6-16 pas de fausse fin : dans le sas de la cour ouvert pour l'essai, sans l'autorisation L61 validée, ni chapitre_7, ni rapport, ni chapitre au-delà")
 	Jeu.drapeaux.clear()
 	corps.queue_free()
 	# Sauvegarde : la porte de service suit l'arrivée ; une fin forgée est retirée.
@@ -10238,9 +10239,589 @@ func _sortie_v46() -> void:
 		forge["campagne"]["sortie_service"]["flags"][k] = true
 	forge["campagne"]["sortie_service"]["flags"].erase("s6_photo")
 	var st := _relire(forge)
-	ok(Jeu.bloc_valide(bloc6, 6) and bloc6["checkpoint"] == "sortie_entree" and relu and intro_refaite and st == "ok" and Jeu.a("s6_hall") and not Jeu.a("s6_contradiction") and not Jeu.a("s6_l61_valide") and not Jeu.a("chapitre_7") and Jeu.chapitre_ouvert == 6, "SV14 sauvegarde : bloc valide, reprise à l'entrée ; arrivée passée, la porte de service reste ouverte, sinon l'arrivée la rouvrira ; une étape sans ses prérequis est retirée avec ce qui en dépend, et chapitre_7 n'existe pas encore")
-	ok(SortieService.nom_zone(Vector3(57, 0, 2)) == "orientation" and SortieService.nom_zone(Vector3(69, 0, 11)) == "sas_cour" and SortieService.nom_zone(Vector3(69, 0, 1)) == "" and SortieService.pieces_valides({}) and not SortieService.pieces_valides([]) and Jeu.objectif().contains("sortie de service") and Jeu.etape_courante() == "", "SV15 noms de zones pour les mesures ; état du décor valide ; objectif « Explorer la sortie de service », aucune aide d'étape avant la v47")
+	ok(Jeu.bloc_valide(bloc6, 6) and bloc6["checkpoint"] == "sortie_entree" and relu and intro_refaite and st == "ok" and Jeu.a("s6_hall") and not Jeu.a("s6_contradiction") and not Jeu.a("s6_l61_valide") and not Jeu.a("chapitre_7") and Jeu.chapitre_ouvert == 6, "SV14 sauvegarde : bloc valide, reprise à l'entrée ; arrivée passée, la porte de service reste ouverte, sinon l'arrivée la rouvrira ; une étape sans ses prérequis est retirée avec ce qui en dépend, fin comprise")
+	ok(SortieService.nom_zone(Vector3(57, 0, 2)) == "orientation" and SortieService.nom_zone(Vector3(69, 0, 11)) == "sas_cour" and SortieService.nom_zone(Vector3(69, 0, 1)) == "" and SortieService.pieces_valides({}) and not SortieService.pieces_valides([]) and Jeu.objectif().contains("Comparer") and Jeu.etape_courante() == "E42", "SV15 noms de zones pour les mesures ; état du décor valide ; v47 : la partie relue (hall ouvert, photo retirée) a l'objectif et l'aide de l'étape E42")
 	Jeu.niveau = null
 	_effacer_sauvegardes()
 	Jeu.nouvelle_partie()
+	Jeu.en_vr = vr_avant
+
+
+# =========================================================================
+# v47 : les énigmes de la sortie de service (E41 à E48), sans combat ; recette L6-17 à L6-42
+# =========================================================================
+
+var _corps_sortie: CharacterBody3D
+var _sous_titres: Array = []
+
+
+func _noter_sous_titre(texte: String, _duree: float) -> void:
+	_sous_titres.append(texte)
+
+
+## Une sortie de service neuve au chapitre 6, arrivée passée (porte de service ouverte).
+func _sortie_v47_depart() -> SortieService:
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	if not Jeu.sous_titre.is_connected(_noter_sous_titre):
+		Jeu.sous_titre.connect(_noter_sous_titre)
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	if Jeu.niveau != null and is_instance_valid(Jeu.niveau):
+		Jeu.niveau.queue_free()
+		await get_tree().process_frame
+	_effacer_sauvegardes()
+	_partie_labo_finie()
+	Jeu.changer_chapitre(6)
+	Jeu.reprise_directe = false
+	Jeu.intro_terminee = true
+	var s := await _nouvelle_sortie()
+	s.restaurer_etat()
+	_placer_corps_sortie(Vector3(50.0, 0, 6.0))
+	await _images_physiques(3)
+	return s
+
+
+func _placer_corps_sortie(p: Vector3) -> void:
+	if _corps_sortie == null or not is_instance_valid(_corps_sortie):
+		_corps_sortie = _corps_test(p)
+	_corps_sortie.global_position = p
+	_corps_sortie.velocity = Vector3.ZERO
+
+
+func _fin_sortie_v47() -> void:
+	if _corps_sortie != null and is_instance_valid(_corps_sortie):
+		_corps_sortie.queue_free()
+	_corps_sortie = null
+	if Jeu.niveau != null and is_instance_valid(Jeu.niveau):
+		Jeu.niveau.queue_free()
+	await get_tree().process_frame
+	Jeu.niveau = null
+	Jeu.reglages["sans_clignotement"] = false
+	_effacer_sauvegardes()
+	Jeu.nouvelle_partie()
+
+
+## Sauvegarde, détruit la sortie de service, relit le fichier et reconstruit (comme une reprise).
+func _sortie_recharge(s: SortieService) -> SortieService:
+	for o in Jeu.objets.values():
+		if o != null and is_instance_valid(o) and (o as Objet).tenu:
+			(o as Objet).lacher(false)
+	Jeu.sauvegarder()
+	s.queue_free()
+	await get_tree().process_frame
+	var ex: Dictionary = Jeu.examiner_sauvegarde()
+	Jeu.appliquer_donnees(ex["donnees"])
+	var s2 := await _nouvelle_sortie()
+	s2.restaurer_etat()
+	await _images_physiques(2)
+	return s2
+
+
+func _msg_sortie(e: EnigmesSortie, f: Callable) -> String:
+	e._dernier_refus = -10.0
+	e._dernier_texte_refus = ""
+	_dernier_message = ""
+	f.call()
+	return _dernier_message
+
+
+func _objets_actifs(id: String) -> int:
+	var n := 0
+	for o in Jeu.objets.values():
+		if o != null and is_instance_valid(o) and (o as Objet).id_objet == id and (o as Objet).actif and not (o as Objet).consomme:
+			n += 1
+	return n
+
+
+## Un objet qui n'est pas le bon (il n'est jamais dans le niveau) : pour les refus des lecteurs.
+func _faux_objet(id: String) -> Objet:
+	var o := Objet.new()
+	o.id_objet = id
+	o.nom = "Faux " + id
+	return o
+
+
+## Fait avancer la sortie de service d'une étape, par les fonctions du joueur (sans son).
+## 1 SORTIE, 2 hall, 3 photo et boucle, 4 conclusion, 5 contrôle, 6 relevés, 7 dérivation,
+## 8 atelier, 9 Veilleur (isolé depuis le refuge), 10 appel, 11 choix, 12 cour, 13 seuil.
+func _etape_sortie_v47(s: SortieService, n: int, choix := "temoin") -> void:
+	var e := s.enigmes
+	match n:
+		1:
+			e.demander_sortie(false)
+		2:
+			e.presenter("hall", _prendre_labo("T61"), false)
+		3:
+			e.relever_photo()
+			e.observer(false)
+			e.relever_boucle()
+		4:
+			e.conclure("simulation")
+		5:
+			e.presenter("controle", _prendre_labo("C61"), false)
+		6:
+			e.phase_controle.demander(true, false)
+			e.relever_controle()
+			e.phase_controle.demander(false, false)
+			e.relever_controle()
+		7:
+			e.phase_controle.demander(true, false)
+			if not e.selecteur_cour:
+				e.basculer_selecteur()
+			e.valider_routage()
+		8:
+			e.entrer_atelier()
+		9:
+			_placer_corps_sortie(Vector3(61.3, 0, 9.25))
+			await _images_physiques(3)
+			e.choisir_commande("isoler")
+			e.confirmer_g61()
+		10:
+			e.appeler()
+			e._v66_jusqu_a = -1.0
+		11:
+			e.selectionner(choix)
+			e.confirmer_choix()
+		12:
+			e.presenter("cour", _prendre_labo("L61"), false)
+		13:
+			_placer_corps_sortie(Vector3(69.5, 0, 10.5))
+			await _images_physiques(3)
+			s.franchir_seuil()
+
+
+func _sortie_enigmes_v47() -> void:
+	print("-- La sortie de service : E41 à E44 (v47) --")
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	var s := await _sortie_v47_depart()
+	var e := s.enigmes
+	# E41 / L6-17 : SORTIE dix fois, puis recharge.
+	var cache: bool = not obj("T61").actif
+	for k in 10:
+		e.bouton_sortie.sur_activer.call(null)
+	var un := _objets_actifs("T61") == 1 and _compte_notes("N61") == 1 and Jeu.a("s6_transfert") and _dernier_message.begins_with("Procédure déjà imprimée")
+	s = await _sortie_recharge(s)
+	e = s.enigmes
+	ok(cache and un and _objets_actifs("T61") == 1 and _compte_notes("N61") == 1 and s.etiquettes["terminal_poste"].text.contains("TICKET IMPRIMÉ"), "SO01 L6-17 SORTIE dix fois puis reprise : un seul ticket T61 (invisible avant), une seule note N61")
+	ok(Jeu.etape_courante() == "E41b" and Jeu.texte_aide("E41b", 2).contains("T61") and Jeu.objectif().contains("T61"), "SO02 aide et objectif après SORTIE : présenter T61 au lecteur du hall")
+	# L6-18 : mauvais objet, main vide, puis T61.
+	var faux := _faux_objet("C61")
+	var r1 := _msg_sortie(e, func(): Interaction.utiliser_sur(e.lecteurs["hall"], faux))
+	var r2 := _msg_sortie(e, func(): Interaction.utiliser_sur(e.lecteurs["hall"], null))
+	var photo_tot := _msg_sortie(e, func(): e.relever_photo())
+	var t61 := _prendre_labo("T61")
+	var r3 := _msg_sortie(e, func(): Interaction.utiliser_sur(e.lecteurs["controle"], t61))
+	var garde: bool = t61.tenu and not t61.consomme and not Jeu.a("s6_hall") and not s.porte_ouverte("hall")
+	Interaction.utiliser_sur(e.lecteurs["hall"], t61)
+	await attendre(SortieService.DUREE_PORTE + 0.3)
+	faux.free()
+	ok(r1 == "Formalités non validées. Consultez le poste." and r2 == r1 and r3 == "Carte ACCÈS CONTRÔLE requise." and garde and photo_tot == r1 and not Jeu.a("s6_photo"), "SO03 L6-18 autre objet, main vide, T61 au mauvais lecteur : refus sans rien prendre ; la photo ne se relève pas avant les formalités")
+	ok(Jeu.a("s6_hall") and t61.consomme and s.porte_ouverte("hall") and s.zone_accessible("hall") and e.lecteurs["hall"].fn_invite.call(null) == "Lecteur (accès autorisé)", "SO04 E41 T61 au lecteur du hall : la porte s'ouvre, le ticket est capturé")
+	# E42 / L6-19 : boucle d'abord (ordre inverse du dossier), répétitions.
+	var boucle_tot := _msg_sortie(e, func(): e.relever_boucle())
+	var rien: bool = not Jeu.a("s6_boucle") and not e.vues_montrees
+	e.observer(true)
+	var vues: bool = e.vues_montrees and (e._vues[0] as Node3D).visible and (e._vues[1] as Node3D).visible
+	e.relever_boucle()
+	e.relever_boucle()
+	e.relever_photo()
+	e.relever_photo()
+	ok(boucle_tot == "Observer d'abord les deux vues." and rien and vues and _compte_notes("N62A") == 1 and _compte_notes("N62B") == 1 and Jeu.a("s6_photo") and Jeu.a("s6_boucle"), "SO05 L6-19 boucle avant photo, chaque relevé répété : deux notes, aucun doublon ; RELEVER BOUCLE attend d'avoir observé")
+	# L6-20 : deux vues fixes, même trame, goutte au même endroit, lisibles en texte.
+	var textes := []
+	var reperes := []
+	for v in e._vues:
+		var t := ""
+		for l in (v as Node3D).find_children("*", "Label3D", true, false):
+			t += (l as Label3D).text + " "
+		textes.append(t)
+		reperes.append(((v as Node3D).get_node("Repere") as Node3D).position)
+	ok(str(textes[0]).contains("TRAME 0317") and str(textes[1]).contains("TRAME 0317") and str(textes[0]).contains("03:17:04") and str(textes[1]).contains("03:17:09") and reperes[0] == reperes[1] and str(textes[0]).contains("VUE 1") and str(textes[1]).contains("VUE 2"), "SO06 L6-20 deux vues fixes côte à côte, tout de suite : même trame 0317, goutte au même endroit (repère ○), heures écrites ; aucun son ni couleur nécessaire")
+	ok(Jeu.etape_courante() == "E43" and Jeu.texte_aide("E43", 2).contains("simulation enregistrée"), "SO07 aide E43 : la conclusion n'est donnée qu'au troisième niveau")
+	# L6-21 / L6-22 sur une autre partie : comparaison prématurée, mauvaises conclusions, bonne.
+	await _fin_sortie_v47()
+	s = await _sortie_v47_depart()
+	e = s.enigmes
+	for n in [1, 2]:
+		await _etape_sortie_v47(s, n)
+	e.relever_photo()
+	var c1 := _msg_sortie(e, func(): e.conclure("simulation"))
+	e.observer(false)
+	e.relever_boucle()
+	var c2 := _msg_sortie(e, func(): e.conclure("reel"))
+	var c3 := _msg_sortie(e, func(): e.conclure("illisible"))
+	var aides_avant: Dictionary = Jeu.niveau_aide.duplicate()
+	ok(c1 == "Deux observations nécessaires." and c2 == "Conclusion incompatible avec les relevés." and c3 == c2 and not Jeu.a("s6_contradiction") and not obj("C61").actif and Jeu.niveau_aide == aides_avant and Jeu.a("s6_photo") and Jeu.a("s6_boucle"), "SO08 L6-21 photo puis boucle (ordre du dossier) ; comparer avec un seul relevé, puis deux mauvaises conclusions : pas de C61, aucune pénalité, les relevés restent")
+	e.boutons_conclusion["simulation"].sur_activer.call(null)
+	e.conclure("simulation")
+	var une: bool = _objets_actifs("C61") == 1 and _compte_notes("N63") == 1 and Jeu.a("s6_contradiction")
+	s = await _sortie_recharge(s)
+	e = s.enigmes
+	ok(une and _objets_actifs("C61") == 1 and _compte_notes("N63") == 1 and s.etiquettes["comparateur"].text.contains("SIMULATION"), "SO09 L6-22 « simulation enregistrée » : une carte C61 et N63, même après une seconde conclusion et une reprise")
+	# L6-23 : mauvais objets au lecteur du contrôle, puis C61 (reste en main).
+	var f1 := _faux_objet("L61")
+	var f2 := _faux_objet("T61")
+	var m1 := _msg_sortie(e, func(): Interaction.utiliser_sur(e.lecteurs["controle"], f1))
+	var m2 := _msg_sortie(e, func(): Interaction.utiliser_sur(e.lecteurs["controle"], f2))
+	f1.free()
+	f2.free()
+	var c61 := _prendre_labo("C61")
+	Interaction.utiliser_sur(e.lecteurs["controle"], c61)
+	await attendre(SortieService.DUREE_PORTE + 0.3)
+	var re := _msg_sortie(e, func(): Interaction.utiliser_sur(e.lecteurs["controle"], c61))
+	ok(m1 == "Carte ACCÈS CONTRÔLE requise." and m2 == m1 and Jeu.a("s6_controle") and s.porte_ouverte("controle") and c61.tenu and not c61.consomme and re.begins_with("Carte ACCÈS CONTRÔLE acceptée"), "SO10 L6-23 L61 ou T61 au lecteur du contrôle : refus ; C61 ouvre et reste en main, réutilisable")
+	c61.lacher(false)
+	# L6-24 : onze bascules rapides ; rien ne bouge dans les collisions.
+	var formes := s.monde.get_child_count()
+	var portes_avant := [s.porte_ouverte("atelier"), s.porte_ouverte("hall"), s.porte_ouverte("controle")]
+	for k in 11:
+		e.demander_phase(k % 2 == 0)
+	var pendant: bool = e.phase_controle.en_transition()
+	# L6-25 : RELEVER et VALIDER pendant la transition.
+	var r_trans := _msg_sortie(e, func(): e.relever_controle())
+	var aucun: bool = not Jeu.a("s6_avant") and not Jeu.a("s6_apres")
+	await attendre(PhaseLocale.DUREE + 0.3)
+	ok(pendant and e.phase_controle.stable(true) and s.etiquettes["pupitre_controle"].text.begins_with("PHASE : AVANT") and s.etiquettes["plan_gauche"].text == "COUR : SERVICE" and s.monde.get_child_count() == formes and [s.porte_ouverte("atelier"), s.porte_ouverte("hall"), s.porte_ouverte("controle")] == portes_avant, "SO11 L6-24 onze bascules rapides : la dernière demande (AVANT) est appliquée ; pupitre et plans cohérents ; aucune collision ni porte modifiée")
+	ok(r_trans == "Attendez la stabilisation." and aucun, "SO12 L6-25 RELEVER pendant la transition : refus, aucun relevé avant la phase stable")
+	# L6-26 : routage trop tôt.
+	e.relever_controle()
+	var v1 := _msg_sortie(e, func(): e.valider_routage())
+	e.demander_phase(false)
+	var v_trans := _msg_sortie(e, func(): e.valider_routage())
+	await attendre(PhaseLocale.DUREE + 0.3)
+	e.relever_controle()
+	e.basculer_selecteur()
+	var v2 := _msg_sortie(e, func(): e.valider_routage())
+	e.phase_controle.demander(true, false)
+	e.basculer_selecteur()
+	var v3 := _msg_sortie(e, func(): e.valider_routage())
+	ok(v1 == "Relevés AVANT et APRÈS requis." and v_trans == v1 and v2 == "Routage non disponible dans cette phase." and v3 == v2 and not Jeu.a("s6_derivation") and not s.porte_ouverte("atelier") and _compte_notes("N64A") == 1 and _compte_notes("N64B") == 1, "SO13 L6-26 un seul relevé, COUR en APRÈS, AVANT sur PROJECTION : refus avec le bon message, atelier fermé")
+	# L6-27 : routage correct.
+	e.basculer_selecteur()
+	e.valider_routage()
+	await attendre(2.4)
+	var ciel_eteint: bool = not s.ciel_allume()
+	s = await _sortie_recharge(s)
+	e = s.enigmes
+	var r_ctrl: Array = s.ancre_reprise(Jeu.point_controle)
+	ok(Jeu.a("s6_derivation") and s.porte_ouverte("atelier") and Jeu.point_controle == "sortie_controle" and r_ctrl[0] == Vector3(63, 0, 2.4) and ciel_eteint and not s.ciel_allume() and _compte_notes("N64") == 1 and s.etiquettes["pupitre_controle"].text.contains("SÉLECTIONNÉ"), "SO14 L6-27 deux relevés, COUR en AVANT stable : atelier ouvert, N64, image du hall éteinte en douceur ; reprise au contrôle")
+	ok(Jeu.etape_courante() == "E45" and s.zone_accessible("hall") and s.destination_permise(Vector3(69, 0, 6)), "SO15 après la dérivation : aide E45 ; le hall et la galerie restent accessibles")
+	# L6-28 : sauvegarde pendant une transition (autre partie, au contrôle).
+	await _fin_sortie_v47()
+	s = await _sortie_v47_depart()
+	for n in [1, 2, 3, 4, 5]:
+		await _etape_sortie_v47(s, n)
+	e = s.enigmes
+	e.demander_phase(true)
+	var en_cours: bool = e.phase_controle.en_transition()
+	s = await _sortie_recharge(s)
+	e = s.enigmes
+	var stable_avant: bool = e.phase_controle.stable(true) and not e.phase_controle.en_transition()
+	e.demander_phase(false)
+	e.demander_phase(true)
+	e.demander_phase(false)
+	s = await _sortie_recharge(s)
+	e = s.enigmes
+	ok(en_cours and stable_avant and e.phase_controle.stable(false) and s.etiquettes["plan_gauche"].text == "PROJECTION : HALL", "SO16 L6-28 quitter pendant une transition : la dernière phase demandée revient, stable, sans transition")
+	# L6-29 : sans clignotement.
+	Jeu.reglages["sans_clignotement"] = true
+	e.demander_phase(true)
+	var directe: bool = e.phase_controle.stable(true) and s.etiquettes["pupitre_controle"].text.begins_with("PHASE : AVANT") and s.etiquettes["plan_droit"].text.contains("COUR")
+	ok(directe, "SO17 L6-29 mode sans clignotement : la phase change d'un coup, textes lisibles aussitôt")
+	await _fin_sortie_v47()
+	Jeu.en_vr = vr_avant
+
+
+func _sortie_g61_v47() -> void:
+	print("-- La sortie de service : le Veilleur G-61 provisoire (v47) --")
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	var s := await _sortie_v47_depart()
+	var e := s.enigmes
+	var loin: float = Vector2(EnigmesSortie.POSITION_G61.x - 63.0, EnigmesSortie.POSITION_G61.z - 8.3).length()
+	ok(loin >= 3.0 and not SortieService.abri().has_point(Vector2(EnigmesSortie.QUAI_G61.x, EnigmesSortie.QUAI_G61.z)) and not SortieService.abri().has_point(Vector2(EnigmesSortie.POSITION_G61.x, EnigmesSortie.POSITION_G61.z)) and not SortieService.zone_sure(EnigmesSortie.POSITION_G61), "SG01 le Veilleur attend à plus de 3 m de la porte de l'atelier ; ni sa place ni son quai ne touchent le refuge")
+	# Avant la dérivation, rien.
+	e.entrer_atelier()
+	var rien := not Jeu.a("s6_g61_vu")
+	for n in range(1, 8):
+		await _etape_sortie_v47(s, n)
+	# L6-30 : entrer, ressortir, rentrer.
+	_sous_titres.clear()
+	_placer_corps_sortie(Vector3(63.0, 0, 9.3))
+	await _images_physiques(4)
+	var vu: bool = Jeu.a("s6_g61_vu") and Jeu.point_controle == "sortie_refuge"
+	_placer_corps_sortie(Vector3(63.0, 0, 6.0))
+	await _images_physiques(3)
+	_placer_corps_sortie(Vector3(63.5, 0, 9.6))
+	await _images_physiques(3)
+	var p0: Vector3 = e.g61.position
+	await attendre(1.0)
+	var v65 := 0
+	for t in _sous_titres:
+		if str(t).begins_with("Veilleur G-61"):
+			v65 += 1
+	ok(rien and vu and v65 == 1 and e.g61.position == p0 and e.etat_g61 == "veille" and not Jeu.a("s6_g61_resolu"), "SG02 L6-30 avant la dérivation, rien ; ensuite, entrer puis ressortir et rentrer : une seule activation (V65), reprise au refuge ; le Veilleur ne bouge pas et n'attaque pas")
+	# L6-31 : console depuis le corps hors du sol vert, puis dedans.
+	var hors := _msg_sortie(e, func(): e.choisir_commande("station"))
+	_placer_corps_sortie(Vector3(62.9, 0, 9.25))
+	await _images_physiques(3)
+	var bord := _msg_sortie(e, func(): e.choisir_commande("station"))
+	_placer_corps_sortie(Vector3(61.3, 0, 9.25))
+	await _images_physiques(3)
+	e.choisir_commande("station")
+	ok(hors == "Commandes accessibles depuis le sol vert." and bord == hors and e.commande_g61 == "station", "SG03 L6-31 commandes avec le corps hors du sol vert (même juste devant) : refus ; corps sur le sol vert : accepté")
+	# L6-32 : STATION, VALIDER, CONFIRMER avant l'arrivée, puis à quai.
+	var sans := _msg_sortie(e, func(): e.confirmer_g61())
+	e.valider_station()
+	var trop_tot := _msg_sortie(e, func(): e.confirmer_g61())
+	await attendre(2.8)
+	var quai: bool = e.etat_g61 == "quai" and e.g61.position.distance_to(EnigmesSortie.QUAI_G61) < 0.01 and _dernier_message == "Arrivé à quai. Confirmez."
+	e.confirmer_g61()
+	await attendre(SortieService.DUREE_PORTE + 0.3)
+	var deja := _msg_sortie(e, func(): e.confirmer_g61())
+	ok(sans.begins_with("Rien à confirmer") and trop_tot.begins_with("Attendre l'arrivée") and quai and Jeu.a("s6_g61_resolu") and e.methodes.get("g61") == "maintenance" and s.porte_ouverte("liaison") and _compte_notes("N65") == 1 and Jeu.point_controle == "sortie_apres_g61" and deja == "Veilleur en maintenance.", "SG04 L6-32 STATION, VALIDER, « Arrivé à quai », CONFIRMER : résolution unique (maintenance), liaison ouverte, N65, reprise après la rencontre")
+	s = await _sortie_recharge(s)
+	e = s.enigmes
+	_sous_titres.clear()
+	e.entrer_atelier()
+	ok(Jeu.a("s6_g61_resolu") and e.etat_g61 == "resolu" and e.g61.position == EnigmesSortie.QUAI_G61 and s.porte_ouverte("liaison") and e._etiquette_g61.visible and _sous_titres.is_empty() and s.ancre_reprise(Jeu.point_controle)[0] == Vector3(63, 0, 6), "SG05 reprise après la maintenance : le Veilleur reste à quai, la liaison ouverte, aucune nouvelle activation")
+	# L6-33 : chemin encombré, puis ISOLER / CONFIRMER (autre partie).
+	await _fin_sortie_v47()
+	s = await _sortie_v47_depart()
+	e = s.enigmes
+	for n in range(1, 9):
+		await _etape_sortie_v47(s, n)
+	_placer_corps_sortie(Vector3(61.3, 0, 9.25))
+	await _images_physiques(3)
+	e.choisir_commande("station")
+	e.valider_station()
+	_placer_corps_sortie(Vector3(64.65, 0, 11.4))
+	await _images_physiques(3)
+	var pos_bloque: Vector3 = e.g61.position
+	await attendre(1.0)
+	var attend: bool = e.etat_g61 == "retour" and e.g61.position.distance_to(pos_bloque) < 0.01 and e.chemin_encombre()
+	var msg_bloque := _dernier_message
+	_placer_corps_sortie(Vector3(61.3, 0, 9.25))
+	await _images_physiques(2)
+	e.choisir_commande("isoler")
+	e.confirmer_g61()
+	ok(attend and msg_bloque == "Passage encombré. Attendre ou isoler l'atelier depuis le refuge." and Jeu.a("s6_g61_resolu") and e.arret_g61 == "isole" and e.methodes.get("g61") == "maintenance" and e.etat_g61 == "resolu", "SG06 L6-33 chemin du quai encombré : le Veilleur attend (message) ; ISOLER puis CONFIRMER l'arrête sur place, même méthode, aucun blocage")
+	await attendre(0.5)
+	var immobile: bool = e.etat_g61 == "resolu"
+	s = await _sortie_recharge(s)
+	ok(immobile and s.enigmes.arret_g61 == "isole" and s.enigmes.g61.position == EnigmesSortie.POSITION_G61 and s.porte_ouverte("liaison"), "SG07 isolé : plus aucun trajet ; reprise : le Veilleur reste à l'arrêt, la liaison ouverte")
+	# Sauvegarde pendant le retour : la rencontre repart de zéro.
+	await _fin_sortie_v47()
+	s = await _sortie_v47_depart()
+	e = s.enigmes
+	for n in range(1, 9):
+		await _etape_sortie_v47(s, n)
+	_placer_corps_sortie(Vector3(61.3, 0, 9.25))
+	await _images_physiques(3)
+	e.choisir_commande("station")
+	e.valider_station()
+	await attendre(0.6)
+	var parti: bool = e.g61.position != EnigmesSortie.POSITION_G61
+	var piece: Dictionary = s.etat_pieces()
+	s = await _sortie_recharge(s)
+	e = s.enigmes
+	ok(parti and not piece.has("g61_arret") and e.etat_g61 == "veille" and e.commande_g61 == "" and e.g61.position == EnigmesSortie.POSITION_G61 and not Jeu.a("s6_g61_resolu") and Jeu.a("s6_g61_vu") and Jeu.point_controle == "sortie_refuge", "SG08 sauvegarde pendant le retour au quai : ni trajet ni commande gardés ; la rencontre recommence de zéro au refuge")
+	await _fin_sortie_v47()
+	Jeu.en_vr = vr_avant
+
+
+func _sortie_fin_v47() -> void:
+	print("-- La sortie de service : T-06, le choix, la cour, la fin de l'acte I (v47) --")
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	var s := await _sortie_v47_depart()
+	var e := s.enigmes
+	var tot := _msg_sortie(e, func(): e.appeler())
+	for n in range(1, 10):
+		await _etape_sortie_v47(s, n)
+	# L6-35 avant l'appel : pas de choix.
+	var choix_tot := _msg_sortie(e, func(): e.selectionner("temoin"))
+	# L6-34 : appeler plusieurs fois.
+	_sous_titres.clear()
+	e.appeler()
+	var occupe := _msg_sortie(e, func(): e.appeler())
+	var interphone := ""
+	_dernier_message = ""
+	s.extras._fin_gag = -10.0
+	s.extras.appeler(true)
+	interphone = _dernier_message
+	var pas_de_betise: bool = not Jeu.betises.has("interphone")
+	e._v66_jusqu_a = -1.0
+	var rappel := _msg_sortie(e, func(): e.appeler())
+	var v66 := 0
+	for t in _sous_titres:
+		if str(t).begins_with("T-06"):
+			v66 += 1
+	ok(tot == SortieService.MESSAGES_VERROU["liaison"] and choix_tot == "Établir d'abord la liaison : APPELER." and Jeu.a("s6_contact") and _compte_notes("N66") == 1 and v66 == 1 and occupe == "T-06 parle encore." and rappel.begins_with("T-06 attend") and not EnigmesSortie.TEXTE_N66.to_lower().contains("directeur"), "SG09 L6-34 APPELER plusieurs fois : une transcription N66, V66 une fois ; pas de choix avant l'appel ; aucun nom révélé")
+	ok(interphone == "La ligne est occupée." and pas_de_betise, "SG10 GAG64 pendant V66 : l'interphone automatique refuse (ligne occupée), rien n'est noté")
+	# L6-35 : témoin, puis tentative de copie.
+	e.selectionner("temoin")
+	var marque: bool = (e._marques_cartes["temoin"] as Node3D).visible and not (e._marques_cartes["copie"] as Node3D).visible
+	e.confirmer_choix()
+	var change := _msg_sortie(e, func(): e.selectionner("copie"))
+	e.confirmer_choix()
+	e.valider_choix("copie", true)
+	ok(marque and Jeu.a("s6_choix") and e.choix == "temoin" and _compte_notes("N67T") == 1 and _compte_notes("N67C") == 0 and _objets_actifs("L61") == 1 and change.begins_with("Priorité déjà transmise") and Jeu.point_controle == "sortie_choix", "SC01 L6-35 TÉMOIN confirmé, puis COPIE tentée : priorité témoin seule, une seule L61, reprise au point du choix")
+	s = await _sortie_recharge(s)
+	e = s.enigmes
+	ok(e.choix == "temoin" and _objets_actifs("L61") == 1 and e._statut_choix.text.contains("SIGNALER LE TÉMOIN") and Jeu.a("s6_choix"), "SC02 L6-37 reprise après le choix TÉMOIN : choix et L61 conservés, pas de doublon")
+	# L6-38 : lecteur de la cour : C61, puis L61.
+	var c61 := _prendre_labo("C61")
+	var mauvais := _msg_sortie(e, func(): Interaction.utiliser_sur(e.lecteurs["cour"], c61))
+	c61.lacher(false)
+	var l61 := _prendre_labo("L61")
+	Interaction.utiliser_sur(e.lecteurs["cour"], l61)
+	await attendre(SortieService.DUREE_PORTE + 0.3)
+	ok(mauvais == "Autorisation cour requise." and Jeu.a("s6_l61_valide") and s.porte_ouverte("cour") and l61.tenu and not l61.consomme and _compte_notes("N68") == 1 and Jeu.etape_courante() == "E48", "SC03 L6-38 C61 au lecteur de la cour : refus ; L61 ouvre (la carte reste en main), N68")
+	l61.lacher(false)
+	# L6-39 : seuil, tête seule (corps au bord), puis corps, deux passages.
+	var fins := [0]
+	s.fin_chapitre.connect(func(): fins[0] += 1)
+	_placer_corps_sortie(Vector3(65.4, 0, 10.5))
+	await _images_physiques(3)
+	s.franchir_seuil()
+	_placer_corps_sortie(Vector3(66.35, 0, 10.5))
+	await _images_physiques(3)
+	s.franchir_seuil()
+	var pas_encore: bool = fins[0] == 0 and not Jeu.a("chapitre_7")
+	_placer_corps_sortie(Vector3(69.5, 0, 10.5))
+	await _images_physiques(4)
+	_placer_corps_sortie(Vector3(65.4, 0, 10.5))
+	await _images_physiques(3)
+	_placer_corps_sortie(Vector3(69.5, 0, 11.5))
+	await _images_physiques(4)
+	s.franchir_seuil()
+	var lignes: Array = Jeu.lignes_bilan()
+	ok(pas_encore and fins[0] == 1 and Jeu.a("chapitre_7") and s.chapitre_fini and Jeu.bilan_fige.get("rencontres", {}) == {"g61": "maintenance"} and Jeu.bilan_fige.get("priorite") == "temoin" and _compte_notes("N69") == 1 and Jeu.chapitre_ouvert == 6 and Jeu.etape_courante() == "", "SC04 L6-39 corps dans l'atelier ou au bord du sas : pas de fin ; corps dans le sas, deux passages : une seule fin, chapitre_7, rapport figé (méthode, priorité), N69 ; aucun chapitre au-delà de 6")
+	ok(str(lignes).contains("Veilleur G-61 : renvoyé en maintenance") and str(lignes).contains("Priorité transmise : signal de secours du témoin T-06") and Jeu.titre_bilan() == Jeu.TITRE_BILAN_SORTIE, "SC05 rapport de sortie : méthode du Veilleur et priorité écrites")
+	# Rapport immuable, gags coupés.
+	var bilan_avant: Dictionary = Jeu.bilan_fige.duplicate(true)
+	s.extras._fin_gag = -10.0
+	s.extras.tamponner(true)
+	s.extras.lire_carnet()
+	ok(Jeu.bilan_fige == bilan_avant and not Jeu.betises.has("tampon") and s.extras.tampons == 0, "SC06 après le seuil : le rapport ne change plus, les gags ne répondent plus")
+	# Écran de fin : pas de Continuer.
+	var p := _principal_essai(6)
+	var ecran: FauxEcran = p.interface
+	p._ecran_fin_sortie()
+	var noms: Array = ecran.noms()
+	var continuer := false
+	for n in noms:
+		continuer = continuer or str(n).begins_with("Continuer")
+	ok(ecran.titre == "Acte I terminé — La cour du silence" and ecran.texte == "La cour existe. Le périmètre est fermé." and not continuer and noms.has("Revenir au laboratoire") and noms.has("Rejouer la sortie de service") and noms.has("Quitter") and noms.size() == 7 and not ecran.titre.to_lower().contains("jeu terminé"), "SC07 écran de fin : « Acte I terminé — La cour du silence », rejouer ou revenir aux chapitres 1 à 5, quitter ; pas de « Continuer » tant que le chapitre 7 n'existe pas")
+	p.queue_free()
+	s = await _sortie_recharge(s)
+	ok(Jeu.a("chapitre_7") and s.chapitre_fini and Jeu.bilan_fige.get("priorite") == "temoin" and str(Jeu.lignes_bilan()).contains("témoin T-06") and Jeu.chapitre_ouvert == 6, "SC08 partie finie relue : chapitre_7 et rapport figé intacts, toujours six chapitres")
+	# L6-36 : copie après annulation du témoin (autre partie).
+	await _fin_sortie_v47()
+	s = await _sortie_v47_depart()
+	e = s.enigmes
+	for n in range(1, 11):
+		await _etape_sortie_v47(s, n)
+	e.selectionner("temoin")
+	e.annuler_choix()
+	var annule: bool = e.selection_choix == "" and not Jeu.a("s6_choix") and not obj("L61").actif
+	var vide := _msg_sortie(e, func(): e.confirmer_choix())
+	e.selectionner("copie")
+	e.confirmer_choix()
+	s = await _sortie_recharge(s)
+	e = s.enigmes
+	ok(annule and vide == "Choisir d'abord une priorité." and e.choix == "copie" and _compte_notes("N67C") == 1 and _compte_notes("N67T") == 0 and _objets_actifs("L61") == 1, "SC09 L6-36 / L6-37 TÉMOIN choisi puis ANNULER, COPIE confirmée : priorité copie seule, une L61, gardées à la reprise")
+	await _etape_sortie_v47(s, 12)
+	await _etape_sortie_v47(s, 13)
+	ok(Jeu.a("chapitre_7") and Jeu.bilan_fige.get("priorite") == "copie" and str(Jeu.lignes_bilan()).contains("copie du registre"), "SC10 fin avec la priorité COPIE : le rapport l'indique")
+	# L6-40 : preuves et bêtises.
+	await _fin_sortie_v47()
+	s = await _sortie_v47_depart()
+	var x := s.extras
+	var flags_avant: Dictionary = Jeu.drapeaux.duplicate()
+	for k in 2:
+		x.lire_registre()
+		x.lire_brochure()
+		x.lire_etiquette()
+		x.lire_carnet()
+	var sans_p62: bool = not Jeu.a_note("P62")
+	x.lire_tirage()
+	x.lire_tirage()
+	for k in 5:
+		x._fin_gag = -10.0
+		x.distribuer(true)
+	var dernier_badge := _dernier_message
+	for k in 8:
+		x._fin_gag = -10.0
+		x.tamponner(true)
+	x._fin_gag = -10.0
+	x.demander_meteo(true)
+	var meteo := _dernier_message
+	x._fin_gag = -10.0
+	x.appeler(true)
+	var p6 := 0
+	for id in Jeu.PREUVES_SORTIE:
+		p6 += _compte_notes(id)
+	ok(sans_p62 and p6 == 4 and Jeu.preuves.size() == 4 and Jeu.betises.size() == 4 and x.badges == 3 and x.tampons == 6 and (x._badges[2] as Node3D).visible and dernier_badge.begins_with("Le distributeur reste muet") and meteo == ExtrasSortie.METEO and Jeu.drapeaux == flags_avant, "SC11 L6-40 quatre preuves (P62 après la brochure et le tirage), quatre bêtises comptées une fois ; 3 badges (le dernier NON AUTORISÉ), 6 tampons au plus ; aucune étape débloquée")
+	s = await _sortie_recharge(s)
+	ok(s.extras.badges == 3 and s.extras.tampons == 6 and Jeu.betises.size() == 4 and Jeu.preuves.size() == 4 and (s.extras._marques[5] as Node3D).visible, "SC12 reprise : compteurs des gags, preuves et bêtises gardés")
+	var tous_ont_texte := true
+	for id in Jeu.BETISES_SORTIE:
+		tous_ont_texte = tous_ont_texte and str(Jeu.BETISES_SORTIE[id]).length() > 10
+	ok(tous_ont_texte and Jeu.texte_aide("E46b", 2).contains("CONFIRMER") and Jeu.AIDES_SORTIE.size() == 12, "SC13 bêtises et aides de la sortie de service écrites (E41 à E48)")
+	# L6-41 : sauvegarde incohérente.
+	await _fin_sortie_v47()
+	s = await _sortie_v47_depart()
+	for n in range(1, 13):
+		await _etape_sortie_v47(s, n)
+	s.extras.lire_registre()
+	Jeu.sauvegarder()
+	var f := _fichier_courant()
+	var bloc: Dictionary = f["campagne"]["sortie_service"]
+	var g1: Dictionary = f.duplicate(true)
+	g1["campagne"]["sortie_service"]["room_state"]["methodes"] = {"g61": "fuite"}
+	g1["campagne"]["sortie_service"]["flags"]["chapitre_7"] = true
+	var st1 := _relire(g1)
+	var methode_retiree: bool = st1 == "ok" and Jeu.a("s6_g61_vu") and Jeu.a("s6_derivation") and not Jeu.a("s6_g61_resolu") and not Jeu.a("s6_contact") and not Jeu.a("s6_choix") and not Jeu.a("s6_l61_valide") and not Jeu.a("chapitre_7") and Jeu.a_note("P61") and Jeu.a_note("N64")
+	var g2: Dictionary = f.duplicate(true)
+	g2["campagne"]["sortie_service"]["room_state"]["choix"] = 3
+	var st2 := _relire(g2)
+	var choix_retire: bool = st2 == "ok" and Jeu.a("s6_contact") and Jeu.a("s6_g61_resolu") and not Jeu.a("s6_choix") and not Jeu.a("s6_l61_valide") and not Jeu.a("s6_l61")
+	var g3: Dictionary = f.duplicate(true)
+	g3["campagne"]["sortie_service"]["room_state"]["selecteur"] = "TOIT"
+	var st3 := _relire(g3)
+	ok(Jeu.bloc_valide(bloc, 6) and methode_retiree and choix_retire and st3 != "ok", "SC14 L6-41 méthode du Veilleur inconnue (fin forgée) : son étape et ce qui suit sont retirés, pas les preuves ni les étapes d'avant ; priorité invalide : le choix et la cour retirés ; sélecteur inconnu : bloc refusé")
+	# La partie relue (priorité invalide) reste finissable.
+	_relire(g2)
+	s.queue_free()
+	await get_tree().process_frame
+	s = await _nouvelle_sortie()
+	s.restaurer_etat()
+	await _images_physiques(2)
+	var l61_cache: bool = not obj("L61").actif and not s.porte_ouverte("cour")
+	await _etape_sortie_v47(s, 11, "copie")
+	await _etape_sortie_v47(s, 12)
+	await _etape_sortie_v47(s, 13)
+	ok(l61_cache and Jeu.a("chapitre_7") and Jeu.bilan_fige.get("priorite") == "copie", "SC15 L6-41 partie nettoyée : L61 cachée, cour fermée ; le choix se refait et la fin est atteinte")
+	# L6-42 : parcours complet sans outil, reprise après chaque étape, carnet et rapports gardés.
+	await _fin_sortie_v47()
+	s = await _sortie_v47_depart()
+	var bilan5: Array = Jeu.lignes_bilan_de(Jeu.blocs[5]["bilan"], 5)
+	var reprises := true
+	for n in range(1, 14):
+		await _etape_sortie_v47(s, n, "temoin")
+		if n < 13:
+			var avant_flags: Dictionary = Jeu.drapeaux.duplicate()
+			s = await _sortie_recharge(s)
+			reprises = reprises and Jeu.drapeaux == avant_flags
+	var carnet_ok := true
+	for id in ["N61", "N62A", "N62B", "N63", "N64", "N65", "N66", "N67T", "N68", "N69"]:
+		carnet_ok = carnet_ok and _compte_notes(id) == 1
+	ok(reprises and Jeu.a("chapitre_7") and carnet_ok and not Jeu.a("s6_o61") and Jeu.lignes_bilan_de(Jeu.blocs[5]["bilan"], 5) == bilan5 and Jeu.carnet_global(0).size() > 0, "SC16 L6-42 parcours complet sans outil, reprise après chaque étape : aucune étape perdue, fin atteinte, carnet complet (N61 à N69) ; le rapport du laboratoire reste identique")
+	await _fin_sortie_v47()
 	Jeu.en_vr = vr_avant

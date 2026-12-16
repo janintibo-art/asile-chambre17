@@ -251,6 +251,7 @@ func _construire() -> void:
 		sortie.name = "SortieService"
 		add_child(sortie)
 		Jeu.niveau = sortie
+		sortie.fin_chapitre.connect(_fin_sortie)
 		depart = SortieService.DEPART
 		cap = SortieService.CAP_DEPART
 		add_child(haut_parleur)
@@ -458,6 +459,8 @@ func _echec_depart(candidat: Dictionary) -> void:
 func _revenir() -> void:
 	if not Jeu.session_ouverte:
 		_demarrer()
+	elif _fin and chapitre_construit == 6 and Jeu.a("chapitre_7"):
+		_ecran_fin_sortie()
 	elif _fin and chapitre_construit == 5 and Jeu.a("chapitre_6"):
 		_ecran_fin_laboratoire()
 	elif _fin and chapitre_construit == 4 and Jeu.a("chapitre_5"):
@@ -512,12 +515,16 @@ func _placer_joueur(pos: Vector3, cap: float) -> void:
 func _reprendre() -> void:
 	interface.fermer_ecran()
 	if chapitre_construit == 6:
-		# v46 : la sortie de service n'a pas encore de fin (aucun écran de fin à rouvrir).
 		sortie.restaurer_etat()
 		var ancre6: Array = sortie.ancre_reprise(Jeu.point_controle)
 		_placer_joueur(ancre6[0], ancre6[1])
 		Jeu.chrono_actif = true
 		_bloquer(false)
+		if Jeu.a("chapitre_7"):
+			_fin = true
+			interface.regler_fondu(1.0)
+			_ecran_fin_sortie()
+			return
 		if Jeu.intro_terminee:
 			interface.fondre(1.0, 0.0, 2.0)
 			Jeu.dire(Jeu.objectif(), 5.0)
@@ -1047,7 +1054,42 @@ func reprendre_apres_defaite(exploration: bool) -> void:
 	_reconstruire()
 
 
-## Avant le chapitre 6 (v46) : il se visite seulement ; le laboratoire et son rapport sont gardés.
+## Fin du chapitre 6, fin de l'acte I (v47) : V69 puis N69 en sous-titres, le fondu et le rapport.
+## Aucune cinématique automatique, aucun déplacement de caméra.
+func _fin_sortie() -> void:
+	if _fin:
+		return
+	_fin = true
+	if _intro_active:
+		_intro_active = false
+		Jeu.intro_terminee = true
+	haut_parleur.stop()
+	var tw := create_tween()
+	tw.tween_interval(0.6)
+	tw.tween_callback(func():
+		Sons.jouer("sfx_gresillement", haut_parleur.global_position, -12.0)
+		Jeu.afficher_sous_titre(EnigmesSortie.V69, 4.5))
+	tw.tween_interval(4.8)
+	tw.tween_callback(func(): Jeu.afficher_sous_titre(EnigmesSortie.TEXTE_N69, 6.0))
+	tw.tween_interval(6.2)
+	tw.tween_callback(func():
+		_bloquer(true)
+		interface.fondre(0.0, 1.0, Fin.DUREE_FONDU))
+	tw.tween_interval(Fin.DUREE_FONDU + 0.3)
+	tw.tween_callback(_ecran_fin_sortie)
+
+
+## Écran « Acte I terminé — La cour du silence » : rejouer, revenir aux chapitres ouverts,
+## quitter. Pas de « Continuer » tant que le chapitre 7 n'existe pas.
+func _ecran_fin_sortie() -> void:
+	_bloquer(true)
+	interface.regler_fondu(1.0)
+	interface.ouvrir_ecran(Fin.TITRE_6, Fin.TEXTE_6,
+		[["Rejouer la sortie de service", func(): recommencer()], ["Revenir au laboratoire", func(): aller_au_chapitre(5)], ["Revenir au sous-sol", func(): aller_au_chapitre(4)], ["Revenir aux archives", func(): aller_au_chapitre(3)], ["Revenir à l'aile abandonnée", func(): aller_au_chapitre(2)], ["Revenir à la chambre 17", func(): aller_au_chapitre(1)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
+	interface.fondre(1.0, 0.82, 2.0)
+
+
+## Avant le chapitre 6 (v46) : le laboratoire et son rapport sont gardés.
 func _proposer_sortie() -> void:
 	interface.ouvrir_ecran(Fin.TITRE_SORTIE, Fin.TEXTE_SORTIE,
 		[["Passer la porte de service", func(): aller_au_chapitre(6)], ["Retour au rapport de session", func(): _ecran_fin_laboratoire()]])

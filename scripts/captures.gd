@@ -1192,6 +1192,10 @@ func _sortie() -> void:
 	cam.current = true
 	cam.near = 0.02
 	await get_tree().create_timer(1.0).timeout
+	if OS.get_cmdline_user_args().has("--enigmes"):
+		await _sortie_enigmes(a)
+		print("captures terminées")
+		return
 	vue(Vector3(44.6, 1.62, 6.6), Vector3(48.0, 1.3, 6.0))
 	await capturer("f01_sas_porte_de_service_fermee", 40)
 	a.ouvrir_service(false)
@@ -1237,6 +1241,82 @@ func _sortie() -> void:
 	await capturer("f15_plan_vu_de_dessus")
 	soleil.queue_free()
 	print("captures terminées")
+
+
+## Les énigmes de la sortie de service (v47, --chapitre=6 --enigmes) : h01 à h17, dans l'ordre
+## de la partie. Chaque étape est posée par les fonctions des énigmes, sans son.
+func _sortie_enigmes(a: SortieService) -> void:
+	var e := a.enigmes
+	var x := a.extras
+	a.ouvrir_service(false)
+	e.demander_sortie(false)
+	vue(Vector3(49.6, 1.55, 2.0), Vector3(49.0, 0.9, 0.6))
+	await capturer("h01_poste_terminal_ticket_T61", 40)
+	e.ouvrir("hall", false)
+	vue(Vector3(63.6, 1.6, 7.0), Vector3(66.0, 1.15, 6.6))
+	await capturer("h02_lecteur_du_hall_ouvert")
+	e.noter_photo(false)
+	vue(Vector3(57.3, 1.55, 3.0), Vector3(57.2, 1.25, 0.2))
+	await capturer("h03_orientation_image_de_validation")
+	e.montrer_vues(true)
+	e.noter_boucle(false)
+	vue(Vector3(70.2, 1.5, 6.5), Vector3(70.2, 1.3, 7.9))
+	await capturer("h04_hall_deux_vues_de_la_boucle")
+	e.valider_contradiction(false)
+	vue(Vector3(52.0, 1.5, 1.6), Vector3(53.3, 0.95, 1.6))
+	await capturer("h05_comparateur_simulation_C61")
+	e.ouvrir("controle", false)
+	vue(Vector3(63.0, 1.62, 3.4), Vector3(63.0, 1.35, 0.2))
+	await capturer("h06_controle_phase_APRES")
+	e.phase_controle.demander(true, false)
+	e.basculer_selecteur()
+	await capturer("h07_controle_phase_AVANT")
+	vue(Vector3(63.0, 1.45, 2.05), Vector3(63.0, 0.95, 1.2))
+	await capturer("h08_pupitre_du_controle")
+	e.noter_controle(true, false)
+	e.noter_controle(false, false)
+	e.valider_derivation(false)
+	vue(Vector3(66.6, 1.62, 6.0), Vector3(71.9, 1.4, 6.0))
+	await capturer("h09_faux_hall_image_eteinte")
+	Jeu.poser("s6_g61_vu")
+	e._montrer_g61()
+	vue(Vector3(61.4, 1.62, 9.25), Vector3(64.6, 1.0, 10.9))
+	await capturer("h10_atelier_veilleur_depuis_le_refuge")
+	e.commande_g61 = "station"
+	e._montrer_pupitre_atelier()
+	vue(Vector3(61.6, 1.45, 9.25), Vector3(60.6, 0.95, 9.25))
+	await capturer("h11_pupitre_du_refuge")
+	e.resoudre_g61("maintenance", "quai", false)
+	vue(Vector3(62.4, 1.62, 9.6), Vector3(64.7, 1.0, 11.8))
+	await capturer("h12_veilleur_a_quai_en_maintenance")
+	e.noter_contact(false)
+	e.selection_choix = "temoin"
+	e._montrer_choix()
+	vue(Vector3(57.6, 1.55, 10.5), Vector3(54.12, 1.1, 10.5))
+	await capturer("h13_liaison_panneau_de_priorite")
+	e.valider_choix("temoin", false)
+	vue(Vector3(57.0, 1.45, 11.1), Vector3(57.0, 0.8, 12.4))
+	await capturer("h14_liaison_L61_sur_le_bureau")
+	e.ouvrir("cour", false)
+	vue(Vector3(63.4, 1.62, 10.3), Vector3(70.0, 1.3, 10.6))
+	await capturer("h15_porte_de_la_cour_ouverte")
+	x.badges = ExtrasSortie.MAX_BADGES
+	x._montrer_badges()
+	vue(Vector3(55.6, 1.4, 1.5), Vector3(54.75, 0.9, 1.0))
+	await capturer("h16_gag_badges_visiteur")
+	x.tampons = ExtrasSortie.MAX_TAMPONS
+	x._montrer_tampons()
+	vue(Vector3(52.6, 1.45, 9.4), Vector3(52.65, 0.9, 8.5))
+	await capturer("h17_gag_formulaire_SORTI")
+	var ui: CanvasLayer = principal.interface
+	cam.current = false
+	ui.visible = true
+	Jeu.duree_jeu = 1690.0
+	Jeu.poser("chapitre_7")
+	Jeu.figer_bilan()
+	principal._ecran_fin_sortie()
+	await get_tree().create_timer(2.6).timeout
+	await capturer("h18_fin_de_l_acte_I")
 
 
 ## Les énigmes du laboratoire (v40, --chapitre=5 --enigmes) : q01 à q15, dans l'ordre de la

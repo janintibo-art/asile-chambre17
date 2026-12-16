@@ -63,9 +63,15 @@ const BETISES_LABO := {
 	"imprimante": "A testé une imprimante sans papier.",
 	"interphone": "A appelé le service mémoire sans se souvenir de rien.",
 }
-## Chapitre 6 : la sortie de service (v46 : les lieux ; preuves P61–P64 et bêtises en v47).
-const PREUVES_SORTIE := []
-const BETISES_SORTIE := {}
+## Chapitre 6 : la sortie de service (v47) : registre, ciel commun, projecteur, carnet de T-06.
+const PREUVES_SORTIE := ["P61", "P62", "P63", "P64"]
+## Bêtises de la sortie de service (v47).
+const BETISES_SORTIE := {
+	"badges": "A demandé un badge de visiteur pour sortir de chez lui.",
+	"meteo": "A redemandé le beau temps à une borne.",
+	"tampon": "S'est déclaré sorti à coups de tampon.",
+	"interphone": "A demandé à l'interphone comment partir.",
+}
 
 var drapeaux: Dictionary = {}
 var notes: Array = []
@@ -421,8 +427,29 @@ static func betises_de(ch: int) -> Dictionary:
 
 func objectif() -> String:
 	if chapitre == 6:
-		# v46 : la sortie de service se visite ; ses énigmes arrivent en v47 (aucune fausse progression).
-		return "Explorer la sortie de service. Elle se visite seulement pour l'instant : ses énigmes arriveront dans une prochaine version."
+		if a("chapitre_7"):
+			return "Acte I terminé. La cour existe ; le périmètre est fermé. Chapitre 7, la cour du silence : à venir."
+		if a("s6_l61_valide"):
+			return "Entrer dans le sas de la cour."
+		if a("s6_choix"):
+			return "Présenter l'autorisation L61 au lecteur du sas de la cour, dans l'atelier."
+		if a("s6_contact"):
+			return "Choisir la priorité au panneau de la liaison, puis confirmer."
+		if a("s6_g61_resolu"):
+			return "Appeler la liaison T-06."
+		if a("s6_g61_vu"):
+			return "Renvoyer le Veilleur G-61 en maintenance, depuis le sol vert du refuge."
+		if a("s6_derivation"):
+			return "Passer par l'atelier de projection."
+		if a("s6_controle"):
+			return "Trouver la vraie sortie au pupitre du contrôle."
+		if a("s6_contradiction"):
+			return "Présenter la carte C61 au lecteur du contrôle."
+		if a("s6_hall"):
+			return "Comparer l'image de validation et le vitrage du hall."
+		if a("s6_transfert"):
+			return "Présenter le ticket T61 au lecteur du hall."
+		return "Valider les formalités de sortie au poste de sécurité."
 	if chapitre == 5:
 		if a("chapitre_6"):
 			return "Le laboratoire a livré ses originaux. La sortie de service est ouverte : chapitre 6, la dernière porte."
@@ -590,7 +617,28 @@ func _calculer_bilan() -> Dictionary:
 		b["rencontres"] = _rencontres_vivantes()
 	elif chapitre == 5:
 		b["rencontres"] = _rencontres_labo_vivantes()
+	elif chapitre == 6:
+		# v47 : la manière dont le Veilleur a été résolu et la priorité choisie sont figées.
+		b["rencontres"] = _rencontres_sortie_vivantes()
+		b["priorite"] = _priorite_vivante()
 	return b
+
+
+## Méthode du Veilleur G-61, d'après l'état vivant (chapitre 6).
+func _rencontres_sortie_vivantes() -> Dictionary:
+	var r := {}
+	if a("s6_g61_resolu"):
+		var m := EnigmesSortie.methode_relue(_pieces_vivantes())
+		r["g61"] = m if m != "" else "maintenance"
+	return r
+
+
+## Priorité transmise à T-06 (« temoin » ou « copie »), "" avant le choix.
+func _priorite_vivante() -> String:
+	if not a("s6_choix"):
+		return ""
+	var c := EnigmesSortie.choix_relu(_pieces_vivantes())
+	return c if c != "" else "temoin"
 
 
 ## Méthodes de résolution du laboratoire (R-51, séquences de P-51), d'après l'état vivant.
@@ -692,8 +740,19 @@ static func texte_p51(m: Dictionary) -> String:
 	return "arrêté (" + ", ".join(PackedStringArray(d)) + ")" if d.size() == 2 else ("en cours (" + ", ".join(PackedStringArray(d)) + ")" if not d.is_empty() else "non résolu")
 
 
-## Avis du service des sorties (chapitre 6, v46 : le rapport n'existe pas encore ; méthode G-61 et
-## priorité T-06 arrivent avec E45–E46).
+## Le Veilleur dans un rapport de la sortie de service.
+static func texte_g61(m: Dictionary) -> String:
+	if not m.has("g61"):
+		return "non résolu"
+	return {"maintenance": "renvoyé en maintenance", "combat": "neutralisé à l'émetteur"}.get(m["g61"], "résolu")
+
+
+## La priorité transmise à T-06 dans un rapport.
+static func texte_priorite(p) -> String:
+	return {"temoin": "signal de secours du témoin T-06", "copie": "copie du registre"}.get(str(p), "aucune")
+
+
+## Avis du service des sorties (chapitre 6) : jamais de jugement selon la priorité choisie.
 static func avis_sortie(b: Dictionary) -> String:
 	var avis := "Sortie enregistrée."
 	if int(b.get("preuves_total", 0)) > 0 and int(b.get("preuves", 0)) >= int(b.get("preuves_total", 0)):
@@ -739,6 +798,11 @@ func lignes_bilan() -> Array:
 		b["rencontres"] = _rencontres_vivantes()
 	elif chapitre == 5 and not b.has("rencontres"):
 		b["rencontres"] = _rencontres_labo_vivantes()
+	elif chapitre == 6:
+		if not b.has("rencontres"):
+			b["rencontres"] = _rencontres_sortie_vivantes()
+		if not b.has("priorite"):
+			b["priorite"] = _priorite_vivante()
 	return lignes_bilan_de(b, chapitre)
 
 
@@ -755,6 +819,8 @@ static func lignes_bilan_de(b: Dictionary, ch: int) -> Array:
 		if int(b["betises_total"]) > 0:
 			r.append("Bêtises : %d sur %d" % [b["betises"], b["betises_total"]])
 		if ch == 6:
+			r.append("Veilleur G-61 : %s" % texte_g61(b.get("rencontres", {})))
+			r.append("Priorité transmise : %s" % texte_priorite(b.get("priorite", "")))
 			r.append("Avis du service des sorties : « %s »" % avis_sortie(b))
 		elif ch == 5:
 			r.append("Rémanence : %s" % texte_r51(b.get("rencontres", {})))
@@ -1009,8 +1075,46 @@ func _etape_labo() -> String:
 	return "E33b" if a("s5_transfert") else "E33"
 
 
-## Aides de la sortie de service : E41 à E48 en v47 (v46 : rien à résoudre, elle se visite).
-const AIDES_SORTIE := {}
+## Aides de la sortie de service (v47), énigmes E41 à E48. Les variantes « b » servent quand une
+## étape est à moitié faite. Jamais de code arbitraire ; la conclusion n'est donnée qu'au
+## troisième niveau.
+const AIDES_SORTIE := {
+	"E41": ["Une sortie, ça se demande.", "Le terminal du poste de sécurité.", "Appuie sur SORTIE au terminal du poste, puis prends le ticket T61 dans le bac."],
+	"E41b": ["Le ticket a une destination.", "Le hall de réintégration, au bout de la galerie.", "Présente le ticket T61 au lecteur, à droite de la porte du hall."],
+	"E42": ["Ce monde est un peu trop parfait.", "Une photographie à l'orientation, un panneau d'entretien près du vitrage du hall.", "RELEVER PHOTO au bureau de l'orientation ; OBSERVER puis RELEVER BOUCLE au panneau du hall."],
+	"E43": ["Tu as deux observations.", "Le comparateur du poste propose trois conclusions.", "Au comparateur, choisis « simulation enregistrée », puis prends la carte C61 dans le bac."],
+	"E43b": ["La carte ouvre une porte.", "Le contrôle, au nord de la galerie.", "Présente la carte C61 au lecteur, à droite de la porte CONTRÔLE."],
+	"E44": ["Les plans ne disent pas la même chose selon la phase.", "Le pupitre du contrôle : relève dans chaque phase.", "Appuie sur RELEVER en AVANT et en APRÈS, attends chaque fois la phase stable."],
+	"E44b": ["Tu as les deux relevés.", "La phase AVANT montre une autre sortie.", "En AVANT stable, mets le SÉLECTEUR sur COUR, puis VALIDER."],
+	"E45": ["Le Veilleur garde l'atelier.", "Le refuge vert de l'atelier a un pupitre.", "Depuis le sol vert : STATION, VALIDER, attends « Arrivé à quai », puis CONFIRMER ; ou ISOLER puis CONFIRMER."],
+	"E46": ["Quelqu'un attend de l'autre côté.", "L'interphone de la liaison.", "Appuie sur APPELER à l'interphone de la liaison."],
+	"E46b": ["T-06 attend ta décision.", "Le panneau au mur de la liaison.", "Touche l'une des deux priorités, lis sa conséquence, puis CONFIRMER."],
+	"E47": ["La vraie issue est derrière l'atelier.", "Le lecteur du sas de la cour, dans l'atelier.", "Prends L61 sur le bureau de la liaison et présente-la au lecteur, à droite de la porte COUR — SERVICE."],
+	"E48": ["La porte de la cour est ouverte.", "Le sas est devant toi.", "Entre entièrement dans le sas de la cour."],
+}
+
+
+## Étape de la sortie de service à aider : ce qui reste réellement à faire.
+func _etape_sortie() -> String:
+	if a("chapitre_7"):
+		return ""
+	if a("s6_l61_valide"):
+		return "E48"
+	if a("s6_choix"):
+		return "E47"
+	if a("s6_contact"):
+		return "E46b"
+	if a("s6_g61_resolu"):
+		return "E46"
+	if a("s6_derivation"):
+		return "E45"
+	if a("s6_controle"):
+		return "E44b" if a("s6_avant") and a("s6_apres") else "E44"
+	if a("s6_contradiction"):
+		return "E43b"
+	if a("s6_hall"):
+		return "E43" if a("s6_photo") and a("s6_boucle") else "E42"
+	return "E41b" if a("s6_transfert") else "E41"
 ## Étapes de la sortie de service exigées pour que sa fin compte (dossier, 03 : chaîne complète).
 ## O61, les preuves et les bêtises ne comptent pas.
 const CHAINE_FIN_SORTIE := ["chapitre_7", "s6_transfert", "s6_hall", "s6_photo", "s6_boucle", "s6_contradiction",
@@ -1023,6 +1127,8 @@ const ORDRE_SORTIE := [["s6_hall", ["s6_transfert"]], ["s6_photo", ["s6_hall"]],
 	["s6_avant", ["s6_controle"]], ["s6_apres", ["s6_controle"]], ["s6_derivation", ["s6_avant", "s6_apres"]],
 	["s6_g61_vu", ["s6_derivation"]], ["s6_g61_resolu", ["s6_g61_vu"]], ["s6_contact", ["s6_g61_resolu"]],
 	["s6_choix", ["s6_contact"]], ["s6_l61_valide", ["s6_choix"]], ["chapitre_7", ["s6_l61_valide"]]]
+## Un objet de la sortie de service ne peut pas avoir été pris avant d'exister.
+const PRISES_SORTIE := [["s6_t61", "s6_transfert"], ["s6_c61", "s6_contradiction"], ["s6_l61", "s6_choix"]]
 
 
 ## Étapes du laboratoire exigées pour que sa fin compte (migration vers le chapitre 6).
@@ -1193,7 +1299,7 @@ func _etape_aile() -> String:
 
 func etape_courante() -> String:
 	if chapitre == 6:
-		return ""
+		return _etape_sortie()
 	if chapitre == 5:
 		return _etape_labo()
 	if chapitre == 4:
@@ -1726,6 +1832,13 @@ static func bilan_propre(b: Dictionary, ch := 1) -> Dictionary:
 				if m.has(id) and typeof(m[id]) == TYPE_STRING and EnigmesLabo.METHODES_PAR[id].has(m[id]):
 					propre[id] = m[id]
 		r["rencontres"] = propre
+	elif ch == 6:
+		var m6 = b.get("rencontres", {})
+		r["rencontres"] = {}
+		if typeof(m6) == TYPE_DICTIONARY and typeof(m6.get("g61")) == TYPE_STRING and EnigmesSortie.METHODES_G61.has(m6["g61"]):
+			r["rencontres"] = {"g61": m6["g61"]}
+		var p6 = b.get("priorite", "")
+		r["priorite"] = p6 if typeof(p6) == TYPE_STRING and EnigmesSortie.CHOIX.has(p6) else ""
 	return r
 
 
@@ -1949,13 +2062,21 @@ func _appliquer_bloc(d: Dictionary) -> void:
 				if a(c[0]) and not a(avant):
 					drapeaux.erase(c[0])
 	elif chapitre == 6:
-		# Sortie de service (v46) : du début vers la fin, une étape sans ses prérequis est retirée.
-		# La fin (chapitre_7) n'existe pas avant la v47 : elle est toujours retirée (L6-16).
+		# Sortie de service (v47) : une méthode du Veilleur ou une priorité inconnue retire son
+		# étape (et, plus bas, tout ce qui en dépend), jamais les étapes d'avant (L6-41).
+		var p6 = d.get("room_state", {})
+		if a("s6_g61_resolu") and EnigmesSortie.methode_relue(p6) == "":
+			drapeaux.erase("s6_g61_resolu")
+		if a("s6_choix") and EnigmesSortie.choix_relu(p6) == "":
+			drapeaux.erase("s6_choix")
+		# Du début vers la fin, une étape sans ses prérequis est retirée.
 		for c in ORDRE_SORTIE:
 			for avant in c[1]:
 				if a(c[0]) and not a(avant):
 					drapeaux.erase(c[0])
-		drapeaux.erase("chapitre_7")
+		for c in PRISES_SORTIE:
+			if a(c[0]) and not a(c[1]):
+				drapeaux.erase(c[0])
 	elif chapitre == 5:
 		# Laboratoire (v40) : du début vers la fin, une étape sans ses prérequis est retirée ;
 		# un objet pris avant d'exister aussi (il reviendra à sa place).

@@ -1,14 +1,15 @@
 class_name SortieService
 extends Node3D
-## Chapitre 6 : « La dernière porte », la sortie de service (v46 : les lieux, sans énigmes ni
-## rencontres ; énigmes E41 à E48 en v47, le Veilleur G-61 et l'émetteur O61 en v48).
+## Chapitre 6 : « La dernière porte », la sortie de service (v46 : les lieux ; v47 : énigmes E41 à
+## E48 dans sortie_enigmes.gd, preuves et bêtises dans sortie_extras.gd, Veilleur G-61 provisoire
+## jamais hostile ; v48 : le Veilleur mobile et l'émetteur O61).
 ##
 ## Le joueur arrive dans le sas de sortie du laboratoire, reproduit tel qu'il était à la fin du
 ## chapitre 5 : la porte du laboratoire est fermée derrière lui (retour par le menu), la porte de
 ## service s'ouvre devant lui. Une galerie trop propre part vers l'est ; elle dessert le poste de
 ## sécurité, l'orientation et le contrôle au nord, le vestiaire, la liaison et l'atelier de
 ## projection au sud. Au bout, le faux hall de réintégration (aucune vraie issue) ; derrière
-## l'atelier, le sas de la cour (fermé dans cette version).
+## l'atelier, le sas de la cour : la vraie issue, et la fin de l'acte I.
 ## Repère : celui du laboratoire prolongé vers l'est (le sas garde ses coordonnées). X vers l'est,
 ## Z vers le sud, Y vers le haut, en mètres ; emprise X 44–72, Z 0–13, plafond à 3 m, murs de
 ## 18 cm, portes de 1,20 m.
@@ -50,6 +51,8 @@ const REFUGE_ATELIER := Rect2(60.35, 8.35, 1.9, 1.8)
 const MARGE_OUVERTURE := 0.35
 ## Socle (station) du Veilleur G-61, dans l'atelier (dossier ; le robot arrive en v48).
 const SOCLE_G61 := Vector3(64.7, 0.0, 11.8)
+## Seuil de fin : le sas de la cour, à 60 cm au moins de sa porte (X = 66).
+const SEUIL_COUR := Rect2(66.69, 8.09, 5.22, 4.82)
 ## Couche de rendu de chaque lieu : sa lumière n'éclaire que lui.
 const COUCHES := {
 	"sas_labo": 4, "galerie": 8, "poste": 16, "orientation": 32, "controle": 64,
@@ -124,6 +127,17 @@ var _sols: Dictionary = {}
 var _en_ouverture := {}
 var _ouvertes := {}
 var _tweens: Array = []
+## Repères des pupitres et étiquettes du décor que les énigmes mettent à jour (v47).
+var pupitres: Dictionary = {}
+var etiquettes: Dictionary = {}
+var enigmes: EnigmesSortie
+var extras: ExtrasSortie
+var zone_atelier: Area3D
+var seuil_cour: Area3D
+## Image du faux hall (ciel plat) : elle s'éteint doucement après la dérivation (E44).
+var ciel_hall: MeshInstance3D
+var _mat_ciel: StandardMaterial3D
+var _tween_ciel: Tween
 
 
 func _ready() -> void:
@@ -160,6 +174,19 @@ func _ready() -> void:
 	_sas_cour()
 	_lumieres()
 	zone_niveau = _zone_joueur("ZoneNiveau", EMPRISE)
+	zone_atelier = _zone_joueur("ZoneAtelier", (ZONES["atelier"] as Rect2).grow(-0.3))
+	# Fin du chapitre : le corps entier dans le sas de la cour (à 60 cm de la porte au moins).
+	seuil_cour = _zone_joueur("SeuilCour", SEUIL_COUR)
+	seuil_cour.body_entered.connect(func(_b): franchir_seuil())
+	enigmes = EnigmesSortie.new(self)
+	enigmes.name = "Enigmes"
+	add_child(enigmes)
+	enigmes.construire()
+	extras = ExtrasSortie.new(self)
+	extras.name = "Extras"
+	add_child(extras)
+	extras.construire()
+	zone_atelier.body_entered.connect(func(_b): enigmes.entrer_atelier())
 	for z in ZONES:
 		(lots[z] as Fab.Lot).valider(self, "Decor_" + z, COUCHES[z])
 	Sons.etouffer_couloir(false)
@@ -481,12 +508,14 @@ func _bandes(zone: String, centre: Vector3, longueur: float, le_long_de_z: bool)
 ## Pupitre incliné (commande fictive), plateau à 0,96 m : accessible assis (dossier 0,85–1,15 m).
 func _pupitre(zone: String, pos: Vector3, angle: float, etiquette: String) -> Label3D:
 	var t := Fab.t_pos(pos, Vector3(0, angle, 0))
+	pupitres[zone] = t
 	var metal := Fab.simple("pupitre_creme", Color("#bdb59c"), 0.6, 0.2)
 	_lot(zone).boite(Vector3(0.9, 0.9, 0.5), t * Fab.t_pos(Vector3(0, 0.45, 0)), metal)
 	_lot(zone).boite(Vector3(0.9, 0.04, 0.55), t * Fab.t_pos(Vector3(0, 0.96, 0.03), Vector3(20, 0, 0)), Fab.simple("pupitre_plateau", Color("#3f4541"), 0.7))
 	Fab.collision(monde, Vector3(0.9, 1.0, 0.55), pos + Vector3(0, 0.5, 0), Vector3(0, angle, 0))
 	var l := _ecrit(etiquette, Vector3.ZERO, Vector3.ZERO, 36, 0.001, Color("#e9e2cf"))
-	l.transform = t * Fab.t_pos(Vector3(0, 0.99, 0.06), Vector3(-70, 0, 0))
+	l.transform = t * Fab.t_pos(Vector3(0, 0.99, 0.06), Vector3(-70, 0, 0)) * Fab.t_pos(Vector3(0, 0.14, 0.004))
+	etiquettes["pupitre_" + zone] = l
 	return l
 
 
@@ -601,8 +630,8 @@ func _galerie() -> void:
 func _poste() -> void:
 	var z := "poste"
 	_bloc(z, Vector3(2.6, 1.0, 0.6), Vector3(51.0, 0.5, 2.3), Fab.m_bois())
-	_terminal(z, Vector3(49.0, 0, 0.6), 0.0, "PROCÉDURE DE SORTIE\n[ SORTIE ]")
-	_terminal(z, Vector3(53.3, 0, 1.6), -90.0, "COMPARATEUR\n_ _ _")
+	etiquettes["terminal_poste"] = _terminal(z, Vector3(49.0, 0, 0.6), 0.0, "PROCÉDURE DE SORTIE\n[ SORTIE ]")
+	etiquettes["comparateur"] = _terminal(z, Vector3(53.3, 0, 1.6), -90.0, "COMPARATEUR\nCHOISIR UNE\nCONCLUSION")
 	_lot(z).boite(Vector3(0.36, 0.05, 0.26), Fab.t_pos(Vector3(50.3, 1.025, 2.25), Vector3(0, 6, 0)), Fab.simple("registre_vert", Color("#3f5a45"), 0.8))
 	_ecrit("REGISTRE DES SORTIES", Vector3(50.3, 1.06, 2.25), Vector3(-90, 6, 0), 20, 0.0007, Color("#e9e2cf"))
 	_lot(z).boite(Vector3(0.2, 0.3, 0.08), Fab.t_pos(Vector3(52.0, 1.25, 2.0)), Fab.simple("interphone_creme", Color("#d8cfb4"), 0.6))
@@ -640,15 +669,21 @@ func _orientation() -> void:
 ## Contrôle : pupitre AVANT/APRÈS, plans au mur (dessin du lieu), projecteur et son étiquette.
 func _controle() -> void:
 	var z := "controle"
-	_pupitre(z, Vector3(63.0, 0, 1.2), 180.0, "AVANT / APRÈS\nHORS SERVICE")
-	# Deux plans dessinés côte à côte, même géométrie.
+	# Le pupitre regarde le sud : on l'utilise face aux plans (mur nord).
+	_pupitre(z, Vector3(63.0, 0, 1.2), 0.0, "PHASE : APRÈS\nSÉLECTEUR : PROJECTION")
+	# Deux plans dessinés côte à côte, même géométrie : seules les annotations et la lumière
+	# changent avec la phase (E44), jamais les murs.
 	for k in 2:
 		var x := 61.6 + k * 2.8
 		_lot(z).boite(Vector3(1.3, 0.9, 0.02), Fab.t_pos(Vector3(x, 1.85, 0.11)), Fab.simple("plan_papier", Color("#e2dcc8"), 0.9))
 		for l in 3:
 			_lot(z).boite(Vector3(1.0, 0.012, 0.005), Fab.t_pos(Vector3(x, 1.6 + l * 0.22, 0.125)), Fab.simple("trait_plan", Color("#3f4f6a"), 0.9))
 		_lot(z).boite(Vector3(0.012, 0.6, 0.005), Fab.t_pos(Vector3(x + 0.2, 1.85, 0.125)), Fab.simple("trait_plan", Color("#3f4f6a"), 0.9))
-		_ecrit(["PLAN — PHASE AVANT", "PLAN — PHASE APRÈS"][k], Vector3(x, 2.4, 0.125), Vector3.ZERO, 22, 0.0008, Color("#22241f"))
+		etiquettes[["plan_titre_gauche", "plan_titre_droit"][k]] = _ecrit(["PLAN DES SORTIES — APRÈS", "ROUTAGE — APRÈS"][k], Vector3(x, 2.42, 0.125), Vector3.ZERO, 34, 0.0009, Color("#22241f"))
+		var note := _ecrit(["PROJECTION : HALL", "GALERIE → HALL DE RÉINTÉGRATION"][k], Vector3(x, 1.52, 0.13), Vector3.ZERO, 48, 0.0011, Color("#8d2f28"))
+		note.width = 1100
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		etiquettes[["plan_gauche", "plan_droit"][k]] = note
 	_bloc(z, Vector3(0.6, 1.1, 0.6), Vector3(65.4, 0.55, 3.2), Fab.simple("projecteur_socle", Color("#4a4d50"), 0.5, 0.4))
 	_lot(z).cylindre(0.14, 0.3, Fab.t_pos(Vector3(65.4, 1.25, 3.2), Vector3(90, 0, 0)), Fab.m_metal_brut(), 12)
 	_lot(z).boite(Vector3(0.3, 0.1, 0.005), Fab.t_pos(Vector3(65.4, 0.85, 2.895)), Fab.m_papier())
@@ -692,7 +727,7 @@ func _liaison() -> void:
 func _atelier() -> void:
 	var z := "atelier"
 	_refuge(z, REFUGE_ATELIER, true)
-	_pupitre(z, Vector3(60.6, 0, 9.25), 90.0, "STATION / ISOLER\nHORS SERVICE")
+	_pupitre(z, Vector3(60.6, 0, 9.25), 90.0, "STATION / ISOLER\nVEILLEUR EN RONDE")
 	# Socle (station) du Veilleur : un quai rond au sol, rien de solide au-dessus.
 	_lot(z).cylindre(0.55, 0.05, Fab.t_pos(SOCLE_G61 + Vector3(0, 0.025, 0)), Fab.simple("quai_robot", Color("#5d6a62"), 0.6, 0.4), 20)
 	_bandes(z, SOCLE_G61 + Vector3(0, 0, -0.75), 1.2, false)
@@ -706,9 +741,7 @@ func _atelier() -> void:
 	for k in 2:
 		_lot(z).boite(Vector3(0.9, 1.1, 0.04), Fab.t_pos(Vector3(64.6 + k * 0.4 - 0.2, 1.55, 12.88)), Fab.simple("panneau_maintenance", Color("#8a8f86"), 0.6, 0.3))
 	_ecrit("MAINTENANCE — NE PAS OUVRIR", Vector3(64.6, 2.2, 12.85), Vector3(0, 180, 0), 22, 0.0008, Color("#e9e2cf"))
-	# Lecteur du sas de la cour, à gauche de la porte (côté atelier).
-	_lot(z).boite(Vector3(0.05, 0.22, 0.16), Fab.t_pos(Vector3(65.88, 1.3, 9.5)), Fab.m_metal_brut())
-	_lot(z).boite(Vector3(0.01, 0.05, 0.05), Fab.t_pos(Vector3(65.85, 1.42, 9.5)), Fab.emissif("voyant_rouge_doux", Color("#8d2f28"), 0.8))
+	# Le lecteur du sas de la cour (E47) est dans sortie_enigmes.gd.
 	_ecrit("ATELIER DE PROJECTION", Vector3(63.0, 2.65, 12.88), Vector3(0, 180, 0), 44, 0.0011, Color("#22241f"))
 
 
@@ -716,7 +749,12 @@ func _atelier() -> void:
 func _hall() -> void:
 	var z := "hall"
 	# Grand « vitrage » sur le mur est : ciel plat derrière des montants (une image fixe).
-	_lot(z).boite(Vector3(0.02, 1.9, 3.0), Fab.t_pos(Vector3(71.89, 1.45, 6.0)), Fab.emissif("ciel_plat", Color("#a9c6dc"), 0.9))
+	# Le ciel a son propre matériau : il s'éteint doucement après la dérivation (E44).
+	ciel_hall = Fab.boite(self, Vector3(0.02, 1.9, 3.0), Vector3(71.89, 1.45, 6.0), Fab.emissif("ciel_plat", Color("#a9c6dc"), 0.9))
+	ciel_hall.name = "CielHall"
+	ciel_hall.layers = int(COUCHES[z]) | 1
+	_mat_ciel = (ciel_hall.material_override as StandardMaterial3D).duplicate()
+	ciel_hall.material_override = _mat_ciel
 	_lot(z).boite(Vector3(0.02, 0.55, 3.0), Fab.t_pos(Vector3(71.885, 0.7, 6.0)), Fab.emissif("pelouse_plate", Color("#7fa36a"), 0.6))
 	var montant := Fab.simple("montant_vitrage", Color("#e8e6df"), 0.5, 0.3)
 	for k in 4:
@@ -901,32 +939,69 @@ func dans_limites(p: Vector3) -> bool:
 	return false
 
 
-## v46 : aucun meuble ne s'ouvre encore.
+## Aucun meuble fermé ne cache d'objet dans ce chapitre.
 func dans_meuble_ferme(_p: Vector3) -> bool:
 	return false
 
 
+## Fin du chapitre ou changement de niveau : plus d'animation, de voix, de trajet ni de gag.
 func arreter_narration() -> void:
 	for tw in _tweens:
 		if tw != null and (tw as Tween).is_valid():
 			(tw as Tween).kill()
 	_tweens.clear()
+	if _tween_ciel != null and _tween_ciel.is_valid():
+		_tween_ciel.kill()
+	if enigmes != null:
+		enigmes.arreter_tout()
+	if extras != null:
+		extras.arreter_tout()
 
 
-## v46 : rien à garder dans le décor (les énigmes de la v47 y écriront leur état).
 func etat_pieces() -> Dictionary:
-	return {}
+	var d: Dictionary = enigmes.etat_pieces() if enigmes != null else {}
+	if extras != null:
+		d.merge(extras.etat_pieces())
+	return d
 
 
 static func pieces_valides(d) -> bool:
-	return typeof(d) == TYPE_DICTIONARY
+	return EnigmesSortie.pieces_valides(d) and ExtrasSortie.pieces_valides(d)
 
 
-## Remet la sortie de service dans l'état de la partie relue. La porte de service est ouverte une
-## fois l'arrivée passée ; sinon l'introduction l'ouvre.
+## Remet la sortie de service dans l'état de la partie relue, sans son ni animation. La porte de
+## service est ouverte une fois l'arrivée passée ; sinon l'introduction l'ouvre.
 func restaurer_etat() -> void:
 	if Jeu.intro_terminee:
 		ouvrir_porte("service", false)
+	regler_ciel(not Jeu.a("s6_derivation"), false)
+	enigmes.restaurer_etat()
+	extras.restaurer_etat()
+	if Jeu.a("chapitre_7"):
+		chapitre_fini = true
+		Jeu.figer_bilan()
+
+
+## L'image du faux hall : allumée, ou éteinte en douceur (2 s, aucun clignotement). Le vitrage
+## reste solide ; seule la lumière de l'image change.
+func regler_ciel(allume: bool, anim: bool) -> void:
+	if _mat_ciel == null:
+		return
+	var cible := 0.9 if allume else 0.08
+	var couleur := Color("#a9c6dc") if allume else Color("#4a5560")
+	if _tween_ciel != null and _tween_ciel.is_valid():
+		_tween_ciel.kill()
+	if not anim or not is_inside_tree() or Jeu.reglages.get("sans_clignotement", false):
+		_mat_ciel.emission_energy_multiplier = cible
+		_mat_ciel.albedo_color = couleur
+		return
+	_tween_ciel = create_tween().set_parallel(true)
+	_tween_ciel.tween_property(_mat_ciel, "emission_energy_multiplier", cible, 2.0).set_trans(Tween.TRANS_SINE)
+	_tween_ciel.tween_property(_mat_ciel, "albedo_color", couleur, 2.0).set_trans(Tween.TRANS_SINE)
+
+
+func ciel_allume() -> bool:
+	return _mat_ciel != null and _mat_ciel.emission_energy_multiplier > 0.5
 
 
 func _zone_joueur(nom: String, r: Rect2) -> Area3D:
@@ -945,7 +1020,59 @@ func _zone_joueur(nom: String, r: Rect2) -> Area3D:
 	return a
 
 
-## Fin du chapitre 6 (E48) : pas avant la v47. Dossier L6-16 : même en arrivant dans le sas de la
-## cour en mode essai, ni chapitre_7 ni rapport fictif tant que E41 à E48 ne sont pas codées.
+## Le corps du joueur est dans le seuil de la cour (la tête seule ne compte pas : la zone suit le
+## corps, L6-39).
+func corps_au_seuil() -> bool:
+	if seuil_cour != null and seuil_cour.has_overlapping_bodies():
+		return true
+	var p := position_joueur()
+	return zone_niveau != null and not zone_niveau.get_overlapping_bodies().is_empty() and SEUIL_COUR.has_point(Vector2(p.x, p.z))
+
+
+## Fin du chapitre 6, fin de l'acte I (E48) : le corps entier dans le sas de la cour, porte ouverte
+## par L61. Une seule fois : N69, rencontre, voix et gags arrêtés, rapport figé (méthode du
+## Veilleur et priorité comprises), chapitre_7, sauvegarde.
 func franchir_seuil() -> void:
-	return
+	if chapitre_fini or not porte_ouverte("cour") or not Jeu.a("s6_l61_valide") or not corps_au_seuil():
+		return
+	chapitre_fini = true
+	arreter_narration()
+	Jeu.ajouter_note("N69", EnigmesSortie.TITRE_N69, EnigmesSortie.TEXTE_N69)
+	Jeu.figer_bilan()
+	Jeu.poser("chapitre_7")
+	Jeu.point_controle = "chapitre_7"
+	Jeu.sauvegarder()
+	fin_chapitre.emit()
+
+
+# =========================================================================
+# Objets à prendre (comme au laboratoire)
+# =========================================================================
+
+func objet(id: String, nom: String, taille: Vector3, mat: Material, pos: Vector3, rot := Vector3.ZERO, parent: Node3D = null, essentiel := false) -> Objet:
+	var o := Objet.new()
+	o.id_objet = id
+	o.nom = nom
+	o.name = id
+	o.essentiel = essentiel
+	var mi := MeshInstance3D.new()
+	mi.name = "Surface"
+	var bm := BoxMesh.new()
+	bm.size = taille
+	mi.mesh = bm
+	mi.material_override = mat
+	var cs := CollisionShape3D.new()
+	var sb := BoxShape3D.new()
+	sb.size = Vector3(maxf(taille.x, 0.01), maxf(taille.y, 0.01), maxf(taille.z, 0.01))
+	cs.shape = sb
+	o.add_child(mi)
+	o.add_child(cs)
+	if parent == null:
+		objets_noeud.add_child(o)
+		o.global_transform = Fab.t_pos(pos, rot)
+		o.ancre_secours = o.global_transform
+	else:
+		parent.add_child(o)
+		o.position = pos
+		o.rotation_degrees = rot
+	return o

@@ -60,8 +60,8 @@ const TEXTE_5 := "Le laboratoire a livré ses originaux. Une sortie de service r
 const SUITE_5 := "La suite t'attend derrière la porte de service : le chapitre 6, la dernière porte."
 ## Passage au chapitre 6 (v46 : la sortie de service se visite ; énigmes en v47, Veilleur en v48).
 const BOUTON_SORTIE := "Continuer : chapitre 6, la dernière porte"
-const TITRE_SORTIE := "Chapitre 6 : la dernière porte (en construction)"
-const TEXTE_SORTIE := "La porte de service s'ouvre sur une sortie trop belle pour être vraie. Dans cette version, la sortie de service se visite seulement : ses énigmes et son gardien arriveront dans les prochaines versions, et la cour reste fermée. Ton passage au laboratoire et son rapport sont gardés : tu pourras y revenir par le menu Partie."
+const TITRE_SORTIE := "Chapitre 6 : la dernière porte"
+const TEXTE_SORTIE := "La porte de service s'ouvre sur une sortie trop belle pour être vraie. Il faudra distinguer le décor de la vraie issue. Ton passage au laboratoire et son rapport sont gardés : tu pourras y revenir par le menu Partie."
 const INTRO_SORTIE := "Haut-parleur : « Félicitations, patient 17. Votre procédure est terminée. Nous vous souhaitons une excellente réintégration dans le monde extérieur. »"
 # Fin du chapitre 6 (v47) : l'acte I se termine, pas le jeu.
 const TITRE_6 := "Acte I terminé — La cour du silence"
