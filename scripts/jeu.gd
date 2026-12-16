@@ -45,9 +45,15 @@ const BETISES_ARCHIVES := {
 	"chaise": "A fait grincer la chaise de l'administration.",
 	"trombones": "A ouvert le tiroir des trombones dépliés.",
 }
-## Chapitre 4 : les preuves et les bêtises du sous-sol arriveront avec son décor (v34).
-const PREUVES_SOUS_SOL := []
-const BETISES_SOUS_SOL := {}
+## Chapitre 4 (v44, audit n°9 GA10) : journal des transferts, fiche du D-41, rapport
+## d'interruption 03:17, note sur la limite du Gardien.
+const PREUVES_SOUS_SOL := ["P41", "P42", "P43", "P44"]
+## Bêtises du sous-sol (v44).
+const BETISES_SOUS_SOL := {
+	"manometre": "A tapoté un manomètre très probablement normal.",
+	"tampon": "A reporté une intervention urgente d'un coup de tampon.",
+	"gants": "A pris des gants qui ne vont à personne.",
+}
 ## Chapitre 5 : le laboratoire L-04 (v40) : registre, photographies, boîte d'étiquettes, bon.
 const PREUVES_LABO := ["P51", "P52", "P53", "P54"]
 ## Bêtises du laboratoire (v40).

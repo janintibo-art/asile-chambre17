@@ -121,6 +121,10 @@ func placer(pos: Vector3, cap: float) -> void:
 	var cam := camera.global_position
 	corps.global_position = Vector3(cam.x, 0.0, cam.z)
 	corps.velocity = Vector3.ZERO
+	# La ceinture se replace face au regard (téléportation, recentrage, reprise ; v44).
+	var n = Jeu.niveau
+	if n != null and is_instance_valid(n) and n.get("ceinture") is Ceinture:
+		(n.get("ceinture") as Ceinture).recaler()
 
 
 func est_place() -> bool:

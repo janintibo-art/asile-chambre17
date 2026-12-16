@@ -548,6 +548,10 @@ func _sous_sol() -> void:
 	cam.current = true
 	cam.near = 0.02
 	await get_tree().create_timer(1.0).timeout
+	if OS.get_cmdline_user_args().has("--extras"):
+		await _sous_sol_extras(a)
+		print("captures terminées")
+		return
 	if OS.get_cmdline_user_args().has("--eclairage"):
 		await _sous_sol_eclairage(a)
 		print("captures terminées")
@@ -625,6 +629,36 @@ func _sous_sol() -> void:
 
 
 ## Les énigmes du sous-sol (v32, --chapitre=4 --enigmes) : t01 à t12, dans l'ordre de la partie.
+## v44 : preuves P41–P44 et bêtises du sous-sol (x01 à x07).
+func _sous_sol_extras(a: SousSol) -> void:
+	var x: ExtrasSousSol = a.extras
+	a.combat.fn_actif = func() -> bool: return false
+	a.ouvrir_porte("maintenance", false)
+	Jeu.poser("s4_courant")
+	a.eclairage_courant(true, false)
+	vue(Vector3(8.6, 1.6, 9.7), x.POS_P41)
+	await capturer("x01_P41_journal_des_transferts_reserve", 40)
+	vue(Vector3(5.6, 1.6, 2.3), x.POS_P42)
+	await capturer("x02_P42_fiche_D41_maintenance")
+	vue(Vector3(14.9, 1.6, 2.5), x.POS_P43)
+	await capturer("x03_P43_rapport_03h17_chaufferie")
+	vue(Vector3(14.2, 1.6, 5.7), x.POS_P44)
+	await capturer("x04_P44_note_du_Gardien_couloir")
+	x.tapoter(false)
+	vue(Vector3(10.8, 1.55, 8.9), x.POS_MANOMETRE)
+	await capturer("x05_manometre_tres_probablement_normal")
+	x.tamponner(false)
+	await get_tree().create_timer(1.0).timeout
+	x.tamponner(false)
+	vue(Vector3(7.6, 1.45, 1.3), x.POS_TAMPON + Vector3(-0.15, -0.05, 0))
+	await capturer("x06_tampon_maintenance_reportee_deux_fois")
+	for k in 3:
+		await get_tree().create_timer(1.0).timeout
+		x.distribuer(false)
+	vue(Vector3(1.3, 1.5, 6.7), x.POS_GANTS + Vector3(0, -0.2, 0))
+	await capturer("x07_distributeur_et_trois_gants")
+
+
 func _sous_sol_enigmes(a: SousSol) -> void:
 	var e: EnigmesSousSol = a.enigmes
 	# v34 : les rencontres restent immobiles et n'attaquent pas pendant ces vues.

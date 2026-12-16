@@ -114,6 +114,8 @@ var bloqueurs: Dictionary = {}
 var passage_labo := false
 ## Les énigmes E25 à E32 (v32).
 var enigmes: EnigmesSousSol
+## Preuves P41–P44 et bêtises facultatives (v44, audit n°9 GA10).
+var extras: ExtrasSousSol
 ## Le combat fictif (v34) : santé, dégâts, difficulté. Créé avant les énigmes.
 var combat: CombatManager
 ## Tout ce qui est après la barrière, et le monte-charge seul : ils déclenchent les rencontres.
@@ -191,6 +193,10 @@ func _ready() -> void:
 	enigmes.name = "Enigmes"
 	add_child(enigmes)
 	enigmes.construire()
+	extras = ExtrasSousSol.new(self)
+	extras.name = "Extras"
+	add_child(extras)
+	extras.construire()
 	# Ceinture du bâton (v37).
 	ceinture = Ceinture.new()
 	add_child(ceinture)
@@ -1014,22 +1020,28 @@ func arreter_narration() -> void:
 		_tween_ascenseur.kill()
 	if enigmes != null:
 		enigmes.arreter_tout()
+	if extras != null:
+		extras.arreter_tout()
 	if combat != null:
 		combat.arreter()
 
 
 func etat_pieces() -> Dictionary:
-	return enigmes.etat_pieces() if enigmes != null else {}
+	var d: Dictionary = enigmes.etat_pieces() if enigmes != null else {}
+	if extras != null:
+		d.merge(extras.etat_pieces())
+	return d
 
 
 static func pieces_valides(d) -> bool:
-	return EnigmesSousSol.pieces_valides(d)
+	return EnigmesSousSol.pieces_valides(d) and ExtrasSousSol.pieces_valides(d)
 
 
 ## Remet le sous-sol dans l'état de la partie relue.
 func restaurer_etat() -> void:
 	regler_ascenseur(false, false)
 	enigmes.restaurer_etat()
+	extras.restaurer_etat()
 	ceinture.restaurer()
 	if Jeu.a("chapitre_5"):
 		chapitre_fini = true

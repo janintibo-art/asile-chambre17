@@ -18,6 +18,13 @@ const ECART_COTE := 0.2
 const AVANT := 0.04
 ## La hauteur suit la tête lentement : se pencher ne déplace pas la ceinture d'un coup.
 const LISSAGE_HAUTEUR := 1.2
+## Orientation (v44, audit n°9 GA08) : la ceinture suit le corps, pas le regard. Tourner la tête
+## de moins de ZONE_MORTE_LACET ne la déplace pas ; au-delà, elle reste à cette limite ; et elle
+## rattrape lentement le regard (LISSAGE_LACET) quand on regarde longtemps du même côté.
+## Le calcul se fait dans l'espace du joueur : tourner au stick (crans ou fluide) fait tourner
+## la ceinture avec lui, tout de suite.
+const ZONE_MORTE_LACET := deg_to_rad(35.0)
+const LISSAGE_LACET := 2.0
 
 ## Le bâton est-il rangé ?
 var range := false
@@ -30,6 +37,8 @@ var visuel: Node3D
 var _etui: MeshInstance3D
 var _baton: MeshInstance3D
 var _hauteur := -1.0
+## Lacet de la ceinture dans l'espace du joueur (NAN : pas encore placé, ou à recaler).
+var _cap := NAN
 
 
 func _ready() -> void:
@@ -165,11 +174,7 @@ func _process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
-	var avant := -cam.global_basis.z
-	avant.y = 0.0
-	if avant.length() < 0.01:
-		avant = Vector3.FORWARD
-	avant = avant.normalized()
+	var avant := _avant_stabilise(cam, delta)
 	var droite := avant.cross(Vector3.UP).normalized()
 	var cote := -1.0 if Jeu.reglages.get("ceinture_cote", "droite") == "gauche" else 1.0
 	var y := cam.global_position.y
@@ -178,6 +183,39 @@ func _process(delta: float) -> void:
 	p.y = maxf(0.35, _hauteur - SOUS_LES_YEUX + float(Jeu.reglages.get("ceinture_hauteur", 0.0)))
 	visuel.global_transform = Transform3D(Basis.looking_at(avant, Vector3.UP), p)
 	visuel.visible = disponible()
+
+
+## Où regarde le corps, à plat : le regard, avec zone morte et lissage du lacet (v44).
+func _avant_stabilise(cam: Node3D, delta: float) -> Vector3:
+	var origine := cam.get_parent() as Node3D
+	var b_local: Basis = cam.basis if origine != null else cam.global_basis
+	var a := -b_local.z
+	a.y = 0.0
+	if a.length() < 0.01:
+		a = Vector3.FORWARD
+	var cible := atan2(-a.x, -a.z)
+	_cap = cible if is_nan(_cap) else suivre_lacet(_cap, cible, delta)
+	var local := Vector3(-sin(_cap), 0.0, -cos(_cap))
+	if origine == null:
+		return local
+	var monde := origine.global_basis * local
+	monde.y = 0.0
+	return monde.normalized() if monde.length() > 0.01 else Vector3.FORWARD
+
+
+## Le lacet du corps suit celui de la tête : rien sous la zone morte, une limite au-delà, et un
+## lent rattrapage.
+static func suivre_lacet(cap: float, cible: float, delta: float) -> float:
+	var ecart := wrapf(cible - cap, -PI, PI)
+	if absf(ecart) > ZONE_MORTE_LACET:
+		cap = cible - signf(ecart) * ZONE_MORTE_LACET
+	return lerp_angle(cap, cible, 1.0 - exp(-maxf(delta, 0.0) / LISSAGE_LACET))
+
+
+## Après une téléportation ou un recentrage : la ceinture se replace face au regard.
+func recaler() -> void:
+	_cap = NAN
+	_hauteur = -1.0
 
 
 ## La main est-elle assez près de la hanche ?

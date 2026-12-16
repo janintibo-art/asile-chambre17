@@ -70,7 +70,7 @@ func _groupes() -> Array:
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
 		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
-		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41], ["deplacement", _deplacement_v42],
+		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41], ["deplacement", _deplacement_v42], ["sous_sol_extras", _sous_sol_extras_v44],
 	]
 
 
@@ -5873,7 +5873,7 @@ func _campagne_v31() -> void:
 	_partie_archives_finie()
 	var objectif3 := Jeu.objectif()
 	Jeu.changer_chapitre(4)
-	ok(objectif3.contains("chapitre 4") and Jeu.objectif().contains("sous tension") and Jeu.etape_courante() == "E25" and Jeu.aides_table().has("E32") and Jeu.preuves_de(4).is_empty() and Jeu.betises_de(4).is_empty() and Jeu.titre_bilan() == Jeu.TITRE_BILAN_SOUS_SOL, "Q418 objectifs : les archives finies renvoient au chapitre 4 ; le sous-sol a son objectif et ses aides (v32) ; ni preuves ni bêtises pour l'instant")
+	ok(objectif3.contains("chapitre 4") and Jeu.objectif().contains("sous tension") and Jeu.etape_courante() == "E25" and Jeu.aides_table().has("E32") and Jeu.preuves_de(4).size() == 4 and Jeu.betises_de(4).size() == 3 and Jeu.titre_bilan() == Jeu.TITRE_BILAN_SOUS_SOL, "Q418 objectifs : les archives finies renvoient au chapitre 4 ; le sous-sol a son objectif et ses aides (v32) ; quatre preuves et trois bêtises (v44)")
 	Jeu.duree_jeu = 300.0
 	var lignes := Jeu.lignes_bilan()
 	ok(str(lignes[0]).begins_with("Durée") and str(lignes[-1]).contains("Avis de la sécurité") and Fin.entrees_rapport()[2]["texte"] == Fin.SUITE_4, "Q419 rapport du sous-sol : durée, aides et avis de la sécurité ; la suite annonce seulement le chapitre 5")
@@ -9480,6 +9480,133 @@ func _labo_combat2_v41() -> void:
 
 
 ## P-51 au stabilisateur (L5-56 à L5-59), défaites après S1 et en S2 (L5-60).
+func _sous_sol_extras_v44() -> void:
+	print("-- Le sous-sol : preuves P41–P44 et bêtises (v44, audit n°9 GA10) --")
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	_effacer_sauvegardes()
+	var s := await _sous_sol_neuf()
+	var x: ExtrasSousSol = s.extras
+	var docs := [x.journal, x.fiche_d41, x.rapport, x.note_gardien]
+	var gags := [x.manometre, x.tampon, x.distributeur]
+	var surs := true
+	for b in docs + gags:
+		var p: Vector3 = (b as Node3D).global_position
+		surs = surs and SousSol.zone_sure(Vector3(p.x, 0, p.z)) and not SousSol.zone_protegee(Vector3(p.x, 0, p.z))
+	ok(surs and Jeu.preuves_de(4) == ["P41", "P42", "P43", "P44"] and Jeu.betises_de(4).size() == 3 and Jeu.preuves.is_empty() and Jeu.betises.is_empty(), "SX01 quatre documents et trois bêtises posés, tous dans des lieux sûrs (jamais dans un refuge ni après la barrière) ; rien de compté au départ")
+	var etape0 := Jeu.etape_courante()
+	x.rapport.sur_activer.call(null)
+	x.note_gardien.sur_activer.call(null)
+	x.rapport.sur_activer.call(null)
+	x.journal.sur_activer.call(null)
+	var trois: bool = Jeu.preuves.size() == 3 and not Jeu.preuves.has("P42")
+	x.fiche_d41.sur_activer.call(null)
+	x.journal.sur_activer.call(null)
+	var notes_uniques := true
+	for id in ["P41", "P42", "P43", "P44"]:
+		notes_uniques = notes_uniques and _compte_notes(id) == 1
+	var aucun_progres := true
+	for d in Jeu.CHAINE_FIN_SOUS_SOL:
+		aucun_progres = aucun_progres and not Jeu.a(d)
+	ok(trois and Jeu.preuves.size() == 4 and notes_uniques and aucun_progres and Jeu.etape_courante() == etape0, "SX02 les quatre preuves lues dans le désordre et deux fois : comptées une fois chacune, une note chacune, aucune étape avancée (%s)" % etape0)
+	for k in 6:
+		x.tapoter(false)
+		x._fin_gag = -10.0
+		x.tamponner(false)
+		x._fin_gag = -10.0
+		x.distribuer(false)
+		x._fin_gag = -10.0
+	ok(Jeu.betises.size() == 3 and Jeu.betises.has("manometre") and Jeu.betises.has("tampon") and Jeu.betises.has("gants") and x.tampons == ExtrasSousSol.MAX_TAMPONS and x.gants == ExtrasSousSol.MAX_GANTS and aucun_progres, "SX03 trois bêtises répétées six fois : comptées une fois chacune, trois marques de tampon et trois gants au plus, aucune étape avancée")
+	var a_temps := Jeu.temps()
+	x._fin_gag = a_temps + 5.0
+	var betises_avant: int = Jeu.betises.size()
+	var tampons_avant: int = x.tampons
+	x.tamponner(false)
+	ok(x.tampons == tampons_avant and Jeu.betises.size() == betises_avant, "SX04 un second appui trop rapproché ne fait rien")
+	x._fin_gag = -10.0
+	Jeu.sauvegarder()
+	s = await _sous_sol_relu(s)
+	x = s.extras
+	ok(x.tampons == ExtrasSousSol.MAX_TAMPONS and x.gants == ExtrasSousSol.MAX_GANTS and Jeu.preuves.size() == 4 and Jeu.betises.size() == 3 and (x._gants[2] as Node3D).visible and (x._marques[2] as Node3D).visible, "SX05 reprise : preuves, bêtises, marques de tampon et gants gardés")
+	var mauvais := [{"gants": 4}, {"gants": -1}, {"gants": 1.5}, {"gants": "2"}, {"tampons_maintenance": true}, {"tampons_maintenance": INF}]
+	var rejetes := true
+	for d in mauvais:
+		rejetes = rejetes and not SousSol.pieces_valides(d)
+	ok(rejetes and SousSol.pieces_valides({"gants": 3, "tampons_maintenance": 0}) and SousSol.pieces_valides({}), "SX06 un nombre de gants ou de marques abîmé est refusé ; un état correct est accepté")
+	Jeu.etats_pieces = {"gants": 9, "tampons_maintenance": 2}
+	x.restaurer_etat()
+	ok(x.gants == 0 and x.tampons == 0 and not (x._gants[0] as Node3D).visible, "SX07 état abîmé relu : on repart de zéro, sans gant fantôme")
+	s.chapitre_fini = true
+	Jeu.betises.clear()
+	x.tapoter(false)
+	x._fin_gag = -10.0
+	x.distribuer(false)
+	ok(Jeu.betises.is_empty(), "SX08 chapitre fini : les bêtises ne comptent plus")
+	s.chapitre_fini = false
+	var textes := (ExtrasSousSol.TEXTE_P41 + ExtrasSousSol.TEXTE_P42 + ExtrasSousSol.TEXTE_P43 + ExtrasSousSol.TEXTE_P44 + str(Jeu.BETISES_SOUS_SOL) + str(ExtrasSousSol.MANOMETRE) + str(ExtrasSousSol.GANTS)).to_lower()
+	ok(not textes.contains("directeur") and not textes.contains("p-17") and not textes.contains("patient") and textes.contains("03:17"), "SX09 aucun texte ne nomme un responsable ni ne parle des patients ; le rapport reprend l'heure 03:17")
+	var lignes := str(Jeu.lignes_bilan())
+	ok(lignes.contains("Preuves trouvées : 4 sur 4"), "SX10 rapport du sous-sol : « Preuves trouvées : 4 sur 4 »")
+	var autre := true
+	Jeu.chapitre = 3
+	Jeu.preuves.clear()
+	Jeu.notes = Jeu.notes.filter(func(n): return n["id"] != "P41")
+	x.lire("P41", ExtrasSousSol.TITRE_P41, ExtrasSousSol.TEXTE_P41, false)
+	autre = Jeu.preuves.is_empty() and not Jeu.a_note("P41")
+	Jeu.chapitre = 4
+	ok(autre, "SX11 hors du chapitre 4, le journal ne compte rien")
+	# GA08 : la ceinture suit le corps, pas le regard.
+	var d := 1.0 / 72.0
+	var c1 := Ceinture.suivre_lacet(0.0, deg_to_rad(20.0), d)
+	var c2 := Ceinture.suivre_lacet(0.0, deg_to_rad(80.0), d)
+	ok(absf(rad_to_deg(c1)) < 0.5 and absf(rad_to_deg(c2) - 45.0) < 0.5, "SX12 ceinture : tourner la tête de 20° ne la bouge presque pas (%.2f°) ; à 80°, elle reste à 35° du regard (%.1f°)" % [rad_to_deg(c1), rad_to_deg(c2)])
+	var cap := 0.0
+	for k in 144:
+		cap = Ceinture.suivre_lacet(cap, deg_to_rad(20.0), d)
+	var apres2 := rad_to_deg(cap)
+	for k in 432:
+		cap = Ceinture.suivre_lacet(cap, deg_to_rad(20.0), d)
+	ok(apres2 > 8.0 and apres2 < 16.0 and absf(rad_to_deg(cap) - 20.0) < 1.0 and absf(rad_to_deg(Ceinture.suivre_lacet(deg_to_rad(170.0), deg_to_rad(-170.0), d)) - 170.0) < 1.0, "SX13 regard tenu du même côté : la ceinture rattrape lentement (%.1f° après 2 s, %.1f° après 8 s), sans faire le grand tour à ±180°" % [apres2, rad_to_deg(cap)])
+	var vr2: bool = Jeu.en_vr
+	Jeu.en_vr = true
+	var origine := Node3D.new()
+	add_child(origine)
+	var camv := Camera3D.new()
+	camv.position = Vector3(0, 1.6, 0)
+	origine.add_child(camv)
+	camv.current = true
+	var cein := Ceinture.new()
+	add_child(cein)
+	cein.set_process(false)
+	var regard := func() -> float:
+		var f: Vector3 = -cein.visuel.global_basis.z
+		return rad_to_deg(atan2(-f.x, -f.z))
+	cein._process(d)
+	var depart: float = regard.call()
+	camv.rotation.y = deg_to_rad(20.0)
+	cein._process(d)
+	var tete: float = regard.call()
+	origine.rotation.y = deg_to_rad(90.0)
+	cein._process(d)
+	var tourne: float = regard.call()
+	cein.recaler()
+	cein._process(d)
+	var recale: float = regard.call()
+	ok(absf(depart) < 0.5 and absf(tete) < 0.5 and absf(tourne - 90.0) < 0.6 and absf(recale - 110.0) < 0.5, "SX14 ceinture : la tête seule (20°) ne la tourne pas (%.1f°) ; tourner au stick (90°) la tourne aussitôt (%.1f°) ; après un recalage elle est face au regard (%.1f°)" % [tete, tourne, recale])
+	cein.queue_free()
+	origine.queue_free()
+	Jeu.en_vr = vr2
+	s.queue_free()
+	Jeu.niveau = null
+	_effacer_sauvegardes()
+	Jeu.en_vr = vr_avant
+	await get_tree().process_frame
+
+
 func _deplacement_v42() -> void:
 	print("-- Déplacement VR sans à-coups (v42) --")
 	var d := 1.0 / 72.0
