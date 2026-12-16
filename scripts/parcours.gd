@@ -4,6 +4,7 @@ extends Node
 ##   Godot --path . -- --ecran --parcours          (étapes de 20 s, environ 5 minutes)
 ##   Godot --path . -- --ecran --parcours=5        (étapes de 5 s, pour vérifier qu'il marche)
 ##   ajouter --parcours-combat pour la scène de combat séparée, --sha=<commit> pour l'écrire.
+##   v45 : --parcours-labo fait la même visite dans le laboratoire (chapitre 5, R-51 et P-51).
 ## C'est un banc d'essai du RENDU sur PC écran (vues fixes), pas un banc d'essai de combat ni une
 ## partie jouée : ses chiffres ne se transposent pas à la VR. Le corps du joueur test est déplacé
 ## avec la caméra (l'IA, l'audio et les zones voient le même joueur que l'image) ; difficulté
@@ -125,6 +126,8 @@ func _attendre_que(cond: Callable, max_s: float) -> void:
 func _verifier_lieu(depuis: Vector3) -> String:
 	var a = principal.get("sous_sol")
 	if a == null or not is_instance_valid(a):
+		a = principal.get("laboratoire")
+	if a == null or not is_instance_valid(a):
 		return "ok"
 	var p: Vector3 = a.position_joueur()
 	if Vector2(p.x, p.z).distance_to(Vector2(depuis.x, depuis.z)) > 0.5:
@@ -150,6 +153,9 @@ func _lancer() -> void:
 			combat_separe = true
 		elif arg.begins_with("--sha="):
 			sha = arg.substr(6).strip_edges().left(40)
+	if principal.get("laboratoire") != null:
+		await _lancer_labo()
+		return
 	var a: SousSol = principal.sous_sol
 	var ui: CanvasLayer = principal.interface
 	ui.regler_fondu(0.0)
@@ -217,6 +223,101 @@ func _lancer() -> void:
 	Mesures.etape_forcee = ""
 	_ecrire_resume()
 	get_tree().quit(1 if echecs > 0 or chemin_resume == "" else 0)
+
+
+## Visite de mesure du laboratoire (v45, --parcours-labo) : mêmes règles que celle du sous-sol
+## (corps déplacé avec la caméra, WARMUP, mémoire par étape, exploration sauf scène de combat).
+func _lancer_labo() -> void:
+	var a: Laboratoire = principal.laboratoire
+	var ui: CanvasLayer = principal.interface
+	ui.regler_fondu(0.0)
+	ui.visible = false
+	Jeu.nouvelle_partie()
+	Jeu.chapitre_ouvert = 5
+	Jeu.chapitre = 5
+	Jeu.recommencer_chapitre()
+	Jeu.reglages["difficulte"] = "exploration"
+	cam = Camera3D.new()
+	add_child(cam)
+	cam.current = true
+	cam.near = 0.02
+	await get_tree().create_timer(1.0).timeout
+	var e := a.enigmes
+	var r := a.rencontres
+	await mesurer("L01_sas", Vector3(23.0, 1.62, 6.0), Vector3(27.0, 1.3, 6.0))
+	a.regler_blindee(true, false)
+	for nom in ["reference", "originaux", "essai", "noyau"]:
+		e.ouvrir(nom, false)
+	await mesurer("L02_couloir_sur", Vector3(27.0, 1.62, 6.0), Vector3(43.8, 1.3, 6.0))
+	await mesurer("L03_accueil", Vector3(29.0, 1.62, 4.6), Vector3(29.0, 1.0, 0.6))
+	await mesurer("L04_reference", Vector3(35.0, 1.62, 4.6), Vector3(35.0, 1.0, 0.6))
+	await mesurer("L05_originaux", Vector3(41.0, 1.62, 4.6), Vector3(41.0, 1.0, 0.6))
+	await mesurer("L06_preparation", Vector3(29.0, 1.62, 7.4), Vector3(29.0, 1.0, 12.6))
+	# R-51 : la trace apparaît (joueur test au fond de la chambre d'essai), phase AVANT stable.
+	Jeu.poser("s5_essai")
+	Jeu.poser("s5_r51_vu")
+	e._montrer_phase_essai(false)
+	vue(Vector3(33.6, 1.62, 12.2), Vector3(35.6, 1.2, 10.6))
+	r.activer_r51()
+	e.phase_essai.demander(true, false)
+	await _attendre_que(func() -> bool: return r.r51 != null and r.r51.active() and r.menace_r51(), 30.0)
+	await mesurer("L07_essai_r51_avant", Vector3(33.6, 1.62, 12.2), Vector3(35.6, 1.2, 10.6), 1.0, func() -> String:
+		if r.r51 == null or not r.r51.active():
+			return "ÉCHEC : la Rémanence R-51 n'est pas active (en attente : %s)" % str(r.r51_en_attente)
+		if not r.menace_r51():
+			return "ÉCHEC : la phase AVANT n'est pas stable"
+		if not _dans_image(e.r51):
+			return "ÉCHEC : la Rémanence R-51 n'est pas dans l'image"
+		return "ok")
+	if combat_separe:
+		await _scene_combat_labo()
+	e.resoudre_r51("stabilisation", false)
+	# P-51 : le Conservateur, séquence 1 en AVANT.
+	Jeu.poser("s5_noyau")
+	vue(Vector3(41.8, 1.62, 12.4), Vector3(40.0, 1.4, 11.2))
+	e.entrer_noyau()
+	e.phase_noyau.demander(true, false)
+	await _attendre_que(func() -> bool: return r.p51 != null and r.p51.active() and r.menace_p51(), 30.0)
+	await mesurer("L08_noyau_p51", Vector3(41.8, 1.62, 12.4), Vector3(40.0, 1.4, 11.2), 1.0, func() -> String:
+		if r.p51 == null or not r.p51.active():
+			return "ÉCHEC : le Conservateur P-51 n'est pas actif"
+		if not r.menace_p51():
+			return "ÉCHEC : la phase du noyau n'est pas stable"
+		if not _dans_image(r.p51_corps):
+			return "ÉCHEC : le Conservateur P-51 n'est pas dans l'image"
+		return "ok")
+	await mesurer("L09_sortie", Vector3(42.6, 1.62, 6.0), Vector3(44.2, 1.3, 6.0), 0.5)
+	ui.visible = true
+	ui.ouvrir_menu("carnet")
+	await mesurer("L10_carnet_ouvert", Vector3(27.0, 1.62, 6.0), Vector3(43.8, 1.3, 6.0), 0.5)
+	ui.fermer_menu()
+	Mesures.couper_fenetre()
+	Mesures.etape_forcee = ""
+	_ecrire_resume()
+	get_tree().quit(1 if echecs > 0 or chemin_resume == "" else 0)
+
+
+## Scène de combat du laboratoire (--parcours-labo --parcours-combat) : R-51 en AVANT, difficulté
+## « normal », joueur test à découvert à côté d'elle, sans stabilisateur ; santé remise à 100.
+func _scene_combat_labo() -> void:
+	var a: Laboratoire = principal.laboratoire
+	var r := a.rencontres
+	Jeu.reglages["difficulte"] = "normal"
+	var vus := {}
+	a.combat.touche.connect(func(_d, _p): a.combat.sante = CombatManager.SANTE_MAX)
+	var suivi := func():
+		if r.r51 != null:
+			vus[r.r51.etat] = true
+	get_tree().process_frame.connect(suivi)
+	await mesurer("L07b_combat_r51", Vector3(34.6, 1.62, 11.4), Vector3(37.0, 1.1, 9.2), 2.0, func() -> String:
+		if r.r51 == null:
+			return "ÉCHEC : aucune Rémanence pour la scène de combat"
+		if not vus.has("ANTICIPATION") or r.r51.attaques == 0:
+			return "ÉCHEC : aucune attaque observée (états vus : %s)" % ",".join(PackedStringArray(vus.keys()))
+		return "ok (%d attaques, %d coups reçus)" % [r.r51.attaques, a.combat.degats_recus]
+	)
+	get_tree().process_frame.disconnect(suivi)
+	Jeu.reglages["difficulte"] = "exploration"
 
 
 ## Scène de combat séparée (--parcours-combat), juste après l'étape 08 : la présence D-41 active,

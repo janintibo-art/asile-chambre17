@@ -10,6 +10,10 @@ extends Node3D
 const ID := "O41"
 ## Le bâton doit avoir été découvert (pris en main une fois).
 const DRAPEAU := "s4_outil"
+## v45 : la même ceinture sert au laboratoire pour le stabilisateur O51 (Laboratoire la règle).
+var id_outil := ID
+var drapeau := DRAPEAU
+var nom_outil := "le bâton"
 ## Distance main – hanche pour ranger ou retirer en VR.
 const RAYON := 0.2
 ## Hanche : sous les yeux, sur le côté, un peu en avant.
@@ -69,7 +73,7 @@ func _ready() -> void:
 
 ## Le bâton de la partie (le seul), ou null.
 func baton() -> Objet:
-	var o = Jeu.objets.get(ID)
+	var o = Jeu.objets.get(id_outil)
 	return o if o != null and is_instance_valid(o) else null
 
 
@@ -83,7 +87,7 @@ func _noter(quoi: String) -> void:
 ## La ceinture sert-elle ici ? Seulement une fois le bâton découvert.
 func disponible() -> bool:
 	var o := baton()
-	return o != null and Jeu.a(DRAPEAU) and not o.consomme
+	return o != null and Jeu.a(drapeau) and not o.consomme
 
 
 func peut_ranger(o: Objet) -> bool:
@@ -142,13 +146,13 @@ func _mettre_de_cote(o: Objet) -> void:
 
 
 func _ecrire_equipement() -> void:
-	Jeu.equipement = {"version": Jeu.VERSION_EQUIPEMENT, "ceinture": ID if range else ""}
+	Jeu.equipement = {"version": Jeu.VERSION_EQUIPEMENT, "ceinture": id_outil if range else ""}
 
 
 ## Partie relue : la ceinture reprend ce que dit la sauvegarde, sans son ni sauvegarde.
 func restaurer() -> void:
 	var o := baton()
-	if str(Jeu.equipement.get("ceinture", "")) == ID and o != null and Jeu.a(DRAPEAU) and not o.consomme:
+	if str(Jeu.equipement.get("ceinture", "")) == id_outil and o != null and Jeu.a(drapeau) and not o.consomme:
 		_mettre_de_cote(o)
 	else:
 		range = false
@@ -240,7 +244,7 @@ func porteur_du_baton(j) -> Node:
 
 func ranger_depuis(j) -> bool:
 	if porteur_du_baton(j) == null:
-		Jeu.dire("Prends d'abord le bâton en main.", 3.0)
+		Jeu.dire("Prends d'abord %s en main." % nom_outil, 3.0)
 		_noter("refus")
 		return false
 	return ranger(baton())
@@ -258,7 +262,7 @@ func prendre_pour(j) -> bool:
 				libre = m
 				break
 		if libre == null:
-			Jeu.dire("Aucune main libre et visible pour prendre le bâton.", 3.0)
+			Jeu.dire("Aucune main libre et visible pour prendre %s." % nom_outil, 3.0)
 			_noter("refus")
 			return false
 		var o := retirer(libre.prise)

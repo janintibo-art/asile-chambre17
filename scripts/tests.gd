@@ -70,7 +70,7 @@ func _groupes() -> Array:
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
 		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
-		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41], ["deplacement", _deplacement_v42], ["sous_sol_extras", _sous_sol_extras_v44],
+		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41], ["deplacement", _deplacement_v42], ["sous_sol_extras", _sous_sol_extras_v44], ["labo_ceinture", _labo_ceinture_v45],
 	]
 
 
@@ -9287,7 +9287,7 @@ func _labo_combat_v41() -> void:
 	for o in Jeu.objets.values():
 		if (o as Objet).id_objet == "O51":
 			compte += 1
-	ok(compte == 1 and l.find_children("O51*", "", true, false).size() == 1, "LC14 L5-47 prendre et poser O51 vingt fois : toujours un seul objet (la ceinture du chapitre 5 viendra plus tard : aucun bouton de rangement n'est proposé)")
+	ok(compte == 1 and l.find_children("O51*", "", true, false).size() == 1, "LC14 L5-47 prendre et poser O51 vingt fois : toujours un seul objet (la ceinture du chapitre 5 : groupe labo_ceinture, v45)")
 	await _fin_labo_v40()
 	# L5-50 : apparition loin du joueur ; sinon attente.
 	l = await _labo_v41(6)
@@ -9480,6 +9480,64 @@ func _labo_combat2_v41() -> void:
 
 
 ## P-51 au stabilisateur (L5-56 à L5-59), défaites après S1 et en S2 (L5-60).
+func _labo_ceinture_v45() -> void:
+	print("-- Le laboratoire : ceinture du stabilisateur O51 (v45, L5-47) --")
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	var l := await _labo_v40_depart()
+	var ce := l.ceinture
+	var o: Objet = obj("O51")
+	var avant := not ce.disponible() and not ce.ranger(o) and ce.retirer(prise) == null
+	o = _prendre_labo("O51")
+	ok(avant and ce.disponible() and ce.id_outil == "O51" and MainVR.ceinture() == ce and Ceinture.new().id_outil == "O41", "LZ01 ceinture du laboratoire : inutilisable avant d'avoir pris O51, disponible ensuite ; celle du sous-sol reste au bâton O41")
+	var charges0: int = l.stabilisateur.charges
+	var r := ce.ranger(o)
+	ok(r and ce.range and o.range_ceinture and not o.tenu and not o.visible and o.collision_layer == 0 and Jeu.equipement == {"version": 1, "ceinture": "O51"} and not Jeu.objets_rappelables().has("O51"), "LZ02 ranger O51 : plus tenu, invisible, sans collision, pas de rappel ; la sauvegarde ne garde que son identifiant")
+	var refus := l.stabilisateur.impulsion()
+	ok(refus != "ok" and l.stabilisateur.charges == charges0, "LZ03 rangé : aucune impulsion possible (%s), aucune charge dépensée" % refus)
+	var b := ce.retirer(prise)
+	var cycles := true
+	for k in 20:
+		cycles = cycles and ce.ranger(o) and ce.retirer(prise) == o
+	var compte := 0
+	for x in Jeu.objets.values():
+		if (x as Objet).id_objet == "O51":
+			compte += 1
+	ok(b == o and o.tenu and cycles and compte == 1 and l.find_children("O51*", "", true, false).size() == 1, "LZ04 L5-47 retirer, puis vingt cycles ranger / retirer : toujours le même O51, un seul")
+	ce.ranger(o)
+	l.stabilisateur.charges = 1
+	l = await _labo_recharge(l)
+	ce = l.ceinture
+	o = obj("O51")
+	ok(ce.range and o.range_ceinture and not o.visible and Jeu.equipement.get("ceinture") == "O51" and l.stabilisateur.charges == Stabilisateur.CHARGES_MAX, "LZ05 reprise : O51 toujours à la ceinture, trois charges")
+	var f := {"s5_o51": true}
+	ok(not Jeu.equipement_propre({"version": 1, "ceinture": "O51"}, f, {}, 5).is_empty() and Jeu.equipement_propre({"version": 1, "ceinture": "O41"}, f, {}, 5).is_empty() and Jeu.equipement_propre({"version": 1, "ceinture": "O51"}, {}, {}, 5).is_empty() and Jeu.equipement_propre({"version": 1, "ceinture": "O51"}, f, {}, 4).is_empty() and Jeu.equipement_propre({"version": 1, "ceinture": "O51"}, f, {"O51": {"consomme": true}}, 5).is_empty(), "LZ06 sauvegarde : au laboratoire seul O51 découvert va à la ceinture (pas O41, pas sans découverte, pas au sous-sol, pas consommé)")
+	var jp := JoueurPC.new()
+	add_child(jp)
+	await get_tree().process_frame
+	var fp := PrincipalCeinture.new()
+	fp.joueur = jp
+	add_child(fp)
+	var m := Menu.new(fp)
+	m.changer_page("carnet")
+	var ligne := str(m.entrees()).contains("Stabilisateur O51 : 3 / 3 charges (à la ceinture)")
+	var prendre_m := _bouton_menu(m, "Prendre le stabilisateur")
+	if prendre_m.is_valid():
+		prendre_m.call()
+	var pris := jp.tenu == o and o.tenu and not ce.range
+	m.changer_page("carnet")
+	var ranger_m := _bouton_menu(m, "Ranger le stabilisateur")
+	if ranger_m.is_valid():
+		ranger_m.call()
+	ok(ligne and prendre_m.is_valid() and pris and ranger_m.is_valid() and ce.range and jp.tenu == null, "LZ07 sur PC, le carnet montre O51 à la ceinture, le reprend et le range")
+	ce.retirer(prise)
+	o.lacher(false)
+	jp.queue_free()
+	fp.queue_free()
+	await _fin_labo_v40()
+	Jeu.en_vr = vr_avant
+
+
 func _sous_sol_extras_v44() -> void:
 	print("-- Le sous-sol : preuves P41–P44 et bêtises (v44, audit n°9 GA10) --")
 	if ch != null:

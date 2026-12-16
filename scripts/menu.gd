@@ -121,7 +121,8 @@ func _carnet() -> Array:
 		var ch := Stabilisateur.CHARGES_MAX
 		if is_instance_valid(n) and n is Laboratoire and (n as Laboratoire).stabilisateur != null:
 			ch = (n as Laboratoire).stabilisateur.charges
-		objets.append("Stabilisateur O51 : %d / %d charges" % [ch, Stabilisateur.CHARGES_MAX])
+		var ce5 := _ceinture()
+		objets.append("Stabilisateur O51 : %d / %d charges" % [ch, Stabilisateur.CHARGES_MAX] + (" (à la ceinture)" if ce5 != null and ce5.range else ""))
 	if Jeu.a("cle") and not Jeu.a("tiroir_ouvert"):
 		objets.append("Petite clé")
 	if Jeu.a("uv"):
@@ -144,9 +145,9 @@ func _carnet() -> Array:
 	var j = principal.get("joueur") if principal != null else null
 	if cei != null and cei.disponible() and j != null:
 		if cei.range:
-			r.append(_bouton("Prendre le bâton à la ceinture", func(): cei.prendre_pour(j)))
+			r.append(_bouton("Prendre %s à la ceinture" % cei.nom_outil, func(): cei.prendre_pour(j)))
 		elif cei.porteur_du_baton(j) != null:
-			r.append(_bouton("Ranger le bâton à la ceinture", func(): cei.ranger_depuis(j)))
+			r.append(_bouton("Ranger %s à la ceinture" % cei.nom_outil, func(): cei.ranger_depuis(j)))
 	r.append(_titre("Indices lus"))
 	var aucun := true
 	for n in Jeu.notes:
@@ -277,10 +278,7 @@ func _cycle(cle: String, valeurs: Array, libelles: Array, titre: String) -> Dict
 
 
 func _ceinture() -> Ceinture:
-	var n = Jeu.niveau
-	if is_instance_valid(n) and n is SousSol:
-		return (n as SousSol).ceinture
-	return null
+	return MainVR.ceinture()
 
 
 ## Le combat du sous-sol en cours, ou null (autres chapitres, écrans d'accueil).

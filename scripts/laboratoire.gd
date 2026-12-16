@@ -125,6 +125,8 @@ var extras: ExtrasLabo
 ## v41 : le combat fictif (même moteur que le sous-sol), O51 et les rencontres R-51 / P-51.
 var combat: CombatManager
 var stabilisateur: Stabilisateur
+## Ceinture du stabilisateur (v45) : la même que celle du bâton au sous-sol, pour O51.
+var ceinture: Ceinture
 var rencontres: RencontresLabo
 var zone_essai: Area3D
 var zone_noyau: Area3D
@@ -193,6 +195,11 @@ func _ready() -> void:
 	add_child(rencontres)
 	rencontres.construire()
 	stabilisateur.fn_cibles = rencontres.cibles
+	ceinture = Ceinture.new()
+	ceinture.id_outil = "O51"
+	ceinture.drapeau = "s5_o51"
+	ceinture.nom_outil = "le stabilisateur"
+	add_child(ceinture)
 	zone_essai.body_entered.connect(func(_b): enigmes.entrer_essai())
 	zone_noyau.body_entered.connect(func(_b): enigmes.entrer_noyau())
 	for z in ZONES:
@@ -877,6 +884,7 @@ func restaurer_etat() -> void:
 	extras.restaurer_etat()
 	stabilisateur.restaurer_etat()
 	rencontres.restaurer_etat()
+	ceinture.restaurer()
 	if Jeu.a("chapitre_6"):
 		chapitre_fini = true
 		Jeu.figer_bilan()

@@ -1356,7 +1356,7 @@ func bloc_courant() -> Dictionary:
 		donnees["duree"] = snappedf(duree_jeu, 0.1)
 	if not bilan_fige.is_empty():
 		donnees["bilan"] = bilan_fige
-	if chapitre == 4 and not equipement.is_empty():
+	if OUTILS_CEINTURE.has(chapitre) and not equipement.is_empty():
 		donnees["equipement"] = equipement.duplicate()
 	return donnees
 
@@ -1936,7 +1936,7 @@ func _appliquer_bloc(d: Dictionary) -> void:
 	if a(fin) and d.has("bilan") and bilan_valide(d["bilan"]):
 		bilan_fige = bilan_propre(d["bilan"], chapitre)
 	# Ceinture (v37) : champ facultatif ; abîmé ou incohérent, la ceinture est vide.
-	equipement = equipement_propre(d.get("equipement"), drapeaux, etats_objets) if chapitre == 4 else {}
+	equipement = equipement_propre(d.get("equipement"), drapeaux, etats_objets, chapitre) if OUTILS_CEINTURE.has(chapitre) else {}
 	_annonce_betise = -1.0
 	dernier_progres = _temps
 
@@ -1945,19 +1945,25 @@ func _appliquer_bloc(d: Dictionary) -> void:
 ## Tout le reste donne une ceinture vide (le bâton reprend alors sa place habituelle).
 ## v38 (audit n°9 GA07) : la version doit être exactement l'entier connu (1,5 ou vrai : refusés),
 ## et le bâton ne doit pas être noté consommé ou retiré du jeu dans l'état des objets.
-static func equipement_propre(e, flags: Dictionary, objets_relus: Dictionary = {}) -> Dictionary:
-	if typeof(e) != TYPE_DICTIONARY:
+## v45 : par chapitre, l'outil de sa ceinture et le drapeau qui le dit découvert.
+const OUTILS_CEINTURE := {4: ["O41", "s4_outil"], 5: ["O51", "s5_o51"]}
+
+
+static func equipement_propre(e, flags: Dictionary, objets_relus: Dictionary = {}, ch := 4) -> Dictionary:
+	if typeof(e) != TYPE_DICTIONARY or not OUTILS_CEINTURE.has(ch):
 		return {}
+	var id: String = OUTILS_CEINTURE[ch][0]
+	var dr: String = OUTILS_CEINTURE[ch][1]
 	var v = e.get("version")
 	if not _nombre_fini(v) or float(v) != floorf(float(v)) or int(v) != VERSION_EQUIPEMENT:
 		return {}
 	var c = e.get("ceinture", "")
-	if typeof(c) != TYPE_STRING or c != "O41" or typeof(flags.get("s4_outil", false)) != TYPE_BOOL or not flags.get("s4_outil", false):
+	if typeof(c) != TYPE_STRING or c != id or typeof(flags.get(dr, false)) != TYPE_BOOL or not flags.get(dr, false):
 		return {}
-	var etat = objets_relus.get("O41")
+	var etat = objets_relus.get(id)
 	if typeof(etat) == TYPE_DICTIONARY and (etat.get("consomme", false) == true or etat.get("actif", true) == false):
 		return {}
-	return {"version": VERSION_EQUIPEMENT, "ceinture": "O41"}
+	return {"version": VERSION_EQUIPEMENT, "ceinture": id}
 
 
 ## Tout recommencer : la chambre 17 à zéro, et plus rien de l'aile abandonnée.

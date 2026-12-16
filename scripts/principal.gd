@@ -64,7 +64,7 @@ func _ready() -> void:
 		Jeu.preparer_essai(essai)
 	else:
 		essai = 0
-	chapitre_construit = 4 if parcours > 0.0 else _chapitre_a_construire(args)
+	chapitre_construit = (5 if args.has("--parcours-labo") else 4) if parcours > 0.0 else _chapitre_a_construire(args)
 	if mode_test:
 		var t: Node = load("res://scripts/tests.gd").new()
 		add_child(t)
@@ -202,10 +202,16 @@ func _environnement() -> void:
 		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 
 
+## Renfort de lumière par chapitre (v45, retour de Tibo : sous-sol et laboratoire trop sombres) :
+## [exposition, lumière ambiante], multipliés au réglage Luminosité. Les lampes ne changent pas.
+const RENFORT_LUMIERE := {4: [1.5, 2.2], 5: [1.4, 2.0]}
+
+
 func _appliquer_luminosite() -> void:
 	var l := float(Jeu.reglages["luminosite"])
-	env.environment.tonemap_exposure = 1.05 * l
-	env.environment.ambient_light_energy = 0.42 * l
+	var r: Array = RENFORT_LUMIERE.get(chapitre_construit, [1.0, 1.0])
+	env.environment.tonemap_exposure = 1.05 * l * float(r[0])
+	env.environment.ambient_light_energy = 0.42 * l * float(r[1])
 
 
 # --- Construction ------------------------------------------------------------------------

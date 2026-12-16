@@ -730,11 +730,12 @@ func _appliquer() -> void:
 		vibrer(0.4, 0.05)
 
 
-## La ceinture du niveau chargé (sous-sol), ou null.
+## La ceinture du niveau chargé (sous-sol, laboratoire depuis la v45), ou null.
 static func ceinture() -> Ceinture:
 	var n = Jeu.niveau
-	if is_instance_valid(n) and n is SousSol:
-		return (n as SousSol).ceinture
+	if is_instance_valid(n) and (n is SousSol or n is Laboratoire):
+		var c = n.get("ceinture")
+		return c if c is Ceinture else null
 	return null
 
 
