@@ -24,6 +24,10 @@ var mouvement := 0.0
 ## Zone morte des sticks : en dessous, rien ; au-dessus, la vitesse part de zéro (v42).
 const ZONE_MORTE_MARCHE := 0.15
 const ZONE_MORTE_ROTATION := 0.2
+## Secteur du stick droit qui fait tourner : |x| ≥ |y| × rapport (v48).
+## 0,47 ≈ jusqu'à 65° au-dessus ou au-dessous de l'horizontale ; 1,0 = 45°.
+const RAPPORT_ROTATION_CONTINU := 0.47
+const RAPPORT_ROTATION_TELEPORT := 1.0
 ## Temps pour atteindre la vitesse demandée, et pour s'arrêter (v42).
 const TEMPS_DEMARRAGE := 0.18
 const TEMPS_ARRET := 0.12
@@ -201,17 +205,17 @@ func _physics_process(delta: float) -> void:
 
 func _tourner_selon(droite: Vector2, delta: float) -> void:
 	var angle := 0.0
+	var continu: bool = Jeu.reglages["deplacement"] == "continu"
+	var commande := commande_rotation(droite, continu)
 	if Jeu.reglages["rotation"] == "crans":
-		if abs(droite.x) > 0.7 and _cran_pret and abs(droite.y) < 0.6:
-			angle = -sign(droite.x) * deg_to_rad(float(Jeu.reglages["angle_cran"]))
+		if absf(commande) > 0.6 and _cran_pret:
+			angle = -signf(commande) * deg_to_rad(float(Jeu.reglages["angle_cran"]))
 			_cran_pret = false
-		elif abs(droite.x) < 0.3:
+		elif droite.length() < 0.3:
 			_cran_pret = true
 	else:
 		var vmax := deg_to_rad(float(Jeu.reglages["vitesse_rotation"]))
-		var cible := 0.0
-		if abs(droite.y) < 0.6:
-			cible = -courbe_stick(Vector2(droite.x, 0.0), ZONE_MORTE_ROTATION).x * vmax
+		var cible := -commande * vmax
 		rotation_lisse = move_toward(rotation_lisse, cible, vmax / TEMPS_ROTATION * delta)
 		angle = rotation_lisse * delta
 		if abs(rotation_lisse) > 0.01:
@@ -223,6 +227,26 @@ func _tourner_selon(droite: Vector2, delta: float) -> void:
 		t = t.rotated(Vector3.UP, angle)
 		t.origin += cam
 		global_transform = t
+
+
+## Stick droit vers commande de rotation, de -1 (gauche) à 1 (droite) (v48).
+## Le pouce droit pousse naturellement vers le haut en allant à gauche : avant la v48,
+## dès que le stick dépassait 0,6 vers le haut ou le bas, la rotation s'arrêtait net,
+## d'où « du mal à tourner à gauche par moments ». Désormais :
+## - marche continue (le stick droit ne sert qu'à tourner) : tout geste vers la gauche
+##   ou la droite tourne, sauf un geste franchement vertical (moins de 25° du haut ou du bas) ;
+## - téléportation (haut = viser) : on tourne quand le geste est plus horizontal que vertical.
+## La force vient de toute la poussée du stick, pas seulement de sa part horizontale.
+static func commande_rotation(droite: Vector2, continu: bool) -> float:
+	var l := droite.length()
+	if l <= ZONE_MORTE_ROTATION:
+		return 0.0
+	var ax := absf(droite.x)
+	var ay := absf(droite.y)
+	var rapport := RAPPORT_ROTATION_CONTINU if continu else RAPPORT_ROTATION_TELEPORT
+	if ax < ay * rapport:
+		return 0.0
+	return signf(droite.x) * minf((l - ZONE_MORTE_ROTATION) / (1.0 - ZONE_MORTE_ROTATION), 1.0)
 
 
 ## Stick vers commande : zéro dans la zone morte, puis de 0 à 1 sans saut au bord (v42).

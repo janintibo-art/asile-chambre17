@@ -9724,6 +9724,44 @@ func _deplacement_v42() -> void:
 		jv._tourner_selon(Vector2(1.0, 0.0), d)
 	var un_cran := absf(wrapf(jv.global_basis.get_euler().y - cap1, -PI, PI))
 	ok(absf(un_cran - deg_to_rad(30.0)) < 0.01 and jv.rotation_lisse == 0.0, "DF06 rotation par crans toujours possible : un seul cran de 30° par poussée (%.1f°)" % rad_to_deg(un_cran))
+	# v48 : pouce droit qui part en biais vers le haut en tournant à gauche.
+	Jeu.reglages["deplacement"] = "continu"
+	var biais_g := JoueurVR.commande_rotation(Vector2(-0.70, 0.70), true)
+	var biais_g2 := JoueurVR.commande_rotation(Vector2(-0.55, 0.83), true)
+	var biais_d := JoueurVR.commande_rotation(Vector2(0.70, -0.70), true)
+	var plein_g := JoueurVR.commande_rotation(Vector2(-1.0, 0.0), true)
+	var plein_d := JoueurVR.commande_rotation(Vector2(1.0, 0.0), true)
+	ok(biais_g < -0.9 and biais_g2 < -0.9 and biais_d > 0.9 and is_equal_approx(plein_g, -plein_d) and is_equal_approx(plein_g, -1.0), "DF10 marche continue : pousser à gauche en biais vers le haut (45°, 56°) tourne à pleine vitesse, comme à droite (%.2f, %.2f / %.2f)" % [biais_g, biais_g2, biais_d])
+	var vertical := JoueurVR.commande_rotation(Vector2(-0.3, 0.95), true)
+	var repos := JoueurVR.commande_rotation(Vector2(-0.15, 0.1), true)
+	var tele_haut := JoueurVR.commande_rotation(Vector2(-0.45, 0.89), false)
+	var tele_biais := JoueurVR.commande_rotation(Vector2(-0.75, 0.66), false)
+	ok(vertical == 0.0 and repos == 0.0 and tele_haut == 0.0 and tele_biais < -0.8, "DF11 geste franchement vertical ou stick au repos : pas de rotation ; en téléportation, viser vers le haut ne tourne pas, un biais plutôt horizontal tourne")
+	Jeu.reglages["rotation"] = "fluide"
+	jv.rotation_lisse = 0.0
+	var cap2 := jv.global_basis.get_euler().y
+	for k in 60:
+		jv._tourner_selon(Vector2(-0.70, 0.70) if k % 2 == 0 else Vector2(-0.58, 0.80), d)
+	var tour_g := wrapf(jv.global_basis.get_euler().y - cap2, -PI, PI)
+	jv.rotation_lisse = 0.0
+	var cap3 := jv.global_basis.get_euler().y
+	for k in 60:
+		jv._tourner_selon(Vector2(0.70, -0.70) if k % 2 == 0 else Vector2(0.58, -0.80), d)
+	var tour_d := wrapf(jv.global_basis.get_euler().y - cap3, -PI, PI)
+	ok(tour_g > deg_to_rad(60.0) and tour_d < -deg_to_rad(60.0) and absf(tour_g + tour_d) < deg_to_rad(1.0), "DF12 rotation fluide sur le vrai joueur, pouce qui hésite autour de 45-55° : %.0f° à gauche, %.0f° à droite en 1 s, sans arrêt" % [rad_to_deg(tour_g), rad_to_deg(-tour_d)])
+	Jeu.reglages["rotation"] = "crans"
+	jv.rotation_lisse = 0.0
+	jv._cran_pret = true
+	var cap4 := jv.global_basis.get_euler().y
+	for k in 10:
+		jv._tourner_selon(Vector2(-0.68, 0.73), d)
+	var cran_g := wrapf(jv.global_basis.get_euler().y - cap4, -PI, PI)
+	for k in 3:
+		jv._tourner_selon(Vector2.ZERO, d)
+	for k in 10:
+		jv._tourner_selon(Vector2(-0.68, 0.73), d)
+	var deux_crans := wrapf(jv.global_basis.get_euler().y - cap4, -PI, PI)
+	ok(absf(cran_g - deg_to_rad(30.0)) < 0.01 and absf(deux_crans - deg_to_rad(60.0)) < 0.01, "DF13 crans : une poussée en biais vers le haut-gauche donne un cran à gauche, relâcher puis repousser en donne un deuxième (%.0f°, %.0f°)" % [rad_to_deg(cran_g), rad_to_deg(deux_crans)])
 	Jeu.reglages = regl_avant
 	jv.queue_free()
 	itf.queue_free()
