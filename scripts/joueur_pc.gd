@@ -28,6 +28,8 @@ var _gachette_appuyee := false
 
 func _ready() -> void:
 	collision_layer = Interaction.MASQUE_JOUEUR
+	# v51 : le corps réel du joueur (seuils de fin, A10-02).
+	add_to_group("corps_joueur")
 	collision_mask = Interaction.MASQUE_MONDE
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()

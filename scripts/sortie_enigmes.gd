@@ -63,6 +63,9 @@ const CONCLUSIONS := [["reel", "ÉVÉNEMENT\nRÉEL"], ["simulation", "SIMULATION
 const BONNE_CONCLUSION := "simulation"
 ## E45 : méthodes permises pour le Veilleur (« combat » : trois impulsions de l'émetteur O61, v49).
 const METHODES_G61 := ["maintenance", "combat"]
+## v51 (audit n°10, A10-05/06) : les seuls couples méthode / arrêt possibles. Maintenance : à quai
+## (STATION) ou isolé sur place (ISOLER) ; combat : neutralisé à l'émetteur.
+const ARRETS_G61 := {"maintenance": ["quai", "isole"], "combat": ["neutralise"]}
 ## E46 : les deux priorités, sans valeur tierce.
 const CHOIX := ["temoin", "copie"]
 const TEXTES_CHOIX := {
@@ -75,6 +78,10 @@ const QUAI_G61 := Vector3(64.7, 0.0, 11.8)
 const VITESSE_G61 := 0.45
 ## Le chemin est encombré si le corps du joueur est à moins de cette distance du trajet restant.
 const DEGAGEMENT_G61 := 0.75
+## v51 (audit n°10, A10-04) : le chemin vers le quai n'est recalculé en entier que 8 fois par
+## seconde au plus (ou dès qu'un point de passage est atteint) ; entre deux calculs, seul le pas
+## réel est contrôlé. Le trajet avance aux images physiques.
+const RECALCUL_G61 := 0.125
 ## Lumière du contrôle : chaude AVANT, froide APRÈS (jamais d'éclair).
 const LUMIERE_AVANT := Color("#efd9a8")
 const LUMIERE_APRES := Color("#d4dde6")
@@ -112,6 +119,9 @@ var commande_g61 := ""
 var arret_g61 := ""
 var _dernier_encombre := -10.0
 var _moteur := -1
+## Point visé par le retour au quai et temps restant avant le prochain calcul complet (v51).
+var _cible_retour := Vector3.INF
+var _recalcul_dans := 0.0
 # E46
 var bouton_appeler: Bouton
 var cartes: Dictionary = {}
@@ -123,6 +133,11 @@ var _v66_jusqu_a := -1.0
 ## Résolution des rencontres (pour le rapport).
 var methodes := {}
 var _dernier_refus := -10.0
+## v51 (A10-05) : verrou de transaction (résolution du Veilleur, choix) et refus comptés (tests).
+var _transaction_g61 := false
+var _transaction_choix := false
+var resolutions_refusees := 0
+var choix_refuses := 0
 var _dernier_texte_refus := ""
 
 
@@ -783,11 +798,14 @@ func confirmer_g61() -> void:
 		_refus("Rien à confirmer : choisir STATION ou ISOLER.")
 
 
-## Le trajet restant vers le quai est-il encombré par le corps du joueur ?
+## Le trajet courant du Veilleur est-il encombré par le corps du joueur ? v51 (A10-04) : le
+## segment réellement suivi (vers le point de passage visé), pas la ligne directe jusqu'au quai ;
+## marge = dégagement du Veilleur (son rayon, celui du corps du joueur, et un peu d'air).
 func chemin_encombre() -> bool:
 	var p := sortie.position_joueur()
 	var a := Vector2(g61.position.x, g61.position.z)
-	var b := Vector2(QUAI_G61.x, QUAI_G61.z)
+	var vise := _cible_retour if _cible_retour != Vector3.INF else QUAI_G61
+	var b := Vector2(vise.x, vise.z)
 	var q := Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), a, b)
 	return q.distance_to(Vector2(p.x, p.z)) < DEGAGEMENT_G61
 
@@ -795,15 +813,23 @@ func chemin_encombre() -> bool:
 ## Avance du Veilleur vers son quai. v49 : par les points de passage de la rencontre, chaque pas
 ## vérifié (zone, refuge et portes, parois, volume du corps, joueur) ; sans chemin, il attend.
 ## Jamais pendant un menu, une pause ou une lecture.
+## v51 (A10-04) : appelé aux images physiques ; le plus court chemin est recalculé au plus
+## 8 fois par seconde (RECALCUL_G61) ou quand le point visé est atteint ; chaque pas réel reste
+## contrôlé (segment, parois, volume du corps, joueur). Requêtes bornées : un pas = au plus un
+## rayon et trois requêtes de volume.
 func avancer_g61(delta: float) -> void:
 	if etat_g61 != "retour":
+		_cible_retour = Vector3.INF
+		_recalcul_dans = 0.0
 		return
 	if sortie.combat != null and not sortie.combat.monde_actif():
 		return
 	var r: Rencontre = sortie.rencontres.g61 if sortie.rencontres != null and sortie.rencontres.g61 != null and is_instance_valid(sortie.rencontres.g61) else null
-	var cible := QUAI_G61
-	if r != null:
-		cible = r.prochain_point(g61.position, QUAI_G61)
+	_recalcul_dans -= delta
+	if _cible_retour == Vector3.INF or _recalcul_dans <= 0.0 or g61.position.distance_to(_cible_retour) < 0.01:
+		_cible_retour = r.prochain_point(g61.position, QUAI_G61) if r != null else QUAI_G61
+		_recalcul_dans = RECALCUL_G61
+	var cible := _cible_retour
 	if chemin_encombre() or (r != null and r.en_attente):
 		_encombre()
 		return
@@ -811,14 +837,22 @@ func avancer_g61(delta: float) -> void:
 	d.y = 0.0
 	var pas := VITESSE_G61 * delta
 	if r != null and d.length() > 0.001 and not r.segment_permis(g61.position, g61.position + d.normalized() * minf(pas, d.length())):
+		# Le pas réel est refusé (obstacle arrivé depuis le dernier calcul) : nouveau calcul au
+		# prochain pas, attente sur place.
+		_recalcul_dans = 0.0
 		_encombre()
 		return
+	if r != null and d.length() > 0.001:
+		r.distance_parcourue += minf(pas, d.length())
+		r.temps_roulage += delta
 	if d.length() <= pas and cible.distance_to(QUAI_G61) > 0.01:
 		g61.position = cible
+		_recalcul_dans = 0.0
 		return
 	if d.length() <= pas:
 		g61.position = cible
 		etat_g61 = "quai"
+		_cible_retour = Vector3.INF
 		_montrer_pupitre_atelier()
 		Sons.jouer("sfx_fixation", g61.global_position + Vector3(0, 0.3, 0), -6.0)
 		Jeu.dire("Arrivé à quai. Confirmez.", 4.0)
@@ -835,17 +869,70 @@ func _encombre() -> void:
 		Jeu.dire("Passage encombré. Attendre ou isoler l'atelier depuis le refuge.", 4.0)
 
 
-## Résolution unique et atomique : méthode figée, trajet annulé, liaison ouverte, reprise après
-## la rencontre (L6-32, L6-33).
-func resoudre_g61(methode: String, arret: String, avec_son: bool) -> void:
+## Couple méthode / arrêt du Veilleur cohérent (v51) ?
+static func couple_g61_valide(methode: String, arret: String) -> bool:
+	return ARRETS_G61.has(methode) and (ARRETS_G61[methode] as Array).has(arret)
+
+
+## Pourquoi une résolution de jeu est refusée maintenant ("" : permise). v51 (audit n°10, A10-05) :
+## la transition vérifie elle-même ses prérequis, sans compter sur l'appelant : couple connu,
+## Veilleur rencontré et non résolu, chapitre en cours, contexte de la méthode (à quai pour
+## STATION, commande ISOLER, rencontre neutralisée pour le combat), aucune autre résolution en cours.
+func refus_resolution(methode: String, arret: String) -> String:
+	if _transaction_g61:
+		return "transaction"
 	if Jeu.a("s6_g61_resolu"):
-		return
+		return "deja"
+	if sortie.chapitre_fini:
+		return "fin"
+	if not couple_g61_valide(methode, arret):
+		return "couple"
+	if not Jeu.a("s6_derivation") or not Jeu.a("s6_g61_vu"):
+		return "trop_tot"
+	match arret:
+		"quai":
+			if etat_g61 != "quai":
+				return "pas_a_quai"
+		"isole":
+			if commande_g61 != "isoler":
+				return "pas_isole"
+		"neutralise":
+			var r: Rencontre = sortie.rencontres.g61 if sortie.rencontres != null and sortie.rencontres.g61 != null and is_instance_valid(sortie.rencontres.g61) else null
+			if r == null or r.charges > 0:
+				return "pas_neutralise"
+	return ""
+
+
+## Résolution unique et atomique : méthode figée, trajet annulé, liaison ouverte, reprise après
+## la rencontre (L6-32, L6-33). v51 : transition de jeu gardée (refus_resolution) ; renvoie vrai
+## si elle a eu lieu. Les mesures et les captures passent par poser_g61_resolu.
+func resoudre_g61(methode: String, arret: String, avec_son: bool) -> bool:
+	var refus := refus_resolution(methode, arret)
+	if refus != "":
+		resolutions_refusees += 1
+		return false
+	_appliquer_resolution(methode, arret, avec_son)
+	return true
+
+
+## Pour les parcours de mesure et les captures seulement (v51, A10-05) : pose le Veilleur résolu
+## sans son ni sauvegarde, sans passer par le contexte de jeu. Couple vérifié, une seule fois.
+func poser_g61_resolu(methode: String, arret: String) -> bool:
+	if Jeu.a("s6_g61_resolu") or _transaction_g61 or not couple_g61_valide(methode, arret):
+		return false
+	_appliquer_resolution(methode, arret, false)
+	return true
+
+
+func _appliquer_resolution(methode: String, arret: String, avec_son: bool) -> void:
+	_transaction_g61 = true
 	Jeu.poser("s6_g61_vu")
 	Jeu.poser("s6_g61_resolu")
 	methodes["g61"] = methode
 	arret_g61 = arret
 	etat_g61 = "resolu"
 	commande_g61 = ""
+	_cible_retour = Vector3.INF
 	if arret == "quai":
 		g61.position = QUAI_G61
 	if _moteur >= 0:
@@ -856,6 +943,7 @@ func resoudre_g61(methode: String, arret: String, avec_son: bool) -> void:
 	Jeu.ajouter_note("N65", TITRE_N65, TEXTE_N65)
 	sortie.ouvrir_porte("liaison", avec_son)
 	_montrer_g61()
+	_transaction_g61 = false
 	if avec_son:
 		Jeu.point_controle = "sortie_apres_g61"
 		Sons.jouer("sfx_succes", (boutons_atelier["confirmer"] as Node3D).global_position, -8.0)
@@ -1008,11 +1096,34 @@ func confirmer_choix() -> void:
 	valider_choix(selection_choix, true)
 
 
+## Pourquoi un choix de priorité est refusé maintenant ("" : permis). v51 (A10-05) : choix connu,
+## pas encore fait, Veilleur résolu, liaison T-06 établie, chapitre en cours, pas d'autre
+## transaction en cours.
+func refus_choix(c: String) -> String:
+	if _transaction_choix:
+		return "transaction"
+	if Jeu.a("s6_choix"):
+		return "deja"
+	if sortie.chapitre_fini:
+		return "fin"
+	if not CHOIX.has(c):
+		return "inconnu"
+	if not Jeu.a("s6_g61_resolu"):
+		return "trop_tot"
+	if not Jeu.a("s6_contact"):
+		return "sans_contact"
+	return ""
+
+
 ## Le choix confirmé : une seule fois, une seule autorisation L61, reprise au point du choix
-## (L6-35 à L6-37).
-func valider_choix(c: String, avec_son: bool) -> void:
-	if Jeu.a("s6_choix") or not CHOIX.has(c):
-		return
+## (L6-35 à L6-37). v51 : gardé par refus_choix ; renvoie vrai s'il a eu lieu. Si la sauvegarde
+## échoue juste après, le choix reste fait en mémoire (une seule L61) et Jeu réessaie d'écrire ;
+## le fichier précédent reste intact.
+func valider_choix(c: String, avec_son: bool) -> bool:
+	if refus_choix(c) != "":
+		choix_refuses += 1
+		return false
+	_transaction_choix = true
 	choix = c
 	selection_choix = ""
 	Jeu.poser("s6_choix")
@@ -1022,12 +1133,14 @@ func valider_choix(c: String, avec_son: bool) -> void:
 		Jeu.ajouter_note("N67C", TITRE_N67C, TEXTE_N67C)
 	_imprimer("L61", avec_son)
 	_montrer_choix()
+	_transaction_choix = false
 	if avec_son:
 		Jeu.point_controle = "sortie_choix"
 		Sons.jouer("sfx_succes", (cartes["confirmer"] as Node3D).global_position, -8.0)
 		Jeu.lire(TITRE_N67T if c == "temoin" else TITRE_N67C, TEXTE_N67T if c == "temoin" else TEXTE_N67C)
 		Jeu.dire("Autorisation COUR L61 délivrée, sur le bureau.", 4.0)
 		Jeu.sauvegarder()
+	return true
 
 
 func _montrer_choix() -> void:
@@ -1050,19 +1163,25 @@ func _montrer_choix() -> void:
 # Boucle, sauvegarde, reprise
 # =========================================================================
 
-func _process(delta: float) -> void:
+## v51 (A10-04) : le trajet du Veilleur avance avec la physique (requêtes sur un monde à jour).
+func _physics_process(delta: float) -> void:
 	avancer_g61(delta)
+
+
+func _process(delta: float) -> void:
 	_suivre_du_regard(delta)
 	# Entrée dans l'atelier : le corps peut déjà y être quand la dérivation est validée.
 	if Jeu.a("s6_derivation") and not Jeu.a("s6_g61_vu") and sortie.zone_atelier != null and sortie.zone_atelier.has_overlapping_bodies():
 		entrer_atelier()
 	# Le seuil de la cour : le corps peut déjà y être quand la porte finit de s'ouvrir.
+	# v51 : revalidé à chaque image (téléportation, roomscale), contrat complet dans refus_fin.
 	if Jeu.a("s6_l61_valide") and not sortie.chapitre_fini and sortie.seuil_cour != null and sortie.seuil_cour.has_overlapping_bodies():
 		sortie.franchir_seuil()
 
 
 func arreter_tout() -> void:
 	set_process(false)
+	set_physics_process(false)
 	if _moteur >= 0:
 		Sons.arreter(_moteur)
 		_moteur = -1

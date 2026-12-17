@@ -1294,7 +1294,7 @@ func _sortie_enigmes(a: SortieService) -> void:
 	e._montrer_pupitre_atelier()
 	vue(Vector3(61.6, 1.45, 9.25), Vector3(60.6, 0.95, 9.25))
 	await capturer("h11_pupitre_du_refuge")
-	e.resoudre_g61("maintenance", "quai", false)
+	e.poser_g61_resolu("maintenance", "quai")
 	vue(Vector3(62.4, 1.62, 9.6), Vector3(64.7, 1.0, 11.8))
 	await capturer("h12_veilleur_a_quai_en_maintenance")
 	e.noter_contact(false)
@@ -1367,7 +1367,7 @@ func _sortie_finitions(a: SortieService) -> void:
 	a.regler_ciel(false, false)
 	e.phase_controle.demander(true, false)
 	e._montrer_phase_controle(true)
-	e.resoudre_g61("maintenance", "quai", false)
+	e.poser_g61_resolu("maintenance", "quai")
 	for i in VUES_SORTIE.size():
 		var v: Array = VUES_SORTIE[i]
 		if not seules.is_empty() and not seules.has(v[0]):
@@ -1426,7 +1426,7 @@ func _sortie_combat(a: SortieService) -> void:
 	em._faisceau.visible = false
 	vue(Vector3(61.6, 1.45, 9.25), Vector3(60.6, 0.95, 9.25))
 	await capturer("v07_pupitre_du_refuge_RECHARGER_O61")
-	e.resoudre_g61("combat", "neutralise", false)
+	e.poser_g61_resolu("combat", "neutralise")
 	if r.modele != null:
 		r.modele.poser_fin("neutralise")
 	vue(Vector3(63.2, 1.62, 9.4), Vector3(64.6, 1.0, 10.9))

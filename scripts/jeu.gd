@@ -150,6 +150,11 @@ var chapitre := 1
 var chapitre_ouvert := 1
 ## État gardé des chapitres qui ne sont pas en cours, au format de la sauvegarde.
 var blocs: Dictionary = {}
+## v51 (audit n°10, A10-06 ; choix de Tibo du 17/12) : instantané de la fin du chapitre 6 pris à
+## l'entrée de l'acte II (chapitre 7) : {"priorite", "methode_g61"}. Vide tant que l'acte II n'a
+## pas commencé. Une fois pris, il ne change plus : rejouer le chapitre 6 garde ses propres
+## rapports sans changer la mission du chapitre 7. Écrit sous « campagne », clé « acte2 ».
+var instantane_acte2: Dictionary = {}
 ## Équipement du sous-sol (v37) : {"version": 1, "ceinture": "O41" ou ""}. Vide ailleurs.
 var equipement: Dictionary = {}
 const VERSION_EQUIPEMENT := 1
@@ -407,6 +412,7 @@ func fermer_session() -> void:
 	chapitre = 1
 	chapitre_ouvert = 1
 	blocs = {}
+	instantane_acte2 = {}
 	_etat_neuf()
 
 
@@ -569,6 +575,8 @@ func betises_trouvees() -> Array:
 ## Rapport de sortie figé quand le joueur passe le seuil (v20). Vide tant qu'il est dans la chambre.
 ## Ce qu'il fait ensuite dans le couloir ne le change plus, et la partie reprise affiche le même.
 var bilan_fige: Dictionary = {}
+## Pièces du chapitre 6 normalisées pendant la relecture d'un bloc (v51).
+var _pieces6 = null
 
 
 func figer_bilan() -> void:
@@ -1542,6 +1550,9 @@ func _fichier(ch: int, ouvert: int, parts: Dictionary) -> Dictionary:
 		if not b.is_empty():
 			campagne[CLES_BLOC[k]] = b
 			autres = true
+	if not instantane_acte2.is_empty():
+		campagne["acte2"] = instantane_acte2.duplicate()
+		autres = true
 	if ch != 1 or ouvert > 1 or autres:
 		racine["campagne"] = campagne
 	return racine
@@ -1702,7 +1713,18 @@ static func campagne_valide(c) -> bool:
 	for k in CLES_BLOC:
 		if c.has(CLES_BLOC[k]) and not bloc_valide(c[CLES_BLOC[k]], k):
 			return false
+	if c.has("acte2") and not instantane_valide(c["acte2"]):
+		return false
 	return true
+
+
+## L'instantané de l'acte II relu (v51) : une priorité et une méthode du Veilleur connues.
+static func instantane_valide(x) -> bool:
+	if typeof(x) != TYPE_DICTIONARY:
+		return false
+	var pr = (x as Dictionary).get("priorite")
+	var m = (x as Dictionary).get("methode_g61")
+	return typeof(pr) == TYPE_STRING and EnigmesSortie.CHOIX.has(pr) and typeof(m) == TYPE_STRING and EnigmesSortie.METHODES_G61.has(m)
 
 
 ## Chapitre en cours d'après une sauvegarde déjà validée (1 pour les sauvegardes d'avant la v21).
@@ -1947,6 +1969,9 @@ func appliquer_donnees(d: Dictionary) -> void:
 	var drapeaux17: Dictionary = chambre17.get("flags", {})
 	if drapeaux17.get("chapitre_2", false) and drapeaux17.get("porte_ouverte", false) and drapeaux17.get("porte_deverrouillee", false):
 		chapitre_ouvert = maxi(chapitre_ouvert, 2)
+	instantane_acte2 = {}
+	if instantane_valide(campagne.get("acte2")):
+		instantane_acte2 = {"priorite": str(campagne["acte2"]["priorite"]), "methode_g61": str(campagne["acte2"]["methode_g61"])}
 	blocs = {}
 	var parts := {1: chambre17}
 	for k in CLES_BLOC:
@@ -2010,6 +2035,67 @@ static func labo_termine(bloc) -> bool:
 	return true
 
 
+## v51 (A10-06) : vrai si un bloc de la sortie de service montre le chapitre 6 vraiment fini :
+## toute la chaîne E41–E48 avec ses prérequis, une méthode du Veilleur avec un arrêt cohérent et
+## une priorité connue. Un drapeau de fin seul ne suffit jamais.
+static func sortie_terminee(bloc) -> bool:
+	if typeof(bloc) != TYPE_DICTIONARY:
+		return false
+	var f = (bloc as Dictionary).get("flags", {})
+	if typeof(f) != TYPE_DICTIONARY:
+		return false
+	for k in CHAINE_FIN_SORTIE:
+		if f.get(k, false) != true:
+			return false
+	for c in ORDRE_SORTIE:
+		for avant in c[1]:
+			if f.get(avant, false) != true:
+				return false
+	var p = (bloc as Dictionary).get("room_state", {})
+	var m := EnigmesSortie.methode_relue(p)
+	if m == "" or EnigmesSortie.choix_relu(p) == "":
+		return false
+	var arret = (p as Dictionary).get("g61_arret", "")
+	return typeof(arret) == TYPE_STRING and EnigmesSortie.couple_g61_valide(m, arret)
+
+
+## v51 (A10-06) : lecteur validé de la fin du chapitre 6, pour le chapitre 7. Vide si le chapitre 6
+## n'est pas vraiment fini. Une copie : {"priorite", "methode_g61", "arret_g61", "bilan"}.
+func lecture_chapitre6() -> Dictionary:
+	var bloc: Dictionary = bloc_courant() if chapitre == 6 else (blocs.get(6, {}) as Dictionary)
+	if not bloc_valide(bloc, 6) or not sortie_terminee(bloc):
+		return {}
+	var p: Dictionary = bloc["room_state"]
+	var b: Dictionary = bilan_propre(bloc["bilan"], 6) if bloc.has("bilan") and bilan_valide(bloc["bilan"]) else {}
+	return {
+		"priorite": EnigmesSortie.choix_relu(p),
+		"methode_g61": EnigmesSortie.methode_relue(p),
+		"arret_g61": str(p["g61_arret"]),
+		"bilan": b.duplicate(true),
+	}
+
+
+## v51 (A10-06, choix de Tibo) : à appeler à l'entrée de l'acte II (chapitre 7, pas encore écrit).
+## Prend l'instantané du chapitre 6 une seule fois ; ensuite, rejouer le chapitre 6 ne le change
+## plus. Faux si l'instantané existe déjà ou si le chapitre 6 n'est pas vraiment fini.
+func prendre_instantane_acte2() -> bool:
+	if not instantane_acte2.is_empty():
+		return false
+	var l := lecture_chapitre6()
+	if l.is_empty():
+		return false
+	instantane_acte2 = {"priorite": l["priorite"], "methode_g61": l["methode_g61"]}
+	return true
+
+
+## La priorité que verra le chapitre 7 : l'instantané s'il existe, sinon la lecture validée du
+## chapitre 6 (avant l'acte II), sinon "".
+func priorite_acte2() -> String:
+	if not instantane_acte2.is_empty():
+		return str(instantane_acte2["priorite"])
+	return str(lecture_chapitre6().get("priorite", ""))
+
+
 static func sous_sol_termine(f) -> bool:
 	if typeof(f) != TYPE_DICTIONARY:
 		return false
@@ -2027,6 +2113,68 @@ static func archives_terminees(f) -> bool:
 		if not bool(f.get(k, false)):
 			return false
 	return true
+
+
+## v51 (A10-06) : pièces du chapitre 6 relues, normalisées (copie). La méthode du Veilleur décide :
+## un arrêt absent, abîmé ou incompatible devient l'arrêt de cette méthode (combat → neutralisé,
+## maintenance → quai, ou isolé s'il était écrit) ; sans méthode connue, l'arrêt est retiré
+## (la rencontre recommencera). Le choix de priorité n'est jamais inventé ici.
+static func pieces_sortie_propres(p) -> Variant:
+	if typeof(p) != TYPE_DICTIONARY:
+		return p
+	var r: Dictionary = (p as Dictionary).duplicate(true)
+	var m := EnigmesSortie.methode_relue(r)
+	var arret = r.get("g61_arret", "")
+	var arret_s: String = str(arret) if typeof(arret) == TYPE_STRING else ""
+	if m == "":
+		r.erase("g61_arret")
+	elif not EnigmesSortie.couple_g61_valide(m, arret_s):
+		r["g61_arret"] = "neutralise" if m == "combat" else "quai"
+	if r.has("choix") and EnigmesSortie.choix_relu(r) == "":
+		r.erase("choix")
+	return r
+
+
+## Notes du chapitre 6 qui découlent d'une étape (v51, A10-06) : [id, titre, texte, condition].
+func _notes_derivees_sortie() -> Array:
+	var c := EnigmesSortie.choix_relu(etats_pieces)
+	return [
+		["N65", EnigmesSortie.TITRE_N65, EnigmesSortie.TEXTE_N65, a("s6_g61_resolu")],
+		["N66", EnigmesSortie.TITRE_N66, EnigmesSortie.TEXTE_N66, a("s6_contact")],
+		["N67T", EnigmesSortie.TITRE_N67T, EnigmesSortie.TEXTE_N67T, a("s6_choix") and c == "temoin"],
+		["N67C", EnigmesSortie.TITRE_N67C, EnigmesSortie.TEXTE_N67C, a("s6_choix") and c == "copie"],
+		["N68", EnigmesSortie.TITRE_N68, EnigmesSortie.TEXTE_N68, a("s6_l61_valide")],
+		["N69", EnigmesSortie.TITRE_N69, EnigmesSortie.TEXTE_N69, a("chapitre_7")],
+	]
+
+
+## v51 (A10-06) : après la normalisation des étapes, les notes dérivées suivent l'état (une note
+## sans son étape est retirée, une étape sans sa note la retrouve, jamais deux fois) ; les
+## preuves facultatives ne sont pas touchées. Un rapport figé qui contredit l'état (priorité ou
+## méthode différentes) reprend les valeurs de l'état relu, le reste du rapport est gardé.
+func _reconcilier_sortie() -> void:
+	var garder := []
+	var vues := {}
+	var derivees := {}
+	for x in _notes_derivees_sortie():
+		derivees[x[0]] = x
+	for n in notes:
+		if typeof(n) != TYPE_DICTIONARY:
+			continue
+		var id := str(n.get("id", ""))
+		if derivees.has(id) and (not bool(derivees[id][3]) or vues.has(id)):
+			continue
+		vues[id] = true
+		garder.append(n)
+	for id in derivees:
+		if bool(derivees[id][3]) and not vues.has(id):
+			garder.append({"id": id, "titre": derivees[id][1], "texte": derivees[id][2]})
+	notes = garder
+	if not bilan_fige.is_empty():
+		var vivant := {"rencontres": _rencontres_sortie_vivantes(), "priorite": _priorite_vivante()}
+		for k in vivant:
+			if bilan_fige.get(k) != vivant[k]:
+				bilan_fige[k] = vivant[k]
 
 
 func _appliquer_bloc(d: Dictionary) -> void:
@@ -2066,7 +2214,9 @@ func _appliquer_bloc(d: Dictionary) -> void:
 	elif chapitre == 6:
 		# Sortie de service (v47) : une méthode du Veilleur ou une priorité inconnue retire son
 		# étape (et, plus bas, tout ce qui en dépend), jamais les étapes d'avant (L6-41).
-		var p6 = d.get("room_state", {})
+		# v51 (A10-06) : couple méthode / arrêt ramené à un couple connu (la méthode décide).
+		var p6 = pieces_sortie_propres(d.get("room_state", {}))
+		_pieces6 = p6
 		if a("s6_g61_resolu") and EnigmesSortie.methode_relue(p6) == "":
 			drapeaux.erase("s6_g61_resolu")
 		if a("s6_choix") and EnigmesSortie.choix_relu(p6) == "":
@@ -2129,6 +2279,9 @@ func _appliquer_bloc(d: Dictionary) -> void:
 	for k in aides:
 		niveau_aide[str(k)] = clampi(int(aides[k]), 0, 3)
 	etats_pieces = d.get("room_state", {})
+	if chapitre == 6 and typeof(_pieces6) == TYPE_DICTIONARY:
+		etats_pieces = _pieces6
+	_pieces6 = null
 	betises = []
 	var connues: Dictionary = betises_de(chapitre)
 	for x in d.get("betises", []):
@@ -2141,6 +2294,8 @@ func _appliquer_bloc(d: Dictionary) -> void:
 	bilan_fige = {}
 	if a(fin) and d.has("bilan") and bilan_valide(d["bilan"]):
 		bilan_fige = bilan_propre(d["bilan"], chapitre)
+	if chapitre == 6:
+		_reconcilier_sortie()
 	# Ceinture (v37) : champ facultatif ; abîmé ou incohérent, la ceinture est vide.
 	equipement = equipement_propre(d.get("equipement"), drapeaux, etats_objets, chapitre) if OUTILS_CEINTURE.has(chapitre) else {}
 	_annonce_betise = -1.0

@@ -69,6 +69,16 @@ var _prochain := Vector3.ZERO
 var en_attente := false
 ## Pas refusés (segment qui couperait une zone interdite ou une paroi) : diagnostic pour les essais.
 var pas_refuses := 0
+## v51 (audit n°10, A10-03/04) : diagnostic du trajet, lu par les tests et le parcours de mesure.
+## Distance réellement parcourue (m), temps passé à rouler (s), requêtes physiques faites
+## (rayons, balayages, chevauchements) et calculs complets de chemin (Dijkstra).
+var distance_parcourue := 0.0
+var temps_roulage := 0.0
+var requetes_physiques := 0
+var calculs_chemin := 0
+## Forme du corps réutilisée pour chaque contrôle (v51 : plus de forme neuve à chaque pas).
+var _forme_volume: CylinderShape3D
+var _requete_volume: PhysicsShapeQueryParameters3D
 ## Hauteur des rayons de contrôle des parois (taille du modèle).
 const HAUTEUR_CONTROLE := 0.9
 ## Écart des points de passage aux coins des zones interdites.
@@ -137,7 +147,9 @@ func _physics_process(delta: float) -> void:
 	if not _arme and (not combat.vr or o == null or not o.tenu or o.global_position.distance_to(cible.position_reception()) > RAYON_CIBLE + RETOUR_NEUTRE):
 		_arme = true
 	# Menu ouvert, monde arrêté ou pause de reprise : la présence ne bouge plus (v36, v38).
-	if profil.vitesse > 0.0 and combat.peut_agir() and menace() and (profil.poursuit_en_exploration or CombatManager.attaques_permises()):
+	# v51 (A10-03) : en Exploration, un profil à ronde passive circule sans jamais poursuivre ni
+	# attaquer (sa destination ne vise jamais le joueur, _penser ne prépare aucun coup).
+	if profil.vitesse > 0.0 and combat.peut_agir() and menace() and (profil.poursuit_en_exploration or profil.ronde_en_exploration or CombatManager.attaques_permises()):
 		_avancer(delta)
 	_accumule += delta
 	if _accumule >= 1.0 / FREQ_IA:
@@ -166,7 +178,13 @@ func _penser(dt: float) -> void:
 			_annuler_anticipation()
 		return
 	var j: Vector3 = combat.niveau.position_joueur()
-	_destination = fn_destination.call(j) if fn_destination.is_valid() else point_permis(j)
+	if fn_destination.is_valid():
+		_destination = fn_destination.call(j)
+	elif CombatManager.attaques_permises() or profil.poursuit_en_exploration:
+		_destination = point_permis(j)
+	else:
+		# Ronde passive sans fonction de ronde : il reste où il est, jamais vers le joueur.
+		_destination = corps.position
 	_prochain = prochain_point(corps.position, _destination)
 	_regarder(j)
 	match etat:
@@ -242,6 +260,8 @@ func _avancer(delta: float) -> void:
 	if suivant.is_equal_approx(c):
 		return
 	if segment_permis(c, suivant):
+		distance_parcourue += c.distance_to(suivant)
+		temps_roulage += delta
 		corps.position = suivant
 	else:
 		pas_refuses += 1
@@ -264,6 +284,7 @@ func segment_permis(a: Vector3, b: Vector3) -> bool:
 	var base := (corps.get_parent() as Node3D).global_transform if corps.get_parent() is Node3D else Transform3D.IDENTITY
 	var haut := Vector3(0, HAUTEUR_CONTROLE, 0)
 	var espace := corps.get_world_3d().direct_space_state
+	requetes_physiques += 1
 	if not Interaction.chemin_libre(espace, base * (a + haut), base * (b + haut), 0.0):
 		return false
 	return rayon_corps <= 0.0 or volume_libre(base * a, base * b)
@@ -271,26 +292,37 @@ func segment_permis(a: Vector3, b: Vector3) -> bool:
 
 ## v49 : le corps entier (cylindre de rayon_corps, de 0,15 m à 1,35 m) peut-il glisser de a à b
 ## sans toucher le décor ni le joueur ?
+## v51 (audit n°10, A10-04) : un balayage ne voit pas toujours une forme déjà en contact au
+## départ. La place d'arrivée est donc toujours contrôlée par chevauchement ; un corps déjà en
+## contact au départ n'a le droit qu'à un pas qui le mène à une place libre (sortie
+## d'intersection), jamais à traverser. La forme et la requête sont gardées d'un pas à l'autre.
 func volume_libre(a: Vector3, b: Vector3) -> bool:
-	var forme := CylinderShape3D.new()
-	forme.radius = rayon_corps
-	forme.height = 1.2
-	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = forme
-	q.transform = Transform3D(Basis.IDENTITY, a + Vector3(0, 0.75, 0))
-	q.motion = b - a
-	q.collision_mask = Interaction.MASQUE_MONDE | Interaction.MASQUE_JOUEUR
+	if _forme_volume == null or not is_equal_approx(_forme_volume.radius, rayon_corps):
+		_forme_volume = CylinderShape3D.new()
+		_forme_volume.radius = rayon_corps
+		_forme_volume.height = 1.2
+		_requete_volume = PhysicsShapeQueryParameters3D.new()
+		_requete_volume.shape = _forme_volume
+		_requete_volume.collision_mask = Interaction.MASQUE_MONDE | Interaction.MASQUE_JOUEUR
+	var q := _requete_volume
 	q.exclude = exclure
 	var espace := corps.get_world_3d().direct_space_state
-	var r := espace.cast_motion(q)
-	if r.size() == 2 and r[0] >= 1.0:
+	# Arrivée : une place libre, sinon rien.
+	q.transform = Transform3D(Basis.IDENTITY, b + Vector3(0, 0.75, 0))
+	q.motion = Vector3.ZERO
+	requetes_physiques += 1
+	if not espace.intersect_shape(q, 1).is_empty():
+		return false
+	# Départ déjà en contact : le pas vers une place libre est la sortie d'intersection.
+	q.transform = Transform3D(Basis.IDENTITY, a + Vector3(0, 0.75, 0))
+	requetes_physiques += 1
+	if not espace.intersect_shape(q, 1).is_empty():
 		return true
-	if r.size() == 2 and r[1] <= 0.0:
-		# Déjà en contact au départ : le pas est permis s'il mène à une place libre.
-		q.transform = Transform3D(Basis.IDENTITY, b + Vector3(0, 0.75, 0))
-		q.motion = Vector3.ZERO
-		return espace.intersect_shape(q, 1).is_empty()
-	return false
+	# Départ et arrivée libres : rien ne doit se trouver entre les deux.
+	q.motion = b - a
+	requetes_physiques += 1
+	var r := espace.cast_motion(q)
+	return r.size() == 2 and r[0] >= 1.0
 
 
 ## Le segment entre-t-il dans le rectangle ? (Sortir d'un rectangle où l'on se trouve déjà est
@@ -327,6 +359,7 @@ func points_de_passage() -> Array[Vector3]:
 ## premier point d'un plus court chemin par les points de passage ; c (attendre) s'il n'y en a pas.
 func prochain_point(c: Vector3, d: Vector3) -> Vector3:
 	en_attente = false
+	calculs_chemin += 1
 	if c.distance_to(d) < 0.01 or segment_permis(c, d):
 		return d
 	var noeuds: Array[Vector3] = [c]

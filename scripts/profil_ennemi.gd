@@ -23,6 +23,9 @@ extends Resource
 @export var zone_joueur := Rect2()
 ## En mode Exploration, s'approche-t-il quand même du joueur (v41 : R-51 non) ?
 @export var poursuit_en_exploration := true
+## v51 (audit n°10, A10-03) : en mode Exploration, fait-il quand même sa ronde (sans jamais
+## poursuivre, préparer un coup ni faire de dégâts) ? Choix de Tibo pour G-61 : oui.
+@export var ronde_en_exploration := false
 ## Son d'un coup de bâton accepté (v35) : tissu pour la présence, métal pour le Gardien.
 @export var son_impact := "sfx_impact_tissu"
 
@@ -112,7 +115,8 @@ static func g61() -> ProfilEnnemi:
 	p.zone = (SortieService.ZONES["atelier"] as Rect2).grow(-0.4)
 	p.interdits = RencontresSortie.interdits_g61()
 	p.zone_joueur = SortieService.ZONES["atelier"]
-	# Exploration : aucun signal menaçant, il reste à sa ronde.
+	# Exploration : ronde passive (choix de Tibo, v51) ; jamais de poursuite, de signal ni de coup.
 	p.poursuit_en_exploration = false
+	p.ronde_en_exploration = true
 	p.son_impact = "sfx_impact_metal"
 	return p

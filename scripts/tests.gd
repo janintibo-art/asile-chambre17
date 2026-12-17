@@ -70,7 +70,7 @@ func _groupes() -> Array:
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
 		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
-		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41], ["deplacement", _deplacement_v42], ["sous_sol_extras", _sous_sol_extras_v44], ["labo_ceinture", _labo_ceinture_v45], ["campagne6", _campagne6_v46], ["sortie", _sortie_v46], ["sortie_enigmes", _sortie_enigmes_v47], ["sortie_g61", _sortie_g61_v47], ["sortie_fin", _sortie_fin_v47], ["sortie_o61", _sortie_o61_v49], ["sortie_veilleur", _sortie_veilleur_v49], ["memoire6", _memoire6_v50], ["finitions6", _finitions6_v50],
+		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41], ["deplacement", _deplacement_v42], ["sous_sol_extras", _sous_sol_extras_v44], ["labo_ceinture", _labo_ceinture_v45], ["campagne6", _campagne6_v46], ["sortie", _sortie_v46], ["sortie_enigmes", _sortie_enigmes_v47], ["sortie_g61", _sortie_g61_v47], ["sortie_fin", _sortie_fin_v47], ["sortie_o61", _sortie_o61_v49], ["sortie_veilleur", _sortie_veilleur_v49], ["memoire6", _memoire6_v50], ["finitions6", _finitions6_v50], ["audit10", _audit10_v51],
 	]
 
 
@@ -95,6 +95,16 @@ func _lancer() -> void:
 	# Un nom mal écrit ne doit jamais donner un faux « 0 échoués ».
 	for nom in inconnus:
 		ok(false, "groupe de tests inconnu : « %s »" % nom)
+	# v51 (audit n°10, A10-01) : contrôle de fin de suite, indépendant de MM01/MM02 : une fois
+	# les groupes finis et leurs décors libérés, aucun nœud orphelin (nœud créé hors de l'arbre et
+	# jamais libéré). Les orphelins sont listés dans le journal s'il y en a.
+	for k in 4:
+		await get_tree().process_frame
+	var orphelins := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	if orphelins > 0:
+		print("  Nœuds orphelins restants :")
+		Node.print_orphan_nodes()
+	ok(orphelins == 0, "FU01 A10-01 fin de suite : aucun nœud orphelin après les groupes (%d)" % orphelins)
 	if not choisis.is_empty():
 		print("(groupes lancés : %s)" % ", ".join(PackedStringArray(choisis)))
 	print("=== %d réussis, %d échoués ===" % [reussites, echecs])
@@ -1809,6 +1819,7 @@ func _corps_test(p: Vector3) -> CharacterBody3D:
 	var c := CharacterBody3D.new()
 	c.collision_layer = Interaction.MASQUE_JOUEUR
 	c.collision_mask = Interaction.MASQUE_MONDE
+	c.add_to_group("corps_joueur")
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.2
@@ -9489,7 +9500,12 @@ func _labo_ceinture_v45() -> void:
 	var o: Objet = obj("O51")
 	var avant := not ce.disponible() and not ce.ranger(o) and ce.retirer(prise) == null
 	o = _prendre_labo("O51")
-	ok(avant and ce.disponible() and ce.id_outil == "O51" and MainVR.ceinture() == ce and Ceinture.new().id_outil == "O41", "LZ01 ceinture du laboratoire : inutilisable avant d'avoir pris O51, disponible ensuite ; celle du sous-sol reste au bâton O41")
+	# v51 (audit n°10, A10-01) : cette ceinture de comparaison était créée sans parent et jamais
+	# libérée : c'était le nœud orphelin et les « 3 ObjectDB / 1 resource » de la fin de suite.
+	var ce_defaut := Ceinture.new()
+	var id_defaut := ce_defaut.id_outil
+	ce_defaut.free()
+	ok(avant and ce.disponible() and ce.id_outil == "O51" and MainVR.ceinture() == ce and id_defaut == "O41", "LZ01 ceinture du laboratoire : inutilisable avant d'avoir pris O51, disponible ensuite ; celle du sous-sol reste au bâton O41")
 	var charges0: int = l.stabilisateur.charges
 	var r := ce.ranger(o)
 	ok(r and ce.range and o.range_ceinture and not o.tenu and not o.visible and o.collision_layer == 0 and Jeu.equipement == {"version": 1, "ceinture": "O51"} and not Jeu.objets_rappelables().has("O51"), "LZ02 ranger O51 : plus tenu, invisible, sans collision, pas de rappel ; la sauvegarde ne garde que son identifiant")
@@ -11158,10 +11174,12 @@ func _sortie_veilleur_v49() -> void:
 	for k in 240:
 		await get_tree().physics_frame
 		menace_vue = menace_vue or s.rencontres.g61.etat == "ANTICIPATION" or s.rencontres._signal.visible
-	var immobile: bool = s.enigmes.g61.position.distance_to(EnigmesSortie.POSITION_G61) < 0.01
+	# v51 (audit n°10, A10-03, choix de Tibo) : en Exploration il fait sa ronde passive (il roule,
+	# reste à une place permise de l'atelier), sans jamais préparer de coup.
+	var immobile: bool = s.rencontres.g61.distance_parcourue > 0.0 and _g61_permis(s.enigmes.g61.position) and s.rencontres.g61.attaques == 0
 	for n in range(9, 14):
 		await _etape_sortie_v47(s, n)
-	ok(not menace_vue and immobile and s.combat.sante == CombatManager.SANTE_MAX and not Jeu.a("s6_o61") and Jeu.a("chapitre_7") and s.chapitre_fini, "SK21 L6-46 exploration, sans prendre O61 : aucun signal menaçant, aucun dommage, le Veilleur reste à sa ronde ; ISOLER depuis le refuge puis la fin de l'acte I")
+	ok(not menace_vue and immobile and s.combat.sante == CombatManager.SANTE_MAX and not Jeu.a("s6_o61") and Jeu.a("chapitre_7") and s.chapitre_fini, "SK21 L6-46 exploration, sans prendre O61 : aucun signal menaçant, aucun dommage, le Veilleur fait sa ronde passive (v51) ; ISOLER depuis le refuge puis la fin de l'acte I")
 	await _fin_sortie_v47()
 	# Retour au quai : trajet vérifié, jamais de menace pendant le retour.
 	Jeu.reglages["difficulte"] = "normal"
@@ -11229,8 +11247,8 @@ func _memoire6_v50() -> void:
 		Jeu.niveau.queue_free()
 		Jeu.niveau = null
 		await get_tree().process_frame
-	# Les groupes lancés avant celui-ci peuvent avoir laissé leurs propres orphelins : on compare
-	# à ce point de départ (aucun nouvel orphelin), pas à zéro.
+	# v51 (audit n°10, A10-01) : l'orphelin laissé par un groupe plus ancien (LZ01) est corrigé ;
+	# le critère redevient absolu : zéro orphelin (orphelins0 n'est plus qu'imprimé).
 	for k in 4:
 		await get_tree().process_frame
 	var orphelins0 := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
@@ -11257,8 +11275,8 @@ func _memoire6_v50() -> void:
 		print("  MESURES %d;%d;%d;%d;%d;%d" % mm)
 	var m10: Array = mesures[1]
 	var m20: Array = mesures[2]
-	var stable: bool = m20[2] == m10[2] and m10[4] == orphelins0 and m20[4] == orphelins0 and absi(int(m20[1]) - int(m10[1])) <= 50 and absi(int(m20[3]) - int(m10[3])) <= 20
-	ok(stable, "MM01 L6-63 vingt tours chambre 17 → aile → archives → sous-sol → laboratoire → sortie : nœuds identiques, aucun nouvel orphelin (%d au départ), objets et ressources stables entre le 10e et le 20e tour (%s → %s)" % [orphelins0, str(m10), str(m20)])
+	var stable: bool = m20[2] == m10[2] and m10[4] == 0 and m20[4] == 0 and absi(int(m20[1]) - int(m10[1])) <= 50 and absi(int(m20[3]) - int(m10[3])) <= 20
+	ok(stable, "MM01 L6-63 vingt tours chambre 17 → aile → archives → sous-sol → laboratoire → sortie : nœuds identiques, zéro orphelin (%d au départ du groupe), objets et ressources stables entre le 10e et le 20e tour (%s → %s)" % [orphelins0, str(m10), str(m20)])
 	# L6-63 : dix reprises de la sortie pendant la rencontre du Veilleur (le cas le plus chargé :
 	# émetteur, ceinture, combat, modèle, sons).
 	var diff_avant = Jeu.reglages.get("difficulte", "normal")
@@ -11277,11 +11295,11 @@ func _memoire6_v50() -> void:
 			reprises.append(_memoire_moteur())
 	var r5: Array = reprises[0]
 	var r10: Array = reprises[1]
-	var reprises_ok: bool = uniques and r10[1] == r5[1] and r5[3] == orphelins0 and r10[3] == orphelins0 and absi(int(r10[0]) - int(r5[0])) <= 50 and absi(int(r10[2]) - int(r5[2])) <= 20 and s.rencontres.etat in ["SIGNAL", "ACTIF"]
+	var reprises_ok: bool = uniques and r10[1] == r5[1] and r5[3] == 0 and r10[3] == 0 and absi(int(r10[0]) - int(r5[0])) <= 50 and absi(int(r10[2]) - int(r5[2])) <= 20 and s.rencontres.etat in ["SIGNAL", "ACTIF"]
 	print("  MESURES reprise;objets;noeuds;ressources;orphelins;memoire_mo")
 	print("  MESURES 5;%d;%d;%d;%d;%d" % r5)
 	print("  MESURES 10;%d;%d;%d;%d;%d" % r10)
-	ok(reprises_ok, "MM02 L6-63 dix reprises pendant la rencontre du Veilleur : un seul Veilleur, un seul O61, sons et journal bornés ; nœuds identiques et aucun nouvel orphelin entre la 5e et la 10e reprise (%s → %s)" % [str(r5), str(r10)])
+	ok(reprises_ok, "MM02 L6-63 dix reprises pendant la rencontre du Veilleur : un seul Veilleur, un seul O61, sons et journal bornés ; nœuds identiques et zéro orphelin à la 5e et à la 10e reprise (%s → %s)" % [str(r5), str(r10)])
 	await _fin_sortie_v47()
 	Jeu.reglages["difficulte"] = diff_avant
 	_effacer_sauvegardes()
@@ -11439,5 +11457,310 @@ func _finitions6_v50() -> void:
 	ok(petites.is_empty() and not nomme, "FS04 L6-64 inscriptions de la sortie : aucune ligne du décor sous 12 mm, aucune d'un objet en main sous 8 mm (%s), aucune ne nomme le responsable" % ", ".join(PackedStringArray(petites)))
 	await _fin_sortie_v47()
 	Jeu.reglages = reglages_avant
+	Jeu.en_vr = vr_avant
+	_effacer_sauvegardes()
+
+
+# =========================================================================
+# v51 : corrections de l'audit n°10 (A10-02 à A10-10), recette V51-xx
+# =========================================================================
+
+## Un bloc de la sortie de service fini (chaîne complète), écrit puis relu comme une sauvegarde
+## de la v50 : choix « temoin » ou « copie ».
+func _sortie_finie_v50(choix: String) -> SortieService:
+	var s := await _sortie_v47_depart()
+	for n in range(1, 14):
+		await _etape_sortie_v47(s, n, choix)
+	return s
+
+
+func _audit10_v51() -> void:
+	print("-- Audit n°10 : seuil, ronde, retour, gardes, cohérence du choix, sons (v51) --")
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	var diff_avant = Jeu.reglages.get("difficulte", "normal")
+	# ---------------------------------------------------------------- A10-02 seuil
+	var s := await _sortie_v47_depart()
+	var e := s.enigmes
+	for n in range(1, 12):
+		await _etape_sortie_v47(s, n)
+	# Avant L61 : la destination du sas est refusée, un corps posé là ne termine rien.
+	var tp_refuse: bool = not s.destination_permise(Vector3(69.5, 0, 10.5))
+	_placer_corps_sortie(Vector3(69.5, 0, 10.5))
+	await _images_physiques(3)
+	s.franchir_seuil()
+	var avant_l61: bool = not s.chapitre_fini and s.refus_fin() in ["chaine", "autorisation", "porte"]
+	_placer_corps_sortie(Vector3(61.3, 0, 9.25))
+	await _images_physiques(2)
+	await _etape_sortie_v47(s, 12)
+	await attendre(SortieService.DUREE_PORTE + 0.3)
+	var fins := [0]
+	s.fin_chapitre.connect(func(): fins[0] += 1)
+	# À cheval sur le seuil : centre dans SEUIL_COUR mais à moins d'un rayon de capsule du bord.
+	var bords := [Vector3(66.75, 0, 10.5), Vector3(66.9, 0, 10.5), Vector3(69.5, 0, 8.2), Vector3(69.5, 0, 12.8)]
+	var aucun_bord := true
+	for p in bords:
+		_placer_corps_sortie(p)
+		await _images_physiques(3)
+		s.franchir_seuil()
+		aucun_bord = aucun_bord and fins[0] == 0 and s.refus_fin() == "corps"
+	ok(tp_refuse and avant_l61 and aucun_bord, "AD01 V51-06/08 avant L61 la téléportation dans le sas est refusée et un corps posé là ne termine rien ; capsule à cheval sur le seuil (4 bords, centre à moins de 25 cm du bord) : pas de fin")
+	# Roomscale : la tête (caméra) dans le sas, le corps dehors (bloqué par la porte) : pas de fin.
+	_placer_corps_sortie(Vector3(65.7, 0, 10.5))
+	await _images_physiques(3)
+	var tete_seule: bool = fins[0] == 0 and not s.corps_au_seuil()
+	ok(tete_seule and s.corps_joueur() == _corps_sortie, "AD02 V51-09 seul le corps réel du joueur compte (tête et mains ignorées) : corps dans l'atelier, pas de fin")
+	# Téléportation dans le sas après l'ouverture : la fin vient de la revalidation à chaque image
+	# (aucun appel direct), une seule fois.
+	var tp_ok: bool = s.destination_permise(Vector3(69.5, 0, 10.5))
+	_placer_corps_sortie(Vector3(69.5, 0, 10.5))
+	await _images_physiques(4)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	s.franchir_seuil()
+	_placer_corps_sortie(Vector3(68.0, 0, 11.5))
+	await _images_physiques(3)
+	s.franchir_seuil()
+	ok(tp_ok and fins[0] == 1 and s.chapitre_fini and Jeu.a("chapitre_7") and _compte_notes("N69") == 1, "AD03 V51-07/08 téléportation dans le sas porte ouverte : fin par la revalidation à chaque image, une seule (N69 une fois), même après d'autres passages")
+	# Après la fin : callbacks tardifs sans effet sur le rapport (V51-27).
+	var bilan_avant: Dictionary = Jeu.bilan_fige.duplicate(true)
+	var r1: bool = e.resoudre_g61("combat", "neutralise", true)
+	var r2: bool = e.valider_choix("copie", true)
+	s.franchir_seuil()
+	ok(not r1 and not r2 and Jeu.bilan_fige == bilan_avant and e.choix == "temoin" and _compte_notes("N67C") == 0 and fins[0] == 1, "AD04 V51-27 après la fin, résolution, choix et seuil rappelés : refusés, rapport inchangé")
+	await _fin_sortie_v47()
+	# Panne d'écriture au seuil (V51-10).
+	s = await _sortie_v47_depart()
+	e = s.enigmes
+	for n in range(1, 13):
+		await _etape_sortie_v47(s, n)
+	await attendre(SortieService.DUREE_PORTE + 0.3)
+	Jeu.sauvegarder()
+	_bloquer_ecriture(Jeu.CHEMIN_TEMP)
+	_placer_corps_sortie(Vector3(69.5, 0, 10.5))
+	await _images_physiques(4)
+	s.franchir_seuil()
+	var sur_disque: Dictionary = Jeu.examiner_sauvegarde().get("donnees", {})
+	var bloc6: Dictionary = (sur_disque.get("campagne", {}) as Dictionary).get("sortie_service", {})
+	var intact: bool = s.chapitre_fini and Jeu.derniere_erreur_sauvegarde != "" and not bool((bloc6.get("flags", {}) as Dictionary).get("chapitre_7", false)) and bool((bloc6.get("flags", {}) as Dictionary).get("s6_l61_valide", false))
+	_debloquer_ecriture(Jeu.CHEMIN_TEMP)
+	var reecrit: bool = Jeu.sauvegarder()
+	var apres: Dictionary = Jeu.examiner_sauvegarde().get("donnees", {})
+	var bloc6b: Dictionary = (apres.get("campagne", {}) as Dictionary).get("sortie_service", {})
+	ok(intact and reecrit and bool((bloc6b.get("flags", {}) as Dictionary).get("chapitre_7", false)) and _compte_notes("N69") == 1, "AD05 V51-10 écriture impossible au seuil : fin unique en mémoire, la dernière sauvegarde (L61 validée, avant la fin) reste intacte ; l'écriture suivante réussit")
+	await _fin_sortie_v47()
+	# ---------------------------------------------------------------- A10-03 ronde
+	Jeu.reglages["difficulte"] = "exploration"
+	s = await _sortie_v49_atelier()
+	var r := s.rencontres.g61
+	var etats := {}
+	var suivi := func(x: String): etats[x] = true
+	r.etat_change.connect(suivi)
+	# Joueur à découvert, tout près du Veilleur.
+	_placer_corps_sortie(Vector3(63.4, 0, 10.9))
+	await _images_physiques(2)
+	var d0 := r.distance_parcourue
+	var dist_min := 99.0
+	for k in 40:
+		await attendre(0.1)
+		var j := s.position_joueur()
+		dist_min = minf(dist_min, Vector2(j.x, j.z).distance_to(Vector2(s.enigmes.g61.position.x, s.enigmes.g61.position.z)))
+	ok(s.rencontres.etat == "ACTIF" and r.distance_parcourue - d0 > 0.5 and r.temps_roulage > 0.5 and r.attaques == 0 and not etats.has("ANTICIPATION") and s.combat.degats_recus == 0, "AD06 V51-11/12 Exploration : le Veilleur fait sa ronde (%.2f m en 4 s), joueur à découvert tout près : aucune poursuite, aucun signal d'attaque ni dégât" % (r.distance_parcourue - d0))
+	# Menu ouvert : position figée, roues coupées (V51-38).
+	Jeu.en_pause = true
+	await _images_physiques(2)
+	var p_pause: Vector3 = s.enigmes.g61.position
+	await attendre(0.6)
+	var fige: bool = s.enigmes.g61.position == p_pause and s.rencontres._roues < 0
+	Jeu.en_pause = false
+	ok(fige, "AD07 V51-38 carnet ouvert pendant la ronde : Veilleur figé, roues coupées")
+	await _fin_sortie_v47()
+	# Normal : poursuite et attaque (V51-13).
+	Jeu.reglages["difficulte"] = "normal"
+	s = await _sortie_v49_atelier()
+	r = s.rencontres.g61
+	_placer_corps_sortie(Vector3(63.6, 0, 10.9))
+	await attendre(4.0)
+	ok(r.attaques >= 1, "AD08 V51-13 Normal, joueur à découvert près du Veilleur : poursuite, anticipation puis attaque (%d)" % r.attaques)
+	# Sons de la rencontre coupés à la résolution (V51-37).
+	var jetons: Array = s.rencontres.sons_actifs.duplicate()
+	_placer_corps_sortie(Vector3(61.3, 0, 9.25))
+	await _images_physiques(3)
+	e = s.enigmes
+	e.choisir_commande("isoler")
+	e.confirmer_g61()
+	var restent := 0
+	for j in jetons:
+		if Sons.en_cours(j):
+			restent += 1
+	ok(Jeu.a("s6_g61_resolu") and s.rencontres.sons_actifs.is_empty() and restent == 0 and s.rencontres._roues < 0, "AD09 V51-37 résolution pendant les signaux : sons de la rencontre (%d) et roues coupés" % jetons.size())
+	await _fin_sortie_v47()
+	# ---------------------------------------------------------------- A10-04 retour
+	Jeu.reglages["difficulte"] = "exploration"
+	s = await _sortie_v49_atelier()
+	e = s.enigmes
+	r = s.rencontres.g61
+	_placer_corps_sortie(Vector3(61.3, 0, 9.25))
+	await _images_physiques(3)
+	e.choisir_commande("station")
+	var c0 := r.calculs_chemin
+	var q0 := r.requetes_physiques
+	var images := [0]
+	var compter := func(): images[0] += 1
+	get_tree().physics_frame.connect(compter)
+	e.valider_station()
+	await attendre(1.0)
+	get_tree().physics_frame.disconnect(compter)
+	var calculs := r.calculs_chemin - c0
+	var requetes := r.requetes_physiques - q0
+	ok(calculs >= 1 and calculs <= 12 and images[0] > 20 and requetes <= images[0] * 8, "AD10 V51-21 retour au quai : %d calculs complets de chemin en 1 s pour %d images physiques (au plus 8 par seconde + points atteints), %d requêtes physiques (bornées par image)" % [calculs, images[0], requetes])
+	await attendre(2.5)
+	var arrive: bool = e.etat_g61 == "quai"
+	ok(arrive, "AD11 V51-16 STATION, VALIDER : arrivée à quai sans menace (état %s)" % e.etat_g61)
+	await _fin_sortie_v47()
+	# Joueur à côté de la ligne directe, hors du segment suivi : pas de blocage injustifié (V51-17).
+	s = await _sortie_v49_atelier()
+	e = s.enigmes
+	_placer_corps_sortie(Vector3(61.3, 0, 9.25))
+	await _images_physiques(3)
+	e.choisir_commande("station")
+	e.valider_station()
+	await _images_physiques(2)
+	_placer_corps_sortie(Vector3(63.7, 0, 11.4))
+	await attendre(3.0)
+	var quai2: bool = e.etat_g61 == "quai"
+	# Pause pendant un trajet : rien ne bouge (V51-22).
+	ok(quai2, "AD12 V51-17 joueur près du trajet mais hors du segment suivi (plus de 75 cm) : pas d'attente injustifiée, arrivée à quai")
+	await _fin_sortie_v47()
+	s = await _sortie_v49_atelier()
+	e = s.enigmes
+	_placer_corps_sortie(Vector3(61.3, 0, 9.25))
+	await _images_physiques(3)
+	e.choisir_commande("station")
+	e.valider_station()
+	await attendre(0.3)
+	Jeu.en_pause = true
+	var pp: Vector3 = e.g61.position
+	await attendre(0.5)
+	var immobile: bool = e.g61.position == pp
+	Jeu.en_pause = false
+	await attendre(3.0)
+	ok(immobile and e.etat_g61 == "quai", "AD13 V51-22 menu ouvert pendant le retour : position figée, reprise sûre jusqu'au quai")
+	# Contact initial (V51-20) : un obstacle posé sur le Veilleur ; un pas vers une place libre est
+	# une sortie d'intersection, un pas qui reste dans l'obstacle est refusé.
+	r = s.rencontres.g61
+	var bloc := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(0.3, 1.0, 0.3)
+	cs.shape = bx
+	bloc.add_child(cs)
+	s.add_child(bloc)
+	var a0 := Vector3(63.0, 0, 11.0)
+	bloc.global_position = a0 + Vector3(0, 0.75, 0)
+	await _images_physiques(2)
+	var sortir: bool = r.volume_libre(a0, a0 + Vector3(-0.8, 0, 0))
+	var rester: bool = r.volume_libre(a0, a0 + Vector3(0.05, 0, 0))
+	var traverser: bool = r.volume_libre(a0 + Vector3(-0.8, 0, 0), a0 + Vector3(0.8, 0, 0))
+	ok(sortir and not rester and not traverser, "AD14 V51-20 contact initial : sortie vers une place libre permise, rester ou traverser l'obstacle refusé")
+	bloc.queue_free()
+	await _fin_sortie_v47()
+	# ---------------------------------------------------------------- A10-05 gardes
+	s = await _sortie_v47_depart()
+	e = s.enigmes
+	var tot: bool = e.resoudre_g61("maintenance", "isole", true)
+	ok(not tot and not Jeu.a("s6_g61_resolu") and not Jeu.a("s6_g61_vu") and _compte_notes("N65") == 0 and e.refus_resolution("maintenance", "isole") == "trop_tot", "AD15 V51-23 résolution appelée avant l'atelier : refusée, aucun drapeau")
+	for n in range(1, 9):
+		await _etape_sortie_v47(s, n)
+	var inconnus: bool = not e.resoudre_g61("parole", "quai", true) and not e.resoudre_g61("combat", "quai", true) and not e.resoudre_g61("maintenance", "neutralise", true) and not e.resoudre_g61("maintenance", "quai", true)
+	ok(inconnus and not Jeu.a("s6_g61_resolu") and e.refus_resolution("combat", "neutralise") == "pas_neutralise", "AD16 V51-24 méthode inconnue, couple incohérent, quai sans arrivée, combat sans neutralisation : tout est refusé")
+	var choix_tot: bool = e.valider_choix("temoin", true)
+	ok(not choix_tot and not Jeu.a("s6_choix") and _objets_actifs("L61") == 0 and _compte_notes("N67T") == 0, "AD17 V51-26 choix confirmé avant la résolution et le contact : refusé, aucune L61")
+	await _etape_sortie_v47(s, 9)
+	var double_r: bool = e.resoudre_g61("maintenance", "isole", true) or e.resoudre_g61("combat", "neutralise", true)
+	ok(not double_r and e.methodes.get("g61") == "maintenance" and _compte_notes("N65") == 1, "AD18 V51-25 deuxième résolution juste après la première : refusée, une méthode, une N65")
+	var sans_contact: bool = e.valider_choix("copie", true)
+	await _etape_sortie_v47(s, 10)
+	Jeu.sauvegarder()
+	_bloquer_ecriture(Jeu.CHEMIN_TEMP)
+	e.selectionner("copie")
+	e.confirmer_choix()
+	var en_memoire: bool = e.choix == "copie" and _objets_actifs("L61") == 1 and Jeu.derniere_erreur_sauvegarde != ""
+	_debloquer_ecriture(Jeu.CHEMIN_TEMP)
+	s = await _sortie_recharge(s)
+	ok(not sans_contact and en_memoire and s.enigmes.choix == "copie" and _objets_actifs("L61") == 1 and _compte_notes("N67C") == 1 and _compte_notes("N67T") == 0, "AD19 V51-28 choix sans contact refusé ; écriture impossible juste après le choix : choix gardé en mémoire, puis écrit, une seule L61, une note")
+	await _fin_sortie_v47()
+	# ---------------------------------------------------------------- A10-06 cohérence
+	for c in ["temoin", "copie"]:
+		s = await _sortie_finie_v50(c)
+		Jeu.sauvegarder()
+		var ex: Dictionary = Jeu.examiner_sauvegarde()
+		s.queue_free()
+		await get_tree().process_frame
+		Jeu.niveau = null
+		Jeu.appliquer_donnees(ex["donnees"])
+		var l := Jeu.lecture_chapitre6()
+		ok(Jeu.chapitre == 6 and l.get("priorite") == c and l.get("methode_g61") == "maintenance" and l.get("arret_g61") == "isole" and (l.get("bilan", {}) as Dictionary).get("priorite") == c and Jeu.CHAPITRES == 6 and Jeu.chapitre_ouvert == 6, "AD20 V51-29/30 sauvegarde fin complète, choix %s : relue intacte, lecteur du chapitre 6 cohérent ; aucun chapitre 7 ouvert tant qu'il n'existe pas" % c)
+		await _fin_sortie_v47()
+	# Fin forgée : une étape retirée du fichier.
+	s = await _sortie_finie_v50("temoin")
+	var bloc_fin: Dictionary = Jeu.bloc_courant()
+	var forge: Dictionary = bloc_fin.duplicate(true)
+	(forge["flags"] as Dictionary).erase("s6_contradiction")
+	var forge2: Dictionary = bloc_fin.duplicate(true)
+	(forge2["room_state"] as Dictionary).erase("choix")
+	ok(Jeu.sortie_terminee(bloc_fin) and not Jeu.sortie_terminee(forge) and not Jeu.sortie_terminee(forge2), "AD21 V51-31 fin forgée (une étape ou le choix retirés) : chapitre 6 non terminé pour la suite")
+	# Couples incohérents relus.
+	var p1 = Jeu.pieces_sortie_propres({"methodes": {"g61": "combat"}, "g61_arret": "quai", "choix": "temoin"})
+	var p2 = Jeu.pieces_sortie_propres({"methodes": {"g61": "maintenance"}, "g61_arret": "neutralise"})
+	var p3 = Jeu.pieces_sortie_propres({"methodes": {"g61": "parole"}, "g61_arret": "isole", "choix": "les_deux"})
+	ok(p1["g61_arret"] == "neutralise" and p1["choix"] == "temoin" and p2["g61_arret"] == "quai" and not p3.has("g61_arret") and not p3.has("choix"), "AD22 V51-32 couples incohérents normalisés (combat → neutralisé, maintenance → quai) ; méthode ou choix inconnus retirés, jamais inventés")
+	# Notes contradictoires et rapport contradictoire dans le fichier.
+	var faux: Dictionary = bloc_fin.duplicate(true)
+	(faux["notes"] as Array).append({"id": "N67C", "titre": EnigmesSortie.TITRE_N67C, "texte": EnigmesSortie.TEXTE_N67C})
+	(faux["notes"] as Array).append({"id": "N65", "titre": "x", "texte": "x"})
+	(faux["bilan"] as Dictionary)["priorite"] = "copie"
+	var preuves_avant: Array = (faux.get("optional_evidence", []) as Array).duplicate()
+	Jeu._appliquer_bloc(faux)
+	var une_note: bool = _compte_notes("N67T") == 1 and _compte_notes("N67C") == 0 and _compte_notes("N65") == 1
+	ok(une_note and Jeu.bilan_fige.get("priorite") == "temoin" and Jeu.preuves == preuves_avant, "AD23 V51-33/34 N67T et N67C (et N65 en double) dans le fichier, rapport « copie » pour un état témoin : une seule note dérivée valide, rapport réconcilié, preuves gardées")
+	var sans_choix: Dictionary = bloc_fin.duplicate(true)
+	(sans_choix["room_state"] as Dictionary)["choix"] = "les_deux"
+	Jeu._appliquer_bloc(sans_choix)
+	ok(not Jeu.a("s6_choix") and not Jeu.a("s6_l61_valide") and not Jeu.a("chapitre_7") and Jeu.a("s6_contact") and _compte_notes("N67T") == 0 and _compte_notes("N67C") == 0 and _compte_notes("N69") == 0 and _compte_notes("N66") == 1 and Jeu.preuves == (bloc_fin.get("optional_evidence", []) as Array), "AD24 V51-33 choix illisible : le choix est à refaire (contact gardé), notes dérivées retirées, preuves gardées")
+	Jeu._appliquer_bloc(bloc_fin)
+	await _fin_sortie_v47()
+	# 6 → 3 → 6, puis instantané de l'acte II et rejeu.
+	s = await _sortie_finie_v50("temoin")
+	Jeu.sauvegarder()
+	s.queue_free()
+	await get_tree().process_frame
+	Jeu.niveau = null
+	Jeu.source_pieces = Callable()
+	Jeu.appliquer_donnees(Jeu.examiner_sauvegarde()["donnees"])
+	Jeu.changer_chapitre(3)
+	var vu3 := Jeu.priorite_acte2()
+	Jeu.changer_chapitre(6)
+	ok(vu3 == "temoin" and Jeu.priorite_acte2() == "temoin" and Jeu.lecture_chapitre6().get("priorite") == "temoin", "AD25 V51-35 chapitre 6 → 3 → 6 : priorité stable")
+	var pris := Jeu.prendre_instantane_acte2()
+	var encore := Jeu.prendre_instantane_acte2()
+	# Rejeu du chapitre 6 avec l'autre choix (bloc modifié comme après une nouvelle partie du 6).
+	var rejeu: Dictionary = Jeu.bloc_courant()
+	(rejeu["room_state"] as Dictionary)["choix"] = "copie"
+	Jeu._appliquer_bloc(rejeu)
+	Jeu.sauvegarder()
+	var ex2: Dictionary = Jeu.examiner_sauvegarde()
+	Jeu.appliquer_donnees(ex2["donnees"])
+	var mauvais := {"chapitre": 6, "ouvert": 6, "acte2": {"priorite": "les_deux", "methode_g61": "maintenance"}}
+	ok(pris and not encore and Jeu.lecture_chapitre6().get("priorite") == "copie" and Jeu.priorite_acte2() == "temoin" and Jeu.instantane_acte2 == {"priorite": "temoin", "methode_g61": "maintenance"} and not Jeu.campagne_valide(mauvais), "AD26 V51-36 instantané pris à l'entrée de l'acte II, une seule fois ; rejouer le 6 avec l'autre choix change son rapport mais pas la priorité de l'acte II (relue du fichier) ; instantané abîmé refusé")
+	await _fin_sortie_v47()
+	# ---------------------------------------------------------------- A10-10 raccord de la cour
+	s = await _sortie_v47_depart()
+	var arrivee7 := Vector3(69.0, 0, 10.5)
+	var ext: Dictionary = SortieService.PORTES["exterieur"]
+	var sas: Rect2 = SortieService.ZONES["sas_cour"]
+	ok(s.volume_libre(arrivee7) and SortieService.nom_zone(arrivee7) == "sas_cour" and SortieService.SEUIL_COUR.grow(-SortieService.MARGE_SEUIL).has_point(Vector2(arrivee7.x, arrivee7.z)) and ext["etat"] == "condamnee" and (ext["centre"] as Vector3).x == 72.0 and sas.position.y < (ext["centre"] as Vector3).z and (ext["centre"] as Vector3).z < sas.end.y and sas == Rect2(66.09, 8.09, 5.82, 4.82), "AD27 V51-56 raccord du chapitre 7 (fixture) : une arrivée au centre du sas est libre, dans le sas et le seuil ; la porte extérieure (X 72, mur est du sas) reste condamnée ; coordonnées du sas inchangées")
+	await _fin_sortie_v47()
+	Jeu.reglages["difficulte"] = diff_avant
 	Jeu.en_vr = vr_avant
 	_effacer_sauvegardes()

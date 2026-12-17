@@ -378,15 +378,27 @@ func _lancer_sortie() -> void:
 	Mesures.etape_forcee = "WARMUP_attente_g61"
 	e.entrer_atelier()
 	await _attendre_que(func() -> bool: return r.etat == "ACTIF" and r.g61 != null and r.g61.active(), 90.0)
+	# v51 (audit n°10, A10-03) : S09 mesure une vraie ronde (Exploration : ronde passive, choix de
+	# Tibo) ; distance, temps de roulage, pas refusés et attaques sont écrits dans le résumé.
+	var d0: float = r.g61.distance_parcourue if r.g61 != null else 0.0
+	var t0: float = r.g61.temps_roulage if r.g61 != null else 0.0
+	var p0: int = r.g61.pas_refuses if r.g61 != null else 0
+	var a0: int = r.g61.attaques if r.g61 != null else 0
 	await mesurer("S09_atelier_g61", Vector3(61.3, 1.62, 9.25), Vector3(64.6, 1.0, 10.9), 1.5, func() -> String:
 		if r.etat != "ACTIF" or r.g61 == null or not r.g61.active():
 			return "ÉCHEC : le Veilleur G-61 n'est pas actif (état %s)" % r.etat
 		if not _dans_image(e.g61):
 			return "ÉCHEC : le Veilleur G-61 n'est pas dans l'image"
-		return "ok")
+		var dist: float = r.g61.distance_parcourue - d0
+		var detail := "ronde %.2f m en %.1f s de roulage, %d pas refusés, %d attaques, état %s" % [dist, r.g61.temps_roulage - t0, r.g61.pas_refuses - p0, r.g61.attaques - a0, r.g61.etat]
+		if dist <= 0.0:
+			return "ÉCHEC : aucune ronde observée (%s)" % detail
+		if r.g61.attaques != a0:
+			return "ÉCHEC : attaque en Exploration (%s)" % detail
+		return "ok (%s)" % detail)
 	if combat_separe:
 		await _scene_combat_sortie()
-	e.resoudre_g61("maintenance", "quai", false)
+	e.poser_g61_resolu("maintenance", "quai")
 	await mesurer("S10_atelier_g61_range", Vector3(61.3, 1.62, 9.25), Vector3(64.7, 1.0, 11.8), 0.5, func() -> String:
 		return "ok" if Jeu.a("s6_g61_resolu") and r.etat == "RESOLU" else "ÉCHEC : le Veilleur n'est pas rangé (état %s)" % r.etat)
 	await mesurer("S11_sas_cour", Vector3(67.2, 1.62, 10.5), Vector3(71.9, 1.6, 11.0), 1.0, func() -> String:

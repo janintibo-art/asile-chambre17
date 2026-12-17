@@ -58,6 +58,10 @@ const RECHARGE_VESTIAIRE := Vector3(53.4, 0.78, 12.36)
 const CIBLE_SIMULATION := Vector3(51.2, 1.4, 12.85)
 ## Seuil de fin : le sas de la cour, à 60 cm au moins de sa porte (X = 66).
 const SEUIL_COUR := Rect2(66.69, 8.09, 5.22, 4.82)
+## v51 (audit n°10, A10-02) : contrat du seuil = le centre du corps réel du joueur à au moins
+## cette marge à l'intérieur de SEUIL_COUR. 0,25 m = rayon de la plus grosse capsule du joueur
+## (PC 0,25 ; VR 0,2) : la capsule entière est alors dans le sas, à 60 cm au moins de la porte.
+const MARGE_SEUIL := 0.25
 ## Couche de rendu de chaque lieu : sa lumière n'éclaire que lui.
 const COUCHES := {
 	"sas_labo": 4, "galerie": 8, "poste": 16, "orientation": 32, "controle": 64,
@@ -1073,20 +1077,57 @@ func _zone_joueur(nom: String, r: Rect2) -> Area3D:
 	return a
 
 
-## Le corps du joueur est dans le seuil de la cour (la tête seule ne compte pas : la zone suit le
-## corps, L6-39).
+## Le corps réel du joueur dans ce niveau (v51, A10-02) : le corps physique marqué
+## « corps_joueur » (JoueurPC, corps de JoueurVR, corps des tests), jamais la tête ni les mains.
+func corps_joueur() -> Node3D:
+	if zone_niveau == null:
+		return null
+	for b in zone_niveau.get_overlapping_bodies():
+		if (b as Node).is_in_group("corps_joueur"):
+			return b as Node3D
+	return null
+
+
+## Le corps du joueur est-il entièrement dans le sas de la cour ? v51 (A10-02) : son centre au sol
+## dans SEUIL_COUR rétréci de MARGE_SEUIL, donc toute la capsule ; un chevauchement partiel, la
+## tête ou les mains en avance ne suffisent pas (L6-39).
 func corps_au_seuil() -> bool:
-	if seuil_cour != null and seuil_cour.has_overlapping_bodies():
-		return true
-	var p := position_joueur()
-	return zone_niveau != null and not zone_niveau.get_overlapping_bodies().is_empty() and SEUIL_COUR.has_point(Vector2(p.x, p.z))
+	var c := corps_joueur()
+	if c == null:
+		return false
+	var p := c.global_position
+	return SEUIL_COUR.grow(-MARGE_SEUIL).has_point(Vector2(p.x, p.z))
+
+
+## Pourquoi la fin ne peut pas avoir lieu maintenant ("" : elle peut). v51 (A10-02) : contrat
+## commun de la transition de fin : chapitre en cours, chaîne E41–E47 franchie, choix de priorité
+## valide, autorisation L61, porte de la cour physiquement ouverte (vantail assez ouvert, passage
+## libéré), corps entier dans le sas.
+func refus_fin() -> String:
+	if chapitre_fini:
+		return "deja"
+	for d in Jeu.CHAINE_FIN_SORTIE:
+		if d != "chapitre_7" and not Jeu.a(d):
+			return "chaine"
+	if enigmes == null or not EnigmesSortie.CHOIX.has(enigmes.choix):
+		return "choix"
+	if not Jeu.a("s6_l61_valide"):
+		return "autorisation"
+	if not porte_ouverte("cour") or _en_ouverture.has("cour") or not (bloqueurs["cour"] as CollisionShape3D).disabled:
+		return "porte"
+	if not corps_au_seuil():
+		return "corps"
+	return ""
 
 
 ## Fin du chapitre 6, fin de l'acte I (E48) : le corps entier dans le sas de la cour, porte ouverte
 ## par L61. Une seule fois : N69, rencontre, voix et gags arrêtés, rapport figé (méthode du
-## Veilleur et priorité comprises), chapitre_7, sauvegarde.
+## Veilleur et priorité comprises), chapitre_7, sauvegarde. v51 : contrat refus_fin ; appelée à
+## l'entrée dans la zone et revérifiée à chaque image (téléportation, porte qui finit de s'ouvrir).
+## Si l'écriture échoue, la fin reste unique en mémoire, la dernière sauvegarde valide reste
+## intacte et Jeu réessaie d'écrire ; relancée, la partie reprend avant le seuil (L61 gardée).
 func franchir_seuil() -> void:
-	if chapitre_fini or not porte_ouverte("cour") or not Jeu.a("s6_l61_valide") or not corps_au_seuil():
+	if refus_fin() != "":
 		return
 	chapitre_fini = true
 	arreter_narration()

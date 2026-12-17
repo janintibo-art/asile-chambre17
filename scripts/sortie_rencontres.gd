@@ -32,6 +32,10 @@ var etat := "DORMANT"
 var ronde_i := 0
 var modele: ModeleAdversaire
 var sons: Array = []
+## v51 (audit n°10, A10-07) : jetons des sons ponctuels réellement lancés par la rencontre et
+## encore en cours (signal, moteur d'attaque). Coupés à la résolution et à l'arrêt ; un jeton
+## terminé est oublié (Sons peut recycler son lecteur : on ne coupe jamais le son d'un autre).
+var sons_actifs: Array[int] = []
 var _signal_depuis := -10.0
 var _signal: MeshInstance3D
 var _texte: Label3D
@@ -167,6 +171,7 @@ func joueur_assez_loin() -> bool:
 func g61_resolu(methode: String) -> void:
 	etat = "RESOLU"
 	_montrer_signal(false, "")
+	couper_sons()
 	if g61 != null and is_instance_valid(g61):
 		if g61.active():
 			g61.retirer()
@@ -179,6 +184,7 @@ func g61_resolu(methode: String) -> void:
 func arreter_tout() -> void:
 	set_process(false)
 	_montrer_signal(false, "")
+	couper_sons()
 	_couper_roues()
 	if g61 != null and is_instance_valid(g61):
 		g61.arreter()
@@ -286,4 +292,25 @@ func _son(nom: String, volume: float, hauteur := 1.0) -> int:
 	sons.append(nom)
 	while sons.size() > MAX_SONS:
 		sons.pop_front()
-	return Sons.jouer(nom, enigmes.g61.global_position + Vector3(0, 1.0, 0), volume, hauteur)
+	var j := Sons.jouer(nom, enigmes.g61.global_position + Vector3(0, 1.0, 0), volume, hauteur)
+	_oublier_sons_finis()
+	if j >= 0 and nom != "sfx_roues_g61":
+		sons_actifs.append(j)
+	return j
+
+
+## Les sons de la rencontre encore en cours, coupés (v51, A10-07).
+func couper_sons() -> void:
+	_couper_roues()
+	for j in sons_actifs:
+		if Sons.en_cours(j):
+			Sons.arreter(j)
+	sons_actifs.clear()
+
+
+func _oublier_sons_finis() -> void:
+	var garder: Array[int] = []
+	for j in sons_actifs:
+		if Sons.en_cours(j):
+			garder.append(j)
+	sons_actifs = garder
