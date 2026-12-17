@@ -8,13 +8,16 @@ extends Node3D
 
 const D41 := "res://modeles/d41.glb"
 const G41 := "res://modeles/g41.glb"
+## v49 : le Veilleur G-61 du chapitre 6.
+const G61 := "res://modeles/g61.glb"
 const ANIMS := {
 	D41: ["attente", "marche", "apparition", "anticipation", "attaque", "recuperation", "impact", "neutralise", "retrait"],
 	G41: ["veille", "reveil", "balayage", "preparation", "attaque", "recuperation", "impact", "desactivation", "neutralise"],
+	G61: ["veille", "deplacement", "retour", "signal", "anticipation", "attaque", "recuperation", "impact", "arret", "neutralise"],
 }
-const BOUCLES := ["attente", "marche", "veille", "balayage"]
+const BOUCLES := ["attente", "marche", "veille", "balayage", "deplacement", "retour"]
 ## Animations qui restent sur leur dernière pose (pas de retour au repos).
-const FIGEES := ["anticipation", "neutralise", "retrait", "desactivation", "preparation"]
+const FIGEES := ["anticipation", "neutralise", "retrait", "desactivation", "preparation", "signal", "arret"]
 const FONDU := 0.18
 
 ## Pour les essais : un chemin forcé (par exemple introuvable) remplace celui demandé.
@@ -79,8 +82,18 @@ func jouer(nom: String, duree := -1.0, puis := "") -> void:
 		fond = nom
 	courante = nom
 	suivante = puis
-	historique.append(nom)
+	_noter(nom)
 	lecteur.play(nom, FONDU, vitesse)
+
+
+## Historique borné (v49, recette L6-54 : journaux bornés).
+const MAX_HISTORIQUE := 128
+
+
+func _noter(nom: String) -> void:
+	historique.append(nom)
+	while historique.size() > MAX_HISTORIQUE:
+		historique.pop_front()
 
 
 ## Vitesse de lecture en plus de celle de jouer() (v36 : la marche suit la vitesse réelle).
@@ -116,7 +129,7 @@ func _fini(nom: StringName) -> void:
 		var s := suivante
 		suivante = ""
 		courante = s
-		historique.append(s)
+		_noter(s)
 		lecteur.play(s, FONDU)
 		return
 	if String(nom) == courante and not FIGEES.has(courante) and fond != "" and fond != courante:

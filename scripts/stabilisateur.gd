@@ -11,6 +11,11 @@ extends Node
 ## délai de 0,65 s écoulé, au moins une charge, joueur à découvert (pas depuis un refuge), une
 ## cible visée dans la bonne phase, à 4 m au plus, sans paroi entre l'outil et la cible ni entre
 ## la tête et la cible. Sinon rien n'est consommé et rien ne vibre.
+##
+## v49 : le même outil sert d'émetteur de service O61 au chapitre 6 (SortieService). Les réglages
+## propres à chaque outil (identifiant, portée, délai, lieu de recharge, tir raté) sont des
+## variables ; leurs valeurs par défaut sont celles d'O51, inchangées. Le niveau doit offrir
+## objet(), position_joueur(), combat, chapitre_fini, nom_zone(p) et zone_protegee(p).
 
 signal impulsion_acceptee(id: String)
 
@@ -25,8 +30,31 @@ const DUREE_FAISCEAU := 0.15
 const POSITION := Vector3(27.9, 0.935, 12.25)
 const RECHARGE_PREPARATION := Vector3(31.4, 1.05, 12.24)
 
-var labo: Laboratoire
+## Le niveau (Laboratoire ou SortieService).
+var labo
 var objet: Objet
+## Réglages de l'outil (O51 par défaut).
+var id_outil := "O51"
+var drapeau := "s5_o51"
+var nom_outil := "Stabilisateur de référence (O51)"
+var nom_court := "stabilisateur"
+var portee := PORTEE
+var delai := DELAI
+var position_outil := POSITION
+var zones_recharge: Array = ["preparation"]
+var texte_recharge := "Recharger dans la zone protégée."
+var texte_protege := "Depuis le refuge, utilise le pupitre."
+## O61 (dossier du chapitre 6) : une impulsion volontaire qui ne touche rien pendant une rencontre
+## consomme sa charge ; hors rencontre, rien n'est consommé.
+var rate_consomme := false
+var rates := 0
+## Point visé hors rencontre (cible de simulation) : une impulsion dessus est un exercice, sans
+## charge ni événement de combat.
+var cible_simulation := Vector3.INF
+var exercices := 0
+## Couleurs de l'outil.
+var couleur_corps := Color("#c9b25a")
+var couleur_anneau := Color("#bfe3e8")
 var charges := CHARGES_MAX
 var impulsions := 0
 var refus := 0
@@ -44,12 +72,29 @@ var _dernier_texte := ""
 var boutons_recharge: Array = []
 
 
-func _init(l: Laboratoire = null) -> void:
+func _init(l = null) -> void:
 	labo = l
 
 
+## Règle l'outil pour l'émetteur de service O61 du chapitre 6 (v49).
+func regler_o61(pos: Vector3) -> void:
+	id_outil = "O61"
+	drapeau = "s6_o61"
+	nom_outil = "Émetteur de service (O61)"
+	nom_court = "émetteur"
+	portee = 7.0
+	delai = 0.45
+	position_outil = pos
+	zones_recharge = ["vestiaire"]
+	texte_recharge = "Recharger au vestiaire ou au refuge de l'atelier."
+	texte_protege = "Depuis le refuge, utilise le pupitre (STATION ou ISOLER)."
+	rate_consomme = true
+	couleur_corps = Color("#d8d2c0")
+	couleur_anneau = Color("#9fd8c4")
+
+
 func construire() -> void:
-	var o := labo.objet("O51", "Stabilisateur de référence (O51)", Vector3(0.07, 0.09, 0.26), Fab.simple("stabilisateur", Color("#c9b25a"), 0.5, 0.3), POSITION, Vector3(0, 80, 0), null, true)
+	var o: Objet = labo.objet(id_outil, nom_outil, Vector3(0.07, 0.09, 0.26), Fab.simple("outil_" + id_outil, couleur_corps, 0.5, 0.3), position_outil, Vector3(0, 80, 0), null, true)
 	o.mass = 0.6
 	# Silhouette de lecteur de codes industriel : poignée, tête, anneau diffus à l'avant.
 	var poignee := MeshInstance3D.new()
@@ -60,40 +105,44 @@ func construire() -> void:
 	poignee.position = Vector3(0, -0.09, 0.06)
 	poignee.rotation_degrees.x = -15.0
 	o.add_child(poignee)
-	var anneau := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.045
-	cm.bottom_radius = 0.045
-	cm.height = 0.02
-	anneau.mesh = cm
-	anneau.material_override = Fab.emissif("anneau_o51", Color("#bfe3e8"), 0.6)
-	anneau.rotation_degrees.x = 90.0
-	anneau.position = Vector3(0, 0, -0.135)
-	o.add_child(anneau)
+	# O51 : un anneau diffus ; O61 : trois anneaux lumineux (outil de diagnostic, dossier).
+	var n_anneaux := 3 if id_outil == "O61" else 1
+	for k in n_anneaux:
+		var anneau := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.045 - k * 0.008
+		cm.bottom_radius = cm.top_radius
+		cm.height = 0.02 if n_anneaux == 1 else 0.012
+		anneau.mesh = cm
+		anneau.material_override = Fab.emissif("anneau_" + id_outil.to_lower(), couleur_anneau, 0.6)
+		anneau.rotation_degrees.x = 90.0
+		anneau.position = Vector3(0, 0, -0.135 + k * 0.028)
+		o.add_child(anneau)
 	_affichage = Fab.texte(o, "", Vector3(0, 0.047, 0.02), 26, 0.0006, Vector3(-90, 0, 0), Color("#1d1d1b"))
 	o.sur_utiliser = func(): impulsion()
 	o.indication_vr = "Gâchette : impulsion"
 	objet = o
 	_faisceau = MeshInstance3D.new()
-	_faisceau.name = "FaisceauO51"
+	_faisceau.name = "Faisceau" + id_outil
 	var fm := CylinderMesh.new()
 	fm.top_radius = 0.012
 	fm.bottom_radius = 0.012
 	fm.height = 1.0
 	_faisceau.mesh = fm
-	_faisceau.material_override = Fab.emissif("faisceau_o51", Color("#d8f0f2"), 0.9)
+	_faisceau.material_override = Fab.emissif("faisceau_" + id_outil.to_lower(), Color("#d8f0f2"), 0.9)
 	_faisceau.visible = false
 	labo.add_child(_faisceau)
 	# Recharge de la préparation (la batterie du décor) ; celles des refuges sont sur leurs pupitres.
-	ajouter_recharge(Fab.t_pos(RECHARGE_PREPARATION, Vector3(0, 180, 0)), "preparation")
+	if id_outil == "O51":
+		ajouter_recharge(Fab.t_pos(RECHARGE_PREPARATION, Vector3(0, 180, 0)), "preparation")
 	_montrer()
 
 
 ## Un bouton RECHARGER (préparation, pupitres des refuges).
 func ajouter_recharge(t: Transform3D, zone: String) -> Bouton:
 	var b := Bouton.new()
-	b.name = "RechargerO51_" + zone
-	b.nom = "RECHARGER (O51)"
+	b.name = "Recharger%s_%s" % [id_outil, zone]
+	b.nom = "RECHARGER (%s)" % id_outil
 	b.transform = t
 	labo.add_child(b)
 	b.forme_boite(Vector3(0.2, 0.08, 0.04))
@@ -102,37 +151,41 @@ func ajouter_recharge(t: Transform3D, zone: String) -> Bouton:
 	bm.size = Vector3(0.2, 0.07, 0.02)
 	mi.mesh = bm
 	mi.material_override = Fab.simple("touche_recharge", Color("#cfe0c8"), 0.5)
-	mi.layers = int(Laboratoire.COUCHES.get(zone, 1)) | 1
+	mi.layers = int(labo.COUCHES.get(zone, 1)) | 1
 	b.add_child(mi)
-	Fab.texte(b, "RECHARGER O51", Vector3(0, 0, 0.012), 18, 0.0006, Vector3.ZERO, Color("#22241f"))
-	b.fn_invite = func(_t): return "Recharger le stabilisateur (%d / %d)" % [charges, CHARGES_MAX]
+	Fab.texte(b, "RECHARGER " + id_outil, Vector3(0, 0, 0.012), 18, 0.0006, Vector3.ZERO, Color("#22241f"))
+	b.fn_invite = func(_t): return "Recharger %s (%d / %d)" % [("l'" if nom_court.begins_with("é") else "le ") + nom_court, charges, CHARGES_MAX]
 	b.sur_activer = func(_t): recharger(true)
 	boutons_recharge.append(b)
 	return b
 
 
 func decouvert() -> bool:
-	return Jeu.a("s5_o51") and objet != null and not objet.consomme
+	return Jeu.a(drapeau) and objet != null and not objet.consomme
 
 
 ## Recharge sans coût, seulement à l'abri (préparation, refuges). Rend vrai si la charge a changé.
 func recharger(avec_son: bool) -> bool:
 	if not decouvert():
-		_message("Aucun stabilisateur à recharger.")
+		_message("Aucun %s à recharger." % nom_court)
 		return false
-	var p := labo.position_joueur()
-	if Laboratoire.nom_zone(p) != "preparation" and not Laboratoire.zone_protegee(p):
-		_message("Recharger dans la zone protégée.")
+	if not lieu_de_recharge(labo.position_joueur()):
+		_message(texte_recharge)
 		return false
 	if charges >= CHARGES_MAX:
-		_message("Stabilisateur chargé : %d / %d." % [charges, CHARGES_MAX])
+		_message("%s chargé : %d / %d." % [nom_court.capitalize(), charges, CHARGES_MAX])
 		return false
 	charges = CHARGES_MAX
 	_montrer()
 	if avec_son:
 		Sons.jouer("sfx_allumage", objet.global_position, -10.0)
-		Jeu.dire("Stabilisateur rechargé : %d charges." % CHARGES_MAX, 2.5)
+		Jeu.dire("%s rechargé : %d charges." % [nom_court.capitalize(), CHARGES_MAX], 2.5)
 	return true
+
+
+## Recharge permise ici : lieu de recharge de l'outil, ou refuge (jamais à découvert).
+func lieu_de_recharge(p: Vector3) -> bool:
+	return zones_recharge.has(labo.nom_zone(p)) or labo.zone_protegee(p)
 
 
 ## Une impulsion volontaire. Rend « ok » si un coup a été accepté, sinon la raison du refus
@@ -152,37 +205,47 @@ func _impulsion() -> String:
 		return "non_tenu"
 	if not _suivi_ok():
 		return "suivi"
-	var t := labo.combat.temps()
-	if t - _derniere < DELAI:
+	var t: float = labo.combat.temps()
+	if t - _derniere < delai:
 		return "delai"
 	if charges <= 0:
-		_message("Aucune charge. Recharger dans la zone protégée.")
+		_message("Aucune charge. " + texte_recharge)
 		return "charges"
-	var j := labo.position_joueur()
-	if Laboratoire.zone_protegee(j):
-		_message("Depuis le refuge, utilise le pupitre.")
+	var j: Vector3 = labo.position_joueur()
+	if labo.zone_protegee(j):
+		_message(texte_protege)
 		return "protege"
 	var visee := _visee()
 	var depuis: Vector3 = visee[0]
 	var dir: Vector3 = (visee[1] as Vector3).normalized()
+	var espace: PhysicsDirectSpaceState3D = labo.get_world_3d().direct_space_state
+	var tete: Vector3 = labo.position_joueur() + Vector3(0, 1.5, 0)
+	var cam: Camera3D = labo.get_viewport().get_camera_3d() if labo.is_inside_tree() else null
+	if cam != null and labo.nom_zone(cam.global_position) != "":
+		tete = cam.global_position
 	var r := _cible_visee(depuis, dir)
 	if r == null:
+		# O61 : pendant une rencontre, un tir volontaire qui ne vise rien est un raté (une charge).
+		if rate_consomme and _rencontre_en_cours():
+			return _rate(t, depuis, depuis + dir * portee)
+		if cible_simulation != Vector3.INF and _vise_point(depuis, dir, cible_simulation) and depuis.distance_to(cible_simulation) <= portee and Interaction.chemin_libre(espace, depuis, cible_simulation):
+			exercices += 1
+			_derniere = t
+			_montrer_faisceau(depuis, cible_simulation)
+			Sons.jouer("sfx_allumage", cible_simulation, -14.0, 1.4)
+			_message("Cible de simulation touchée. Exercice : aucune charge utilisée.")
+			return "exercice"
 		return "aucune_cible"
-	if not r.menace():
+	if not r.peut_etre_vise():
 		_message("Hors phase.")
 		return "hors_phase"
 	var p := r.cible.position_reception()
-	if depuis.distance_to(p) > PORTEE:
+	if depuis.distance_to(p) > portee:
 		_message("Cible hors portée.")
-		return "hors_portee"
-	var espace := labo.get_world_3d().direct_space_state
-	var tete := labo.position_joueur() + Vector3(0, 1.5, 0)
-	var cam := labo.get_viewport().get_camera_3d() if labo.is_inside_tree() else null
-	if cam != null and Laboratoire.nom_zone(cam.global_position) != "":
-		tete = cam.global_position
+		return "hors_portee" if not rate_consomme else _rate(t, depuis, depuis + dir * portee, "hors_portee")
 	if not Interaction.chemin_libre(espace, depuis, p) or not Interaction.chemin_libre(espace, tete, p):
 		_message("Pas de ligne libre vers la cible.")
-		return "obstacle"
+		return "obstacle" if not rate_consomme else _rate(t, depuis, depuis + dir * minf(portee, depuis.distance_to(p)), "obstacle")
 	if not r.peut_etre_frappe():
 		return "refus"
 	if not r.frapper(objet):
@@ -194,6 +257,34 @@ func _impulsion() -> String:
 	_montrer_faisceau(depuis, p)
 	impulsion_acceptee.emit(r.profil.id)
 	return "ok"
+
+
+## Une rencontre agit-elle (cible présente) ? Hors rencontre, aucun tir n'est consommé.
+func _rencontre_en_cours() -> bool:
+	if not fn_cibles.is_valid():
+		return false
+	for r in fn_cibles.call():
+		if r != null and is_instance_valid(r) and (r as Rencontre).active() and (r as Rencontre).peut_etre_vise():
+			return true
+	return false
+
+
+## Un raté (O61) : la charge part, aucun coup ni événement de combat. Rend la raison donnée.
+func _rate(t: float, a: Vector3, b: Vector3, raison := "rate") -> String:
+	charges -= 1
+	rates += 1
+	_derniere = t
+	_montrer()
+	_montrer_faisceau(a, b)
+	if raison == "rate":
+		_message("Impulsion perdue : rien de visé. Encore %d." % charges)
+	return raison
+
+
+static func _vise_point(depuis: Vector3, dir: Vector3, p: Vector3) -> bool:
+	var v := p - depuis
+	var avance := v.dot(dir)
+	return avance > 0.0 and (v - dir * avance).length() <= RAYON_VISEE
 
 
 func _suivi_ok() -> bool:
@@ -210,7 +301,7 @@ func _visee() -> Array:
 	var depuis := objet.global_position
 	if Jeu.en_vr and objet.porteur is Node3D:
 		return [depuis, -(objet.porteur as Node3D).global_transform.basis.z]
-	var cam := labo.get_viewport().get_camera_3d() if labo.is_inside_tree() else null
+	var cam: Camera3D = labo.get_viewport().get_camera_3d() if labo.is_inside_tree() else null
 	if cam != null:
 		return [depuis, -cam.global_transform.basis.z]
 	return [depuis, -objet.global_transform.basis.z]
@@ -260,7 +351,7 @@ func _montrer() -> void:
 	var barres := ""
 	for k in CHARGES_MAX:
 		barres += "▮" if k < charges else "▯"
-	_affichage.text = "O51  %s  %d/%d" % [barres, charges, CHARGES_MAX]
+	_affichage.text = "%s  %s  %d/%d" % [id_outil, barres, charges, CHARGES_MAX]
 
 
 ## Un message à la fois, jamais à chaque image.
@@ -277,8 +368,10 @@ func arreter_tout() -> void:
 		_faisceau.visible = false
 
 
+## O51 garde ses charges dans l'état des pièces ; celles d'O61 sont transitoires (dossier du
+## chapitre 6) : rien n'est écrit.
 func etat_pieces() -> Dictionary:
-	return {"charges_o51": charges}
+	return {"charges_o51": charges} if id_outil == "O51" else {}
 
 
 static func pieces_valides(d) -> bool:

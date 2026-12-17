@@ -70,7 +70,7 @@ func _groupes() -> Array:
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
 		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
-		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41], ["deplacement", _deplacement_v42], ["sous_sol_extras", _sous_sol_extras_v44], ["labo_ceinture", _labo_ceinture_v45], ["campagne6", _campagne6_v46], ["sortie", _sortie_v46], ["sortie_enigmes", _sortie_enigmes_v47], ["sortie_g61", _sortie_g61_v47], ["sortie_fin", _sortie_fin_v47],
+		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41], ["deplacement", _deplacement_v42], ["sous_sol_extras", _sous_sol_extras_v44], ["labo_ceinture", _labo_ceinture_v45], ["campagne6", _campagne6_v46], ["sortie", _sortie_v46], ["sortie_enigmes", _sortie_enigmes_v47], ["sortie_g61", _sortie_g61_v47], ["sortie_fin", _sortie_fin_v47], ["sortie_o61", _sortie_o61_v49], ["sortie_veilleur", _sortie_veilleur_v49],
 	]
 
 
@@ -10130,10 +10130,12 @@ func _sortie_v46() -> void:
 			zones_ok = zones_ok and (lampe as OmniLight3D).light_cull_mask == (int(SortieService.COUCHES[noms[i]]) | 3) and not (lampe as OmniLight3D).shadow_enabled
 		for j in range(i + 1, noms.size()):
 			zones_ok = zones_ok and not r.intersects(SortieService.ZONES[noms[j]])
-	var objets_caches := Jeu.objets.size() == 3
+	var objets_caches := Jeu.objets.size() == 4
 	for id in ["T61", "C61", "L61"]:
 		objets_caches = objets_caches and Jeu.objets.has(id) and not (Jeu.objets[id] as Objet).actif
-	ok(zones_ok and SortieService.EMPRISE == Rect2(44, 0, 28, 13) and objets_caches, "SV01 L6-11 dix lieux (emprise X 44–72, Z 0–13), sans chevauchement, chacun avec une à trois lumières sans ombre qui n'éclairent que lui ; v47 : seules les trois autorisations T61, C61, L61 existent, cachées tant qu'elles ne sont pas délivrées")
+	# v49 : l'émetteur O61, visible au vestiaire dès le départ (facultatif).
+	objets_caches = objets_caches and Jeu.objets.has("O61") and (Jeu.objets["O61"] as Objet).actif and SortieService.nom_zone((Jeu.objets["O61"] as Objet).global_position) == "vestiaire"
+	ok(zones_ok and SortieService.EMPRISE == Rect2(44, 0, 28, 13) and objets_caches, "SV01 L6-11 dix lieux (emprise X 44–72, Z 0–13), sans chevauchement, chacun avec une à trois lumières sans ombre qui n'éclairent que lui ; v47 : les trois autorisations T61, C61, L61 cachées tant qu'elles ne sont pas délivrées ; v49 : l'émetteur O61 au vestiaire")
 	# L6-09 : le sas reproduit.
 	ok(SortieService.ZONES["sas_labo"] == Laboratoire.ZONES["sas_sortie"] and SortieService.DEPART == Vector3(46, 0, 6) and is_equal_approx(SortieService.CAP_DEPART, -PI / 2) and SortieService.PORTES["service"]["centre"] == Laboratoire.PORTES["service"]["centre"] and SortieService.PORTES["laboratoire"]["etat"] == "condamnee" and SortieService.nom_zone(SortieService.DEPART) == "sas_labo" and s.volume_libre(SortieService.DEPART), "SV02 L6-09 même sas que la sortie du laboratoire (X 44–48), arrivée (46 ; 0 ; 6) regard vers l'est, place libre ; porte du laboratoire condamnée")
 	_dernier_message = ""
@@ -10862,4 +10864,347 @@ func _sortie_fin_v47() -> void:
 		carnet_ok = carnet_ok and _compte_notes(id) == 1
 	ok(reprises and Jeu.a("chapitre_7") and carnet_ok and not Jeu.a("s6_o61") and Jeu.lignes_bilan_de(Jeu.blocs[5]["bilan"], 5) == bilan5 and Jeu.carnet_global(0).size() > 0, "SC16 L6-42 parcours complet sans outil, reprise après chaque étape : aucune étape perdue, fin atteinte, carnet complet (N61 à N69) ; le rapport du laboratoire reste identique")
 	await _fin_sortie_v47()
+	Jeu.en_vr = vr_avant
+
+
+# =========================================================================
+# v49 : l'émetteur O61 et le Veilleur G-61 mobile (chapitre 6)
+# =========================================================================
+
+## Sortie de service jusqu'à la dérivation (étapes 1 à 7), le corps au refuge, puis l'entrée
+## dans l'atelier (V65, signal). Avec actif : attend que le Veilleur soit en ronde.
+func _sortie_v49_atelier(actif := true) -> SortieService:
+	var s := await _sortie_v47_depart()
+	for n in range(1, 8):
+		await _etape_sortie_v47(s, n)
+	_placer_corps_sortie(Vector3(61.3, 0, 9.25))
+	await _images_physiques(3)
+	s.enigmes.entrer_atelier()
+	if actif:
+		await attendre(RencontresSortie.DELAI_INITIAL + 0.3)
+		await _images_physiques(2)
+	return s
+
+
+func _viser_o61(s: SortieService, depuis: Vector3, vers: Vector3) -> void:
+	s.emetteur.fn_visee = func(): return [depuis, vers - depuis]
+
+
+func _vers_g61(s: SortieService) -> Vector3:
+	return s.rencontres.g61.cible.position_reception()
+
+
+## Place le Veilleur (corps logique et nœud) à un point permis, sans trajet en cours.
+func _placer_g61(s: SortieService, p: Vector3) -> void:
+	s.enigmes.g61.position = p
+	if s.rencontres.g61 != null:
+		s.rencontres.g61._prochain = p
+		s.rencontres.g61._destination = p
+
+
+## Le Veilleur est-il à une place permise (zone, aucun interdit) ?
+func _g61_permis(p: Vector3) -> bool:
+	var q := Vector2(p.x, p.z)
+	if not (SortieService.ZONES["atelier"] as Rect2).grow(-0.38).has_point(q):
+		return false
+	for r in RencontresSortie.interdits_g61():
+		if (r as Rect2).has_point(q):
+			return false
+	return true
+
+
+func _sortie_o61_v49() -> void:
+	print("-- La sortie de service : l'émetteur O61 (v49) --")
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	var diff_avant = Jeu.reglages.get("difficulte", "normal")
+	Jeu.reglages["difficulte"] = "normal"
+	var s := await _sortie_v47_depart()
+	var em := s.emetteur
+	var o61 := obj("O61")
+	var compte := 0
+	for o in Jeu.objets.values():
+		if (o as Objet).id_objet == "O61":
+			compte += 1
+	var depart: bool = o61 != null and o61.actif and SortieService.nom_zone(o61.global_position) == "vestiaire" and not Jeu.a("s6_o61") and compte == 1
+	o61 = _prendre_labo("O61")
+	var carnet := str(Menu.new(null)._carnet())
+	ok(depart and Jeu.a("s6_o61") and em.charges == 3 and em.id_outil == "O61" and em.portee == 7.0 and em.delai == 0.45 and carnet.contains("Émetteur O61 : 3 / 3 charges") and Menu.new(null).combat_courant() == s.combat, "SK01 O61 posé au vestiaire dès le départ, un seul exemplaire ; pris : trois charges (portée 7 m, 0,45 s entre deux impulsions), affiché dans le carnet ; la difficulté se règle aussi ici")
+	# L6-49 : hors rencontre, dans le vide, puis la cible de simulation (exercice).
+	_viser_o61(s, Vector3(50.0, 1.3, 10.0), Vector3(50.0, 1.3, 6.0))
+	_placer_corps_sortie(Vector3(50.0, 0, 10.0))
+	await _images_physiques(3)
+	var vide := em.impulsion()
+	_viser_o61(s, Vector3(51.2, 1.4, 10.5), SortieService.CIBLE_SIMULATION)
+	var exo := em.impulsion()
+	ok(vide == "aucune_cible" and exo == "exercice" and em.charges == 3 and em.impulsions == 0 and em.rates == 0 and em.exercices == 1, "SK02 L6-49 hors rencontre : une impulsion dans le vide ne coûte rien ; la cible de simulation du vestiaire répond (exercice, aucune charge, aucun coup)")
+	Jeu.en_pause = true
+	await attendre(0.5)
+	var pause := em.impulsion()
+	Jeu.en_pause = false
+	await attendre(CombatManager.GRACE_REPRISE + 0.2)
+	o61.lacher(false)
+	var pose := em.impulsion()
+	ok(pause == "inactif" and pose == "non_tenu" and em.charges == 3 and s.combat.nb_evenements() == 0, "SK03 L6-49 pause, outil posé : aucune impulsion, aucune charge, aucun événement")
+	await _fin_sortie_v47()
+	# L6-48 : pendant la rencontre, vider l'émetteur par des ratés, puis recharger.
+	s = await _sortie_v49_atelier()
+	em = s.emetteur
+	o61 = _prendre_labo("O61")
+	var actif: bool = s.rencontres.etat == "ACTIF"
+	_placer_corps_sortie(Vector3(63.3, 0, 9.0))
+	await _images_physiques(2)
+	var res := []
+	_viser_o61(s, Vector3(63.3, 1.3, 9.0), Vector3(60.5, 1.3, 12.5))
+	for k in 4:
+		s.emetteur._derniere = -10.0
+		res.append(em.impulsion())
+	ok(actif and res == ["rate", "rate", "rate", "charges"] and em.charges == 0 and em.rates == 3 and s.rencontres.g61.charges == 3, "SK04 L6-48 pendant la rencontre, une impulsion qui ne vise rien est perdue (une charge) ; à zéro : « Aucune charge » ; le Veilleur n'est pas touché")
+	var dehors := em.recharger(false)
+	_placer_corps_sortie(Vector3(61.3, 0, 9.25))
+	await _images_physiques(3)
+	var refuge := em.recharger(false)
+	var plein := em.recharger(false)
+	var cycles := true
+	for k in 50:
+		em.charges = k % 3
+		cycles = cycles and em.recharger(false) and em.charges == 3
+	ok(not dehors and refuge and not plein and em.charges == 3 and cycles, "SK05 L6-48 recharge refusée à découvert ; au refuge : trois charges, jamais plus ; recharge sans limite (50 fois)")
+	# L6-50 : à travers le mur de la galerie.
+	_placer_g61(s, Vector3(64.6, 0, 10.9))
+	_placer_corps_sortie(Vector3(64.5, 0, 6.6))
+	await _images_physiques(3)
+	_viser_o61(s, Vector3(64.5, 1.3, 6.6), _vers_g61(s))
+	var mur := em.impulsion()
+	ok(mur == "obstacle" and s.rencontres.g61.charges == 3 and em.impulsions == 0, "SK06 L6-50 viser le Veilleur à travers le mur de la galerie : « Pas de ligne libre », aucun impact")
+	# L6-56 : suivi perdu, puis retrouvé.
+	em.charges = 3
+	_placer_corps_sortie(Vector3(63.4, 0, 9.4))
+	await _images_physiques(3)
+	_placer_g61(s, Vector3(64.6, 0, 10.9))
+	var main := FausseMain.new()
+	add_child(main)
+	o61.lacher(false)
+	o61.saisir(main)
+	main.suivi = false
+	s.emetteur._derniere = -10.0
+	_viser_o61(s, Vector3(63.4, 1.3, 9.4), _vers_g61(s))
+	var sans := em.impulsion()
+	main.suivi = true
+	var avec := em.impulsion()
+	ok(sans == "suivi" and em.charges == 2 and avec == "ok" and s.rencontres.g61.charges == 2, "SK07 L6-56 main non suivie : aucune impulsion ni charge ; suivi retrouvé : la gâchette suivante compte (une seule fois)")
+	# L6-51 : deux appuis immédiats, un seul accepté ; même événement de dégâts deux fois.
+	var coups := [0]
+	s.combat.coup_porte.connect(func(_id): coups[0] += 1)
+	var vite := em.impulsion()
+	await attendre(0.5)
+	await _images_physiques(1)
+	var apres := em.impulsion()
+	var evt := {"id": "enc_g61_900", "source": "enc_g61", "degats": 15.0}
+	var e1: bool = s.combat.deja_vu("enc_g61_900", "enc_g61")
+	s.combat.recevoir(evt)
+	var e2: bool = s.combat.deja_vu("enc_g61_900", "enc_g61")
+	var e3: bool = s.combat.recevoir(evt)
+	ok(vite == "delai" and apres == "ok" and coups[0] == 1 and not e1 and e2 and not e3, "SK08 L6-51 deux appuis en 0,45 s : un seul coup ; un même événement de dégâts n'est compté qu'une fois")
+	# L6-52 : troisième impulsion et maintenance au même moment.
+	var methode_avant: String = s.enigmes.methodes.get("g61", "")
+	var r := s.rencontres.g61
+	s.enigmes.etat_g61 = "retour"
+	s.enigmes.commande_g61 = "station"
+	await attendre(0.5)
+	var vise_retour: bool = r.peut_etre_vise() and not r.menace()
+	_viser_o61(s, Vector3(63.4, 1.3, 9.4), _vers_g61(s))
+	var derniere := em.impulsion()
+	s.enigmes.resoudre_g61("maintenance", "quai", true)
+	await attendre(SortieService.DUREE_PORTE + 0.3)
+	ok(methode_avant == "" and vise_retour and derniere == "ok" and s.enigmes.methodes.get("g61") == "combat" and s.enigmes.arret_g61 == "neutralise" and _compte_notes("N65") == 1 and s.porte_ouverte("liaison") and s.rencontres.etat == "RESOLU" and not r.active() and r.cible.collision_layer == 0, "SK09 L6-52 pendant le retour au quai il reste une cible ; la troisième impulsion et CONFIRMER au même moment : une seule méthode (combat), une note N65, une ouverture")
+	var piece: Dictionary = s.etat_pieces()
+	s = await _sortie_recharge(s)
+	ok(not piece.has("charges_o61") and not piece.has("charges_o51") and s.enigmes.methodes.get("g61") == "combat" and s.enigmes.arret_g61 == "neutralise" and s.rencontres.etat == "RESOLU" and s.rencontres.cibles().is_empty() and s.emetteur.charges == 3 and Jeu.lignes_bilan().any(func(l): return str(l).contains("neutralisé à l'émetteur")), "SK10 neutralisé : la reprise garde la méthode (rapport « neutralisé à l'émetteur »), aucune rencontre ; la charge d'O61 n'est jamais écrite (trois charges)")
+	main.queue_free()
+	await _fin_sortie_v47()
+	# L6-54 : ceinture, 1000 rangements, rappels, reprises.
+	s = await _sortie_v47_depart()
+	o61 = _prendre_labo("O61")
+	var ce := s.ceinture
+	var ok_cycles := true
+	for k in 1000:
+		ok_cycles = ok_cycles and ce.ranger(o61) and ce.retirer(prise) == o61
+	var instances := 0
+	for o in Jeu.objets.values():
+		if (o as Objet).id_objet == "O61":
+			instances += 1
+	ce.ranger(o61)
+	var rappel_range := Jeu.objets_rappelables().has("O61")
+	var eq: Dictionary = Jeu.equipement.duplicate()
+	var hist: int = ce.historique.size()
+	s = await _sortie_recharge(s)
+	var relu: bool = s.ceinture.range and obj("O61").range_ceinture and Jeu.equipement.get("ceinture") == "O61"
+	ok(ok_cycles and instances == 1 and hist <= Ceinture.MAX_HISTORIQUE and not rappel_range and eq.get("ceinture") == "O61" and relu and MainVR.ceinture() == s.ceinture, "SK11 L6-54 mille rangements à la ceinture : un seul O61, journal borné ; rangé, il n'est pas rappelable ; la reprise le remet à la ceinture")
+	o61 = s.ceinture.retirer(prise)
+	o61.lacher(false)
+	o61.global_position = Vector3(58.0, 0.2, 6.0)
+	var rappelable := Jeu.objets_rappelables().has("O61")
+	Jeu.rappeler("O61")
+	await _images_physiques(2)
+	ok(rappelable and SortieService.nom_zone(o61.global_position) == "vestiaire", "SK12 découvert puis perdu : O61 se rappelle et revient au vestiaire")
+	# L6-55 : chaque outil reste dans son chapitre.
+	var e6 := Jeu.equipement_propre({"version": Jeu.VERSION_EQUIPEMENT, "ceinture": "O61"}, {"s6_o61": true}, {}, 6)
+	var o41_6 := Jeu.equipement_propre({"version": Jeu.VERSION_EQUIPEMENT, "ceinture": "O41"}, {"s4_outil": true, "s6_o61": true}, {}, 6)
+	var o51_6 := Jeu.equipement_propre({"version": Jeu.VERSION_EQUIPEMENT, "ceinture": "O51"}, {"s5_o51": true}, {}, 6)
+	var o61_5 := Jeu.equipement_propre({"version": Jeu.VERSION_EQUIPEMENT, "ceinture": "O61"}, {"s6_o61": true}, {}, 5)
+	var o61_4 := Jeu.equipement_propre({"version": Jeu.VERSION_EQUIPEMENT, "ceinture": "O61"}, {"s6_o61": true}, {}, 4)
+	var sans_drapeau := Jeu.equipement_propre({"version": Jeu.VERSION_EQUIPEMENT, "ceinture": "O61"}, {}, {}, 6)
+	ok(e6.get("ceinture") == "O61" and o41_6.is_empty() and o51_6.is_empty() and o61_5.is_empty() and o61_4.is_empty() and sans_drapeau.is_empty() and Jeu.OUTILS_CEINTURE[4] == ["O41", "s4_outil"] and Jeu.OUTILS_CEINTURE[5] == ["O51", "s5_o51"], "SK13 L6-55 au chapitre 6 seule la ceinture d'O61 est relue (O41, O51 refusés) ; O61 n'existe ni au 4 ni au 5 ; les tables 4 et 5 sont inchangées")
+	await _fin_sortie_v47()
+	Jeu.reglages["difficulte"] = diff_avant
+	Jeu.en_vr = vr_avant
+
+
+func _sortie_veilleur_v49() -> void:
+	print("-- La sortie de service : le Veilleur G-61 mobile (v49) --")
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	var diff_avant = Jeu.reglages.get("difficulte", "normal")
+	Jeu.reglages["difficulte"] = "normal"
+	# L6-43 : joueur trop près au signal : il attend ; à 3 m ou plus (ou à l'abri), il s'active.
+	var s := await _sortie_v49_atelier(false)
+	_placer_corps_sortie(Vector3(63.6, 0, 9.6))
+	await _images_physiques(2)
+	var p0: Vector3 = s.enigmes.g61.position
+	var signal_vu: bool = s.rencontres.etat == "SIGNAL" and s.rencontres._signal.visible and s.rencontres.sons.has("sfx_signal_g61")
+	await attendre(RencontresSortie.DELAI_INITIAL + 1.0)
+	var attend: bool = s.rencontres.etat == "SIGNAL" and s.enigmes.g61.position == p0 and s.combat.sante == CombatManager.SANTE_MAX
+	_placer_corps_sortie(Vector3(61.3, 0, 9.25))
+	await _images_physiques(3)
+	var loin: float = Vector2(p0.x - 61.3, p0.z - 9.25).length()
+	ok(signal_vu and attend and s.rencontres.etat == "ACTIF" and loin >= RencontresSortie.DISTANCE_ACTIVATION, "SK14 L6-43 entrée dans l'atelier : signal visible et sonore ; joueur à moins de 3 m : le Veilleur attend sans bouger ni frapper ; à %.1f m (refuge) il s'active" % loin)
+	# L6-44 : ronde, joueur au refuge : il passe par ses points, toujours à une place permise.
+	var permis := true
+	var vu_est := false
+	for k in 300:
+		await get_tree().physics_frame
+		var g: Vector3 = s.enigmes.g61.position
+		permis = permis and _g61_permis(g)
+		vu_est = vu_est or g.distance_to(RencontresSortie.RONDE[1]) < 0.1
+	ok(permis and vu_est and s.combat.sante == CombatManager.SANTE_MAX, "SK15 L6-44 ronde par points de passage (joueur au refuge) : jamais hors de l'atelier, ni dans le refuge et ses abords, ni devant les portes ou le projecteur")
+	# Poursuite d'un joueur à découvert, coins et obstacles : toujours permis, jamais dans le joueur.
+	var trajets_ok := true
+	var colle := false
+	for j in [Vector3(63.0, 0, 9.0), Vector3(65.4, 0, 12.4), Vector3(61.2, 0, 11.0), Vector3(63.0, 0, 12.4)]:
+		_placer_corps_sortie(j)
+		for k in 90:
+			await get_tree().physics_frame
+			var g: Vector3 = s.enigmes.g61.position
+			trajets_ok = trajets_ok and _g61_permis(g)
+			colle = colle or Vector2(g.x - j.x, g.z - j.z).length() < RencontresSortie.RAYON_CORPS + 0.2
+	ok(trajets_ok and not colle, "SK16 L6-44 poursuite vers quatre coins (porte, cour, projecteur, refuge) : chaque pas reste permis ; le corps du Veilleur ne traverse jamais celui du joueur")
+	# L6-45 : attaque annulée en rejoignant le refuge.
+	s.combat.sante = CombatManager.SANTE_MAX
+	_placer_g61(s, Vector3(64.6, 0, 10.9))
+	_placer_corps_sortie(Vector3(63.4, 0, 10.6))
+	var prep := false
+	for k in 120:
+		await get_tree().physics_frame
+		if s.rencontres.g61.etat == "ANTICIPATION":
+			prep = true
+			break
+	var texte_prep: String = s.rencontres._texte.text
+	_placer_corps_sortie(Vector3(61.3, 0, 9.25))
+	await attendre(ProfilEnnemi.g61().anticipation + 0.5)
+	ok(prep and texte_prep.contains("REFUGE") and s.combat.sante == CombatManager.SANTE_MAX and s.combat.degats_recus == 0 and s.rencontres.g61.etat != "ANTICIPATION", "SK17 L6-45 préparation visible (bandeau et texte) ; rejoindre le sol vert pendant l'anticipation : attaque annulée, zéro dégât")
+	# Une attaque réelle à découvert : 15 en normal ; la caméra ne bouge pas (aucun effet sur elle).
+	_placer_g61(s, Vector3(64.6, 0, 10.9))
+	_placer_corps_sortie(Vector3(63.4, 0, 10.6))
+	var touche := false
+	for k in 400:
+		await get_tree().physics_frame
+		if s.combat.degats_recus > 0:
+			touche = true
+			break
+	ok(touche and is_equal_approx(s.combat.sante, CombatManager.SANTE_MAX - 15.0) and s.rencontres.g61.attaques >= 1, "SK18 à découvert à portée : préparation puis contact fictif, 15 de dégâts en normal")
+	# L6-47 : difficultés bornées ; changement seulement à l'abri pendant la rencontre.
+	var m := Menu.new(null)
+	var refus := not m.changer_difficulte("assiste")
+	var vals := {}
+	for d in ["assiste", "normal", "difficile"]:
+		Jeu.reglages["difficulte"] = d
+		vals[d] = [ProfilEnnemi.g61().degats * CombatManager.facteur_degats(), CombatManager.anticipation_pour(ProfilEnnemi.g61())]
+	Jeu.reglages["difficulte"] = "normal"
+	_placer_corps_sortie(Vector3(61.3, 0, 9.25))
+	await _images_physiques(3)
+	var abri := m.changer_difficulte("normal")
+	ok(refus and abri and vals["assiste"] == [7.5, 2.8] and vals["normal"] == [15.0, 1.4] and is_equal_approx(vals["difficile"][0], 22.5) and is_equal_approx(vals["difficile"][1], 1.19) and vals["difficile"][1] >= CombatManager.ANTICIPATION_MIN, "SK19 L6-47 assisté 7,5 / 2,8 s, normal 15 / 1,4 s, difficile 22,5 / 1,19 s (plancher 0,8 s) ; changer la difficulté à découvert pendant la rencontre : refusé ; au refuge : permis")
+	# L6-53 : défaite puis reprise.
+	s.emetteur  # (O61 jamais pris dans cette partie)
+	_placer_g61(s, Vector3(64.6, 0, 10.9))
+	_placer_corps_sortie(Vector3(63.4, 0, 10.6))
+	s.combat.sante = 10.0
+	var vaincu := false
+	for k in 400:
+		await get_tree().physics_frame
+		if s.combat.vaincu:
+			vaincu = true
+			break
+	s.arreter_narration()
+	s = await _sortie_recharge(s)
+	ok(vaincu and s.combat.sante == CombatManager.SANTE_MAX and not s.combat.vaincu and Jeu.a("s6_derivation") and Jeu.a("s6_g61_vu") and not Jeu.a("s6_g61_resolu") and s.rencontres.etat == "SIGNAL" and s.enigmes.g61.position == EnigmesSortie.POSITION_G61 and s.ancre_reprise(Jeu.point_controle)[0] == Vector3(61.3, 0, 9.25) and _objets_actifs("O61") == 1, "SK20 L6-53 santé à zéro pendant la rencontre puis reprise : santé pleine, progrès gardé, reprise au refuge, la rencontre recommence au signal, un seul O61")
+	# L6-46 : exploration, sans outil : aucun dommage, aucun signal menaçant, fin possible.
+	await _fin_sortie_v47()
+	Jeu.reglages["difficulte"] = "exploration"
+	s = await _sortie_v49_atelier()
+	_placer_corps_sortie(Vector3(63.8, 0, 10.4))
+	var menace_vue := false
+	for k in 240:
+		await get_tree().physics_frame
+		menace_vue = menace_vue or s.rencontres.g61.etat == "ANTICIPATION" or s.rencontres._signal.visible
+	var immobile: bool = s.enigmes.g61.position.distance_to(EnigmesSortie.POSITION_G61) < 0.01
+	for n in range(9, 14):
+		await _etape_sortie_v47(s, n)
+	ok(not menace_vue and immobile and s.combat.sante == CombatManager.SANTE_MAX and not Jeu.a("s6_o61") and Jeu.a("chapitre_7") and s.chapitre_fini, "SK21 L6-46 exploration, sans prendre O61 : aucun signal menaçant, aucun dommage, le Veilleur reste à sa ronde ; ISOLER depuis le refuge puis la fin de l'acte I")
+	await _fin_sortie_v47()
+	# Retour au quai : trajet vérifié, jamais de menace pendant le retour.
+	Jeu.reglages["difficulte"] = "normal"
+	s = await _sortie_v49_atelier()
+	_placer_g61(s, Vector3(64.8, 0, 9.0))
+	await _images_physiques(2)
+	s.enigmes.choisir_commande("station")
+	s.enigmes.valider_station()
+	var chemin_ok := true
+	var menace_retour := false
+	for k in 600:
+		await get_tree().physics_frame
+		chemin_ok = chemin_ok and _g61_permis(s.enigmes.g61.position)
+		menace_retour = menace_retour or s.rencontres.g61.menace() or s.rencontres.g61.etat == "ANTICIPATION"
+		if s.enigmes.etat_g61 == "quai":
+			break
+	s.enigmes.confirmer_g61()
+	ok(chemin_ok and not menace_retour and s.enigmes.methodes.get("g61") == "maintenance" and s.enigmes.arret_g61 == "quai" and s.rencontres.etat == "RESOLU" and s.combat.sante == CombatManager.SANTE_MAX, "SK22 STATION / VALIDER : le Veilleur rejoint son quai par un trajet permis, sans jamais menacer ; CONFIRMER : maintenance")
+	await _fin_sortie_v47()
+	# L6-57 / L6-58 : modèle, animations, sons arrêtés ; quitter pendant la rencontre.
+	s = await _sortie_v49_atelier()
+	var mo: ModeleAdversaire = s.rencontres.modele
+	var tri: int = mo.nombre_triangles() if mo != null else -1
+	var modele_ok: bool = mo != null and tri <= 12000 and mo.squelette != null
+	_placer_corps_sortie(Vector3(61.3, 0, 9.25))
+	var bougeait := false
+	for k in 90:
+		await get_tree().physics_frame
+		bougeait = bougeait or mo.courante == "deplacement"
+	Jeu.en_pause = true
+	await _images_physiques(2)
+	var gp: Vector3 = s.enigmes.g61.position
+	await attendre(0.6)
+	var fige: bool = s.enigmes.g61.position == gp and mo.vitesse() == 0.0 and s.rencontres._roues < 0
+	Jeu.en_pause = false
+	await _images_physiques(3)
+	var evts: int = s.combat.nb_evenements()
+	var attaques: int = s.rencontres.g61.attaques
+	s.arreter_narration()
+	await attendre(2.0)
+	var arrete: bool = s.rencontres.g61.etat == "ARRET" and s.combat.nb_evenements() == evts and s.rencontres.g61.attaques == attaques and s.rencontres._roues < 0 and not s.rencontres._signal.visible
+	s = await _sortie_recharge(s)
+	ok(modele_ok and bougeait and fige and arrete and s.rencontres.etat == "SIGNAL" and s.rencontres.g61.etat == "APPROCHE" and s.rencontres.g61.attaques == 0, "SK23 L6-57 L6-58 modèle original (%d triangles) : roulage animé ; en pause tout se fige (trajet, animation, roues) ; quitter pendant la rencontre : plus aucun événement ; au retour, la rencontre repart proprement du signal" % tri)
+	await _fin_sortie_v47()
+	Jeu.reglages["difficulte"] = diff_avant
 	Jeu.en_vr = vr_avant

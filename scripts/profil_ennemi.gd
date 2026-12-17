@@ -95,3 +95,24 @@ static func p51(sequence: int) -> ProfilEnnemi:
 	p.zone_joueur = Laboratoire.ZONES["noyau"]
 	p.son_impact = "sfx_impact_metal"
 	return p
+
+
+## Le Veilleur G-61 (v49, chapitre 6) : gardien mobile mais prévisible, dans l'atelier seulement.
+## Valeurs de prototype du dossier (04), à équilibrer au casque : 0,8 m/s, signal 1,4 s, 15 de
+## dégâts, repos 1,5 s, portée 1,6 m ; trois impulsions de l'émetteur O61.
+static func g61() -> ProfilEnnemi:
+	var p := ProfilEnnemi.new()
+	p.id = "enc_g61"
+	p.charges = 3
+	p.degats = 15.0
+	p.anticipation = 1.4
+	p.recuperation = 1.5
+	p.portee = 1.6
+	p.vitesse = 0.8
+	p.zone = (SortieService.ZONES["atelier"] as Rect2).grow(-0.4)
+	p.interdits = RencontresSortie.interdits_g61()
+	p.zone_joueur = SortieService.ZONES["atelier"]
+	# Exploration : aucun signal menaçant, il reste à sa ronde.
+	p.poursuit_en_exploration = false
+	p.son_impact = "sfx_impact_metal"
+	return p

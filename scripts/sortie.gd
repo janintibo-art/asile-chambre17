@@ -51,6 +51,11 @@ const REFUGE_ATELIER := Rect2(60.35, 8.35, 1.9, 1.8)
 const MARGE_OUVERTURE := 0.35
 ## Socle (station) du Veilleur G-61, dans l'atelier (dossier ; le robot arrive en v48).
 const SOCLE_G61 := Vector3(64.7, 0.0, 11.8)
+## L'émetteur de service O61 (v49) : sur le socle de recharge du vestiaire ; sa recharge sur la
+## face avant du socle et au pupitre du refuge de l'atelier ; la cible de simulation au mur sud.
+const POSITION_O61 := Vector3(53.4, 1.045, 12.55)
+const RECHARGE_VESTIAIRE := Vector3(53.4, 0.78, 12.36)
+const CIBLE_SIMULATION := Vector3(51.2, 1.4, 12.85)
 ## Seuil de fin : le sas de la cour, à 60 cm au moins de sa porte (X = 66).
 const SEUIL_COUR := Rect2(66.69, 8.09, 5.22, 4.82)
 ## Couche de rendu de chaque lieu : sa lumière n'éclaire que lui.
@@ -136,6 +141,12 @@ var zone_atelier: Area3D
 var seuil_cour: Area3D
 ## Image du faux hall (ciel plat) : elle s'éteint doucement après la dérivation (E44).
 var ciel_hall: MeshInstance3D
+## v49 : combat fictif (même moteur qu'au sous-sol et au laboratoire), émetteur O61, sa ceinture,
+## et la rencontre du Veilleur G-61.
+var combat: CombatManager
+var emetteur: Stabilisateur
+var ceinture: Ceinture
+var rencontres: RencontresSortie
 var _mat_ciel: StandardMaterial3D
 var _tween_ciel: Tween
 
@@ -178,6 +189,9 @@ func _ready() -> void:
 	# Fin du chapitre : le corps entier dans le sas de la cour (à 60 cm de la porte au moins).
 	seuil_cour = _zone_joueur("SeuilCour", SEUIL_COUR)
 	seuil_cour.body_entered.connect(func(_b): franchir_seuil())
+	combat = CombatManager.new(self)
+	combat.name = "Combat"
+	add_child(combat)
 	enigmes = EnigmesSortie.new(self)
 	enigmes.name = "Enigmes"
 	add_child(enigmes)
@@ -186,6 +200,24 @@ func _ready() -> void:
 	extras.name = "Extras"
 	add_child(extras)
 	extras.construire()
+	emetteur = Stabilisateur.new(self)
+	emetteur.name = "Emetteur"
+	emetteur.regler_o61(POSITION_O61)
+	add_child(emetteur)
+	emetteur.construire()
+	emetteur.cible_simulation = CIBLE_SIMULATION
+	emetteur.ajouter_recharge(Fab.t_pos(RECHARGE_VESTIAIRE, Vector3(0, 180, 0)), "vestiaire")
+	emetteur.ajouter_recharge(enigmes._sur_pupitre("atelier", 0.0, -0.235), "atelier")
+	rencontres = RencontresSortie.new(self)
+	rencontres.name = "Rencontres"
+	add_child(rencontres)
+	rencontres.construire()
+	emetteur.fn_cibles = rencontres.cibles
+	ceinture = Ceinture.new()
+	ceinture.id_outil = "O61"
+	ceinture.drapeau = "s6_o61"
+	ceinture.nom_outil = "l'émetteur"
+	add_child(ceinture)
 	zone_atelier.body_entered.connect(func(_b): enigmes.entrer_atelier())
 	for z in ZONES:
 		(lots[z] as Fab.Lot).valider(self, "Decor_" + z, COUCHES[z])
@@ -956,6 +988,12 @@ func arreter_narration() -> void:
 		enigmes.arreter_tout()
 	if extras != null:
 		extras.arreter_tout()
+	if rencontres != null:
+		rencontres.arreter_tout()
+	if emetteur != null:
+		emetteur.arreter_tout()
+	if combat != null:
+		combat.arreter()
 
 
 func etat_pieces() -> Dictionary:
@@ -977,9 +1015,18 @@ func restaurer_etat() -> void:
 	regler_ciel(not Jeu.a("s6_derivation"), false)
 	enigmes.restaurer_etat()
 	extras.restaurer_etat()
+	# La charge de l'émetteur n'est jamais gardée : trois charges à chaque reprise (point sûr).
+	emetteur.restaurer_etat()
+	rencontres.restaurer_etat()
+	ceinture.restaurer()
 	if Jeu.a("chapitre_7"):
 		chapitre_fini = true
 		Jeu.figer_bilan()
+
+
+## Avant d'écrire la reprise d'une défaite : rien à préparer (la rencontre recommence au signal).
+func preparer_reprise() -> void:
+	pass
 
 
 ## L'image du faux hall : allumée, ou éteinte en douceur (2 s, aucun clignotement). Le vitrage

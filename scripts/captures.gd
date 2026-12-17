@@ -1196,6 +1196,10 @@ func _sortie() -> void:
 		await _sortie_enigmes(a)
 		print("captures terminées")
 		return
+	if OS.get_cmdline_user_args().has("--combat"):
+		await _sortie_combat(a)
+		print("captures terminées")
+		return
 	vue(Vector3(44.6, 1.62, 6.6), Vector3(48.0, 1.3, 6.0))
 	await capturer("f01_sas_porte_de_service_fermee", 40)
 	a.ouvrir_service(false)
@@ -1317,6 +1321,66 @@ func _sortie_enigmes(a: SortieService) -> void:
 	principal._ecran_fin_sortie()
 	await get_tree().create_timer(2.6).timeout
 	await capturer("h18_fin_de_l_acte_I")
+
+
+## Le Veilleur regarde la caméra (son avant est -Z).
+func _tourner_vers_camera(n: Node3D) -> void:
+	var d := cam.global_position - n.global_position
+	n.rotation.y = atan2(-d.x, -d.z)
+
+
+## L'émetteur O61 et le Veilleur G-61 (v49, --chapitre=6 --combat) : v01 à v09. Les états et
+## les poses sont posés directement (monde arrêté), sans son.
+func _sortie_combat(a: SortieService) -> void:
+	var e := a.enigmes
+	var r := a.rencontres
+	var em := a.emetteur
+	a.combat.fn_actif = func() -> bool: return false
+	a.ouvrir_service(false)
+	for nom in ["controle", "liaison", "atelier", "hall"]:
+		a.ouvrir_porte(nom, false)
+	vue(Vector3(52.6, 1.5, 11.4), Vector3(53.4, 1.0, 12.5))
+	await capturer("v01_vestiaire_emetteur_O61_et_recharge", 40)
+	em._montrer_faisceau(Vector3(51.2, 1.4, 10.6), SortieService.CIBLE_SIMULATION)
+	em._fin_faisceau = INF
+	vue(Vector3(52.4, 1.6, 9.6), Vector3(51.2, 1.3, 12.85))
+	await capturer("v02_cible_de_simulation_exercice")
+	em._faisceau.visible = false
+	Jeu.poser("s6_derivation")
+	Jeu.poser("s6_g61_vu")
+	e._montrer_g61()
+	r.activer()
+	vue(Vector3(63.0, 1.62, 8.4), Vector3(64.6, 1.1, 10.9))
+	await capturer("v03_atelier_signal_du_Veilleur")
+	r.etat = "ACTIF"
+	r._montrer_signal(false, "")
+	if r.modele != null:
+		r.modele.jouer("veille")
+	vue(Vector3(64.4, 1.45, 9.2), Vector3(64.6, 1.0, 10.9))
+	_tourner_vers_camera(e.g61)
+	await capturer("v04_Veilleur_G61_de_face")
+	if r.modele != null:
+		r.modele.poser_fin("anticipation")
+	r._montrer_signal(true, "SIGNAL — S'ÉLOIGNER OU REJOINDRE LE REFUGE")
+	vue(Vector3(63.2, 1.62, 9.4), Vector3(64.6, 1.2, 10.9))
+	_tourner_vers_camera(e.g61)
+	await capturer("v05_Veilleur_preparation_visible")
+	r._montrer_signal(false, "")
+	if r.modele != null:
+		r.modele.jouer("veille")
+	em._montrer_faisceau(Vector3(63.1, 1.3, 9.0), r.g61.cible.position_reception())
+	em._fin_faisceau = INF
+	await capturer("v06_impulsion_O61_faisceau")
+	em._faisceau.visible = false
+	vue(Vector3(61.6, 1.45, 9.25), Vector3(60.6, 0.95, 9.25))
+	await capturer("v07_pupitre_du_refuge_RECHARGER_O61")
+	e.resoudre_g61("combat", "neutralise", false)
+	if r.modele != null:
+		r.modele.poser_fin("neutralise")
+	vue(Vector3(63.2, 1.62, 9.4), Vector3(64.6, 1.0, 10.9))
+	await capturer("v08_Veilleur_hors_service")
+	vue(Vector3(65.5, 1.25, 12.4), Vector3(64.6, 0.9, 10.9))
+	await capturer("v09_Veilleur_de_trois_quarts")
 
 
 ## Les énigmes du laboratoire (v40, --chapitre=5 --enigmes) : q01 à q15, dans l'ordre de la

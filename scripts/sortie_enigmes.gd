@@ -12,9 +12,11 @@ extends Node
 ##   E44  les coulisses : pupitre AVANT / APRÈS du contrôle ; RELEVER dans chaque phase, puis le
 ##        sélecteur sur COUR et VALIDER en AVANT stable (N64) : l'atelier s'ouvre, l'image du hall
 ##        s'éteint doucement.
-##   E45  le Veilleur G-61 (provisoire, jamais hostile en v47) : depuis le sol vert du refuge,
-##        STATION puis VALIDER (il rejoint son quai) puis CONFIRMER ; ou ISOLER puis CONFIRMER (arrêt
-##        sur place). Même méthode « maintenance » (N65) ; la liaison s'ouvre.
+##   E45  le Veilleur G-61 : depuis le sol vert du refuge, STATION puis VALIDER (il rejoint son
+##        quai par un trajet vérifié) puis CONFIRMER ; ou ISOLER puis CONFIRMER (arrêt sur place).
+##        Même méthode « maintenance » (N65) ; la liaison s'ouvre. v49 : il est mobile et peut
+##        attaquer (sortie_rencontres.gd) ; trois impulsions de l'émetteur O61 le neutralisent
+##        (méthode « combat »). Aucun outil n'est obligatoire.
 ##   E46  la voix de l'autre côté : APPELER à la liaison (V66 en sous-titre, N66) ; choisir
 ##        SIGNALER LE TÉMOIN ou TRANSMETTRE LA COPIE, CONFIRMER (N67T / N67C) ; L61 sort une fois.
 ##   E47  la vraie issue : L61 au lecteur du sas de la cour (N68) ; la carte reste en main.
@@ -59,7 +61,7 @@ const DUREE_V66 := 20.0
 ## E43 : les trois conclusions, écrites en clair ; la bonne découle de N62A et N62B.
 const CONCLUSIONS := [["reel", "ÉVÉNEMENT\nRÉEL"], ["simulation", "SIMULATION\nENREGISTRÉE"], ["illisible", "DOCUMENT\nILLISIBLE"]]
 const BONNE_CONCLUSION := "simulation"
-## E45 : méthodes permises pour le Veilleur (le combat avec O61 arrive en v48, déjà accepté ici).
+## E45 : méthodes permises pour le Veilleur (« combat » : trois impulsions de l'émetteur O61, v49).
 const METHODES_G61 := ["maintenance", "combat"]
 ## E46 : les deux priorités, sans valeur tierce.
 const CHOIX := ["temoin", "copie"]
@@ -100,6 +102,9 @@ var g61: Node3D
 var _bandeau_g61: MeshInstance3D
 var _etiquette_g61: Label3D
 var _collision_g61: CollisionShape3D
+var _corps_g61: StaticBody3D
+## Volumes simples du Veilleur, cachés quand le modèle original est chargé (v49).
+var _volumes_g61: Array = []
 var boutons_atelier: Dictionary = {}
 ## veille, retour, quai, resolu
 var etat_g61 := "veille"
@@ -639,8 +644,8 @@ func valider_derivation(avec_son: bool) -> void:
 # E45 : le Veilleur G-61 (provisoire : jamais hostile, résolu depuis le refuge)
 # =========================================================================
 
-## Modèle provisoire en volumes simples (le modèle original arrive en v48) : socle motorisé, corps
-## étroit crème, tête oblongue, bandeau de lecture, marquage G-61. Avant vers -Z.
+## Volumes simples (secours si le modèle original manque, v49) : socle motorisé, corps étroit
+## crème, tête oblongue, bandeau de lecture, marquage G-61. Avant vers -Z.
 func _veilleur() -> void:
 	var z := "atelier"
 	g61 = Node3D.new()
@@ -650,16 +655,18 @@ func _veilleur() -> void:
 	var sombre := Fab.simple("g61_socle", Color("#3d4140"), 0.5, 0.4)
 	var socle := Fab.cylindre(g61, 0.3, 0.24, Vector3(0, 0.12, 0), sombre, Vector3.ZERO, 16)
 	socle.layers = int(SortieService.COUCHES[z]) | 1
-	_piece(g61, z, Vector3(0.44, 0.78, 0.32), Vector3(0, 0.66, 0), coque)
-	_piece(g61, z, Vector3(0.5, 0.22, 0.3), Vector3(0, 1.22, 0), coque)
-	_piece(g61, z, Vector3(0.08, 0.1, 0.08), Vector3(0, 1.06, 0), sombre)
+	_volumes_g61 = [socle]
+	_volumes_g61.append(_piece(g61, z, Vector3(0.44, 0.78, 0.32), Vector3(0, 0.66, 0), coque))
+	_volumes_g61.append(_piece(g61, z, Vector3(0.5, 0.22, 0.3), Vector3(0, 1.22, 0), coque))
+	_volumes_g61.append(_piece(g61, z, Vector3(0.08, 0.1, 0.08), Vector3(0, 1.06, 0), sombre))
 	_bandeau_g61 = _piece(g61, z, Vector3(0.4, 0.05, 0.01), Vector3(0, 1.23, -0.155), Fab.emissif("g61_bandeau_veille", Color("#e0a040"), 1.2))
-	Fab.texte(g61, "G-61", Vector3(0, 0.82, -0.165), 40, 0.001, Vector3(0, 180, 0), Color("#22241f"))
-	Fab.texte(g61, "G-61", Vector3(0, 0.82, 0.165), 40, 0.001, Vector3.ZERO, Color("#22241f"))
+	_volumes_g61.append(Fab.texte(g61, "G-61", Vector3(0, 0.82, -0.165), 40, 0.001, Vector3(0, 180, 0), Color("#22241f")))
+	_volumes_g61.append(Fab.texte(g61, "G-61", Vector3(0, 0.82, 0.165), 40, 0.001, Vector3.ZERO, Color("#22241f")))
 	_etiquette_g61 = Fab.texte(g61, "EN MAINTENANCE", Vector3(0, 1.48, 0), 32, 0.001, Vector3.ZERO, Color("#2f5a3a"))
 	_etiquette_g61.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	_etiquette_g61.visible = false
 	var corps := StaticBody3D.new()
+	_corps_g61 = corps
 	corps.name = "CorpsG61"
 	corps.collision_layer = 1
 	corps.collision_mask = 0
@@ -673,6 +680,24 @@ func _veilleur() -> void:
 	corps.add_child(_collision_g61)
 	g61.position = POSITION_G61
 	g61.rotation.y = 0.0
+
+
+## Le modèle original est chargé : les volumes simples disparaissent ; le bandeau de lecture, son
+## étiquette et la collision (séparée du rendu) restent. Le bandeau se place sur la tête du modèle.
+func cacher_volumes_g61() -> void:
+	for v in _volumes_g61:
+		if is_instance_valid(v):
+			(v as Node3D).visible = false
+	_bandeau_g61.position = Vector3(0, 1.36, -0.2)
+	_etiquette_g61.position = Vector3(0, 1.8, 0)
+
+
+## La collision du Veilleur, que ses propres contrôles de trajet ne doivent pas compter.
+func rids_g61() -> Array[RID]:
+	var r: Array[RID] = []
+	if _corps_g61 != null:
+		r.append(_corps_g61.get_rid())
+	return r
 
 
 func _pupitre_atelier() -> void:
@@ -696,6 +721,8 @@ func entrer_atelier() -> void:
 	_montrer_g61()
 	Sons.jouer("sfx_moteur_g41", g61.global_position + Vector3(0, 1.0, 0), -12.0, 1.2)
 	Jeu.afficher_sous_titre(V65, 6.0)
+	if sortie.rencontres != null:
+		sortie.rencontres.activer()
 	Jeu.sauvegarder()
 
 
@@ -765,19 +792,30 @@ func chemin_encombre() -> bool:
 	return q.distance_to(Vector2(p.x, p.z)) < DEGAGEMENT_G61
 
 
-## Avance du Veilleur vers son quai (trajet court, en ligne droite, jamais dans le refuge).
+## Avance du Veilleur vers son quai. v49 : par les points de passage de la rencontre, chaque pas
+## vérifié (zone, refuge et portes, parois, volume du corps, joueur) ; sans chemin, il attend.
+## Jamais pendant un menu, une pause ou une lecture.
 func avancer_g61(delta: float) -> void:
 	if etat_g61 != "retour":
 		return
-	if chemin_encombre():
-		if Jeu.temps() - _dernier_encombre > 6.0:
-			_dernier_encombre = Jeu.temps()
-			Jeu.dire("Passage encombré. Attendre ou isoler l'atelier depuis le refuge.", 4.0)
+	if sortie.combat != null and not sortie.combat.monde_actif():
 		return
+	var r: Rencontre = sortie.rencontres.g61 if sortie.rencontres != null and sortie.rencontres.g61 != null and is_instance_valid(sortie.rencontres.g61) else null
 	var cible := QUAI_G61
+	if r != null:
+		cible = r.prochain_point(g61.position, QUAI_G61)
+	if chemin_encombre() or (r != null and r.en_attente):
+		_encombre()
+		return
 	var d := cible - g61.position
 	d.y = 0.0
 	var pas := VITESSE_G61 * delta
+	if r != null and d.length() > 0.001 and not r.segment_permis(g61.position, g61.position + d.normalized() * minf(pas, d.length())):
+		_encombre()
+		return
+	if d.length() <= pas and cible.distance_to(QUAI_G61) > 0.01:
+		g61.position = cible
+		return
 	if d.length() <= pas:
 		g61.position = cible
 		etat_g61 = "quai"
@@ -787,8 +825,14 @@ func avancer_g61(delta: float) -> void:
 		return
 	g61.position += d.normalized() * pas
 	g61.rotation.y = lerp_angle(g61.rotation.y, atan2(-d.x, -d.z), clampf(delta * 4.0, 0.0, 1.0))
-	if _moteur < 0 or not Sons.en_cours(_moteur):
+	if sortie.rencontres == null and (_moteur < 0 or not Sons.en_cours(_moteur)):
 		_moteur = Sons.jouer("sfx_moteur_g41", g61.global_position + Vector3(0, 0.4, 0), -16.0, 1.3)
+
+
+func _encombre() -> void:
+	if Jeu.temps() - _dernier_encombre > 6.0:
+		_dernier_encombre = Jeu.temps()
+		Jeu.dire("Passage encombré. Attendre ou isoler l'atelier depuis le refuge.", 4.0)
 
 
 ## Résolution unique et atomique : méthode figée, trajet annulé, liaison ouverte, reprise après
@@ -807,19 +851,24 @@ func resoudre_g61(methode: String, arret: String, avec_son: bool) -> void:
 	if _moteur >= 0:
 		Sons.arreter(_moteur)
 		_moteur = -1
+	if sortie.rencontres != null:
+		sortie.rencontres.g61_resolu(methode)
 	Jeu.ajouter_note("N65", TITRE_N65, TEXTE_N65)
 	sortie.ouvrir_porte("liaison", avec_son)
 	_montrer_g61()
 	if avec_son:
 		Jeu.point_controle = "sortie_apres_g61"
 		Sons.jouer("sfx_succes", (boutons_atelier["confirmer"] as Node3D).global_position, -8.0)
-		Jeu.dire("Veilleur en maintenance. Circuit de surveillance hors service : la liaison est ouverte.", 4.5)
+		if methode == "combat":
+			Jeu.dire("Veilleur hors service. Circuit de surveillance coupé : la liaison est ouverte.", 4.5)
+		else:
+			Jeu.dire("Veilleur en maintenance. Circuit de surveillance hors service : la liaison est ouverte.", 4.5)
 		Jeu.sauvegarder()
 
 
 func _montrer_pupitre_atelier() -> void:
 	if Jeu.a("s6_g61_resolu"):
-		_etiquette("pupitre_atelier", "VEILLEUR G-61\nEN MAINTENANCE")
+		_etiquette("pupitre_atelier", "VEILLEUR G-61\nHORS SERVICE" if methodes.get("g61", "") == "combat" else "VEILLEUR G-61\nEN MAINTENANCE")
 	elif not Jeu.a("s6_g61_vu"):
 		_etiquette("pupitre_atelier", "STATION / ISOLER\nVEILLEUR EN RONDE")
 	else:
@@ -831,13 +880,16 @@ func _montrer_pupitre_atelier() -> void:
 func _montrer_g61() -> void:
 	var resolu := Jeu.a("s6_g61_resolu")
 	_etiquette_g61.visible = resolu
+	_etiquette_g61.text = "HORS SERVICE" if methodes.get("g61", "") == "combat" else "EN MAINTENANCE"
 	_bandeau_g61.material_override = Fab.emissif("g61_bandeau_maintenance", Color("#6f8f78"), 0.6) if resolu else Fab.emissif("g61_bandeau_veille", Color("#e0a040"), 1.2)
 	_montrer_pupitre_atelier()
 
 
-## Le Veilleur regarde le joueur tant qu'il veille (jamais d'attaque en v47).
+## Le Veilleur regarde le joueur pendant son signal (ensuite, la rencontre le tourne elle-même).
 func _suivre_du_regard(delta: float) -> void:
-	if etat_g61 != "veille" or not Jeu.a("s6_g61_vu"):
+	if etat_g61 != "veille" or not Jeu.a("s6_g61_vu") or Jeu.a("s6_g61_resolu"):
+		return
+	if sortie.rencontres != null and sortie.rencontres.etat == "ACTIF":
 		return
 	var p := sortie.position_joueur()
 	var d := p - g61.position
@@ -1046,7 +1098,7 @@ static func pieces_valides(d) -> bool:
 		return false
 	if d.has("selecteur") and (typeof(d["selecteur"]) != TYPE_STRING or not ["COUR", "PROJECTION"].has(d["selecteur"])):
 		return false
-	if d.has("g61_arret") and (typeof(d["g61_arret"]) != TYPE_STRING or not ["quai", "isole"].has(d["g61_arret"])):
+	if d.has("g61_arret") and (typeof(d["g61_arret"]) != TYPE_STRING or not ["quai", "isole", "neutralise"].has(d["g61_arret"])):
 		return false
 	if d.has("methodes") and typeof(d["methodes"]) != TYPE_DICTIONARY:
 		return false

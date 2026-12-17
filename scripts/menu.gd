@@ -123,6 +123,14 @@ func _carnet() -> Array:
 			ch = (n as Laboratoire).stabilisateur.charges
 		var ce5 := _ceinture()
 		objets.append("Stabilisateur O51 : %d / %d charges" % [ch, Stabilisateur.CHARGES_MAX] + (" (à la ceinture)" if ce5 != null and ce5.range else ""))
+	if Jeu.chapitre == 6 and Jeu.a("s6_o61"):
+		# Sortie de service (v49) : l'émetteur et ses charges (trois à chaque reprise).
+		var n6 = Jeu.niveau
+		var ch6 := Stabilisateur.CHARGES_MAX
+		if is_instance_valid(n6) and n6 is SortieService and (n6 as SortieService).emetteur != null:
+			ch6 = (n6 as SortieService).emetteur.charges
+		var ce6 := _ceinture()
+		objets.append("Émetteur O61 : %d / %d charges" % [ch6, Stabilisateur.CHARGES_MAX] + (" (à la ceinture)" if ce6 != null and ce6.range else ""))
 	if Jeu.a("cle") and not Jeu.a("tiroir_ouvert"):
 		objets.append("Petite clé")
 	if Jeu.a("uv"):
@@ -288,6 +296,8 @@ func combat_courant() -> CombatManager:
 		return (n as SousSol).combat
 	if is_instance_valid(n) and n is Laboratoire and (n as Laboratoire).combat != null:
 		return (n as Laboratoire).combat
+	if is_instance_valid(n) and n is SortieService and (n as SortieService).combat != null:
+		return (n as SortieService).combat
 	return null
 
 
@@ -299,7 +309,7 @@ func _difficulte() -> Dictionary:
 	var choix: Array = Jeu.CHOIX["difficulte"]
 	var i := maxi(0, choix.find(CombatManager.difficulte()))
 	var suivant: String = choix[(i + 1) % choix.size()]
-	return _bouton("Difficulté des rencontres (sous-sol, laboratoire) : %s" % LIBELLES_DIFFICULTE[i], func(): changer_difficulte(suivant))
+	return _bouton("Difficulté des rencontres (sous-sol, laboratoire, sortie de service) : %s" % LIBELLES_DIFFICULTE[i], func(): changer_difficulte(suivant))
 
 
 ## Rend vrai si la difficulté a changé.
@@ -333,6 +343,7 @@ func _confort() -> Array:
 		r.append(_oui_non("malaise_doux", LIBELLE_MALAISE_DOUX))
 		r.append(_texte("Sous-sol : avec le bâton de service en main, clic sur un adversaire pour le frapper, C (ou RB) maintenu pour se protéger."))
 		r.append(_texte("Laboratoire : avec le stabilisateur O51 en main, F (ou X) ou clic sur l'adversaire pour une impulsion ; trois charges, RECHARGER en préparation ou dans un refuge (trois charges à chaque reprise)."))
+		r.append(_texte("Sortie de service : l'émetteur O61 (vestiaire, facultatif) s'utilise de même ; pendant la rencontre, une impulsion qui ne vise rien coûte une charge. RECHARGER au vestiaire ou au refuge de l'atelier."))
 		r.append(_cycle("vibrations", VALEURS["vibrations"], ["normales", "réduites", "coupées"], "Vibrations de la manette"))
 		r.append(_difficulte())
 		return r

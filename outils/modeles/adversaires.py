@@ -4,7 +4,8 @@
 #
 # Lancer avec le module Blender pour Python (bpy 5.3) :
 #   python3 -I outils/modeles/adversaires.py
-# Résultat : modeles/d41.glb et modeles/g41.glb.
+# Résultat : modeles/d41.glb et modeles/g41.glb ; v49 : modeles/g61.glb (python3 -I
+# outils/modeles/adversaires.py g61 pour ne refaire que lui).
 #
 # Conventions (vérifiées par les tests du groupe « adversaires ») :
 #   - mètre Godot, origine aux pieds (D-41) ou sous le socle (G-41) ;
@@ -535,6 +536,87 @@ def g41():
 	exporter(os.path.join(MODELES, "g41.glb"))
 
 
+# =========================================================================
+# G-61, le Veilleur (v49, chapitre 6)
+# =========================================================================
+
+def g61():
+	"""Robot de surveillance rétro : socle motorisé à roues carénées, corps étroit, tête oblongue
+	à bandeau de lecture, coque crème vieillie. 1,55 m de haut, 0,65 m de large, deux matériaux.
+	Silhouette distincte du G-41 (fixe, jaune, à pinces) et du Conservateur (anneaux)."""
+	vider()
+	os_ = [
+		("socle", (0, 0, 0), (0, 0, 0.28), None),
+		("roues", (0, 0, 0.09), (0, 0.12, 0.09), "socle"),
+		("corps", (0, 0, 0.28), (0, 0, 1.15), "socle"),
+		("tete", (0, 0, 1.15), (0, 0, 1.55), "corps"),
+		("sonde", (0, 0.16, 0.95), (0, 0.4, 0.95), "corps"),
+	]
+	arm = armature("G61_squelette", os_)
+	creme = materiau("veilleur_coque", texture_peinture("peinture_g61", (0.84, 0.8, 0.68), (0.5, 0.5, 0.48), 161), rugosite=0.55, metallique=0.05)
+	sombre = materiau("veilleur_sombre", couleur=(0.16, 0.17, 0.17), rugosite=0.5, metallique=0.5)
+	c = Corps()
+	# Socle motorisé : carénage arrondi, jupe sombre, quatre roues à moitié cachées.
+	c.ajouter(boite((0, 0, 0.19), (0.62, 0.56, 0.18), 0.05), "socle", creme, lisse=False)
+	c.ajouter(boite((0, 0, 0.08), (0.58, 0.52, 0.06), 0.015), "socle", sombre, lisse=False)
+	for sx in (-1, 1):
+		c.ajouter(boite((0.3 * sx, 0, 0.17), (0.04, 0.5, 0.1), 0.012), "socle", sombre, lisse=False)
+	for sx in (-1, 1):
+		for sy in (-1, 1):
+			c.ajouter(membre((0.21 * sx - 0.03, 0.17 * sy, 0.09), (0.21 * sx + 0.03, 0.17 * sy, 0.09), 0.085, 0.085, 14), "roues", sombre)
+	# Corps étroit, un peu plus large en haut ; panneau avant, grilles latérales, marquage.
+	c.ajouter(membre((0, 0, 0.28), (0, 0, 0.36), 0.16, 0.15, 16), "corps", sombre)
+	c.ajouter(boite((0, 0, 0.74), (0.4, 0.3, 0.76), 0.06), "corps", creme, lisse=False)
+	c.ajouter(boite((0, 0.15, 0.78), (0.28, 0.02, 0.42), 0.01), "corps", sombre, lisse=False)
+	for sx in (-1, 1):
+		for i in range(4):
+			c.ajouter(boite((0.205 * sx, 0, 0.55 + i * 0.07), (0.012, 0.2, 0.025)), "corps", sombre, lisse=False)
+	c.ajouter(boite((0, -0.16, 0.8), (0.26, 0.03, 0.3), 0.01), "corps", sombre, lisse=False)
+	# Épaulement arrondi et cou court.
+	c.ajouter(ovoide((0, 0, 1.12), (0.22, 0.17, 0.05), 16, 6), "corps", creme)
+	c.ajouter(membre((0, 0, 1.13), (0, 0, 1.22), 0.07, 0.06, 12), "tete", sombre)
+	# Tête oblongue (plus large que haute) ; bandeau de lecture sombre sur l'avant ; antenne.
+	c.ajouter(ovoide((0, 0, 1.37), (0.28, 0.19, 0.15), 18, 10), "tete", creme)
+	c.ajouter(boite((0, 0.165, 1.37), (0.4, 0.05, 0.075), 0.015), "tete", sombre, lisse=False)
+	c.ajouter(membre((0.14, -0.02, 1.49), (0.14, -0.02, 1.6), 0.008, 0.005, 6), "tete", sombre)
+	# Sonde de lecture rentrée sous la tête (elle sort pour le signal et le contact fictif).
+	c.ajouter(membre((0, 0.15, 0.95), (0, 0.3, 0.95), 0.035, 0.03, 12), "sonde", sombre)
+	c.ajouter(membre((0, 0.3, 0.95), (0, 0.34, 0.95), 0.05, 0.05, 14), "sonde", creme)
+	c.objet("G61_corps", arm)
+
+	repos = {"socle": (0, 0, 0), "corps": (0, 0, 0), "tete": (0, 0, 0), "sonde": {"r": (0, 0, 0), "t": (0, 0, 0)}}
+	def p(**k):
+		d = dict(repos)
+		d.update(k)
+		return d
+	def roule(nom, tete):
+		cles = {}
+		for i in range(5):
+			cles[i * 0.25] = p(roues=(i * 90.0, 0, 0), tete=tete, corps=(2 if i % 2 else 0, 0, 0))
+		animation(arm, nom, cles)
+	animation(arm, "veille", {0.0: p(), 1.5: p(tete=(0, 0, 12)), 3.0: p(), 4.5: p(tete=(0, 0, -12)), 6.0: p()})
+	roule("deplacement", (0, 0, 0))
+	roule("retour", (-10, 0, 0))
+	animation(arm, "signal", {0.0: p(), 0.4: p(tete=(8, 0, 0)), 0.8: p(tete=(6, 0, 0), sonde={"r": (0, 0, 0), "t": (0, 0.08, 0)})})
+	arme = p(corps=(8, 0, 0), tete=(-10, 0, 0), sonde={"r": (0, 0, 0), "t": (0, 0.22, 0)})
+	animation(arm, "anticipation", {0.0: p(), 0.6: p(corps=(5, 0, 0), sonde={"r": (0, 0, 0), "t": (0, 0.12, 0)}), 1.4: arme})
+	frappe = p(corps=(12, 0, 0), tete=(-6, 0, 0), sonde={"r": (0, 0, 0), "t": (0, 0.4, 0)})
+	animation(arm, "attaque", {0.0: arme, 0.15: frappe, 0.45: p(corps=(10, 0, 0), sonde={"r": (0, 0, 0), "t": (0, 0.3, 0)})})
+	animation(arm, "recuperation", {0.0: frappe, 1.0: p()})
+	animation(arm, "impact", {0.0: p(), 0.06: p(corps=(-9, 0, 4), tete=(10, 0, -8)), 0.3: p()})
+	animation(arm, "arret", {0.0: p(), 0.6: p(tete=(-8, 0, 0)), 1.2: p(corps=(3, 0, 0), tete=(-24, 0, 0))})
+	animation(arm, "neutralise", {
+		0.0: p(),
+		0.2: p(corps=(0, 0, 7), tete=(10, 0, 12)),
+		0.4: p(corps=(0, 0, -5), tete=(-6, 0, -10)),
+		1.4: p(corps=(5, 0, 6), tete=(-32, 0, 14)),
+	})
+	exporter(os.path.join(MODELES, "g61.glb"))
+
+
 if __name__ == "__main__":
-	d41()
-	g41()
+	import sys
+	# python3 -I adversaires.py g61 : seulement les modèles nommés (les autres restent tels quels).
+	FABRIQUES = {"d41": d41, "g41": g41, "g61": g61}
+	for nom in (sys.argv[1:] or list(FABRIQUES)):
+		FABRIQUES[nom]()

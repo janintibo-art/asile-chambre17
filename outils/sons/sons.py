@@ -882,6 +882,35 @@ def sfx_cliquetis_tuyau_3():
 	ecrire("sfx_cliquetis_tuyau_3", _cliquetis(195, 1))
 
 
+# --- Le Veilleur G-61 (v49, chapitre 6) ----------------------------------------------------
+
+@son
+def sfx_signal_g61():
+	"""Le Veilleur signale : trois bips courts et clairs qui descendent (pas une alarme)."""
+	d = 0.75
+	x = np.zeros(int(d * SR))
+	for k, f in enumerate((1320.0, 1175.0, 988.0)):
+		n = int(0.11 * SR)
+		tt = np.arange(n) / SR
+		bip = (np.sin(2 * np.pi * f * tt) + 0.2 * np.sin(2 * np.pi * 3 * f * tt)) * enveloppe(n, 0.005, 0.04)
+		poser(x, bip * 0.7, 0.04 + k * 0.2)
+	ecrire("sfx_signal_g61", reverb(passe_bas(x, 5000), 0.25, 0.15, 5000))
+
+
+@son
+def sfx_roues_g61():
+	"""Roulage du Veilleur : petit moteur électrique régulier et roues caoutchoutées sur le béton."""
+	d = 1.6
+	tt = t(d)
+	f = 210 + 6 * np.sin(2 * np.pi * 1.5 * tt)
+	phase = 2 * np.pi * np.cumsum(f) / SR
+	moteur = (np.sin(phase) * 0.5 + np.sin(2 * phase) * 0.25 + np.sign(np.sin(phase)) * 0.08)
+	moteur = passe_bas(moteur, 1600) * 0.5
+	sol = passe_bande(rose(d), 120, 900) * 0.6
+	x = (moteur + sol) * enveloppe(len(tt), 0.08, 0.12)
+	ecrire("sfx_roues_g61", x)
+
+
 def main():
 	noms = sys.argv[1:] or list(SONS)
 	inconnus = [n for n in noms if n not in SONS]

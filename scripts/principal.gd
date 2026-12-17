@@ -326,7 +326,7 @@ func _construire() -> void:
 		add_child(ipc)
 		joueur = jp
 		interface = ipc
-	if sous_sol != null or laboratoire != null:
+	if sous_sol != null or laboratoire != null or sortie != null:
 		_brancher_combat()
 	if chapitre_construit >= 2:
 		# L'aile abandonnée, les archives et le sous-sol : ni alerte de fin de chambre, ni malaises.
@@ -983,7 +983,8 @@ var _defaite := false
 
 func _brancher_combat() -> void:
 	# v41 : le laboratoire a le même combat fictif que le sous-sol.
-	var c: CombatManager = sous_sol.combat if sous_sol != null else laboratoire.combat
+	# v49 : la sortie de service aussi (le Veilleur G-61).
+	var c: CombatManager = sous_sol.combat if sous_sol != null else (laboratoire.combat if laboratoire != null else sortie.combat)
 	c.vr = Jeu.en_vr
 	c.fn_actif = func() -> bool: return not _fin and not _defaite and Interaction.monde_actif(joueur, interface)
 	c.fn_defense = func() -> bool: return joueur != null and joueur.has_method("defense_active") and joueur.defense_active()
@@ -996,7 +997,7 @@ func _brancher_combat() -> void:
 func _retour_coup_porte(_id: String) -> void:
 	if joueur is JoueurVR:
 		for m in [(joueur as JoueurVR).main_g, (joueur as JoueurVR).main_d]:
-			if m != null and m.tenu != null and m.tenu.id_objet in ["O41", "O51"]:
+			if m != null and m.tenu != null and m.tenu.id_objet in ["O41", "O51", "O61"]:
 				m.vibrer(0.7, 0.06)
 				return
 	else:
@@ -1023,6 +1024,8 @@ func _defaite_sous_sol() -> void:
 		sous_sol.arreter_narration()
 	elif laboratoire != null:
 		laboratoire.arreter_narration()
+	elif sortie != null:
+		sortie.arreter_narration()
 	_bloquer(true)
 	interface.fermer_menu()
 	interface.fondre(0.0, 1.0, 1.2)

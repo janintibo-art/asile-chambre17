@@ -44,6 +44,16 @@ var fn_outil: Callable
 ## v41 : la rencontre peut-elle menacer maintenant (phase appliquée, délai de grâce) ? Sinon
 ## elle ne bouge pas, n'attaque pas, ne peut pas être frappée et toute préparation s'annule.
 var fn_peut_menacer: Callable
+## v49 : peut-on la viser même quand elle ne menace pas (G-61 qui rejoint son quai) ?
+var fn_frappable: Callable
+## v49 : où aller quand elle ne poursuit pas le joueur (ronde par points de passage) ; vide :
+## toujours au plus près du joueur.
+var fn_destination: Callable
+## v49 : rayon du corps (0 : seul le rayon central est contrôlé, comme avant). Au-dessus de 0,
+## chaque pas balaie un cylindre de ce rayon contre le décor et le joueur (destination occupée,
+## obstacle mobile), sans se compter lui-même (exclure).
+var rayon_corps := 0.0
+var exclure: Array[RID] = []
 var texte_cible := "Frapper avec le bâton"
 var texte_sans_outil := "Adversaire (le bâton de service permet de se défendre)"
 var message_sans_outil := "Sans le bâton, mieux vaut rejoindre la zone protégée."
@@ -106,12 +116,17 @@ func active() -> bool:
 
 
 func peut_etre_frappe() -> bool:
-	return active() and menace() and _arme and combat.temps() - _dernier_coup >= DELAI_OUTIL and combat.peut_agir()
+	return active() and peut_etre_vise() and _arme and combat.temps() - _dernier_coup >= DELAI_OUTIL and combat.peut_agir()
 
 
 ## La rencontre est-elle dans l'état où elle agit (v41 : phase et délai de grâce) ?
 func menace() -> bool:
 	return not fn_peut_menacer.is_valid() or bool(fn_peut_menacer.call())
+
+
+## Peut-elle recevoir un coup (elle menace, ou v49 : elle reste une cible sans menacer) ?
+func peut_etre_vise() -> bool:
+	return menace() or (fn_frappable.is_valid() and bool(fn_frappable.call()))
 
 
 func _physics_process(delta: float) -> void:
@@ -151,7 +166,7 @@ func _penser(dt: float) -> void:
 			_annuler_anticipation()
 		return
 	var j: Vector3 = combat.niveau.position_joueur()
-	_destination = point_permis(j)
+	_destination = fn_destination.call(j) if fn_destination.is_valid() else point_permis(j)
 	_prochain = prochain_point(corps.position, _destination)
 	_regarder(j)
 	match etat:
@@ -248,7 +263,34 @@ func segment_permis(a: Vector3, b: Vector3) -> bool:
 		return true
 	var base := (corps.get_parent() as Node3D).global_transform if corps.get_parent() is Node3D else Transform3D.IDENTITY
 	var haut := Vector3(0, HAUTEUR_CONTROLE, 0)
-	return Interaction.chemin_libre(corps.get_world_3d().direct_space_state, base * (a + haut), base * (b + haut), 0.0)
+	var espace := corps.get_world_3d().direct_space_state
+	if not Interaction.chemin_libre(espace, base * (a + haut), base * (b + haut), 0.0):
+		return false
+	return rayon_corps <= 0.0 or volume_libre(base * a, base * b)
+
+
+## v49 : le corps entier (cylindre de rayon_corps, de 0,15 m à 1,35 m) peut-il glisser de a à b
+## sans toucher le décor ni le joueur ?
+func volume_libre(a: Vector3, b: Vector3) -> bool:
+	var forme := CylinderShape3D.new()
+	forme.radius = rayon_corps
+	forme.height = 1.2
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = forme
+	q.transform = Transform3D(Basis.IDENTITY, a + Vector3(0, 0.75, 0))
+	q.motion = b - a
+	q.collision_mask = Interaction.MASQUE_MONDE | Interaction.MASQUE_JOUEUR
+	q.exclude = exclure
+	var espace := corps.get_world_3d().direct_space_state
+	var r := espace.cast_motion(q)
+	if r.size() == 2 and r[0] >= 1.0:
+		return true
+	if r.size() == 2 and r[1] <= 0.0:
+		# Déjà en contact au départ : le pas est permis s'il mène à une place libre.
+		q.transform = Transform3D(Basis.IDENTITY, b + Vector3(0, 0.75, 0))
+		q.motion = Vector3.ZERO
+		return espace.intersect_shape(q, 1).is_empty()
+	return false
 
 
 ## Le segment entre-t-il dans le rectangle ? (Sortir d'un rectangle où l'on se trouve déjà est

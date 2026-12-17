@@ -944,7 +944,9 @@ const ORDRE_RAPPEL := ["K01", "UV01", "B01", "T01", "F01", "D01", "D02", "D03",
 	# Sous-sol (v32) : clé, bâton de service, modules, autorisation L-04 (jamais consommée).
 	"K41", "O41", "M41", "M42", "A41",
 	# Laboratoire (v41) : le stabilisateur O51.
-	"O51"]
+	"O51",
+	# Sortie de service (v49) : l'émetteur de service O61.
+	"O61"]
 
 
 ## Objets essentiels que l'on peut rappeler à tout moment : déjà pris en main une fois
@@ -2150,7 +2152,8 @@ func _appliquer_bloc(d: Dictionary) -> void:
 ## v38 (audit n°9 GA07) : la version doit être exactement l'entier connu (1,5 ou vrai : refusés),
 ## et le bâton ne doit pas être noté consommé ou retiré du jeu dans l'état des objets.
 ## v45 : par chapitre, l'outil de sa ceinture et le drapeau qui le dit découvert.
-const OUTILS_CEINTURE := {4: ["O41", "s4_outil"], 5: ["O51", "s5_o51"]}
+## v49 : 6 → l'émetteur O61 (dossier du chapitre 6) ; 4 et 5 inchangés.
+const OUTILS_CEINTURE := {4: ["O41", "s4_outil"], 5: ["O51", "s5_o51"], 6: ["O61", "s6_o61"]}
 
 
 static func equipement_propre(e, flags: Dictionary, objets_relus: Dictionary = {}, ch := 4) -> Dictionary:
