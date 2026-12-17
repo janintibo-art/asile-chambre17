@@ -538,13 +538,19 @@ func _bandes(zone: String, centre: Vector3, longueur: float, le_long_de_z: bool)
 
 
 ## Pupitre incliné (commande fictive), plateau à 0,96 m : accessible assis (dossier 0,85–1,15 m).
+## Hauteur du solide d'un pupitre : sous les touches posées sur le plateau (v50).
+const HAUT_SOLIDE_PUPITRE := 0.9
+
+
 func _pupitre(zone: String, pos: Vector3, angle: float, etiquette: String) -> Label3D:
 	var t := Fab.t_pos(pos, Vector3(0, angle, 0))
 	pupitres[zone] = t
 	var metal := Fab.simple("pupitre_creme", Color("#bdb59c"), 0.6, 0.2)
 	_lot(zone).boite(Vector3(0.9, 0.9, 0.5), t * Fab.t_pos(Vector3(0, 0.45, 0)), metal)
 	_lot(zone).boite(Vector3(0.9, 0.04, 0.55), t * Fab.t_pos(Vector3(0, 0.96, 0.03), Vector3(20, 0, 0)), Fab.simple("pupitre_plateau", Color("#3f4541"), 0.7))
-	Fab.collision(monde, Vector3(0.9, 1.0, 0.55), pos + Vector3(0, 0.5, 0), Vector3(0, angle, 0))
+	# Le solide s'arrête sous le plateau incliné (v50) : à 1 m, il recouvrait les touches, que
+	# la visée (souris, rayon de la manette) ne pouvait plus atteindre.
+	Fab.collision(monde, Vector3(0.9, HAUT_SOLIDE_PUPITRE, 0.55), pos + Vector3(0, HAUT_SOLIDE_PUPITRE / 2, 0), Vector3(0, angle, 0))
 	var l := _ecrit(etiquette, Vector3.ZERO, Vector3.ZERO, 36, 0.001, Color("#e9e2cf"))
 	l.transform = t * Fab.t_pos(Vector3(0, 0.99, 0.06), Vector3(-70, 0, 0)) * Fab.t_pos(Vector3(0, 0.14, 0.004))
 	etiquettes["pupitre_" + zone] = l
@@ -737,7 +743,7 @@ func _vestiaire() -> void:
 	_ecrit("CIBLE DE SIMULATION", Vector3(51.2, 1.8, 12.85), Vector3(0, 180, 0), 20, 0.0008, Color("#22241f"))
 	_bloc(z, Vector3(0.9, 0.9, 0.5), Vector3(52.7, 0.45, 8.5), Fab.simple("comptoir_vestiaire", Color("#b6ab90"), 0.8))
 	_lot(z).boite(Vector3(0.3, 0.005, 0.21), Fab.t_pos(Vector3(52.6, 0.903, 8.5)), Fab.m_papier())
-	_ecrit("FORMULAIRE DE SORTIE", Vector3(52.6, 0.91, 8.5), Vector3(-90, 0, 0), 16, 0.0006, Color("#22241f"))
+	_ecrit("FORMULAIRE DE SORTIE", Vector3(52.6, 0.91, 8.5), Vector3(-90, 0, 0), 16, 0.0008, Color("#22241f"))
 	_ecrit("VESTIAIRE — EFFETS PERSONNELS", Vector3(51.0, 2.65, 12.88), Vector3(0, 180, 0), 44, 0.0011, Color("#22241f"))
 
 

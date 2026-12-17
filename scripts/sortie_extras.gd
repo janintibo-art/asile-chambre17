@@ -150,7 +150,7 @@ func _comparer_ciels() -> void:
 func _etiquette_projecteur() -> void:
 	etiquette_projecteur = _bouton("EtiquetteProjecteur", "Lire l'étiquette du projecteur", Fab.t_pos(Vector3(65.4, 0.85, 2.89), Vector3(0, 180, 0)), Vector3(0.32, 0.12, 0.04))
 	etiquette_projecteur.sur_activer = func(_t): lire_etiquette()
-	Fab.texte(etiquette_projecteur, "GÉNÉRATEUR DE SCÈNE\nMODÈLE 04", Vector3(0, 0, 0.004), 18, 0.0005, Vector3.ZERO, Color("#22241f"))
+	Fab.texte(etiquette_projecteur, "GÉNÉRATEUR DE SCÈNE\nMODÈLE 04", Vector3(0, 0, 0.004), 18, 0.0007, Vector3.ZERO, Color("#22241f"))
 
 
 func lire_etiquette() -> void:
@@ -181,7 +181,7 @@ func _distributeur() -> void:
 	_b(sortie, Vector3(0.18, 0.02, 0.3), Vector3(54.77, 0.86, 1.0), Fab.m_metal_brut(), z)
 	for k in MAX_BADGES:
 		var badge := _b(sortie, Vector3(0.086, 0.004, 0.054), Vector3(54.77, 0.873 + k * 0.005, 0.9 + k * 0.1), Fab.simple("badge_visiteur", Color("#e8e4d6"), 0.6), z, Vector3(0, 90 + 10.0 * k - 10.0, 0))
-		Fab.texte(badge, "VISITEUR\nNON AUTORISÉ" if k == MAX_BADGES - 1 else "VISITEUR", Vector3(0, 0.003, 0), 18, 0.0005, Vector3(-90, 0, 0), Color("#8d2f28") if k == MAX_BADGES - 1 else Color("#22241f"))
+		Fab.texte(badge, "VISITEUR\nNON\nAUTORISÉ" if k == MAX_BADGES - 1 else "VISITEUR", Vector3(0, 0.003, 0), 18, 0.0007, Vector3(-90, 0, 0), Color("#8d2f28") if k == MAX_BADGES - 1 else Color("#22241f"))
 		badge.visible = false
 		_badges.append(badge)
 

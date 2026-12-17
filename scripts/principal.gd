@@ -67,7 +67,7 @@ func _ready() -> void:
 		Jeu.preparer_essai(essai)
 	else:
 		essai = 0
-	chapitre_construit = (5 if args.has("--parcours-labo") else 4) if parcours > 0.0 else _chapitre_a_construire(args)
+	chapitre_construit = Parcours.chapitre_du_parcours(args) if parcours > 0.0 else _chapitre_a_construire(args)
 	if mode_test:
 		var t: Node = load("res://scripts/tests.gd").new()
 		add_child(t)

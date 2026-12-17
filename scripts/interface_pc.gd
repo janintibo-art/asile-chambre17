@@ -23,6 +23,12 @@ var onglets: HBoxContainer
 var contenu: VBoxContainer
 var ecran: PanelContainer
 var ecran_contenu: VBoxContainer
+## v50 : le texte de l'écran (titre, rapport) défile si le cadre dépasserait HAUT_MAX_ECRAN
+## (très grand texte, long rapport) ; les boutons restent toujours visibles en dessous.
+var ecran_defil: ScrollContainer
+var ecran_texte: VBoxContainer
+var ecran_boutons: Container
+const HAUT_MAX_ECRAN := 880.0
 var noir: ColorRect
 ## Voile des gags (nausée, coup sur la tête) : sous les sous-titres, qui restent lisibles.
 var voile: ColorRect
@@ -270,6 +276,10 @@ func _appliquer_reglages() -> void:
 
 func _process(delta: float) -> void:
 	var t := Jeu.temps()
+	if ecran.visible and ecran_defil != null and is_instance_valid(ecran_defil):
+		var sd := Manette.stick(true).y
+		if sd != 0.0:
+			ecran_defil.scroll_vertical += int(sd * 900.0 * delta)
 	if lecture_ouverte():
 		var v := Manette.stick(true).y
 		var v2 := Manette.stick(false).y
@@ -547,7 +557,7 @@ func _remplir_menu() -> void:
 
 
 ## Pose les entrées ; renvoie les boutons dans l'ordre (pour le focus à la manette).
-func _poser(parent: VBoxContainer, entrees: Array, apres: Callable, largeur := 820) -> Array:
+func _poser(parent: Container, entrees: Array, apres: Callable, largeur := 820) -> Array:
 	var t := float(Jeu.reglages["taille_texte"])
 	var boutons: Array = []
 	for e in entrees:
@@ -635,10 +645,55 @@ func ouvrir_ecran(titre: String, texte: String, boutons: Array, avec_logo := fal
 	entrees.append_array(suite)
 	for b in boutons:
 		entrees.append({"type": "bouton", "texte": b[0], "action": b[1]})
-	_boutons_ecran = _poser(ecran_contenu, entrees, Callable(), largeur)
+	# Texte d'un côté (il défile au besoin), boutons de l'autre ; plus de trois boutons : deux
+	# colonnes (écrans de fin des derniers chapitres, v50).
+	var textes := entrees.filter(func(e): return e["type"] != "bouton")
+	var choix := entrees.filter(func(e): return e["type"] == "bouton")
+	ecran_defil = ScrollContainer.new()
+	ecran_defil.name = "Defilement"
+	ecran_defil.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	ecran_contenu.add_child(ecran_defil)
+	ecran_texte = VBoxContainer.new()
+	ecran_texte.add_theme_constant_override("separation", 14)
+	ecran_texte.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ecran_defil.add_child(ecran_texte)
+	_poser(ecran_texte, textes, Callable(), largeur)
+	if choix.size() > 3 and not avec_logo:
+		var grille := GridContainer.new()
+		grille.columns = 2
+		grille.add_theme_constant_override("h_separation", 12)
+		grille.add_theme_constant_override("v_separation", 10)
+		ecran_boutons = grille
+	else:
+		var pile := VBoxContainer.new()
+		pile.add_theme_constant_override("separation", 14)
+		ecran_boutons = pile
+	ecran_contenu.add_child(ecran_boutons)
+	_boutons_ecran = _poser(ecran_boutons, choix, Callable(), largeur)
+	if ecran_boutons is GridContainer:
+		for b in _boutons_ecran:
+			(b as Button).custom_minimum_size = Vector2((largeur - 12) / 2.0, 0)
+			(b as Button).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ajuster_defilement()
+	# Les textes à retour à la ligne ne connaissent leur hauteur qu'après la mise en page.
+	ecran_texte.minimum_size_changed.connect(_ajuster_defilement)
+	_ajuster_defilement.call_deferred()
 	ecran.visible = true
 	_donner_focus()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## Hauteur de la zone de texte : tout le texte s'il tient, sinon ce qui laisse le cadre sous
+## HAUT_MAX_ECRAN (le reste défile : molette, glisser, stick droit de la manette).
+func _ajuster_defilement() -> void:
+	if ecran_defil == null or not is_instance_valid(ecran_defil):
+		return
+	var h_texte := ecran_texte.get_combined_minimum_size().y
+	var h_boutons := ecran_boutons.get_combined_minimum_size().y
+	# Marges du cadre (2 × 30) et séparation entre texte et boutons.
+	var place := HAUT_MAX_ECRAN - h_boutons - 60.0 - 14.0
+	ecran_defil.custom_minimum_size = Vector2(0, clampf(h_texte, 0.0, maxf(place, 120.0)))
+	ecran_defil.scroll_vertical = 0
 
 
 func fermer_ecran() -> void:

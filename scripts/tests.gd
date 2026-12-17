@@ -70,7 +70,7 @@ func _groupes() -> Array:
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
 		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
-		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41], ["deplacement", _deplacement_v42], ["sous_sol_extras", _sous_sol_extras_v44], ["labo_ceinture", _labo_ceinture_v45], ["campagne6", _campagne6_v46], ["sortie", _sortie_v46], ["sortie_enigmes", _sortie_enigmes_v47], ["sortie_g61", _sortie_g61_v47], ["sortie_fin", _sortie_fin_v47], ["sortie_o61", _sortie_o61_v49], ["sortie_veilleur", _sortie_veilleur_v49],
+		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41], ["deplacement", _deplacement_v42], ["sous_sol_extras", _sous_sol_extras_v44], ["labo_ceinture", _labo_ceinture_v45], ["campagne6", _campagne6_v46], ["sortie", _sortie_v46], ["sortie_enigmes", _sortie_enigmes_v47], ["sortie_g61", _sortie_g61_v47], ["sortie_fin", _sortie_fin_v47], ["sortie_o61", _sortie_o61_v49], ["sortie_veilleur", _sortie_veilleur_v49], ["memoire6", _memoire6_v50], ["finitions6", _finitions6_v50],
 	]
 
 
@@ -11208,3 +11208,236 @@ func _sortie_veilleur_v49() -> void:
 	await _fin_sortie_v47()
 	Jeu.reglages["difficulte"] = diff_avant
 	Jeu.en_vr = vr_avant
+
+
+# =========================================================================
+# v50 : finitions du chapitre 6, mémoire sur six chapitres (dossier « V49 », L6-62 à L6-64)
+# =========================================================================
+
+## Une mesure de la mémoire du moteur : [objets, nœuds, ressources, orphelins, mémoire Mo].
+func _memoire_moteur() -> Array:
+	return [int(Performance.get_monitor(Performance.OBJECT_COUNT)), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)), int(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0)]
+
+
+func _memoire6_v50() -> void:
+	print("-- Mémoire : vingt tours des six chapitres, dix reprises de la sortie (v50) --")
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	if Jeu.niveau != null and is_instance_valid(Jeu.niveau):
+		Jeu.niveau.queue_free()
+		Jeu.niveau = null
+		await get_tree().process_frame
+	# Les groupes lancés avant celui-ci peuvent avoir laissé leurs propres orphelins : on compare
+	# à ce point de départ (aucun nouvel orphelin), pas à zéro.
+	for k in 4:
+		await get_tree().process_frame
+	var orphelins0 := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	# L6-63 : vingt allers-retours 1 → 2 → 3 → 4 → 5 → 6, chaque niveau construit puis libéré.
+	var mesures := []
+	for tour in 21:
+		Jeu.nouvelle_partie()
+		var c := Chambre.new()
+		add_child(c)
+		await get_tree().process_frame
+		c.queue_free()
+		await get_tree().process_frame
+		for fab in [_nouvelle_aile, _nouvelles_archives, _nouveau_sous_sol, _nouveau_labo, _nouvelle_sortie]:
+			var n: Node = await fab.call()
+			n.queue_free()
+			Jeu.niveau = null
+			await get_tree().process_frame
+		for k in 4:
+			await get_tree().process_frame
+		if tour == 1 or tour == 10 or tour == 20:
+			mesures.append([tour] + _memoire_moteur())
+	print("  MESURES tour;objets;noeuds;ressources;orphelins;memoire_mo")
+	for mm in mesures:
+		print("  MESURES %d;%d;%d;%d;%d;%d" % mm)
+	var m10: Array = mesures[1]
+	var m20: Array = mesures[2]
+	var stable: bool = m20[2] == m10[2] and m10[4] == orphelins0 and m20[4] == orphelins0 and absi(int(m20[1]) - int(m10[1])) <= 50 and absi(int(m20[3]) - int(m10[3])) <= 20
+	ok(stable, "MM01 L6-63 vingt tours chambre 17 → aile → archives → sous-sol → laboratoire → sortie : nœuds identiques, aucun nouvel orphelin (%d au départ), objets et ressources stables entre le 10e et le 20e tour (%s → %s)" % [orphelins0, str(m10), str(m20)])
+	# L6-63 : dix reprises de la sortie pendant la rencontre du Veilleur (le cas le plus chargé :
+	# émetteur, ceinture, combat, modèle, sons).
+	var diff_avant = Jeu.reglages.get("difficulte", "normal")
+	Jeu.reglages["difficulte"] = "normal"
+	var s := await _sortie_v49_atelier()
+	var reprises := []
+	var uniques := true
+	for k in 10:
+		s = await _sortie_recharge(s)
+		await _images_physiques(3)
+		uniques = uniques and s.find_children("*", "Rencontre", true, false).size() == 1 and s.find_children("*", "ModeleAdversaire", true, false).size() == 1 and _objets_actifs("O61") <= 1 and get_tree().get_nodes_in_group("niveau").size() <= 1
+		uniques = uniques and s.rencontres.sons.size() <= RencontresSortie.MAX_SONS and s.combat.nb_evenements() <= CombatManager.MAX_EVENEMENTS
+		if k == 4 or k == 9:
+			for j in 4:
+				await get_tree().process_frame
+			reprises.append(_memoire_moteur())
+	var r5: Array = reprises[0]
+	var r10: Array = reprises[1]
+	var reprises_ok: bool = uniques and r10[1] == r5[1] and r5[3] == orphelins0 and r10[3] == orphelins0 and absi(int(r10[0]) - int(r5[0])) <= 50 and absi(int(r10[2]) - int(r5[2])) <= 20 and s.rencontres.etat in ["SIGNAL", "ACTIF"]
+	print("  MESURES reprise;objets;noeuds;ressources;orphelins;memoire_mo")
+	print("  MESURES 5;%d;%d;%d;%d;%d" % r5)
+	print("  MESURES 10;%d;%d;%d;%d;%d" % r10)
+	ok(reprises_ok, "MM02 L6-63 dix reprises pendant la rencontre du Veilleur : un seul Veilleur, un seul O61, sons et journal bornés ; nœuds identiques et aucun nouvel orphelin entre la 5e et la 10e reprise (%s → %s)" % [str(r5), str(r10)])
+	await _fin_sortie_v47()
+	Jeu.reglages["difficulte"] = diff_avant
+	_effacer_sauvegardes()
+
+
+## Combien de positions autour de l'interactif, à la hauteur des yeux h, le voient sans obstacle
+## (le premier élément touché par le rayon est lui) ? 16 directions, à 0,6 et 0,9 m, dans un lieu.
+func _vu_depuis(i: Interactif, h: float, fn_zone: Callable = SortieService.nom_zone) -> int:
+	var cible: Vector3 = i.position_reception()
+	var espace := i.get_world_3d().direct_space_state
+	var vus := 0
+	for rayon in [0.6, 0.9]:
+		for k in 16:
+			var ang := TAU * k / 16.0
+			var p := Vector3(cible.x + cos(ang) * rayon, h, cible.z + sin(ang) * rayon)
+			if fn_zone.call(p) == "":
+				continue
+			# Le point de réception est parfois juste devant la face : le rayon va 15 cm plus loin.
+			var q := PhysicsRayQueryParameters3D.create(p, cible + (cible - p).normalized() * 0.15, Interaction.MASQUE_MONDE | Interaction.MASQUE_INTERACTIFS)
+			var r := espace.intersect_ray(q)
+			if r.is_empty():
+				continue
+			var n: Node = r["collider"]
+			while n != null and n != i:
+				n = n.get_parent()
+			if n == i:
+				vus += 1
+	return vus
+
+
+func _finitions6_v50() -> void:
+	print("-- Sortie de service : confort, accessibilité, lisibilité (v50) --")
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	var reglages_avant: Dictionary = Jeu.reglages.duplicate(true)
+	# L6-62 sans son : volume général à zéro, tout ce qui compte s'écrit.
+	Jeu.reglages["vol_general"] = 0.0
+	Jeu.reglages["difficulte"] = "normal"
+	_sous_titres.clear()
+	var s := await _sortie_v49_atelier(false)
+	var v65_ecrit: bool = _sous_titres.has(EnigmesSortie.V65)
+	var signal_ecrit: bool = s.rencontres._texte != null and s.rencontres._texte.text == "VEILLEUR ACTIF"
+	s.rencontres.g61.fn_signal.call(true)
+	var attaque_ecrite: bool = s.rencontres._texte.text.begins_with("SIGNAL")
+	s.rencontres.g61.fn_signal.call(false)
+	_dernier_message = ""
+	s.enigmes.choisir_commande("isoler")
+	s.enigmes.confirmer_g61()
+	await _images_physiques(2)
+	var hs := false
+	for n in s.find_children("*", "Label3D", true, false):
+		hs = hs or ((n as Label3D).text.contains("MAINTENANCE") or (n as Label3D).text.contains("HORS SERVICE")) and (n as Label3D).is_visible_in_tree()
+	ok(v65_ecrit and signal_ecrit and attaque_ecrite and hs and Jeu.a("s6_g61_resolu"), "FS01 L6-62 sans son : l'annonce du Veilleur (V65) en sous-titre, son réveil et son signal d'attaque écrits au-dessus de lui, son arrêt écrit sur l'étiquette ; la voie du refuge se termine sans rien entendre")
+	await _fin_sortie_v47()
+	Jeu.reglages["vol_general"] = float(reglages_avant.get("vol_general", 1.0))
+	# L6-62 PC écran, assis, une main : chaque commande se vise sans obstacle, debout (1,62 m)
+	# comme assis (1,15 m), et se déclenche d'un seul clic (aucun geste à deux mains).
+	s = await _sortie_v47_depart()
+	for n in range(1, 8):
+		await _etape_sortie_v47(s, n)
+	s.enigmes.entrer_atelier()
+	await _images_physiques(3)
+	var pire_debout := 99
+	var pire_assis := 99
+	var pire_nom := ""
+	var nb := 0
+	var un_clic := true
+	for i in s.find_children("*", "Interactif", true, false):
+		var it := i as Interactif
+		if not it.is_visible_in_tree() or it.desactive or it.collision_layer == 0:
+			continue
+		nb += 1
+		var d := _vu_depuis(it, 1.62)
+		var a := _vu_depuis(it, 1.15)
+		if mini(d, a) < mini(pire_debout, pire_assis):
+			pire_nom = str(it.name)
+		pire_debout = mini(pire_debout, d)
+		pire_assis = mini(pire_assis, a)
+		if it is Bouton:
+			un_clic = un_clic and ((it as Bouton).sur_activer.is_valid() or (it as Bouton).sur_recevoir.is_valid() or (it as Bouton).sur_rotation.is_valid() or (it as Bouton).fn_invite.is_valid())
+	ok(nb >= 40 and pire_debout >= 2 and pire_assis >= 2 and un_clic, "FS02 L6-62 PC écran / assis / une main : les %d commandes visibles de la sortie se visent sans obstacle debout et assis (la moins dégagée, %s : %d positions debout, %d assis sur 32) ; chacune répond à un seul clic" % [nb, pire_nom, pire_debout, pire_assis])
+	await _fin_sortie_v47()
+	# Même vérification pour les pupitres du sous-sol et du laboratoire (même fabrication).
+	var aveugles := []
+	if ch != null:
+		ch.queue_free()
+		ch = null
+	if Jeu.niveau != null and is_instance_valid(Jeu.niveau):
+		Jeu.niveau.queue_free()
+		Jeu.niveau = null
+	await get_tree().process_frame
+	for fab in [_nouveau_sous_sol, _nouveau_labo]:
+		var niv: Node3D = await fab.call()
+		var fz: Callable = SousSol.nom_zone if niv is SousSol else Laboratoire.nom_zone
+		for i in niv.find_children("*", "Interactif", true, false):
+			var it := i as Interactif
+			if not it.is_visible_in_tree() or it.collision_layer == 0:
+				continue
+			if maxi(_vu_depuis(it, 1.62, fz), _vu_depuis(it, 1.15, fz)) == 0:
+				aveugles.append("%s/%s" % [niv.get_class() if niv.get_script() == null else niv.get_script().get_global_name(), it.name])
+		niv.queue_free()
+		Jeu.niveau = null
+		await get_tree().process_frame
+	ok(aveugles.is_empty(), "FS05 sous-sol et laboratoire : aucune commande cachée dans son meuble (%s)" % ", ".join(PackedStringArray(aveugles)))
+	# L6-62 grand texte : l'écran de fin du chapitre 6 (sept boutons, rapport complet) tient
+	# entier et centré en très grand texte.
+	s = await _sortie_v47_depart()
+	for n in range(1, 14):
+		await _etape_sortie_v47(s, n)
+	var fini: bool = s.chapitre_fini
+	var jp := JoueurPC.new()
+	add_child(jp)
+	var ipc := InterfacePC.new(jp, Menu.new(null), null)
+	add_child(ipc)
+	await get_tree().process_frame
+	Jeu.reglages["taille_texte"] = 1.6
+	var boutons := []
+	for t in ["Rejouer la sortie de service", "Revenir au laboratoire", "Revenir au sous-sol", "Revenir aux archives", "Revenir à l'aile abandonnée", "Revenir à la chambre 17", "Quitter"]:
+		boutons.append([t, func(): pass])
+	ipc.ouvrir_ecran(Fin.TITRE_6, Fin.TEXTE_6, boutons, false, Fin.entrees_rapport())
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var cadre: Rect2 = ipc.ecran.get_global_rect()
+	var milieu: float = ipc.racine.size.y / 2.0
+	var dedans := ipc._boutons_ecran.size() == 7
+	for b in ipc._boutons_ecran:
+		dedans = dedans and cadre.encloses((b as Control).get_global_rect())
+	var defile: bool = ipc.ecran_defil.get_v_scroll_bar().max_value > ipc.ecran_defil.size.y
+	print("  FS03 cadre %s, texte %d / %d, défile : %s" % [str(cadre), int(ipc.ecran_defil.size.y), int(ipc.ecran_texte.size.y), str(defile)])
+	ok(fini and dedans and ipc.ecran.visible and cadre.size.y <= 900.0 and absf(cadre.get_center().y - milieu) < 2.0, "FS03 L6-62 PC : l'écran « Acte I terminé » (sept choix et le rapport) reste entier et centré en très grand texte (%d sur 900), les sept boutons dans le cadre, le rapport défile au besoin (molette, stick droit)" % int(cadre.size.y))
+	Jeu.reglages["taille_texte"] = 1.0
+	ipc.queue_free()
+	jp.queue_free()
+	await _fin_sortie_v47()
+	# L6-64 lisibilité : aucune inscription du décor n'est minuscule ni ne nomme le responsable.
+	s = await _sortie_v47_depart()
+	var petites := []
+	var nomme := false
+	for n in s.find_children("*", "Label3D", true, false):
+		var l := n as Label3D
+		if l.text.strip_edges() == "":
+			continue
+		# Hauteur d'une ligne en mètres : taille de police × taille du pixel × échelle.
+		var h: float = l.font_size * l.pixel_size * l.global_basis.get_scale().y
+		# Lu de près (objet en main, à 30 cm) : 8 mm ; décor et commandes (lus à 60 cm) : 12 mm,
+		# soit au moins 1,1° de hauteur, une vingtaine de pixels dans les casques visés.
+		var en_main := false
+		var anc: Node = l.get_parent()
+		while anc != null and not en_main:
+			en_main = anc is Objet
+			anc = anc.get_parent()
+		if h < (0.008 if en_main else 0.012):
+			petites.append("%s (%.3f m)" % [l.text.left(20), h])
+		nomme = nomme or l.text.to_lower().contains("directeur")
+	ok(petites.is_empty() and not nomme, "FS04 L6-64 inscriptions de la sortie : aucune ligne du décor sous 12 mm, aucune d'un objet en main sous 8 mm (%s), aucune ne nomme le responsable" % ", ".join(PackedStringArray(petites)))
+	await _fin_sortie_v47()
+	Jeu.reglages = reglages_avant
+	Jeu.en_vr = vr_avant
+	_effacer_sauvegardes()

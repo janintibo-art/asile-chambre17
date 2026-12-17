@@ -153,7 +153,7 @@ func ajouter_recharge(t: Transform3D, zone: String) -> Bouton:
 	mi.material_override = Fab.simple("touche_recharge", Color("#cfe0c8"), 0.5)
 	mi.layers = int(labo.COUCHES.get(zone, 1)) | 1
 	b.add_child(mi)
-	Fab.texte(b, "RECHARGER " + id_outil, Vector3(0, 0, 0.012), 18, 0.0006, Vector3.ZERO, Color("#22241f"))
+	Fab.texte(b, "RECHARGER " + id_outil, Vector3(0, 0, 0.012), 18, 0.0007, Vector3.ZERO, Color("#22241f"))
 	b.fn_invite = func(_t): return "Recharger %s (%d / %d)" % [("l'" if nom_court.begins_with("é") else "le ") + nom_court, charges, CHARGES_MAX]
 	b.sur_activer = func(_t): recharger(true)
 	boutons_recharge.append(b)

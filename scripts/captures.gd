@@ -1200,6 +1200,10 @@ func _sortie() -> void:
 		await _sortie_combat(a)
 		print("captures terminées")
 		return
+	if OS.get_cmdline_user_args().has("--finitions"):
+		await _sortie_finitions(a)
+		print("captures terminées")
+		return
 	vue(Vector3(44.6, 1.62, 6.6), Vector3(48.0, 1.3, 6.0))
 	await capturer("f01_sas_porte_de_service_fermee", 40)
 	a.ouvrir_service(false)
@@ -1324,6 +1328,54 @@ func _sortie_enigmes(a: SortieService) -> void:
 
 
 ## Le Veilleur regarde la caméra (son avant est -Z).
+## Les dix lieux de la sortie de service, avant puis après la dérivation (v50, recette L6-64,
+## --chapitre=6 --finitions) : p01 à p10 au départ (ciel du faux hall allumé, contrôle en APRÈS,
+## Veilleur au socle), p11 à p20 après (ciel éteint, contrôle en AVANT, Veilleur rangé au quai).
+## Images non retouchées, mêmes vues que le parcours de mesure.
+const VUES_SORTIE := [
+	["sas", Vector3(44.6, 1.62, 6.0), Vector3(48.0, 1.3, 6.0)],
+	["galerie", Vector3(48.6, 1.62, 6.6), Vector3(65.8, 1.3, 5.6)],
+	["poste", Vector3(53.3, 1.62, 3.5), Vector3(49.6, 1.1, 0.8)],
+	["orientation", Vector3(58.9, 1.62, 3.5), Vector3(55.6, 1.3, 0.4)],
+	["controle", Vector3(63.0, 1.62, 3.6), Vector3(63.0, 1.0, 0.6)],
+	["vestiaire", Vector3(53.5, 1.62, 9.4), Vector3(49.4, 1.0, 12.2)],
+	["liaison", Vector3(57.0, 1.62, 8.6), Vector3(57.0, 0.9, 12.6)],
+	["atelier", Vector3(62.9, 1.62, 8.5), Vector3(64.9, 0.9, 11.6)],
+	["hall", Vector3(66.8, 1.62, 6.0), Vector3(71.9, 1.4, 6.0)],
+	["sas_cour", Vector3(67.2, 1.62, 10.5), Vector3(71.9, 1.6, 11.0)],
+]
+
+
+func _sortie_finitions(a: SortieService) -> void:
+	var e := a.enigmes
+	a.combat.fn_actif = func() -> bool: return false
+	a.ouvrir_service(false)
+	for nom in ["controle", "liaison", "atelier", "hall", "cour"]:
+		a.ouvrir_porte(nom, false)
+	# --vues=atelier,hall : seulement ces lieux (pour refaire une image).
+	var seules: Array = []
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--vues="):
+			seules = Array(arg.substr(7).split(","))
+	for i in VUES_SORTIE.size():
+		var v: Array = VUES_SORTIE[i]
+		if not seules.is_empty() and not seules.has(v[0]):
+			continue
+		vue(v[1], v[2])
+		await capturer("p%02d_%s_avant" % [i + 1, v[0]], 40)
+	Jeu.poser("s6_derivation")
+	a.regler_ciel(false, false)
+	e.phase_controle.demander(true, false)
+	e._montrer_phase_controle(true)
+	e.resoudre_g61("maintenance", "quai", false)
+	for i in VUES_SORTIE.size():
+		var v: Array = VUES_SORTIE[i]
+		if not seules.is_empty() and not seules.has(v[0]):
+			continue
+		vue(v[1], v[2])
+		await capturer("p%02d_%s_apres" % [i + 11, v[0]])
+
+
 func _tourner_vers_camera(n: Node3D) -> void:
 	var d := cam.global_position - n.global_position
 	n.rotation.y = atan2(-d.x, -d.z)

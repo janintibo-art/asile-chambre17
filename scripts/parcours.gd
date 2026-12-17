@@ -5,6 +5,7 @@ extends Node
 ##   Godot --path . -- --ecran --parcours=5        (étapes de 5 s, pour vérifier qu'il marche)
 ##   ajouter --parcours-combat pour la scène de combat séparée, --sha=<commit> pour l'écrire.
 ##   v45 : --parcours-labo fait la même visite dans le laboratoire (chapitre 5, R-51 et P-51).
+##   v50 : --parcours-sortie visite les 10 lieux de la sortie de service (chapitre 6, Veilleur G-61).
 ## C'est un banc d'essai du RENDU sur PC écran (vues fixes), pas un banc d'essai de combat ni une
 ## partie jouée : ses chiffres ne se transposent pas à la VR. Le corps du joueur test est déplacé
 ## avec la caméra (l'IA, l'audio et les zones voient le même joueur que l'image) ; difficulté
@@ -111,6 +112,15 @@ func mesurer(nom: String, depuis: Vector3, vers: Vector3, fois := 1.0, verif := 
 
 
 ## « ok » seul ou suivi d'une précision entre parenthèses (v42).
+## Quel chapitre construire pour le parcours demandé (v50).
+static func chapitre_du_parcours(args: PackedStringArray) -> int:
+	if args.has("--parcours-sortie"):
+		return 6
+	if args.has("--parcours-labo"):
+		return 5
+	return 4
+
+
 static func est_ok(v: String) -> bool:
 	return v == "ok" or v.begins_with("ok (")
 
@@ -127,6 +137,8 @@ func _verifier_lieu(depuis: Vector3) -> String:
 	var a = principal.get("sous_sol")
 	if a == null or not is_instance_valid(a):
 		a = principal.get("laboratoire")
+	if a == null or not is_instance_valid(a):
+		a = principal.get("sortie")
 	if a == null or not is_instance_valid(a):
 		return "ok"
 	var p: Vector3 = a.position_joueur()
@@ -153,6 +165,9 @@ func _lancer() -> void:
 			combat_separe = true
 		elif arg.begins_with("--sha="):
 			sha = arg.substr(6).strip_edges().left(40)
+	if principal.get("sortie") != null:
+		await _lancer_sortie()
+		return
 	if principal.get("laboratoire") != null:
 		await _lancer_labo()
 		return
@@ -318,6 +333,98 @@ func _scene_combat_labo() -> void:
 	)
 	get_tree().process_frame.disconnect(suivi)
 	Jeu.reglages["difficulte"] = "exploration"
+
+
+## Visite de mesure de la sortie de service (v50, --parcours-sortie, recette L6-60/L6-61) : les dix
+## lieux du dossier (Mesures.csv), le faux hall avant et après la dérivation, le Veilleur G-61 actif
+## puis rangé. Mêmes règles que les deux autres visites. Le seuil de la cour n'achève rien : la fin
+## demande L61, jamais posée ici.
+func _lancer_sortie() -> void:
+	var a: SortieService = principal.sortie
+	var ui: CanvasLayer = principal.interface
+	ui.regler_fondu(0.0)
+	ui.visible = false
+	Jeu.nouvelle_partie()
+	Jeu.chapitre_ouvert = 6
+	Jeu.chapitre = 6
+	Jeu.recommencer_chapitre()
+	Jeu.reglages["difficulte"] = "exploration"
+	cam = Camera3D.new()
+	add_child(cam)
+	cam.current = true
+	cam.near = 0.02
+	await get_tree().create_timer(1.0).timeout
+	var e := a.enigmes
+	var r := a.rencontres
+	await mesurer("S01_sas", Vector3(44.6, 1.62, 6.0), Vector3(48.0, 1.3, 6.0))
+	a.ouvrir_service(false)
+	for nom in ["controle", "liaison", "atelier", "hall", "cour"]:
+		a.ouvrir_porte(nom, false)
+	await mesurer("S02_galerie", Vector3(48.6, 1.62, 6.6), Vector3(65.8, 1.3, 5.6))
+	await mesurer("S03_poste", Vector3(53.3, 1.62, 3.5), Vector3(49.6, 1.1, 0.8))
+	await mesurer("S04_orientation", Vector3(58.9, 1.62, 3.5), Vector3(55.6, 1.3, 0.4))
+	await mesurer("S05_controle", Vector3(63.0, 1.62, 3.6), Vector3(63.0, 1.2, 0.2))
+	await mesurer("S06_vestiaire", Vector3(53.5, 1.62, 9.4), Vector3(49.4, 1.0, 12.2))
+	await mesurer("S07_liaison", Vector3(57.0, 1.62, 8.6), Vector3(57.0, 0.9, 12.6))
+	await mesurer("S08_hall_ciel", Vector3(66.8, 1.62, 6.0), Vector3(71.9, 1.4, 6.0))
+	# Après la dérivation (E44) : le ciel du faux hall s'éteint, l'atelier est ouvert.
+	Jeu.poser("s6_derivation")
+	a.regler_ciel(false, false)
+	await mesurer("S08b_hall_apres", Vector3(66.8, 1.62, 6.0), Vector3(71.9, 1.4, 6.0), 0.5)
+	# G-61 : entrée dans l'atelier (V65), joueur test au refuge ; le Veilleur fait sa ronde.
+	vue(Vector3(61.3, 1.62, 9.25), Vector3(64.6, 1.0, 10.9))
+	# L'attente du réveil n'est pas une mesure : marquée comme telle dans le CSV par seconde.
+	Mesures.couper_fenetre()
+	Mesures.etape_forcee = "WARMUP_attente_g61"
+	e.entrer_atelier()
+	await _attendre_que(func() -> bool: return r.etat == "ACTIF" and r.g61 != null and r.g61.active(), 90.0)
+	await mesurer("S09_atelier_g61", Vector3(61.3, 1.62, 9.25), Vector3(64.6, 1.0, 10.9), 1.5, func() -> String:
+		if r.etat != "ACTIF" or r.g61 == null or not r.g61.active():
+			return "ÉCHEC : le Veilleur G-61 n'est pas actif (état %s)" % r.etat
+		if not _dans_image(e.g61):
+			return "ÉCHEC : le Veilleur G-61 n'est pas dans l'image"
+		return "ok")
+	if combat_separe:
+		await _scene_combat_sortie()
+	e.resoudre_g61("maintenance", "quai", false)
+	await mesurer("S10_atelier_g61_range", Vector3(61.3, 1.62, 9.25), Vector3(64.7, 1.0, 11.8), 0.5, func() -> String:
+		return "ok" if Jeu.a("s6_g61_resolu") and r.etat == "RESOLU" else "ÉCHEC : le Veilleur n'est pas rangé (état %s)" % r.etat)
+	await mesurer("S11_sas_cour", Vector3(67.2, 1.62, 10.5), Vector3(71.9, 1.6, 11.0), 1.0, func() -> String:
+		return "ÉCHEC : la fin s'est déclenchée" if a.chapitre_fini else "ok")
+	ui.visible = true
+	ui.ouvrir_menu("carnet")
+	await mesurer("S12_carnet_ouvert", Vector3(48.6, 1.62, 6.6), Vector3(65.8, 1.3, 5.6), 0.5)
+	ui.fermer_menu()
+	Mesures.couper_fenetre()
+	Mesures.etape_forcee = ""
+	_ecrire_resume()
+	get_tree().quit(1 if echecs > 0 or chemin_resume == "" else 0)
+
+
+## Scène de combat de l'atelier (--parcours-sortie --parcours-combat) : G-61 en ronde, difficulté
+## « normal », joueur test à découvert à côté de lui, sans émetteur ; santé remise à 100.
+func _scene_combat_sortie() -> void:
+	var a: SortieService = principal.sortie
+	var r := a.rencontres
+	Jeu.reglages["difficulte"] = "normal"
+	var vus := {}
+	a.combat.touche.connect(func(_d, _p): a.combat.sante = CombatManager.SANTE_MAX)
+	var suivi := func():
+		if r.g61 != null:
+			vus[r.g61.etat] = true
+	get_tree().process_frame.connect(suivi)
+	var g: Vector3 = a.enigmes.g61.global_position
+	var j := Vector3(clampf(g.x - 1.4, 62.6, 65.4), 1.62, clampf(g.z - 0.6, 8.6, 12.4))
+	await mesurer("S09b_combat_g61", j, g + Vector3(0, 1.0, 0), 2.0, func() -> String:
+		if r.g61 == null:
+			return "ÉCHEC : aucun Veilleur pour la scène de combat"
+		if not vus.has("ANTICIPATION") or r.g61.attaques == 0:
+			return "ÉCHEC : aucune attaque observée (états vus : %s)" % ",".join(PackedStringArray(vus.keys()))
+		return "ok (%d attaques, %d coups reçus)" % [r.g61.attaques, a.combat.degats_recus]
+	)
+	get_tree().process_frame.disconnect(suivi)
+	Jeu.reglages["difficulte"] = "exploration"
+	vue(Vector3(61.3, 1.62, 9.25), Vector3(64.6, 1.0, 10.9))
 
 
 ## Scène de combat séparée (--parcours-combat), juste après l'étape 08 : la présence D-41 active,
