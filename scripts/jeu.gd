@@ -65,6 +65,16 @@ const BETISES_LABO := {
 }
 ## Chapitre 6 : la sortie de service (v47) : registre, ciel commun, projecteur, carnet de T-06.
 const PREUVES_SORTIE := ["P61", "P62", "P63", "P64"]
+## Chapitre 7 : la cour du silence (v52, dossier asile_chapitre7_v1) : plan du réseau, étiquettes
+## botaniques, journal de maintenance, registre des rondes. Leur découverte arrive en v53.
+const PREUVES_COUR := ["P71", "P72", "P73", "P74"]
+## Bêtises de la cour (dossier, 01 §6 ; jouables en v53).
+const BETISES_COUR := {
+	"fontaine": "A attendu que l'eau soit validée par l'administration.",
+	"arrosoir": "A arrosé un jardin avec un arrosoir vide.",
+	"meteo": "A demandé la météo à une radio sous réserve de conformité.",
+	"panneau": "A retourné le panneau pour savoir qui avait mangé le budget.",
+}
 ## Bêtises de la sortie de service (v47).
 const BETISES_SORTIE := {
 	"badges": "A demandé un badge de visiteur pour sortir de chez lui.",
@@ -98,14 +108,14 @@ var source_pieces: Callable
 
 ## Campagne (v21). Chapitre en cours : 1 (la chambre 17) ou 2 (l'aile abandonnée).
 ## Tout ce qui précède (drapeaux, carnet, durée, objets...) est l'état du chapitre en cours.
-const CHAPITRES := 6
+const CHAPITRES := 7
 ## Où est rangé chaque chapitre dans le fichier : la chambre 17 à la racine, les autres sous
 ## « campagne » (v26).
-const CLES_BLOC := {2: "aile", 3: "archives", 4: "sous_sol", 5: "laboratoire", 6: "sortie_service"}
+const CLES_BLOC := {2: "aile", 3: "archives", 4: "sous_sol", 5: "laboratoire", 6: "sortie_service", 7: "cour"}
 ## Drapeau posé quand un chapitre est terminé, et point de départ de chaque chapitre.
-const FINS := {1: "chapitre_2", 2: "chapitre_3", 3: "chapitre_4", 4: "chapitre_5", 5: "chapitre_6", 6: "chapitre_7"}
-const DEPARTS := {1: "chambre17", 2: "aile_entree", 3: "archives_entree", 4: "sous_sol_entree", 5: "labo_entree", 6: "sortie_entree"}
-const NOMS_CHAPITRE := {1: "la chambre 17", 2: "l'aile abandonnée", 3: "les archives interdites", 4: "le sous-sol", 5: "le Protocole 17", 6: "la dernière porte"}
+const FINS := {1: "chapitre_2", 2: "chapitre_3", 3: "chapitre_4", 4: "chapitre_5", 5: "chapitre_6", 6: "chapitre_7", 7: "chapitre_8"}
+const DEPARTS := {1: "chambre17", 2: "aile_entree", 3: "archives_entree", 4: "sous_sol_entree", 5: "labo_entree", 6: "sortie_entree", 7: "cour_entree"}
+const NOMS_CHAPITRE := {1: "la chambre 17", 2: "l'aile abandonnée", 3: "les archives interdites", 4: "le sous-sol", 5: "le Protocole 17", 6: "la dernière porte", 7: "la cour du silence"}
 ## Registre des chapitres (v39, audit n°9 GA09) : tout ce qui change d'un chapitre à l'autre, à un
 ## seul endroit. Les tables ci-dessus restent (anciens appels, format du fichier) et doivent
 ## concorder avec lui (test RG01). Ajouter un chapitre = une entrée ici, son niveau dans
@@ -139,6 +149,10 @@ const REGISTRE := {
 		"preuves": PREUVES_SORTIE, "betises": BETISES_SORTIE, "aides": AIDES_SORTIE, "recommencer": "Recommencer la sortie de service",
 		"aller_vers": "à la sortie de service (chapitre 6)", "rien": "Plus rien à résoudre à la sortie de service.",
 		"chaine_fin": CHAINE_FIN_SORTIE},
+	7: {"cle": "cour", "fin": "chapitre_8", "depart": "cour_entree", "nom": "la cour du silence", "titre_bilan": TITRE_BILAN_COUR,
+		"preuves": PREUVES_COUR, "betises": BETISES_COUR, "aides": AIDES_COUR, "recommencer": "Recommencer la cour",
+		"aller_vers": "à la cour (chapitre 7)", "rien": "Plus rien à résoudre dans la cour.",
+		"chaine_fin": CHAINE_FIN_COUR},
 }
 
 
@@ -432,9 +446,15 @@ static func betises_de(ch: int) -> Dictionary:
 
 
 func objectif() -> String:
+	if chapitre == 7:
+		if a("chapitre_8"):
+			return "Chapitre 7 terminé. Le pavillon condamné : à venir."
+		if a("s7_sortie"):
+			return "Explorer la cour : le parvis, puis les allées nord et sud."
+		return "Ouvrir la porte du sas (OUVRIR), puis sortir dans la cour."
 	if chapitre == 6:
 		if a("chapitre_7"):
-			return "Acte I terminé. La cour existe ; le périmètre est fermé. Chapitre 7, la cour du silence : à venir."
+			return "Acte I terminé. La cour existe ; le périmètre est fermé. Chapitre 7, la cour du silence : par l'écran de fin ou le menu Partie."
 		if a("s6_l61_valide"):
 			return "Entrer dans le sas de la cour."
 		if a("s6_choix"):
@@ -629,6 +649,9 @@ func _calculer_bilan() -> Dictionary:
 		# v47 : la manière dont le Veilleur a été résolu et la priorité choisie sont figées.
 		b["rencontres"] = _rencontres_sortie_vivantes()
 		b["priorite"] = _priorite_vivante()
+	elif chapitre == 7:
+		# v52 : la priorité d'origine (figée à l'entrée de l'acte II), jamais la valeur vivante du 6.
+		b["priorite"] = priorite_origine()
 	return b
 
 
@@ -696,6 +719,7 @@ const TITRE_BILAN_ARCHIVES := "Rapport de consultation — Archives"
 const TITRE_BILAN_SOUS_SOL := "Rapport d'intervention — Niveau -1"
 const TITRE_BILAN_LABO := "Rapport de session — Laboratoire L-04"
 const TITRE_BILAN_SORTIE := "Rapport de sortie — Sortie de service"
+const TITRE_BILAN_COUR := "Rapport de passage — Cour de service"
 
 
 func titre_bilan() -> String:
@@ -756,6 +780,12 @@ static func texte_g61(m: Dictionary) -> String:
 
 
 ## La priorité transmise à T-06 dans un rapport.
+static func texte_priorite_origine(p) -> String:
+	if p == "temoin" or p == "copie":
+		return texte_priorite(p)
+	return "aucune reçue (ancienne partie)"
+
+
 static func texte_priorite(p) -> String:
 	return {"temoin": "signal de secours du témoin T-06", "copie": "copie du registre"}.get(str(p), "aucune")
 
@@ -811,6 +841,8 @@ func lignes_bilan() -> Array:
 			b["rencontres"] = _rencontres_sortie_vivantes()
 		if not b.has("priorite"):
 			b["priorite"] = _priorite_vivante()
+	elif chapitre == 7 and not b.has("priorite"):
+		b["priorite"] = priorite_origine()
 	return lignes_bilan_de(b, chapitre)
 
 
@@ -826,7 +858,9 @@ static func lignes_bilan_de(b: Dictionary, ch: int) -> Array:
 			r.append("Preuves trouvées : %d sur %d" % [b["preuves"], b["preuves_total"]])
 		if int(b["betises_total"]) > 0:
 			r.append("Bêtises : %d sur %d" % [b["betises"], b["betises_total"]])
-		if ch == 6:
+		if ch == 7:
+			r.append("Priorité d'origine : %s" % texte_priorite_origine(b.get("priorite", "")))
+		elif ch == 6:
 			r.append("Veilleur G-61 : %s" % texte_g61(b.get("rencontres", {})))
 			r.append("Priorité transmise : %s" % texte_priorite(b.get("priorite", "")))
 			r.append("Avis du service des sorties : « %s »" % avis_sortie(b))
@@ -1104,6 +1138,56 @@ const AIDES_SORTIE := {
 }
 
 
+## Aides de la cour (dossier, 02 : trois niveaux par étape E49 à E56). v52 : la cour se visite ;
+## les énigmes et leurs objets arrivent en v53.
+const AIDES_COUR := {
+	"E49": ["Regarde le sas.", "Le pupitre près de la porte.", "Appuie sur OUVRIR, puis traverse quand la porte est dégagée."],
+	"E50": ["Cherche un plan.", "Un panneau sur le parvis.", "Lis le plan N72 ; nord ou sud, au choix."],
+	"E51": ["Une pièce optique manque.", "Fouille la serre et regarde le kiosque.", "M71 dans FEUILLE, T-06, TRANSMETTRE, prends A71."],
+	"E52": ["Une référence manque.", "La maintenance, puis le relais.", "M72 dans SPIRALE, L-04, COPIER, prends A72."],
+	"E53": ["Le coffret demande deux circuits.", "Retourne au parvis.", "A71 dans ONDE, A72 dans ANNEAU, puis MARCHE."],
+	"E54": ["Le sol vert est sûr.", "Chaque gardien a sa commande.", "FEUILLE puis CALMER pour D-71 ; STATION, VALIDER puis CONFIRMER, ou ISOLER puis CONFIRMER pour G-71. L'outil est facultatif."],
+	"E55": ["Le pupitre de l'approche.", "ACCÈS PAVILLON.", "Récupère B71, puis présente-la au lecteur."],
+	"E56": ["L'autorisation ne suffit pas.", "Attends que la porte soit dégagée.", "Traverse complètement le sas."],
+}
+## Étapes de la cour exigées pour que sa fin compte (dossier, 03). O71, preuves, bêtises et ordre
+## des branches ne comptent pas.
+const CHAINE_FIN_COUR := ["chapitre_8", "s7_sortie", "s7_arrivee", "s7_plan", "s7_m71", "s7_signal", "s7_m72", "s7_copie",
+	"s7_a71", "s7_a72", "s7_courant", "s7_d71_vu", "s7_g71_vu", "s7_d71_resolu", "s7_g71_resolu", "s7_b71_imprime", "s7_b71_valide"]
+## Ordre de la cour (dossier, 03, chaîne de normalisation topologique) : une étape sans ses
+## prérequis est retirée avec ce qui en dépend.
+const ORDRE_COUR := [["s7_arrivee", ["s7_sortie"]], ["s7_plan", ["s7_arrivee"]],
+	["s7_signal", ["s7_plan", "s7_m71"]], ["s7_copie", ["s7_plan", "s7_m72"]],
+	["s7_a71", ["s7_signal"]], ["s7_a72", ["s7_copie"]], ["s7_courant", ["s7_a71", "s7_a72"]],
+	["s7_d71_vu", ["s7_courant"]], ["s7_g71_vu", ["s7_courant"]],
+	["s7_d71_resolu", ["s7_d71_vu"]], ["s7_g71_resolu", ["s7_g71_vu"]],
+	["s7_b71_imprime", ["s7_courant", "s7_d71_resolu", "s7_g71_resolu"]], ["s7_b71_valide", ["s7_b71_imprime"]],
+	["chapitre_8", ["s7_b71_valide"]]]
+
+
+## Étape de la cour à aider (v52 : suit les drapeaux ; les énigmes arrivent en v53).
+func _etape_cour() -> String:
+	if a("chapitre_8"):
+		return ""
+	if a("s7_b71_valide"):
+		return "E56"
+	if a("s7_d71_resolu") and a("s7_g71_resolu"):
+		return "E55"
+	if a("s7_courant"):
+		return "E54"
+	if a("s7_a71") and a("s7_a72"):
+		return "E53"
+	if a("s7_plan"):
+		if not a("s7_signal"):
+			return "E51"
+		if not a("s7_copie"):
+			return "E52"
+		return "E53"
+	if a("s7_sortie"):
+		return "E50"
+	return "E49"
+
+
 ## Étape de la sortie de service à aider : ce qui reste réellement à faire.
 func _etape_sortie() -> String:
 	if a("chapitre_7"):
@@ -1308,6 +1392,8 @@ func _etape_aile() -> String:
 
 
 func etape_courante() -> String:
+	if chapitre == 7:
+		return _etape_cour()
 	if chapitre == 6:
 		return _etape_sortie()
 	if chapitre == 5:
@@ -1582,7 +1668,13 @@ static func bloc_depart(ch: int) -> Dictionary:
 
 ## Tout recommencer : la chambre 17 à zéro, plus rien de l'aile.
 func candidat_nouvelle_partie() -> Dictionary:
-	return _fichier(1, 1, {1: bloc_depart(1)})
+	var f := _fichier(1, 1, {1: bloc_depart(1)})
+	# v52 : une nouvelle partie totale efface aussi la priorité d'origine de l'acte II.
+	if f.has("campagne"):
+		(f["campagne"] as Dictionary).erase("acte2")
+		if (f["campagne"] as Dictionary).size() == 2:
+			f.erase("campagne")
+	return f
 
 
 ## Recommencer seulement le chapitre en cours ; l'autre chapitre et la campagne sont gardés.
@@ -1601,7 +1693,12 @@ func candidat_chapitre(n: int) -> Dictionary:
 	parts[chapitre] = bloc_courant().duplicate(true)
 	if (parts[n] as Dictionary).is_empty():
 		parts[n] = bloc_depart(n)
-	return _fichier(n, chapitre_ouvert, parts)
+	var f := _fichier(n, chapitre_ouvert, parts)
+	# v52 : première entrée dans l'acte II (la cour) : l'instantané de la priorité est écrit avec
+	# la partie qui commence (une seule écriture, rien ne change si elle échoue). Déjà pris : gardé.
+	if n == 7 and instantane_acte2.is_empty():
+		f["campagne"]["acte2"] = instantane_depuis(parts[6])
+	return f
 
 
 ## Écrit le candidat ; s'il est bien écrit, il devient la partie en cours. Sinon rien ne change.
@@ -1718,13 +1815,24 @@ static func campagne_valide(c) -> bool:
 	return true
 
 
-## L'instantané de l'acte II relu (v51) : une priorité et une méthode du Veilleur connues.
+## Priorités d'origine possibles de l'acte II (v52) : « neutre » quand le chapitre 6 ne donne pas de
+## choix fiable (ancienne partie, chapitre 6 rejoué sans fin, sources contradictoires).
+const PRIORITES_ORIGINE := ["temoin", "copie", "neutre"]
+const SOURCES_ORIGINE := ["chapitre6", "absent", "contradiction"]
+
+
+## L'instantané de l'acte II relu (v51, v52 : « neutre » permis, sans méthode) : priorité et
+## méthode du Veilleur connues ; « source » facultative.
 static func instantane_valide(x) -> bool:
 	if typeof(x) != TYPE_DICTIONARY:
 		return false
 	var pr = (x as Dictionary).get("priorite")
 	var m = (x as Dictionary).get("methode_g61")
-	return typeof(pr) == TYPE_STRING and EnigmesSortie.CHOIX.has(pr) and typeof(m) == TYPE_STRING and EnigmesSortie.METHODES_G61.has(m)
+	if typeof(pr) != TYPE_STRING or not PRIORITES_ORIGINE.has(pr) or typeof(m) != TYPE_STRING:
+		return false
+	if (x as Dictionary).has("source") and (typeof(x["source"]) != TYPE_STRING or not SOURCES_ORIGINE.has(x["source"])):
+		return false
+	return (pr == "neutre" and m == "") or (pr != "neutre" and EnigmesSortie.METHODES_G61.has(m))
 
 
 ## Chapitre en cours d'après une sauvegarde déjà validée (1 pour les sauvegardes d'avant la v21).
@@ -1807,6 +1915,7 @@ static func bloc_valide(d, ch := 1) -> bool:
 		4: pieces_ok = SousSol.pieces_valides(pieces)
 		5: pieces_ok = Laboratoire.pieces_valides(pieces)
 		6: pieces_ok = SortieService.pieces_valides(pieces)
+		7: pieces_ok = CourSilence.pieces_valides(pieces)
 	if not pieces_ok:
 		return false
 	# Ajouts de la version 19 : absents des sauvegardes plus anciennes.
@@ -1863,6 +1972,9 @@ static func bilan_propre(b: Dictionary, ch := 1) -> Dictionary:
 			r["rencontres"] = {"g61": m6["g61"]}
 		var p6 = b.get("priorite", "")
 		r["priorite"] = p6 if typeof(p6) == TYPE_STRING and EnigmesSortie.CHOIX.has(p6) else ""
+	elif ch == 7:
+		var p7 = b.get("priorite", "")
+		r["priorite"] = p7 if typeof(p7) == TYPE_STRING and PRIORITES_ORIGINE.has(p7) else "neutre"
 	return r
 
 
@@ -1953,6 +2065,10 @@ func appliquer_donnees(d: Dictionary) -> void:
 	# des rencontres reconnues) ouvre le chapitre 6. Un drapeau de fin isolé n'ouvre rien.
 	if labo_termine(campagne.get("laboratoire", {})):
 		chapitre_ouvert = maxi(chapitre_ouvert, 6)
+	# Sauvegarde d'avant la version 52 : la sortie de service vraiment finie (chaîne E41–E48, méthode
+	# et choix cohérents, règles de la v51) ouvre la cour. Un drapeau chapitre_7 isolé n'ouvre rien.
+	if sortie_terminee(campagne.get("sortie_service", {})):
+		chapitre_ouvert = maxi(chapitre_ouvert, 7)
 	# Sauvegarde d'avant la version 39 : le sous-sol terminé (toute sa chaîne validée) ouvre le
 	# chapitre 5. Sans ces traces (sous-sol rejoué depuis), rien n'est inventé.
 	if sous_sol_termine((campagne.get("sous_sol", {}) as Dictionary).get("flags", {})):
@@ -1971,7 +2087,7 @@ func appliquer_donnees(d: Dictionary) -> void:
 		chapitre_ouvert = maxi(chapitre_ouvert, 2)
 	instantane_acte2 = {}
 	if instantane_valide(campagne.get("acte2")):
-		instantane_acte2 = {"priorite": str(campagne["acte2"]["priorite"]), "methode_g61": str(campagne["acte2"]["methode_g61"])}
+		instantane_acte2 = (campagne["acte2"] as Dictionary).duplicate()
 	blocs = {}
 	var parts := {1: chambre17}
 	for k in CLES_BLOC:
@@ -2063,6 +2179,11 @@ static func sortie_terminee(bloc) -> bool:
 ## n'est pas vraiment fini. Une copie : {"priorite", "methode_g61", "arret_g61", "bilan"}.
 func lecture_chapitre6() -> Dictionary:
 	var bloc: Dictionary = bloc_courant() if chapitre == 6 else (blocs.get(6, {}) as Dictionary)
+	return lecture_sortie(bloc)
+
+
+## Même lecture, sur un bloc du chapitre 6 donné (v52 : sert au candidat d'entrée dans la cour).
+static func lecture_sortie(bloc) -> Dictionary:
 	if not bloc_valide(bloc, 6) or not sortie_terminee(bloc):
 		return {}
 	var p: Dictionary = bloc["room_state"]
@@ -2084,8 +2205,26 @@ func prendre_instantane_acte2() -> bool:
 	var l := lecture_chapitre6()
 	if l.is_empty():
 		return false
-	instantane_acte2 = {"priorite": l["priorite"], "methode_g61": l["methode_g61"]}
+	instantane_acte2 = {"priorite": l["priorite"], "methode_g61": l["methode_g61"], "source": "chapitre6"}
 	return true
+
+
+## v52 (dossier du chapitre 7, 03) : l'instantané pris à la première entrée dans la cour, d'après le
+## bloc du chapitre 6 tel qu'il est sauvegardé (jamais l'état vivant). Choix et rapport figé doivent
+## concorder ; sinon « neutre » avec la raison (source), et le bloc du 6 n'est pas touché.
+static func instantane_depuis(bloc6) -> Dictionary:
+	var l := lecture_sortie(bloc6)
+	if l.is_empty():
+		return {"priorite": "neutre", "methode_g61": "", "source": "absent"}
+	var b: Dictionary = l["bilan"]
+	if not b.is_empty() and b.get("priorite", "") != l["priorite"]:
+		return {"priorite": "neutre", "methode_g61": "", "source": "contradiction"}
+	return {"priorite": l["priorite"], "methode_g61": l["methode_g61"], "source": "chapitre6"}
+
+
+## La priorité d'origine de la cour : celle de l'instantané, « neutre » s'il n'y en a pas.
+func priorite_origine() -> String:
+	return str(instantane_acte2.get("priorite", "neutre")) if not instantane_acte2.is_empty() else "neutre"
 
 
 ## La priorité que verra le chapitre 7 : l'instantané s'il existe, sinon la lecture validée du
@@ -2229,6 +2368,12 @@ func _appliquer_bloc(d: Dictionary) -> void:
 		for c in PRISES_SORTIE:
 			if a(c[0]) and not a(c[1]):
 				drapeaux.erase(c[0])
+	elif chapitre == 7:
+		# Cour (v52) : du début vers la fin, une étape sans ses prérequis est retirée.
+		for c in ORDRE_COUR:
+			for avant in c[1]:
+				if a(c[0]) and not a(avant):
+					drapeaux.erase(c[0])
 	elif chapitre == 5:
 		# Laboratoire (v40) : du début vers la fin, une étape sans ses prérequis est retirée ;
 		# un objet pris avant d'exister aussi (il reviendra à sa place).
@@ -2271,6 +2416,9 @@ func _appliquer_bloc(d: Dictionary) -> void:
 	elif chapitre == 6:
 		var cp6 = d.get("checkpoint", "")
 		point_controle = str(cp6) if typeof(cp6) == TYPE_STRING and SortieService.ancre_valide(str(cp6)) else DEPARTS[chapitre]
+	elif chapitre == 7:
+		var cp7 = d.get("checkpoint", "")
+		point_controle = str(cp7) if typeof(cp7) == TYPE_STRING and CourSilence.ancre_valide(str(cp7)) else DEPARTS[chapitre]
 	else:
 		point_controle = DEPARTS[chapitre]
 	etats_objets = d.get("essential_object_locations", {})
@@ -2308,7 +2456,7 @@ func _appliquer_bloc(d: Dictionary) -> void:
 ## et le bâton ne doit pas être noté consommé ou retiré du jeu dans l'état des objets.
 ## v45 : par chapitre, l'outil de sa ceinture et le drapeau qui le dit découvert.
 ## v49 : 6 → l'émetteur O61 (dossier du chapitre 6) ; 4 et 5 inchangés.
-const OUTILS_CEINTURE := {4: ["O41", "s4_outil"], 5: ["O51", "s5_o51"], 6: ["O61", "s6_o61"]}
+const OUTILS_CEINTURE := {4: ["O41", "s4_outil"], 5: ["O51", "s5_o51"], 6: ["O61", "s6_o61"], 7: ["O71", "s7_o71"]}
 
 
 static func equipement_propre(e, flags: Dictionary, objets_relus: Dictionary = {}, ch := 4) -> Dictionary:
@@ -2334,6 +2482,7 @@ func nouvelle_partie() -> void:
 	chapitre = 1
 	chapitre_ouvert = 1
 	blocs = {}
+	instantane_acte2 = {}
 	_etat_neuf()
 
 

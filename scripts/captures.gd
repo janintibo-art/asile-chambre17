@@ -56,6 +56,10 @@ func _lancer() -> void:
 		await _sortie()
 		get_tree().quit()
 		return
+	if principal.cour != null:
+		await _cour()
+		get_tree().quit()
+		return
 	if principal.sous_sol != null:
 		await _sous_sol()
 		get_tree().quit()
@@ -1248,6 +1252,71 @@ func _sortie() -> void:
 	cam.rotation_degrees = Vector3(-90, 0, 0)
 	await capturer("f15_plan_vu_de_dessus")
 	soleil.queue_free()
+	print("captures terminées")
+
+
+## La cour du silence (v52, --chapitre=7) : k01 à k20, les treize lieux. Les passages fermés
+## (grilles, pavillon) ne s'ouvrent qu'en mode diagnostic, après les vues de la partie réelle.
+func _cour() -> void:
+	var a: CourSilence = principal.cour
+	var ui: CanvasLayer = principal.interface
+	ui.regler_fondu(0.0)
+	ui.visible = false
+	Jeu.chapitre_ouvert = 7
+	Jeu.chapitre = 7
+	Jeu.recommencer_chapitre()
+	cam = Camera3D.new()
+	add_child(cam)
+	cam.current = true
+	cam.near = 0.02
+	cam.far = 400.0
+	await get_tree().create_timer(1.0).timeout
+	vue(Vector3(66.7, 1.62, 10.5), Vector3(72.0, 1.3, 11.0))
+	await capturer("k01_sas_depart_porte_fermee_pupitre", 40)
+	a.ouvrir_porte("service", false)
+	vue(Vector3(68.0, 1.62, 10.5), Vector3(80.0, 1.4, 10.5))
+	await capturer("k02_sas_porte_ouverte_vers_la_cour")
+	vue(Vector3(71.0, 1.62, 10.0), Vector3(66.0, 1.3, 10.5))
+	await capturer("k03_sas_porte_atelier_condamnee")
+	vue(Vector3(74.5, 1.62, 12.4), Vector3(74.5, 1.5, 8.1))
+	await capturer("k04_porche_panneau_N71")
+	vue(Vector3(76.6, 1.62, 10.5), Vector3(90.0, 2.0, 12.0))
+	await capturer("k05_allee_arrivee_vers_le_parvis")
+	vue(Vector3(83.5, 1.62, 13.5), Vector3(86.5, 1.4, 12.0))
+	await capturer("k06_parvis_plan_N72")
+	vue(Vector3(84.0, 1.7, 16.0), Vector3(110.0, 1.6, 14.5))
+	await capturer("k07_parvis_fontaine_vers_le_jardin")
+	vue(Vector3(103.5, 1.62, 13.0), Vector3(110.0, 1.2, 14.0))
+	await capturer("k08_coffret_et_grille_du_jardin")
+	vue(Vector3(85.0, 1.62, 18.0), Vector3(82.0, 1.4, 21.0))
+	await capturer("k09_portail_principal_condamne")
+	vue(Vector3(84.0, 1.62, 2.0), Vector3(110.0, 1.4, 2.0))
+	await capturer("k10_allee_nord")
+	vue(Vector3(93.5, 1.62, -0.6), Vector3(93.5, 1.2, -7.0))
+	await capturer("k11_serre")
+	vue(Vector3(106.0, 1.62, -0.6), Vector3(106.0, 1.2, -7.0))
+	await capturer("k12_kiosque_de_secours")
+	vue(Vector3(84.0, 1.62, 27.0), Vector3(110.0, 1.4, 27.0))
+	await capturer("k13_allee_sud_raccourci_ferme")
+	vue(Vector3(91.0, 1.62, 29.6), Vector3(90.0, 1.2, 38.0))
+	await capturer("k14_maintenance")
+	vue(Vector3(104.5, 1.62, 29.6), Vector3(105.0, 1.2, 38.0))
+	await capturer("k15_relais_de_donnees")
+	# Mode diagnostic : grilles et pavillon ouverts sans drapeau, la fin reste impossible.
+	a.ouvrir_tout_diagnostic()
+	vue(Vector3(111.0, 1.62, 14.5), Vector3(125.0, 1.2, 14.5))
+	await capturer("k16_refuge_vers_le_jardin_diagnostic")
+	vue(Vector3(124.5, 1.8, 24.0), Vector3(112.0, 1.0, 10.0))
+	await capturer("k17_jardin_massif_quai_diagnostic")
+	vue(Vector3(127.0, 1.62, 14.5), Vector3(150.0, 4.5, 15.0))
+	await capturer("k18_approche_du_pavillon_diagnostic")
+	vue(Vector3(138.8, 1.62, 14.5), Vector3(144.0, 1.4, 14.5))
+	await capturer("k19_sas_du_pavillon_condamne_diagnostic")
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 50.0
+	cam.global_position = Vector3(105.0, 40.0, 15.5)
+	cam.rotation_degrees = Vector3(-90, 0, 0)
+	await capturer("k20_plan_vu_de_dessus")
 	print("captures terminées")
 
 

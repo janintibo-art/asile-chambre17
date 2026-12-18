@@ -66,7 +66,14 @@ const INTRO_SORTIE := "Haut-parleur : « Félicitations, patient 17. Votre proc�
 # Fin du chapitre 6 (v47) : l'acte I se termine, pas le jeu.
 const TITRE_6 := "Acte I terminé — La cour du silence"
 const TEXTE_6 := "La cour existe. Le périmètre est fermé."
-const SUITE_6 := "Chapitre 7 : la cour du silence, à venir dans une prochaine version."
+const SUITE_6 := "La suite t'attend derrière la porte du sas : le chapitre 7, la cour du silence."
+const BOUTON_COUR := "Continuer : chapitre 7, la cour du silence"
+const TITRE_COUR := "Chapitre 7 : la cour du silence"
+const TEXTE_COUR := "Acte II. La porte du sas donne sur la cour de service : enfin dehors, mais le périmètre est fermé. Cette version permet de visiter la cour ; ses énigmes arrivent dans la prochaine version. Ta sortie de service et son rapport sont gardés, et la priorité que tu as choisie est retenue pour la suite : tu pourras revenir au chapitre 6 par le menu Partie sans la changer."
+const INTRO_COUR := "[Derrière toi, la porte de l'atelier s'est refermée. Devant, une porte de service et un pupitre.]"
+const TITRE_7 := "Chapitre 7 terminé"
+const TEXTE_7 := "Le sas du pavillon est franchi. T-06 est encore de l'autre côté."
+const SUITE_7 := "Chapitre 8 : le pavillon condamné, à venir dans une prochaine version."
 const ANNONCE_ARCHIVES := "Haut-parleur : « Accès autorisé. Dossier du patient 17… en cours de recherche. »"
 const IMPRIMANTE := "[Derrière la grille, une imprimante se met en route]"
 ## La sirène part d'abord, la voix un instant après.
@@ -190,5 +197,5 @@ static func entrees_rapport() -> Array:
 	return [
 		{"type": "titre", "texte": Jeu.titre_bilan()},
 		{"type": "texte", "texte": "\n".join(Jeu.lignes_bilan())},
-		{"type": "texte", "texte": [SUITE, SUITE_2, SUITE_3, SUITE_4, SUITE_5, SUITE_6][clampi(Jeu.chapitre, 1, Jeu.CHAPITRES) - 1], "espace": true},
+		{"type": "texte", "texte": [SUITE, SUITE_2, SUITE_3, SUITE_4, SUITE_5, SUITE_6, SUITE_7][clampi(Jeu.chapitre, 1, Jeu.CHAPITRES) - 1], "espace": true},
 	]

@@ -16,6 +16,8 @@ var sous_sol: SousSol
 var laboratoire: Laboratoire
 ## Chapitre 6 : la sortie de service (v46, null ailleurs).
 var sortie: SortieService
+## Chapitre 7 : la cour du silence (v52, null ailleurs).
+var cour: CourSilence
 ## Chapitre dont le décor est construit : 1 à 4.
 var chapitre_construit := 1
 var joueur: Node3D
@@ -42,6 +44,7 @@ var _intro_fin_archives := 20.0
 var _intro_fin_sous_sol := 20.0
 var _intro_fin_labo := 20.0
 var _intro_fin_sortie := 20.0
+var _intro_fin_cour := 20.0
 var _fin := false
 
 
@@ -207,7 +210,7 @@ func _environnement() -> void:
 
 ## Renfort de lumière par chapitre (v45, retour de Tibo : sous-sol et laboratoire trop sombres) :
 ## [exposition, lumière ambiante], multipliés au réglage Luminosité. Les lampes ne changent pas.
-const RENFORT_LUMIERE := {4: [1.5, 2.2], 5: [1.4, 2.0]}
+const RENFORT_LUMIERE := {4: [1.5, 2.2], 5: [1.4, 2.0], 7: [1.0, 1.5]}
 
 
 func _appliquer_luminosite() -> void:
@@ -246,7 +249,20 @@ func _construire() -> void:
 	haut_parleur.bus = "Voix"
 	haut_parleur.unit_size = 8.0
 	haut_parleur.max_distance = 30.0
-	if chapitre_construit == 6:
+	if chapitre_construit == 7:
+		cour = CourSilence.new()
+		cour.name = "CourSilence"
+		add_child(cour)
+		Jeu.niveau = cour
+		cour.fin_chapitre.connect(_fin_cour)
+		depart = CourSilence.DEPART
+		cap = CourSilence.CAP_DEPART
+		add_child(haut_parleur)
+		haut_parleur.position = CourSilence.HAUT_PARLEUR
+		# Le seul WorldEnvironment passe au jour gris de l'extérieur.
+		if env != null:
+			CourSilence.regler_environnement(env.environment, Jeu.mobile)
+	elif chapitre_construit == 6:
 		sortie = SortieService.new()
 		sortie.name = "SortieService"
 		add_child(sortie)
@@ -427,7 +443,9 @@ func _engager_depart(candidat: Dictionary, sans_ecrire := false) -> void:
 		return
 	Jeu.chrono_actif = true
 	_bloquer(false)
-	if chapitre_construit == 6:
+	if chapitre_construit == 7:
+		_lancer_intro_cour()
+	elif chapitre_construit == 6:
 		_lancer_intro_sortie()
 	elif chapitre_construit == 5:
 		_lancer_intro_labo()
@@ -459,6 +477,8 @@ func _echec_depart(candidat: Dictionary) -> void:
 func _revenir() -> void:
 	if not Jeu.session_ouverte:
 		_demarrer()
+	elif _fin and chapitre_construit == 7 and Jeu.a("chapitre_8"):
+		_ecran_fin_cour()
 	elif _fin and chapitre_construit == 6 and Jeu.a("chapitre_7"):
 		_ecran_fin_sortie()
 	elif _fin and chapitre_construit == 5 and Jeu.a("chapitre_6"):
@@ -514,6 +534,23 @@ func _placer_joueur(pos: Vector3, cap: float) -> void:
 ## La partie en mémoire (Jeu) reprend dans le décor construit.
 func _reprendre() -> void:
 	interface.fermer_ecran()
+	if chapitre_construit == 7:
+		cour.restaurer_etat()
+		var ancre7: Array = cour.ancre_reprise(Jeu.point_controle)
+		_placer_joueur(ancre7[0], ancre7[1])
+		Jeu.chrono_actif = true
+		_bloquer(false)
+		if Jeu.a("chapitre_8"):
+			_fin = true
+			interface.regler_fondu(1.0)
+			_ecran_fin_cour()
+			return
+		if Jeu.intro_terminee:
+			interface.fondre(1.0, 0.0, 2.0)
+			Jeu.dire(Jeu.objectif(), 5.0)
+		else:
+			_lancer_intro_cour()
+		return
 	if chapitre_construit == 6:
 		sortie.restaurer_etat()
 		var ancre6: Array = sortie.ancre_reprise(Jeu.point_controle)
@@ -693,6 +730,32 @@ func _lancer_intro_sortie() -> void:
 	interface.fondre(1.0, 0.0, 4.0)
 
 
+## Arrivée dans la cour (v52) : le joueur est dans le sas de la cour, tel qu'il l'a laissé à la fin
+## du chapitre 6 ; la porte de l'atelier est condamnée derrière lui. Rien ne s'ouvre tout seul :
+## la commande OUVRIR du pupitre ouvre la porte de service (E49). Aucun déplacement de caméra.
+func _lancer_intro_cour() -> void:
+	_intro_active = true
+	_intro_t0 = Jeu.temps()
+	_intro_etape = 0
+	interface.fondre(1.0, 0.0, 3.0)
+
+
+func _intro_cour(t: float) -> void:
+	match _intro_etape:
+		0:
+			if t > 1.5:
+				Sons.jouer("sfx_gresillement", haut_parleur.global_position, -14.0)
+				Jeu.afficher_sous_titre(Fin.INTRO_COUR, 5.0)
+				_intro_fin_cour = t + 5.5
+				_intro_etape = 1
+		1:
+			if t > _intro_fin_cour:
+				Jeu.dire(Jeu.objectif(), 6.0)
+				_intro_active = false
+				Jeu.intro_terminee = true
+				Jeu.demander_sauvegarde()
+
+
 func _intro_sortie(t: float) -> void:
 	match _intro_etape:
 		0:
@@ -794,6 +857,9 @@ func _process(_delta: float) -> void:
 	if not _intro_active:
 		return
 	var t := Jeu.temps() - _intro_t0
+	if chapitre_construit == 7:
+		_intro_cour(t)
+		return
 	if chapitre_construit == 6:
 		_intro_sortie(t)
 		return
@@ -1082,13 +1148,51 @@ func _fin_sortie() -> void:
 	tw.tween_callback(_ecran_fin_sortie)
 
 
-## Écran « Acte I terminé — La cour du silence » : rejouer, revenir aux chapitres ouverts,
-## quitter. Pas de « Continuer » tant que le chapitre 7 n'existe pas.
+## Écran « Acte I terminé — La cour du silence » : rejouer, continuer vers la cour (v52), revenir
+## aux chapitres ouverts, quitter.
 func _ecran_fin_sortie() -> void:
 	_bloquer(true)
 	interface.regler_fondu(1.0)
 	interface.ouvrir_ecran(Fin.TITRE_6, Fin.TEXTE_6,
-		[["Rejouer la sortie de service", func(): recommencer()], ["Revenir au laboratoire", func(): aller_au_chapitre(5)], ["Revenir au sous-sol", func(): aller_au_chapitre(4)], ["Revenir aux archives", func(): aller_au_chapitre(3)], ["Revenir à l'aile abandonnée", func(): aller_au_chapitre(2)], ["Revenir à la chambre 17", func(): aller_au_chapitre(1)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
+		[["Rejouer la sortie de service", func(): recommencer()], [Fin.BOUTON_COUR, func(): _proposer_cour()], ["Revenir au laboratoire", func(): aller_au_chapitre(5)], ["Revenir au sous-sol", func(): aller_au_chapitre(4)], ["Revenir aux archives", func(): aller_au_chapitre(3)], ["Revenir à l'aile abandonnée", func(): aller_au_chapitre(2)], ["Revenir à la chambre 17", func(): aller_au_chapitre(1)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
+	interface.fondre(1.0, 0.82, 2.0)
+
+
+## Avant le chapitre 7 (v52) : la sortie de service et son rapport sont gardés ; la priorité choisie
+## au chapitre 6 est figée à cette première entrée.
+func _proposer_cour() -> void:
+	interface.ouvrir_ecran(Fin.TITRE_COUR, Fin.TEXTE_COUR,
+		[["Sortir dans la cour", func(): aller_au_chapitre(7)], ["Retour au rapport de sortie", func(): _ecran_fin_sortie()]])
+
+
+## Fin du chapitre 7 (v52 : jamais atteinte sans les énigmes de la v53) : N79 en sous-titre, le
+## fondu et le rapport.
+func _fin_cour() -> void:
+	if _fin:
+		return
+	_fin = true
+	if _intro_active:
+		_intro_active = false
+		Jeu.intro_terminee = true
+	haut_parleur.stop()
+	var tw := create_tween()
+	tw.tween_interval(0.6)
+	tw.tween_callback(func(): Jeu.afficher_sous_titre("T-06 : " + CourSilence.TEXTE_N79, 6.0))
+	tw.tween_interval(6.2)
+	tw.tween_callback(func():
+		_bloquer(true)
+		interface.fondre(0.0, 1.0, Fin.DUREE_FONDU))
+	tw.tween_interval(Fin.DUREE_FONDU + 0.3)
+	tw.tween_callback(_ecran_fin_cour)
+
+
+## Écran « Chapitre 7 terminé » : rejouer, revenir aux chapitres ouverts, quitter. Pas de
+## « Continuer » : le chapitre 8 n'existe pas encore.
+func _ecran_fin_cour() -> void:
+	_bloquer(true)
+	interface.regler_fondu(1.0)
+	interface.ouvrir_ecran(Fin.TITRE_7, Fin.TEXTE_7,
+		[["Rejouer la cour", func(): recommencer()], ["Revenir à la sortie de service", func(): aller_au_chapitre(6)], ["Revenir au laboratoire", func(): aller_au_chapitre(5)], ["Revenir au sous-sol", func(): aller_au_chapitre(4)], ["Revenir aux archives", func(): aller_au_chapitre(3)], ["Revenir à l'aile abandonnée", func(): aller_au_chapitre(2)], ["Revenir à la chambre 17", func(): aller_au_chapitre(1)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
 	interface.fondre(1.0, 0.82, 2.0)
 
 
