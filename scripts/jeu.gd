@@ -449,8 +449,25 @@ func objectif() -> String:
 	if chapitre == 7:
 		if a("chapitre_8"):
 			return "Chapitre 7 terminé. Le pavillon condamné : à venir."
+		if a("s7_b71_valide"):
+			return "Entrer entièrement dans le sas du pavillon."
+		if a("s7_b71_imprime"):
+			return "Présenter l'autorisation B71 au lecteur du sas du pavillon."
+		if a("s7_d71_resolu") and a("s7_g71_resolu"):
+			return "Au pupitre de l'approche, demander ACCÈS PAVILLON."
+		if a("s7_courant"):
+			return "Traverser le jardin : depuis le sol vert du refuge, apaiser D-71 et renvoyer G-71 en maintenance."
+		if a("s7_signal") and a("s7_copie"):
+			return "Au coffret du parvis : ONDE et ANNEAU dans leurs logements, puis MARCHE."
+		if a("s7_plan"):
+			var reste := []
+			if not a("s7_signal"):
+				reste.append("le signal de secours au kiosque (nord)")
+			if not a("s7_copie"):
+				reste.append("la copie au relais (sud)")
+			return "Remettre les deux circuits en service : " + " et ".join(PackedStringArray(reste)) + ", dans l'ordre de ton choix."
 		if a("s7_sortie"):
-			return "Explorer la cour : le parvis, puis les allées nord et sud."
+			return "Explorer la cour : lire le plan du parvis, puis choisir l'allée nord ou sud."
 		return "Ouvrir la porte du sas (OUVRIR), puis sortir dans la cour."
 	if chapitre == 6:
 		if a("chapitre_7"):
@@ -651,7 +668,10 @@ func _calculer_bilan() -> Dictionary:
 		b["priorite"] = _priorite_vivante()
 	elif chapitre == 7:
 		# v52 : la priorité d'origine (figée à l'entrée de l'acte II), jamais la valeur vivante du 6.
+		# v53 : méthodes des gardiens et ordre des branches.
 		b["priorite"] = priorite_origine()
+		b["rencontres"] = _rencontres_cour_de(_pieces_vivantes())
+		b["ordre"] = _ordre_cour_de(_pieces_vivantes())
 	return b
 
 
@@ -779,6 +799,31 @@ static func texte_g61(m: Dictionary) -> String:
 	return {"maintenance": "renvoyé en maintenance", "combat": "neutralisé à l'émetteur"}.get(m["g61"], "résolu")
 
 
+## Les gardiens du jardin dans un rapport de la cour (la manière ne change rien à la fin).
+static func texte_gardiens(m: Dictionary) -> String:
+	var d := []
+	if m.has("d71"):
+		d.append("D-71 " + str({"calmer": "calmé depuis le refuge", "combat": "neutralisé à l'émetteur"}.get(m["d71"], "résolu")))
+	if m.has("g71"):
+		d.append("G-71 " + str({"maintenance": "renvoyé en maintenance", "combat": "neutralisé à l'émetteur"}.get(m["g71"], "résolu")))
+	return ", ".join(PackedStringArray(d)) if not d.is_empty() else "non résolus"
+
+
+static func texte_ordre(o) -> String:
+	return {"nord_sud": "le signal (nord), puis la copie (sud)", "sud_nord": "la copie (sud), puis le signal (nord)",
+		"nord": "le signal (nord) seulement", "sud": "la copie (sud) seulement"}.get(str(o), "aucune branche")
+
+
+## Avis du service des jardins (chapitre 7) : jamais de jugement selon la priorité ou l'ordre.
+static func avis_cour(b: Dictionary) -> String:
+	var avis := "Passage dans la cour enregistré."
+	if int(b.get("betises", 0)) >= 2:
+		avis = "Le patient a dérangé le matériel des jardins."
+	if int(b.get("preuves_total", 0)) > 0 and int(b.get("preuves", 0)) >= int(b.get("preuves_total", 0)):
+		avis += " Le réseau a été observé de trop près."
+	return avis
+
+
 ## La priorité transmise à T-06 dans un rapport.
 static func texte_priorite_origine(p) -> String:
 	if p == "temoin" or p == "copie":
@@ -841,8 +886,13 @@ func lignes_bilan() -> Array:
 			b["rencontres"] = _rencontres_sortie_vivantes()
 		if not b.has("priorite"):
 			b["priorite"] = _priorite_vivante()
-	elif chapitre == 7 and not b.has("priorite"):
-		b["priorite"] = priorite_origine()
+	elif chapitre == 7:
+		if not b.has("priorite"):
+			b["priorite"] = priorite_origine()
+		if not b.has("rencontres"):
+			b["rencontres"] = _rencontres_cour_de(_pieces_vivantes())
+		if not b.has("ordre"):
+			b["ordre"] = _ordre_cour_de(_pieces_vivantes())
 	return lignes_bilan_de(b, chapitre)
 
 
@@ -859,7 +909,10 @@ static func lignes_bilan_de(b: Dictionary, ch: int) -> Array:
 		if int(b["betises_total"]) > 0:
 			r.append("Bêtises : %d sur %d" % [b["betises"], b["betises_total"]])
 		if ch == 7:
+			r.append("Gardiens du jardin : %s" % texte_gardiens(b.get("rencontres", {})))
+			r.append("Ordre des branches : %s" % texte_ordre(b.get("ordre", "")))
 			r.append("Priorité d'origine : %s" % texte_priorite_origine(b.get("priorite", "")))
+			r.append("Avis du service des jardins : « %s »" % avis_cour(b))
 		elif ch == 6:
 			r.append("Veilleur G-61 : %s" % texte_g61(b.get("rencontres", {})))
 			r.append("Priorité transmise : %s" % texte_priorite(b.get("priorite", "")))
@@ -988,7 +1041,10 @@ const ORDRE_RAPPEL := ["K01", "UV01", "B01", "T01", "F01", "D01", "D02", "D03",
 	# Laboratoire (v41) : le stabilisateur O51.
 	"O51",
 	# Sortie de service (v49) : l'émetteur de service O61.
-	"O61"]
+	"O61",
+	# Cour du silence (v53) : plaque, module, cartouches (rappelables tant qu'ils ne sont pas logés),
+	# autorisation B71 (réutilisable).
+	"M71", "M72", "A71", "A72", "B71"]
 
 
 ## Objets essentiels que l'on peut rappeler à tout moment : déjà pris en main une fois
@@ -1138,13 +1194,15 @@ const AIDES_SORTIE := {
 }
 
 
-## Aides de la cour (dossier, 02 : trois niveaux par étape E49 à E56). v52 : la cour se visite ;
-## les énigmes et leurs objets arrivent en v53.
+## Aides de la cour (dossier, 02 : trois niveaux par étape E49 à E56). E51b / E52b : la cartouche
+## est encore dans son bac (dossier : la demander plutôt que recommencer l'énigme).
 const AIDES_COUR := {
 	"E49": ["Regarde le sas.", "Le pupitre près de la porte.", "Appuie sur OUVRIR, puis traverse quand la porte est dégagée."],
 	"E50": ["Cherche un plan.", "Un panneau sur le parvis.", "Lis le plan N72 ; nord ou sud, au choix."],
 	"E51": ["Une pièce optique manque.", "Fouille la serre et regarde le kiosque.", "M71 dans FEUILLE, T-06, TRANSMETTRE, prends A71."],
+	"E51b": ["Le signal est parti.", "La cartouche ONDE est sortie au kiosque.", "Prends A71 dans le bac du kiosque, puis va au coffret du parvis."],
 	"E52": ["Une référence manque.", "La maintenance, puis le relais.", "M72 dans SPIRALE, L-04, COPIER, prends A72."],
+	"E52b": ["La copie est enregistrée.", "La cartouche ANNEAU est sortie au relais.", "Prends A72 dans le bac du relais, puis va au coffret du parvis."],
 	"E53": ["Le coffret demande deux circuits.", "Retourne au parvis.", "A71 dans ONDE, A72 dans ANNEAU, puis MARCHE."],
 	"E54": ["Le sol vert est sûr.", "Chaque gardien a sa commande.", "FEUILLE puis CALMER pour D-71 ; STATION, VALIDER puis CONFIRMER, ou ISOLER puis CONFIRMER pour G-71. L'outil est facultatif."],
 	"E55": ["Le pupitre de l'approche.", "ACCÈS PAVILLON.", "Récupère B71, puis présente-la au lecteur."],
@@ -1161,11 +1219,12 @@ const ORDRE_COUR := [["s7_arrivee", ["s7_sortie"]], ["s7_plan", ["s7_arrivee"]],
 	["s7_a71", ["s7_signal"]], ["s7_a72", ["s7_copie"]], ["s7_courant", ["s7_a71", "s7_a72"]],
 	["s7_d71_vu", ["s7_courant"]], ["s7_g71_vu", ["s7_courant"]],
 	["s7_d71_resolu", ["s7_d71_vu"]], ["s7_g71_resolu", ["s7_g71_vu"]],
-	["s7_b71_imprime", ["s7_courant", "s7_d71_resolu", "s7_g71_resolu"]], ["s7_b71_valide", ["s7_b71_imprime"]],
-	["chapitre_8", ["s7_b71_valide"]]]
+	["s7_b71_imprime", ["s7_courant", "s7_d71_resolu", "s7_g71_resolu"]], ["s7_b71", ["s7_b71_imprime"]],
+	["s7_b71_valide", ["s7_b71_imprime"]], ["chapitre_8", ["s7_b71_valide"]]]
 
 
-## Étape de la cour à aider (v52 : suit les drapeaux ; les énigmes arrivent en v53).
+## Étape de la cour à aider : ce qui reste réellement à faire (v53 : la branche commencée, puis la
+## cartouche encore dans son bac plutôt que l'énigme déjà résolue).
 func _etape_cour() -> String:
 	if a("chapitre_8"):
 		return ""
@@ -1178,10 +1237,17 @@ func _etape_cour() -> String:
 	if a("s7_a71") and a("s7_a72"):
 		return "E53"
 	if a("s7_plan"):
-		if not a("s7_signal"):
+		# La branche commencée d'abord (objet déjà pris), puis la cartouche restée dans son bac.
+		if a("s7_signal") and not a("s7_a71"):
+			return "E51b"
+		if a("s7_copie") and not a("s7_a72"):
+			return "E52b"
+		if not a("s7_signal") and not (a("s7_m72") and not a("s7_m71") and not a("s7_copie")):
 			return "E51"
 		if not a("s7_copie"):
 			return "E52"
+		if not a("s7_signal"):
+			return "E51"
 		return "E53"
 	if a("s7_sortie"):
 		return "E50"
@@ -1867,8 +1933,10 @@ static func bloc_valide(d, ch := 1) -> bool:
 		var r = e.get("rot", [])
 		if typeof(p) != TYPE_ARRAY or p.size() != 3 or typeof(r) != TYPE_ARRAY or r.size() != 4:
 			return false
+		# v53 : la cour s'étend jusqu'à X 144 ; les autres chapitres restent à 100 m.
+		var portee := 200.0 if ch == 7 else 100.0
 		for x in p:
-			if not _nombre_fini(x) or abs(float(x)) > 100.0:
+			if not _nombre_fini(x) or abs(float(x)) > portee:
 				return false
 		var norme := 0.0
 		for x in r:
@@ -1975,6 +2043,14 @@ static func bilan_propre(b: Dictionary, ch := 1) -> Dictionary:
 	elif ch == 7:
 		var p7 = b.get("priorite", "")
 		r["priorite"] = p7 if typeof(p7) == TYPE_STRING and PRIORITES_ORIGINE.has(p7) else "neutre"
+		var m7 = b.get("rencontres", {})
+		r["rencontres"] = {}
+		if typeof(m7) == TYPE_DICTIONARY:
+			for enc in EnigmesCour.METHODES:
+				if EnigmesCour.methode_valide(enc, m7.get(enc)):
+					r["rencontres"][enc] = m7[enc]
+		var o7 = b.get("ordre", "")
+		r["ordre"] = o7 if typeof(o7) == TYPE_STRING and ORDRES_COUR.has(o7) else ""
 	return r
 
 
@@ -2316,6 +2392,102 @@ func _reconcilier_sortie() -> void:
 				bilan_fige[k] = vivant[k]
 
 
+## v53 : pièces de la cour relues, normalisées (copie). Une méthode inconnue d'un gardien est retirée
+## (son étape le sera aussi) ; l'arrêt de G-71 suit sa méthode (combat → neutralisé, maintenance →
+## quai sauf « isolé » écrit) ou disparaît sans méthode. Rien n'est inventé.
+static func pieces_cour_propres(p) -> Variant:
+	if typeof(p) != TYPE_DICTIONARY:
+		return p
+	var r: Dictionary = (p as Dictionary).duplicate(true)
+	if r.has("methodes") and typeof(r["methodes"]) == TYPE_DICTIONARY:
+		var m := {}
+		for enc in EnigmesCour.METHODES:
+			var x := EnigmesCour.methode_relue(r, enc)
+			if x != "":
+				m[enc] = x
+		r["methodes"] = m
+	var mg := EnigmesCour.methode_relue(r, "g71")
+	var arret = r.get("g71_arret", "")
+	if mg == "":
+		r.erase("g71_arret")
+	elif typeof(arret) != TYPE_STRING or not EnigmesCour.couple_g71_valide(mg, str(arret)):
+		r["g71_arret"] = "neutralise" if mg == "combat" else "quai"
+	return r
+
+
+## Les gardiens résolus et leur méthode, d'après des pièces relues ou vivantes.
+func _rencontres_cour_de(pieces) -> Dictionary:
+	var r := {}
+	for enc in ["d71", "g71"]:
+		if a("s7_%s_resolu" % enc):
+			var m := EnigmesCour.methode_relue(pieces, enc)
+			if m != "":
+				r[enc] = m
+	return r
+
+
+## L'ordre des branches validées : "nord_sud", "sud_nord", "nord", "sud" ou "".
+func _ordre_cour_de(pieces) -> String:
+	var o = pieces.get("ordre_branches", []) if typeof(pieces) == TYPE_DICTIONARY else []
+	var r := []
+	if typeof(o) == TYPE_ARRAY:
+		for b in o:
+			if (b == "nord" and a("s7_signal")) or (b == "sud" and a("s7_copie")):
+				if not r.has(b):
+					r.append(b)
+	return "_".join(PackedStringArray(r))
+
+
+const ORDRES_COUR := ["", "nord", "sud", "nord_sud", "sud_nord"]
+
+
+## Notes de la cour qui découlent d'une étape (v53) : [id, titre, texte, condition]. L'indice du plan
+## suit la priorité d'origine (figée) : une seule des trois variantes.
+func _notes_derivees_cour() -> Array:
+	var p := EnigmesCour.priorite()
+	var r := [["N72", EnigmesCour.TITRE_N72, CourSilence.TEXTE_N72, a("s7_plan")]]
+	for k in EnigmesCour.IDS_N72P:
+		r.append([EnigmesCour.IDS_N72P[k], EnigmesCour.TITRES_N72P[k], EnigmesCour.TEXTES_N72P[k], a("s7_plan") and k == p])
+	r.append_array([
+		["N74", EnigmesCour.TITRE_N74, EnigmesCour.TEXTE_N74, a("s7_signal")],
+		["N76", EnigmesCour.TITRE_N76, EnigmesCour.TEXTE_N76, a("s7_copie")],
+		["N77", EnigmesCour.TITRE_N77, EnigmesCour.TEXTE_N77, a("s7_courant")],
+		["V74", EnigmesCour.TITRE_V74, EnigmesCour.TEXTE_V74, a("s7_d71_vu")],
+		["V75", EnigmesCour.TITRE_V75, EnigmesCour.TEXTE_V75, a("s7_g71_vu")],
+		["N78", EnigmesCour.TITRE_N78, EnigmesCour.TEXTE_N78, a("s7_b71_valide")],
+		["N79", CourSilence.TITRE_N79, CourSilence.TEXTE_N79, a("chapitre_8")],
+	])
+	return r
+
+
+## v53 : comme au chapitre 6, les notes dérivées suivent les étapes relues (ni orphelines, ni
+## manquantes, jamais deux fois) ; les preuves et les notes facultatives ne sont pas touchées. Un
+## rapport figé qui contredit les méthodes ou l'ordre relus les reprend ; le reste est gardé.
+func _reconcilier_cour() -> void:
+	var garder := []
+	var vues := {}
+	var derivees := {}
+	for x in _notes_derivees_cour():
+		derivees[x[0]] = x
+	for n in notes:
+		if typeof(n) != TYPE_DICTIONARY:
+			continue
+		var id := str(n.get("id", ""))
+		if derivees.has(id) and (not bool(derivees[id][3]) or vues.has(id)):
+			continue
+		vues[id] = true
+		garder.append(n)
+	for id in derivees:
+		if bool(derivees[id][3]) and not vues.has(id):
+			garder.append({"id": id, "titre": derivees[id][1], "texte": derivees[id][2]})
+	notes = garder
+	if not bilan_fige.is_empty():
+		var vivant := {"rencontres": _rencontres_cour_de(etats_pieces), "ordre": _ordre_cour_de(etats_pieces)}
+		for k in vivant:
+			if bilan_fige.get(k) != vivant[k]:
+				bilan_fige[k] = vivant[k]
+
+
 func _appliquer_bloc(d: Dictionary) -> void:
 	var fin: String = FINS[chapitre]
 	drapeaux = {}
@@ -2369,7 +2541,18 @@ func _appliquer_bloc(d: Dictionary) -> void:
 			if a(c[0]) and not a(c[1]):
 				drapeaux.erase(c[0])
 	elif chapitre == 7:
-		# Cour (v52) : du début vers la fin, une étape sans ses prérequis est retirée.
+		# Cour (v53, dossier 03) : une étape validée sans son logement rempli, une rencontre résolue
+		# sans méthode connue sont retirées (jamais de méthode par défaut) ; puis, du début vers la
+		# fin, une étape sans ses prérequis est retirée.
+		var p7 = pieces_cour_propres(d.get("room_state", {}))
+		_pieces6 = p7
+		var s7: Dictionary = p7.get("sockets", {}) if typeof(p7) == TYPE_DICTIONARY and typeof(p7.get("sockets", {})) == TYPE_DICTIONARY else {}
+		for c in [["s7_signal", "M71"], ["s7_copie", "M72"], ["s7_courant", "A71"], ["s7_courant", "A72"]]:
+			if a(c[0]) and s7.get(c[1], false) != true:
+				drapeaux.erase(c[0])
+		for enc in ["d71", "g71"]:
+			if a("s7_%s_resolu" % enc) and EnigmesCour.methode_relue(p7, enc) == "":
+				drapeaux.erase("s7_%s_resolu" % enc)
 		for c in ORDRE_COUR:
 			for avant in c[1]:
 				if a(c[0]) and not a(avant):
@@ -2427,7 +2610,7 @@ func _appliquer_bloc(d: Dictionary) -> void:
 	for k in aides:
 		niveau_aide[str(k)] = clampi(int(aides[k]), 0, 3)
 	etats_pieces = d.get("room_state", {})
-	if chapitre == 6 and typeof(_pieces6) == TYPE_DICTIONARY:
+	if (chapitre == 6 or chapitre == 7) and typeof(_pieces6) == TYPE_DICTIONARY:
 		etats_pieces = _pieces6
 	_pieces6 = null
 	betises = []
@@ -2444,6 +2627,8 @@ func _appliquer_bloc(d: Dictionary) -> void:
 		bilan_fige = bilan_propre(d["bilan"], chapitre)
 	if chapitre == 6:
 		_reconcilier_sortie()
+	elif chapitre == 7:
+		_reconcilier_cour()
 	# Ceinture (v37) : champ facultatif ; abîmé ou incohérent, la ceinture est vide.
 	equipement = equipement_propre(d.get("equipement"), drapeaux, etats_objets, chapitre) if OUTILS_CEINTURE.has(chapitre) else {}
 	_annonce_betise = -1.0

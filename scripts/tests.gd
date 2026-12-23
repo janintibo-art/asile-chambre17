@@ -70,7 +70,7 @@ func _groupes() -> Array:
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
 		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
-		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41], ["deplacement", _deplacement_v42], ["sous_sol_extras", _sous_sol_extras_v44], ["labo_ceinture", _labo_ceinture_v45], ["campagne6", _campagne6_v46], ["sortie", _sortie_v46], ["sortie_enigmes", _sortie_enigmes_v47], ["sortie_g61", _sortie_g61_v47], ["sortie_fin", _sortie_fin_v47], ["sortie_o61", _sortie_o61_v49], ["sortie_veilleur", _sortie_veilleur_v49], ["memoire6", _memoire6_v50], ["finitions6", _finitions6_v50], ["audit10", _audit10_v51], ["cour", _cour_v52],
+		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41], ["deplacement", _deplacement_v42], ["sous_sol_extras", _sous_sol_extras_v44], ["labo_ceinture", _labo_ceinture_v45], ["campagne6", _campagne6_v46], ["sortie", _sortie_v46], ["sortie_enigmes", _sortie_enigmes_v47], ["sortie_g61", _sortie_g61_v47], ["sortie_fin", _sortie_fin_v47], ["sortie_o61", _sortie_o61_v49], ["sortie_veilleur", _sortie_veilleur_v49], ["memoire6", _memoire6_v50], ["finitions6", _finitions6_v50], ["audit10", _audit10_v51], ["cour", _cour_v52], ["cour_enigmes", _cour_enigmes_v53],
 	]
 
 
@@ -12067,7 +12067,12 @@ func _cour_v52() -> void:
 	c.commander_ouverture()
 	await attendre(CourSilence.DUREE_PORTE + 0.3)
 	_placer_corps_cour(Vector3(74.0, 0, 10.5))
-	await _images_physiques(3)
+	# v53 : la zone détecte le corps créé à l'image physique suivante, parfois plus tard sous
+	# charge ; on attend l'arrivée (au plus 60 images) au lieu d'un nombre fixe d'images.
+	for k in 60:
+		await _images_physiques(1)
+		if Jeu.a("s7_arrivee"):
+			break
 	Jeu.sauvegarder()
 	var fs := _fichier_courant()
 	var b7: Dictionary = fs["campagne"]["cour"]
@@ -12082,7 +12087,7 @@ func _cour_v52() -> void:
 	forge["flags"]["s7_d71_resolu"] = true
 	forge["checkpoint"] = "cour_refuge"
 	Jeu._appliquer_bloc(forge)
-	ok(b7["room_state"] == {"version": 1.0} and Jeu.bloc_valide(b7, 7) and Jeu.a("s7_arrivee") and c.porte_ouverte("service") and reprise[0] == CourSilence.ANCRES["cour_parvis"]["pos"] and not Jeu.a("s7_courant") and not Jeu.a("s7_d71_resolu") and Jeu.point_controle == "cour_entree" and CourSilence.pieces_valides({}) and not CourSilence.pieces_valides({"version": 2}) and not CourSilence.pieces_valides([1]), "CO24 sauvegarde de la cour : room_state version 1, porte de service rouverte à la reprise, reprise au parvis ; étapes forgées sans leurs prérequis retirées ; version inconnue refusée")
+	ok(b7["room_state"].get("version") == 1.0 and (b7["room_state"]["sockets"] as Dictionary).size() == 4 and Jeu.bloc_valide(b7, 7) and Jeu.a("s7_arrivee") and c.porte_ouverte("service") and reprise[0] == CourSilence.ANCRES["cour_parvis"]["pos"] and not Jeu.a("s7_courant") and not Jeu.a("s7_d71_resolu") and Jeu.point_controle == "cour_entree" and CourSilence.pieces_valides({}) and not CourSilence.pieces_valides({"version": 2}) and not CourSilence.pieces_valides([1]), "CO24 sauvegarde de la cour : room_state version 1, porte de service rouverte à la reprise, reprise au parvis ; étapes forgées sans leurs prérequis retirées ; version inconnue refusée")
 	# ---------------------------------------------------------------- contrat de fin (E56, pour la v53)
 	Jeu._appliquer_bloc(b7)
 	for d in Jeu.CHAINE_FIN_COUR:
@@ -12105,3 +12110,371 @@ func _cour_v52() -> void:
 	_effacer_sauvegardes()
 	Jeu.nouvelle_partie()
 	Jeu.en_vr = vr_avant
+
+
+# =========================================================================
+# v53 : énigmes de la cour (recette C7-21 à C7-50)
+# =========================================================================
+
+## Une cour neuve sur une partie de la v51 finie (choix donné), corps au porche après E49.
+func _entrer_cour(f: Dictionary) -> CourSilence:
+	_relire(f)
+	Jeu.changer_chapitre(7)
+	Jeu.reprise_directe = false
+	var c := await _nouvelle_cour()
+	c.restaurer_etat()
+	return c
+
+
+func _msg_cour(e: EnigmesCour, f: Callable) -> String:
+	e._dernier_refus = -10.0
+	e._dernier_texte_refus = ""
+	_dernier_message = ""
+	f.call()
+	return _dernier_message
+
+
+func _obj7(id: String) -> Objet:
+	return Jeu.objets.get(id)
+
+
+## Prise en main simulée : le drapeau « pris au moins une fois » (comme Objet.saisir).
+func _prendre7(id: String) -> Objet:
+	Jeu.poser(Objet.DRAPEAUX_PRISE[id])
+	return _obj7(id)
+
+
+func _cour_enigmes_v53() -> void:
+	print("-- La cour du silence : énigmes E49 à E56, branches, jardin, autorisation (v53) --")
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	if not Jeu.sous_titre.is_connected(_noter_sous_titre):
+		Jeu.sous_titre.connect(_noter_sous_titre)
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	var diff_avant = Jeu.reglages.get("difficulte", "normal")
+	Jeu.reglages["difficulte"] = "normal"
+	var f_t := await _fichier_v51_fini("temoin")
+	var f_c := await _fichier_v51_fini("copie")
+	# ---------------------------------------------------------------- C7-21 E49 répété
+	var c := await _entrer_cour(f_t)
+	var e: EnigmesCour = c.enigmes
+	_sous_titres.clear()
+	c.bouton_ouvrir.sur_activer.call(null)
+	c.bouton_ouvrir.sur_activer.call(null)
+	await attendre(CourSilence.DUREE_PORTE + 0.3)
+	_placer_corps_cour(Vector3(74.0, 0, 10.5))
+	for k in 60:
+		await _images_physiques(1)
+		if Jeu.a("s7_arrivee"):
+			break
+	c.arriver()
+	c.arriver()
+	var v71 := 0
+	for t in _sous_titres:
+		if str(t).contains("pavillon condamné"):
+			v71 += 1
+	ok(Jeu.a("s7_arrivee") and v71 == 1 and (c.bloqueurs["service"] as CollisionShape3D).disabled and not _rayon_bloque(Vector3(71.0, 0, 10.5), Vector3(73.0, 0, 10.5)), "CE01 C7-21 OUVRIR répété : une seule arrivée (V71 une fois), passage réel dégagé")
+	# ---------------------------------------------------------------- C7-22 plan, transcription
+	(e.boutons["PanneauN71"] as Bouton).sur_activer.call(null)
+	(e.boutons["PlanN72"] as Bouton).sur_activer.call(null)
+	(e.boutons["RadioParvis"] as Bouton).sur_activer.call(null)
+	(e.boutons["PlanN72"] as Bouton).sur_activer.call(null)
+	ok(Jeu.a("s7_plan") and _compte_notes("N71") == 1 and _compte_notes("N72") == 1 and _compte_notes("N72T") == 1 and _compte_notes("N72C") == 0 and _compte_notes("N72N") == 0 and Jeu.etape_courante() == "E51" and Jeu.AIDES_COUR["E50"].size() == 3 and Jeu.objectif().contains("dans l'ordre de ton choix"), "CE02 C7-22 plan lu (ou radio écoutée) : N72 et sa transcription au carnet une seule fois, sans le son ; aide et objectif suivent")
+	# ---------------------------------------------------------------- C7-23 TÉMOIN
+	var n72t := str(EnigmesCour.TEXTES_N72P["temoin"])
+	ok(e._priorite_kiosque.visible and not e._priorite_relais.visible and not e.fiche_copie.visible and n72t.contains("T-06") and n72t.contains("relais") and c.zone_accessible("relais") and c.zone_accessible("maintenance"), "CE03 C7-23 priorité TÉMOIN : indice direct T-06 (voyant fixe « secours prioritaire » au kiosque), la branche sud reste ouverte")
+	# ---------------------------------------------------------------- C7-26 M71 mauvais logement
+	var m71 := _prendre7("M71")
+	var refus_m72 := _msg_cour(e, func(): Interaction.utiliser_sur(e.boutons_logements["M72"], m71))
+	var refus_onde := _msg_cour(e, func(): Interaction.utiliser_sur(e.boutons_logements["A71"], m71))
+	ok(refus_m72.contains("Mauvais logement") and refus_onde.contains("Mauvais logement") and not m71.consomme and m71.actif and not e.sockets["M72"] and not e.sockets["A71"], "CE04 C7-26 M71 dans le logement du relais ou du coffret : refus, la plaque reste en main")
+	# ---------------------------------------------------------------- C7-27 posé puis retiré
+	Interaction.utiliser_sur(e.boutons_logements["M71"], m71)
+	var loge: bool = e.sockets["M71"] and m71.consomme
+	Interaction.utiliser_sur(e.boutons_logements["M71"], null)
+	var vide := _msg_cour(e, func(): e.transmettre(true))
+	ok(loge and not e.sockets["M71"] and not m71.consomme and m71.actif and _objets_actifs("M71") == 1 and m71.global_position.distance_to(e.retours["M71"].origin) < 0.2 and not Jeu.a("s7_signal") and vide.contains("Socle vide"), "CE05 C7-27 M71 posée puis reprise : une seule plaque, revenue sur le bac ; aucun signal")
+	# ---------------------------------------------------------------- C7-28 station erronée
+	Interaction.utiliser_sur(e.boutons_logements["M71"], m71)
+	var faux := _msg_cour(e, func(): e.transmettre(true))
+	var intact: bool = e.sockets["M71"] and m71.consomme and not Jeu.a("s7_signal")
+	(e.boutons["Selecteur_kiosque"] as Bouton).sur_activer.call(null)
+	ok(faux.contains("T-02") and intact and e.selecteurs["kiosque"] == "T-06", "CE06 C7-28 TRANSMETTRE sur T-02 : refus, la plaque reste dans le socle ; le sélecteur passe à T-06")
+	# ---------------------------------------------------------------- C7-29 canal exact répété
+	_sous_titres.clear()
+	var premier := e.transmettre(true)
+	var second := e.transmettre(true)
+	var a71 := _obj7("A71")
+	await attendre(CourSilence.DUREE_PORTE + 0.3)
+	await _images_physiques(2)
+	ok(premier and not second and Jeu.a("s7_signal") and _compte_notes("N74") == 1 and a71.actif and not a71.consomme and _objets_actifs("A71") == 1 and c.porte_ouverte("raccourci_nord") and c.destination_permise(Vector3(106, 0, 4)) and e.ordre_branches == ["nord"] and Jeu.point_controle == "cour_nord" and str(_sous_titres).contains("comme convenu") and Jeu.etape_courante() == "E51b", "CE07 C7-29 TRANSMETTRE sur T-06, deux fois : un seul signal (N74), une seule cartouche ONDE, raccourci nord ouvert, réponse en plus pour la priorité TÉMOIN ; l'aide demande la cartouche")
+	# ---------------------------------------------------------------- C7-30 reprise après signal
+	Jeu.sauvegarder()
+	var fs1 := _fichier_courant()
+	await _fin_cour_v52()
+	_relire(fs1)
+	c = await _nouvelle_cour()
+	c.restaurer_etat()
+	e = c.enigmes
+	m71 = _obj7("M71")
+	a71 = _obj7("A71")
+	ok(Jeu.a("s7_signal") and e.sockets["M71"] and m71.consomme and not e.retirer("M71") and a71.actif and not a71.consomme and _objets_actifs("A71") == 1 and c.porte_ouverte("raccourci_nord") and e.selecteurs["kiosque"] == "T-06" and not e.transmettre(true) and _compte_notes("N74") == 1, "CE08 C7-30 reprise après le signal : M71 fixée, une seule cartouche ONDE, raccourci ouvert, aucun second signal")
+	# ---------------------------------------------------------------- C7-31 à C7-35 branche sud
+	var m72 := _prendre7("M72")
+	var r1 := _msg_cour(e, func(): Interaction.utiliser_sur(e.boutons_logements["M71"], m72))
+	var r2 := _msg_cour(e, func(): Interaction.utiliser_sur(e.boutons_logements["A72"], m72))
+	ok(r1 != "" and r2.contains("Mauvais logement") and not m72.consomme and m72.actif and not e.sockets["A72"], "CE09 C7-31 M72 dans un autre logement : refus, le module reste en main")
+	Interaction.utiliser_sur(e.boutons_logements["M72"], m72)
+	Interaction.utiliser_sur(e.boutons_logements["M72"], null)
+	var vide2 := _msg_cour(e, func(): e.copier(true))
+	ok(not e.sockets["M72"] and not m72.consomme and _objets_actifs("M72") == 1 and not Jeu.a("s7_copie") and vide2.contains("Logement vide") and not _compte_notes("N76"), "CE10 C7-32 M72 posé puis repris : aucune copie anticipée")
+	Interaction.utiliser_sur(e.boutons_logements["M72"], m72)
+	var cote := _msg_cour(e, func(): e.copier(true))
+	var intact2: bool = e.sockets["M72"] and not Jeu.a("s7_copie")
+	(e.boutons["Selecteur_relais"] as Bouton).sur_activer.call(null)
+	ok(cote.contains("S-02") and intact2 and e.selecteurs["relais"] == "L-04", "CE11 C7-33 COPIER sur S-02 : refus sans perte, le module reste en place")
+	_sous_titres.clear()
+	var cp1 := e.copier(true)
+	var cp2 := e.copier(true)
+	await attendre(CourSilence.DUREE_PORTE + 0.3)
+	await _images_physiques(2)
+	var a72 := _obj7("A72")
+	ok(cp1 and not cp2 and _compte_notes("N76") == 1 and a72.actif and _objets_actifs("A72") == 1 and c.porte_ouverte("raccourci_sud") and c.destination_permise(Vector3(106, 0, 25)) and str(_sous_titres).contains("deux canaux") and EnigmesCour.TEXTE_N76.contains("ne certifie pas"), "CE12 C7-34 COPIER sur L-04, deux fois : une seule copie C71 (N76, sans certifier d'identité), une seule cartouche ANNEAU, raccourci sud ouvert, T-06 remercie")
+	ok(e.ordre_branches == ["nord", "sud"] and Jeu._ordre_cour_de(c.etat_pieces()) == "nord_sud" and Jeu.etape_courante() == "E51b", "CE13 C7-37 nord puis sud : ordre « nord_sud », les deux validations faites")
+	Jeu.sauvegarder()
+	var fs2 := _fichier_courant()
+	await _fin_cour_v52()
+	_relire(fs2)
+	c = await _nouvelle_cour()
+	c.restaurer_etat()
+	e = c.enigmes
+	ok(Jeu.a("s7_copie") and e.sockets["M72"] and _obj7("M72").consomme and _compte_notes("N76") == 1 and _objets_actifs("A72") == 1 and e.ordre_branches == ["nord", "sud"], "CE14 C7-35 reprise après la copie : M72 fixé, C71 au carnet, une seule cartouche ANNEAU, ordre gardé")
+	# ---------------------------------------------------------------- C7-38 à C7-41 coffret
+	a71 = _prendre7("A71")
+	a72 = _prendre7("A72")
+	var inv1 := _msg_cour(e, func(): Interaction.utiliser_sur(e.boutons_logements["A72"], a71))
+	var inv2 := _msg_cour(e, func(): Interaction.utiliser_sur(e.boutons_logements["A71"], a72))
+	ok(inv1.contains("ANNEAU") and inv2.contains("ONDE") and not a71.consomme and not a72.consomme and not e.sockets["A71"] and not e.sockets["A72"], "CE15 C7-38 cartouches inversées : refus, aucune consommée")
+	Interaction.utiliser_sur(e.boutons_logements["A71"], a71)
+	var manque := _msg_cour(e, func(): e.marche(true))
+	ok(manque.contains("Cartouche manquante") and not Jeu.a("s7_courant") and not c.porte_ouverte("jardin"), "CE16 C7-39 MARCHE avec une seule cartouche : « cartouche manquante », pas de courant")
+	Interaction.utiliser_sur(e.boutons_logements["A72"], a72)
+	Interaction.utiliser_sur(e.boutons_logements["A72"], null)
+	ok(not e.sockets["A72"] and not a72.consomme and a72.actif and a72.global_position.distance_to(e.retours["A72"].origin) < 0.2 and not e.marche(true) and not Jeu.a("s7_courant"), "CE17 C7-40 cartouche reprise avant MARCHE : récupérable sur la tablette du coffret, courant non validé")
+	# C7-42 : grille du jardin ouverte sans E53 (diagnostic) : le corps au jardin, aucun signal.
+	c.ouvrir_porte("jardin", false)
+	_placer_corps_cour(Vector3(112.0, 0, 14.5))
+	await attendre(EnigmesCour.DELAI_D71 + 0.6)
+	ok(not Jeu.a("s7_d71_vu") and not Jeu.a("s7_g71_vu") and e._t_jardin == 0.0, "CE18 C7-42 corps au refuge sans E53 : aucun signal des gardiens")
+	_placer_corps_cour(Vector3(104.0, 0, 14.5))
+	await _images_physiques(2)
+	Interaction.utiliser_sur(e.boutons_logements["A72"], a72)
+	var m1 := e.marche(true)
+	var m2 := e.marche(true)
+	await attendre(CourSilence.DUREE_PORTE + 0.3)
+	await _images_physiques(2)
+	ok(m1 and not m2 and Jeu.a("s7_courant") and a71.consomme and a72.consomme and not e.retirer("A71") and not e.retirer("A72") and c.porte_ouverte("jardin") and Jeu.point_controle == "cour_parvis" and _compte_notes("N77") == 1 and c.zone_accessible("jardin"), "CE19 C7-41 MARCHE avec les deux : cartouches fixées, jardin ouvert, reprise au parvis, N77")
+	# ---------------------------------------------------------------- C7-43 / C7-44 / C7-46 jardin
+	var b71 := _obj7("B71")
+	var trop_tot := _msg_cour(e, func(): e.demander_acces(true))
+	ok(trop_tot.contains("Accès refusé") and not Jeu.a("s7_b71_imprime") and not b71.actif, "CE20 C7-46 ACCÈS PAVILLON avant les deux résolutions : refus, aucune carte")
+	_sous_titres.clear()
+	_placer_corps_cour(Vector3(112.0, 0, 14.5))
+	await attendre(EnigmesCour.DELAI_D71 + 0.5)
+	var d_vu: bool = Jeu.a("s7_d71_vu") and not Jeu.a("s7_g71_vu")
+	await attendre(EnigmesCour.DELAI_G71 + 0.5)
+	ok(d_vu and Jeu.a("s7_g71_vu") and _compte_notes("V74") == 1 and _compte_notes("V75") == 1 and str(_sous_titres).contains("Refuge accessible") and str(_sous_titres).contains("Zone de sécurité") and Jeu.point_controle == "cour_refuge", "CE21 signaux du jardin après E53 : D-71 puis G-71 au moins 3 s plus tard, transcriptions V74 / V75 au carnet, reprise au refuge")
+	_placer_corps_cour(Vector3(116.5, 0, 14.5))
+	await _images_physiques(3)
+	var dehors := _msg_cour(e, func(): (e.boutons["Refuge_Feuille"] as Bouton).sur_activer.call(null))
+	e.commande_d71 = "feuille"
+	var r_dehors := e.resoudre("d71", "calmer", "", true)
+	e.commande_d71 = ""
+	ok(dehors.contains("sol vert") and not r_dehors and not Jeu.a("s7_d71_resolu") and e.refus_resolution("d71", "calmer", "") == "hors_refuge", "CE22 C7-44 commandes du refuge le corps hors du sol vert : refus (le corps compte, pas la tête)")
+	_placer_corps_cour(Vector3(112.0, 0, 14.5))
+	await _images_physiques(3)
+	var sans_feuille := _msg_cour(e, func(): (e.boutons["Refuge_Calmer"] as Bouton).sur_activer.call(null))
+	(e.boutons["Refuge_Feuille"] as Bouton).sur_activer.call(null)
+	(e.boutons["Refuge_Calmer"] as Bouton).sur_activer.call(null)
+	(e.boutons["Refuge_Station"] as Bouton).sur_activer.call(null)
+	ok(sans_feuille.contains("FEUILLE") and Jeu.a("s7_d71_resolu") and e.methodes.get("d71") == "calmer" and e.commande_g71 == "station" and not Jeu.a("s7_o71") and not e.resoudre("d71", "calmer", "", true) and e.refus_resolution("g71", "combat", "neutralise") == "combat", "CE23 C7-43 depuis le refuge, sans outil : FEUILLE puis CALMER résout D-71 (une seule fois) ; STATION disponible ; aucun combat en v53")
+	# ---------------------------------------------------------------- C7-45 G-71 bloqué, ISOLER
+	(e.boutons["Refuge_Valider"] as Bouton).sur_activer.call(null)
+	var isoler_tot := _msg_cour(e, func(): e.choisir_g71("isoler"))
+	_placer_corps_cour(Vector3(122.5, 0, 21.75))
+	await _images_physiques(3)
+	var bloque: bool = e.chemin_encombre()
+	var pos_avant: Vector3 = e.g71.position
+	e.avancer_g71(5.5)
+	e.avancer_g71(5.0)
+	var pas_bouge: bool = e.g71.position == pos_avant and e.isoler_offert
+	_placer_corps_cour(Vector3(112.0, 0, 14.5))
+	await _images_physiques(3)
+	e.choisir_g71("isoler")
+	(e.boutons["Refuge_Confirmer"] as Bouton).sur_activer.call(null)
+	await attendre(CourSilence.DUREE_PORTE + 0.3)
+	await _images_physiques(2)
+	ok(isoler_tot.contains("bloqué") and bloque and pas_bouge and Jeu.a("s7_g71_resolu") and e.methodes.get("g71") == "maintenance" and e.arret_g71 == "isole" and c.porte_ouverte("approche") and c.destination_permise(Vector3(128, 0, 14.5)) and c.destination_permise(Vector3(104, 0, 14.5)) and Jeu.point_controle == "cour_apres_jardin" and Jeu.etape_courante() == "E55", "CE24 C7-45 G-71 bloqué 10 s par le joueur : ISOLER proposé, puis CONFIRMER le met en maintenance sans combat ; l'approche s'ouvre, le parvis reste accessible")
+	# ---------------------------------------------------------------- C7-47 B71
+	var ac1 := e.demander_acces(true)
+	var ac2 := e.demander_acces(true)
+	b71 = _prendre7("B71")
+	var mauvais := _msg_cour(e, func(): Interaction.utiliser_sur(e.boutons["Lecteur_pavillon"], _obj7("M71")))
+	Interaction.utiliser_sur(e.boutons["Lecteur_pavillon"], b71)
+	var p2 := e.presenter(b71, true)
+	await attendre(CourSilence.DUREE_PORTE + 0.3)
+	await _images_physiques(2)
+	ok(ac1 and not ac2 and _objets_actifs("B71") == 1 and mauvais.contains("B71") and Jeu.a("s7_b71_valide") and not p2 and b71.actif and not b71.consomme and _compte_notes("N78") == 1 and c.porte_ouverte("pavillon") and not Jeu.a("chapitre_8"), "CE25 C7-47 ACCÈS PAVILLON et lecteur répétés : une seule carte B71 (gardée en main), N78 une fois, porte du pavillon ouverte, pas encore de fin")
+	# ---------------------------------------------------------------- C7-48 seuil
+	var fins := [0]
+	c.fin_chapitre.connect(func(): fins[0] += 1)
+	_placer_corps_cour(Vector3(139.1, 0, 14.5))
+	await _images_physiques(4)
+	var effleure: bool = fins[0] == 0 and c.refus_fin() == "corps"
+	_placer_corps_cour(Vector3(136.5, 0, 14.5))
+	var tete := Camera3D.new()
+	add_child(tete)
+	tete.global_position = Vector3(141.0, 1.6, 14.5)
+	await _images_physiques(4)
+	var tete_seule: bool = fins[0] == 0 and not Jeu.a("chapitre_8")
+	tete.queue_free()
+	_placer_corps_cour(Vector3(141.0, 0, 14.5))
+	await _images_physiques(4)
+	c.franchir_seuil()
+	ok(effleure and tete_seule and fins[0] == 1 and Jeu.a("chapitre_8") and _compte_notes("N79") == 1, "CE26 C7-48 seuil effleuré ou tête seule dans le sas : pas de fin ; corps entier : une seule fin")
+	# ---------------------------------------------------------------- C7-49 après la fin
+	var bilan0: Dictionary = Jeu.bilan_fige.duplicate(true)
+	var preuves0 := Jeu.preuves.size()
+	var betises0 := Jeu.betises.size()
+	c.extras.lire_preuve("P74", ExtrasCour.TITRE_P74, ExtrasCour.TEXTE_P74)
+	c.extras._fin_gag = -10.0
+	c.extras.fontaine(true)
+	var rien := Jeu.preuves.size() == preuves0 and Jeu.betises.size() == betises0 and Jeu.bilan_fige == bilan0 and not e.transmettre(true) and not e.marche(true)
+	Jeu.sauvegarder()
+	var ff := _fichier_courant()
+	await _fin_cour_v52()
+	_relire(ff)
+	c = await _nouvelle_cour()
+	c.restaurer_etat()
+	var lignes := "\n".join(PackedStringArray(Jeu.lignes_bilan()))
+	ok(rien and bilan0.get("priorite") == "temoin" and bilan0.get("rencontres") == {"d71": "calmer", "g71": "maintenance"} and bilan0.get("ordre") == "nord_sud" and Jeu.bilan_fige == bilan0 and c.chapitre_fini and lignes.contains("D-71 calmé") and lignes.contains("le signal (nord), puis la copie (sud)") and lignes.contains("Priorité d'origine : signal de secours"), "CE27 C7-49 fin puis reprise ; preuve et gag après la fin : rapport figé (méthodes, ordre, priorité d'origine) inchangé, aucun nouvel effet")
+	await _fin_cour_v52()
+	# ---------------------------------------------------------------- C7-50 sauvegarde falsifiée
+	var forge: Dictionary = ff.duplicate(true)
+	var b7: Dictionary = forge["campagne"]["cour"] if forge.has("campagne") and forge["campagne"].has("cour") else forge
+	var rs: Dictionary = b7["room_state"]
+	(rs["sockets"] as Dictionary)["M71"] = false
+	(rs["methodes"] as Dictionary)["g71"] = "magie"
+	_relire(forge)
+	c = await _nouvelle_cour()
+	c.restaurer_etat()
+	e = c.enigmes
+	m71 = _obj7("M71")
+	var retire: bool = not Jeu.a("s7_signal") and not Jeu.a("s7_a71") and not Jeu.a("s7_courant") and not Jeu.a("s7_g71_resolu") and not Jeu.a("s7_b71_imprime") and not Jeu.a("chapitre_8") and Jeu.a("s7_copie") and Jeu.a("s7_plan")
+	var notes_ok: bool = _compte_notes("N74") == 0 and _compte_notes("N77") == 0 and _compte_notes("N79") == 0 and _compte_notes("N76") == 1 and _compte_notes("N72T") == 1 and Jeu.bilan_fige.is_empty()
+	var objets_ok: bool = not m71.consomme and m71.actif and not e.sockets["M71"] and not _obj7("A71").actif and not _obj7("B71").actif and not c.porte_ouverte("jardin")
+	# Récupération : la branche nord se refait.
+	Interaction.utiliser_sur(e.boutons_logements["M71"], _prendre7("M71"))
+	e.selecteurs["kiosque"] = "T-06"
+	var refait := e.transmettre(false)
+	ok(retire and notes_ok and objets_ok and refait and _objets_actifs("A71") == 1 and not CourSilence.pieces_valides({"version": 1, "ordre_branches": ["nord", "nord"]}) and not CourSilence.pieces_valides({"version": 1, "sockets": {"M71": 1}}) and not CourSilence.pieces_valides({"version": 1, "selecteurs": {"kiosque": "T-99"}}), "CE28 C7-50 sauvegarde falsifiée (logement vidé, méthode inconnue) : étapes dépendantes, objets et notes dérivés retirés, rapport abandonné ; la branche se refait ; valeurs hors des listes refusées")
+	await _fin_cour_v52()
+	# ---------------------------------------------------------------- C7-24 / C7-36 COPIE, sud puis nord
+	c = await _entrer_cour(f_c)
+	e = c.enigmes
+	Jeu.poser("s7_sortie")
+	Jeu.poser("s7_arrivee")
+	c.ouvrir_porte("service", false)
+	e.consulter_plan("plan", false)
+	var n72c := str(EnigmesCour.TEXTES_N72P["copie"])
+	var copie_vue: bool = _compte_notes("N72C") == 1 and n72c.contains("L-04") and n72c.contains("kiosque") and e._priorite_relais.visible and e.fiche_copie.visible and not e._priorite_kiosque.visible
+	e.lire("N75C", EnigmesCour.TITRE_N75C, EnigmesCour.TEXTE_N75C)
+	ok(copie_vue and _compte_notes("N75C") == 1 and c.zone_accessible("kiosque"), "CE29 C7-24 priorité COPIE : indice direct L-04, « copie prioritaire » et fiche de transfert au relais ; le kiosque reste ouvert")
+	Interaction.utiliser_sur(e.boutons_logements["M72"], _prendre7("M72"))
+	e.selecteurs["relais"] = "L-04"
+	e.copier(true)
+	Interaction.utiliser_sur(e.boutons_logements["M71"], _prendre7("M71"))
+	e.selecteurs["kiosque"] = "T-06"
+	_sous_titres.clear()
+	e.transmettre(true)
+	var n74 := ""
+	for n in Jeu.notes:
+		if n["id"] == "N74":
+			n74 = n["texte"]
+	ok(e.ordre_branches == ["sud", "nord"] and Jeu._ordre_cour_de(c.etat_pieces()) == "sud_nord" and n74.contains("déjà enregistrée") and str(_sous_titres).contains("deux canaux") and not str(_sous_titres).contains("comme convenu"), "CE30 C7-36 sud puis nord : ordre « sud_nord », N74 dit la copie déjà enregistrée, T-06 remercie")
+	# G-71 renvoyé à quai (STATION, VALIDER, arrivée, CONFIRMER).
+	Interaction.utiliser_sur(e.boutons_logements["A71"], _prendre7("A71"))
+	Interaction.utiliser_sur(e.boutons_logements["A72"], _prendre7("A72"))
+	e.marche(false)
+	e.signaler("d71", false)
+	e.signaler("g71", false)
+	_placer_corps_cour(Vector3(112.0, 0, 14.5))
+	await _images_physiques(3)
+	e.choisir_g71("station")
+	e.valider_station()
+	var tot := e.resoudre("g71", "maintenance", "quai", true)
+	await attendre(QUAI_DUREE_G71())
+	(e.boutons["Refuge_Confirmer"] as Bouton).sur_activer.call(null)
+	ok(not tot and Jeu.a("s7_g71_resolu") and e.arret_g71 == "quai" and e.g71.position.distance_to(EnigmesCour.QUAI_G71) < 0.01 and not Jeu.a("s7_d71_resolu") and not c.porte_ouverte("approche"), "CE31 G-71 : STATION, VALIDER, il rejoint son quai, CONFIRMER ; l'approche attend aussi D-71")
+	await _fin_cour_v52()
+	# ---------------------------------------------------------------- C7-25 neutre
+	c = await _entrer_cour(f_t)
+	e = c.enigmes
+	Jeu.instantane_acte2 = {"priorite": "neutre", "methode_g61": "", "source": "absent"}
+	e._montrer()
+	Jeu.poser("s7_sortie")
+	Jeu.poser("s7_arrivee")
+	c.ouvrir_porte("service", false)
+	e.consulter_plan("plan", false)
+	(e.boutons["ConsigneN73"] as Bouton).sur_activer.call(null)
+	(e.boutons["ConsigneN75"] as Bouton).sur_activer.call(null)
+	var notes_n := ""
+	for n in Jeu.notes:
+		notes_n += str(n["texte"])
+	ok(_compte_notes("N72N") == 1 and _compte_notes("N72T") == 0 and not e._priorite_kiosque.visible and not e._priorite_relais.visible and not e.fiche_copie.visible and notes_n.contains("T-06") and notes_n.contains("L-04") and Jeu.priorite_origine() == "neutre", "CE32 C7-25 sans priorité (ancienne partie) : texte neutre, aucun indicateur ; les consignes N73 / N75 suffisent (T-06, L-04)")
+	# ---------------------------------------------------------------- preuves et bêtises
+	var x: ExtrasCour = c.extras
+	(x.boutons["PlanReseau"] as Bouton).sur_activer.call(null)
+	(x.boutons["EtiquetteA"] as Bouton).sur_activer.call(null)
+	var p72_tot := Jeu.preuves.has("P72")
+	(x.boutons["EtiquetteB"] as Bouton).sur_activer.call(null)
+	(x.boutons["JournalMaintenance"] as Bouton).sur_activer.call(null)
+	(x.boutons["RegistreRondes"] as Bouton).sur_activer.call(null)
+	(x.boutons["PlanReseau"] as Bouton).sur_activer.call(null)
+	ok(not p72_tot and Jeu.preuves.size() == 4 and _compte_notes("P71") == 1 and _compte_notes("P72") == 1 and not Jeu.a("s7_signal"), "CE33 preuves P71 à P74 (P72 quand les deux étiquettes sont lues), une seule fois chacune, sans effet sur les étapes")
+	for k in 2:
+		for g in [x.fontaine, x.arroser, x.meteo, x.retourner]:
+			x._fin_gag = -10.0
+			g.call(true)
+	var dos_apres_deux: bool = not x.panneau_retourne
+	x._fin_gag = -10.0
+	x.retourner(false)
+	Jeu.sauvegarder()
+	var fg := _fichier_courant()
+	await _fin_cour_v52()
+	_relire(fg)
+	c = await _nouvelle_cour()
+	c.restaurer_etat()
+	ok(Jeu.betises.size() == 4 and dos_apres_deux and c.extras.panneau_retourne and is_equal_approx(c.extras._plaque_panneau.rotation.y, PI) and not Jeu.a("s7_d71_vu") and Jeu.etats_objets.size() >= 0, "CE34 bêtises : fontaine, arrosoir, météo, panneau comptés une fois chacun ; le panneau retourné le reste à la reprise ; aucune rencontre")
+	# ---------------------------------------------------------------- sauvegarde au-delà de X 100
+	var b7v: Dictionary = fg["campagne"]["cour"] if fg.has("campagne") and fg["campagne"].has("cour") else fg
+	var loin: Dictionary = b7v.duplicate(true)
+	loin["essential_object_locations"] = {"B71": {"pos": [131.0, 0.83, 12.8], "rot": [0, 0, 0, 1], "actif": true, "consomme": false, "deplace": true}}
+	var trop_loin: Dictionary = loin.duplicate(true)
+	trop_loin["essential_object_locations"]["B71"]["pos"] = [260.0, 0.83, 12.8]
+	ok(Jeu.bloc_valide(loin, 7) and not Jeu.bloc_valide(loin, 6) and not Jeu.bloc_valide(trop_loin, 7) and Objet.DRAPEAUX_PRISE.get("B71") == "s7_b71" and Jeu.ORDRE_RAPPEL.has("A72"), "CE35 un objet de la cour au-delà de X 100 (jusqu'à X 144) se sauvegarde ; les autres chapitres gardent leur limite")
+	await _fin_cour_v52()
+	_effacer_sauvegardes()
+	Jeu.nouvelle_partie()
+	Jeu.reglages["difficulte"] = diff_avant
+	Jeu.en_vr = vr_avant
+
+
+## Le temps du retour de G-71 jusqu'à son quai, avec une marge.
+func QUAI_DUREE_G71() -> float:
+	return EnigmesCour.POSITION_G71.distance_to(EnigmesCour.QUAI_G71) / EnigmesCour.VITESSE_G71 + 0.8

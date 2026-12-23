@@ -1271,6 +1271,10 @@ func _cour() -> void:
 	cam.near = 0.02
 	cam.far = 400.0
 	await get_tree().create_timer(1.0).timeout
+	if OS.get_cmdline_user_args().has("--enigmes"):
+		await _cour_enigmes(a)
+		print("captures terminées")
+		return
 	vue(Vector3(66.7, 1.62, 10.5), Vector3(72.0, 1.3, 11.0))
 	await capturer("k01_sas_depart_porte_fermee_pupitre", 40)
 	a.ouvrir_porte("service", false)
@@ -1318,6 +1322,82 @@ func _cour() -> void:
 	cam.rotation_degrees = Vector3(-90, 0, 0)
 	await capturer("k20_plan_vu_de_dessus")
 	print("captures terminées")
+
+
+## Les énigmes de la cour (v53, --chapitre=7 --enigmes) : j01 à j19, dans l'ordre de la partie,
+## priorité d'origine TÉMOIN (puis COPIE pour j19). Chaque étape est posée sans son.
+func _cour_enigmes(a: CourSilence) -> void:
+	var e := a.enigmes
+	var x := a.extras
+	Jeu.instantane_acte2 = {"priorite": "temoin", "methode_g61": "maintenance", "source": "chapitre6"}
+	Jeu.poser("s7_sortie")
+	Jeu.poser("s7_arrivee")
+	a.ouvrir_porte("service", false)
+	e._montrer()
+	vue(Vector3(84.4, 1.62, 13.2), Vector3(86.5, 1.2, 12.6))
+	await capturer("j01_parvis_plan_N72_et_radio", 40)
+	e.consulter_plan("plan", false)
+	vue(Vector3(89.6, 1.45, -3.7), Vector3(89.8, 0.86, -5.0))
+	await capturer("j02_serre_plaque_FEUILLE_M71")
+	Jeu.poser("s7_m71")
+	e.placer("M71", Jeu.objets["M71"], false)
+	e.selecteurs["kiosque"] = "T-06"
+	e._montrer()
+	vue(Vector3(105.0, 1.5, -3.25), Vector3(105.3, 0.95, -4.2))
+	await capturer("j03_kiosque_M71_logee_canal_T06_secours_prioritaire")
+	vue(Vector3(103.7, 1.55, -4.2), Vector3(102.1, 1.45, -4.2))
+	await capturer("j04_kiosque_consigne_N73")
+	e.transmettre(false)
+	vue(Vector3(105.2, 1.6, -3.0), Vector3(105.6, 0.85, -4.2))
+	await capturer("j05_kiosque_signal_transmis_cartouche_ONDE")
+	vue(Vector3(106.0, 1.62, 7.5), Vector3(106.0, 1.2, 1.0))
+	await capturer("j06_raccourci_nord_ouvert")
+	vue(Vector3(88.5, 1.45, 32.7), Vector3(88.5, 0.8, 34.0))
+	await capturer("j07_maintenance_module_SPIRALE_M72")
+	Jeu.poser("s7_m72")
+	e.placer("M72", Jeu.objets["M72"], false)
+	e.selecteurs["relais"] = "L-04"
+	e._montrer()
+	vue(Vector3(103.4, 1.5, 34.25), Vector3(103.2, 0.95, 35.2))
+	await capturer("j08_relais_M72_loge_cote_L04")
+	e.copier(false)
+	vue(Vector3(101.0, 1.6, 33.8), Vector3(102.7, 0.85, 35.2))
+	await capturer("j09_relais_copie_C71_cartouche_ANNEAU")
+	Jeu.poser("s7_a71")
+	Jeu.poser("s7_a72")
+	e.placer("A71", Jeu.objets["A71"], false)
+	e.placer("A72", Jeu.objets["A72"], false)
+	vue(Vector3(106.7, 1.5, 12.0), Vector3(107.9, 0.95, 12.0))
+	await capturer("j10_coffret_ONDE_ANNEAU_pret_MARCHE")
+	e.marche(false)
+	vue(Vector3(104.0, 1.62, 14.5), Vector3(115.0, 1.2, 14.5))
+	await capturer("j11_jardin_ouvert_apres_MARCHE")
+	e.signaler("d71", false)
+	e.signaler("g71", false)
+	vue(Vector3(113.2, 1.62, 13.9), Vector3(120.5, 1.0, 13.0))
+	await capturer("j12_refuge_gardiens_signales")
+	vue(Vector3(112.0, 1.55, 13.4), Vector3(112.0, 0.95, 12.4))
+	await capturer("j13_refuge_pupitre_commandes")
+	e.poser_resolu("d71", "calmer", "")
+	e.poser_resolu("g71", "maintenance", "quai")
+	vue(Vector3(117.5, 1.9, 18.5), Vector3(123.0, 0.8, 22.0))
+	await capturer("j14_G71_a_quai_D71_calme")
+	e.demander_acces(false)
+	vue(Vector3(129.9, 1.5, 12.6), Vector3(131.0, 0.9, 12.5))
+	await capturer("j15_approche_autorisation_B71")
+	Jeu.poser("s7_b71")
+	e.presenter(Jeu.objets["B71"], false)
+	vue(Vector3(135.4, 1.62, 15.6), Vector3(138.0, 1.1, 15.2))
+	await capturer("j16_lecteur_pavillon_porte_ouverte")
+	x.retourner(false)
+	vue(Vector3(99.0, 1.62, 26.4), Vector3(99.0, 1.45, 28.3))
+	await capturer("j17_allee_sud_panneau_retourne")
+	vue(Vector3(113.2, 1.62, 15.0), Vector3(113.2, 1.25, 16.9))
+	await capturer("j18_refuge_registre_des_rondes_P74")
+	Jeu.instantane_acte2 = {"priorite": "copie", "methode_g61": "maintenance", "source": "chapitre6"}
+	e._montrer()
+	vue(Vector3(103.6, 1.55, 33.9), Vector3(104.0, 0.85, 36.2))
+	await capturer("j19_relais_priorite_COPIE_fiche_de_transfert")
 
 
 ## Les énigmes de la sortie de service (v47, --chapitre=6 --enigmes) : h01 à h17, dans l'ordre

@@ -187,6 +187,11 @@ var _tweens: Array = []
 var _sols: Dictionary = {}
 ## Murs construits (pour les tests) : [type, zone_a, zone_b, debut, fin, ligne, le_long_de_z].
 var murs: Array = []
+## v53 : énigmes E49–E56 et ce qui est facultatif (preuves, bêtises).
+var enigmes: EnigmesCour
+var extras: ExtrasCour
+## Étiquettes d'état des pupitres (kiosque, relais, coffret, refuge, approche).
+var etiquettes: Dictionary = {}
 
 
 func _ready() -> void:
@@ -223,6 +228,14 @@ func _ready() -> void:
 	_jardin()
 	_lointain()
 	_lumieres()
+	enigmes = EnigmesCour.new(self)
+	enigmes.name = "Enigmes"
+	add_child(enigmes)
+	enigmes.construire()
+	extras = ExtrasCour.new(self)
+	extras.name = "Extras"
+	add_child(extras)
+	extras.construire()
 	zone_niveau = _zone_joueur("ZoneNiveau", EMPRISE)
 	zone_porche = _zone_joueur("ZonePorche", interieur("porche").grow(-0.2))
 	zone_porche.body_entered.connect(func(_b): arriver())
@@ -774,13 +787,15 @@ func ouvrir_tout_diagnostic() -> void:
 # =========================================================================
 
 ## Pupitre incliné (commande fictive), plateau à 0,96 m ; solide sous les touches (v50).
-func _pupitre(zone: String, pos: Vector3, angle: float, etiquette: String) -> Transform3D:
+func _pupitre(zone: String, pos: Vector3, angle: float, etiquette: String, cle := "") -> Transform3D:
 	var t := Fab.t_pos(pos, Vector3(0, angle, 0))
 	_lot(zone).boite(Vector3(0.9, 0.9, 0.5), t * Fab.t_pos(Vector3(0, 0.45, 0)), Fab.simple("pupitre_creme", Color("#bdb59c"), 0.6, 0.2))
 	_lot(zone).boite(Vector3(0.9, 0.04, 0.55), t * Fab.t_pos(Vector3(0, 0.96, 0.03), Vector3(20, 0, 0)), Fab.simple("pupitre_plateau", Color("#3f4541"), 0.7))
 	Fab.collision(monde, Vector3(0.9, SortieService.HAUT_SOLIDE_PUPITRE, 0.55), pos + Vector3(0, SortieService.HAUT_SOLIDE_PUPITRE / 2, 0), Vector3(0, angle, 0))
 	var l := Fab.texte(self, etiquette, Vector3.ZERO, 36, 0.001, Vector3.ZERO, Color("#e9e2cf"))
-	l.transform = t * Fab.t_pos(Vector3(0, 0.99, 0.06), Vector3(-70, 0, 0)) * Fab.t_pos(Vector3(0, 0.14, 0.004))
+	l.transform = t * Fab.t_pos(Vector3(0, 0.99, 0.06), Vector3(-70, 0, 0)) * Fab.t_pos(Vector3(0, 0.17, 0.004))
+	if cle != "":
+		etiquettes[cle] = l
 	return t * Fab.t_pos(Vector3(0, 0.99, 0.06), Vector3(-70, 0, 0))
 
 
@@ -914,9 +929,9 @@ func _parvis() -> void:
 	var pn := Vector3(86.5, 1.4, 12.0)
 	_pieds(z, pn, -90.0)
 	_panneau(z, pn, -90.0, "PLAN DE LA COUR", TEXTE_N72, true, Color("#dfe4d6"))
-	# Coffret du portail intérieur (commandes en v53).
-	_bloc(z, Vector3(0.7, 1.4, 0.4), Vector3(108.0, 0.7, 12.0), Fab.simple("coffret_cour", Color("#5f6b62"), 0.6, 0.4))
-	_ecrit("PORTAIL INTÉRIEUR\nCIRCUITS A / B", Vector3(107.6, 1.2, 12.0), Vector3(0, -90, 0), 30, 0.0009, Color("#e9e2cf"))
+	# Coffret du portail intérieur : face ouest vers le parvis, logements ONDE / ANNEAU et MARCHE
+	# (cour_enigmes.gd, v53).
+	_bloc(z, Vector3(0.4, 1.4, 0.9), Vector3(108.1, 0.7, 12.0), Fab.simple("coffret_cour", Color("#5f6b62"), 0.6, 0.4))
 	# Le portail principal : condamné, devant le mur haut (aucune ville visitable).
 	_ecrit("NE PAS FRANCHIR", Vector3(82.12, 2.9, 21.0), Vector3(0, 90, 0), 52, 0.0012, Color("#8d2f28"))
 
@@ -1134,6 +1149,8 @@ func destination_permise(p: Vector3) -> bool:
 	for o in OBSTACLES.values():
 		if (o as Rect2).grow(0.15).has_point(q):
 			return false
+	if enigmes != null and enigmes.occupe(q):
+		return false
 	for zz in [REFUGE.position.y, REFUGE.end.y]:
 		if Rect2(REFUGE.position.x - 0.15, zz - 0.21, REFUGE.size.x + 0.3, 0.42).has_point(q):
 			return false
@@ -1162,39 +1179,53 @@ func dans_limites(p: Vector3) -> bool:
 	return false
 
 
-## Aucun meuble fermé ne cache d'objet dans ce chapitre (v52).
+## Aucun meuble fermé ne cache d'objet dans ce chapitre.
 func dans_meuble_ferme(_p: Vector3) -> bool:
 	return false
 
 
 ## Fin du chapitre ou changement de niveau : plus d'animation ni de voix.
 func arreter_narration() -> void:
+	if enigmes != null:
+		enigmes.arreter_tout()
+	if extras != null:
+		extras.arreter_tout()
 	for tw in _tweens:
 		if tw != null and (tw as Tween).is_valid():
 			(tw as Tween).kill()
 	_tweens.clear()
 
 
-## État des lieux à écrire (dossier, 03 : room_state version 1). v52 : rien d'autre que la version ;
-## la priorité d'origine est écrite à part, une seule fois (campagne, « acte2 »).
+## État des lieux à écrire (dossier, 03 : room_state version 1) : logements, sélecteurs, ordre des
+## branches, méthodes des gardiens (énigmes) et panneau retourné (extras). La priorité d'origine est
+## écrite à part, une seule fois (campagne, « acte2 »).
 func etat_pieces() -> Dictionary:
-	return {"version": VERSION_PIECES}
+	var d := {"version": VERSION_PIECES}
+	if enigmes != null:
+		d.merge(enigmes.etat_pieces())
+	if extras != null:
+		d.merge(extras.etat_pieces())
+	return d
 
 
-## Un room_state de la cour relu : vide (chapitre commencé) ou version 1 ; les clés à venir (v53)
-## sont ignorées ici, jamais une version inconnue.
+## Un room_state de la cour relu : vide (chapitre commencé) ou version 1, chaque valeur vérifiée ;
+## jamais une version inconnue.
 static func pieces_valides(d) -> bool:
 	if typeof(d) != TYPE_DICTIONARY:
 		return false
 	if (d as Dictionary).is_empty():
 		return true
 	var v = (d as Dictionary).get("version", null)
-	return (typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT) and float(v) == float(VERSION_PIECES)
+	if not ((typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT) and float(v) == float(VERSION_PIECES)):
+		return false
+	return EnigmesCour.pieces_valides(d) and ExtrasCour.pieces_valides(d)
 
 
 ## Remet la cour dans l'état de la partie relue, sans son ni animation.
 func restaurer_etat() -> void:
 	mettre_a_jour_passages(false)
+	enigmes.restaurer_etat()
+	extras.restaurer_etat()
 	if Jeu.a("chapitre_8"):
 		chapitre_fini = true
 		Jeu.figer_bilan()
@@ -1271,11 +1302,12 @@ func franchir_seuil() -> void:
 	fin_chapitre.emit()
 
 
-func objet(id: String, nom: String, taille: Vector3, mat: Material, pos: Vector3, rot := Vector3.ZERO) -> Objet:
+func objet(id: String, nom: String, taille: Vector3, mat: Material, pos: Vector3, rot := Vector3.ZERO, _parent: Node3D = null, essentiel := false) -> Objet:
 	var o := Objet.new()
 	o.id_objet = id
 	o.nom = nom
 	o.name = id
+	o.essentiel = essentiel
 	var mi := MeshInstance3D.new()
 	mi.name = "Surface"
 	var bm := BoxMesh.new()
