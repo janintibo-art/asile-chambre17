@@ -54,6 +54,16 @@ var fn_destination: Callable
 ## obstacle mobile), sans se compter lui-même (exclure).
 var rayon_corps := 0.0
 var exclure: Array[RID] = []
+## v54 (chapitre 7) : jeton global de menace. Appelé juste avant de préparer un coup ; faux : la
+## rencontre ne prépare rien (une autre prépare déjà le sien). Vide : toujours permis (comme avant).
+var fn_peut_anticiper: Callable
+## v54 : le plus court chemin n'est recalculé qu'à cet intervalle au plus (0 : à chaque pensée, comme
+## avant), et seulement si fn_budget (budget partagé entre adversaires) le permet.
+var recalcul_min := 0.0
+var fn_budget: Callable
+var _recalcul_dans := 0.0
+## v54 : facteur de vitesse (ronde lente en Exploration) ; 1 : vitesse du profil.
+var facteur_vitesse := 1.0
 var texte_cible := "Frapper avec le bâton"
 var texte_sans_outil := "Adversaire (le bâton de service permet de se défendre)"
 var message_sans_outil := "Sans le bâton, mieux vaut rejoindre la zone protégée."
@@ -185,11 +195,18 @@ func _penser(dt: float) -> void:
 	else:
 		# Ronde passive sans fonction de ronde : il reste où il est, jamais vers le joueur.
 		_destination = corps.position
-	_prochain = prochain_point(corps.position, _destination)
+	if recalcul_min <= 0.0:
+		_prochain = prochain_point(corps.position, _destination)
+	else:
+		# v54 : chemin en cache, recalculé au plus 1 / recalcul_min fois par seconde (budget partagé).
+		_recalcul_dans -= dt
+		if _recalcul_dans <= 0.0 and (not fn_budget.is_valid() or bool(fn_budget.call())):
+			_prochain = prochain_point(corps.position, _destination)
+			_recalcul_dans = recalcul_min
 	_regarder(j)
 	match etat:
 		"APPROCHE":
-			if _joueur_expose(j) and _a_portee(j):
+			if _joueur_expose(j) and _a_portee(j) and (not fn_peut_anticiper.is_valid() or bool(fn_peut_anticiper.call())):
 				_etat("ANTICIPATION")
 				_minuteur = CombatManager.anticipation_pour(profil)
 				if fn_signal.is_valid():
@@ -254,9 +271,12 @@ func _avancer(delta: float) -> void:
 	if c.distance_to(_prochain) < 0.01:
 		if _prochain.distance_to(_destination) < 0.01:
 			return
+		# v54 : en attente (pas refusé, pas de chemin), le prochain calcul attend la pensée suivante.
+		if recalcul_min > 0.0 and en_attente:
+			return
 		# Point de passage atteint : la suite du trajet.
 		_prochain = prochain_point(c, _destination)
-	var suivant := c.move_toward(_prochain, profil.vitesse * delta)
+	var suivant := c.move_toward(_prochain, profil.vitesse * facteur_vitesse * delta)
 	if suivant.is_equal_approx(c):
 		return
 	if segment_permis(c, suivant):

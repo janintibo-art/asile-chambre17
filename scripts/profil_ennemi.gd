@@ -120,3 +120,44 @@ static func g61() -> ProfilEnnemi:
 	p.ronde_en_exploration = true
 	p.son_impact = "sfx_impact_metal"
 	return p
+
+
+## La Souche D-71 (v54, chapitre 7) : boucle nord du jardin. Valeurs indicatives du dossier (04), à
+## équilibrer au casque : 3 impulsions, 10 de dégâts, signal 1,4 s, 0,75 m/s, repos 1,8 s.
+static func d71() -> ProfilEnnemi:
+	var p := ProfilEnnemi.new()
+	p.id = "enc_d71"
+	p.charges = 3
+	p.degats = 10.0
+	p.anticipation = 1.4
+	p.recuperation = 1.8
+	p.portee = 1.4
+	p.vitesse = 0.75
+	p.zone = RencontresCour.ZONE_D71
+	p.interdits = RencontresCour.interdits_jardin()
+	p.zone_joueur = CourSilence.ZONES["jardin"]
+	# Exploration : ronde passive lente, jamais de poursuite, de signal offensif ni de coup.
+	p.poursuit_en_exploration = false
+	p.ronde_en_exploration = true
+	p.son_impact = "sfx_impact_tissu"
+	return p
+
+
+## L'Entretien G-71 (v54) : boucle sud du jardin. 3 impulsions, 12 de dégâts, signal 1,6 s,
+## 0,95 m/s, repos 2 s.
+static func g71() -> ProfilEnnemi:
+	var p := ProfilEnnemi.new()
+	p.id = "enc_g71"
+	p.charges = 3
+	p.degats = 12.0
+	p.anticipation = 1.6
+	p.recuperation = 2.0
+	p.portee = 1.6
+	p.vitesse = 0.95
+	p.zone = RencontresCour.ZONE_G71
+	p.interdits = RencontresCour.interdits_jardin()
+	p.zone_joueur = CourSilence.ZONES["jardin"]
+	p.poursuit_en_exploration = false
+	p.ronde_en_exploration = true
+	p.son_impact = "sfx_impact_metal"
+	return p

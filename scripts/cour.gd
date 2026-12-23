@@ -162,6 +162,13 @@ const TEXTE_N79 := "« Vous avez fait plus que prévu. Ils vont s'en apercevoir.
 const TITRE_N79 := "Fin"
 ## Version du room_state de la cour (dossier, 03).
 const VERSION_PIECES := 1
+## v54 : l'émetteur de jardin O71 (facultatif) sur l'établi de la maintenance, sa recharge à côté et
+## une cible inerte d'exercice au mur sud ; recharge aussi au pupitre du refuge.
+const POSITION_O71 := Vector3(93.9, 0.945, 35.5)
+const RECHARGE_MAINTENANCE := Vector3(94.45, 1.0, 35.88)
+const CIBLE_SIMULATION := Vector3(96.4, 1.45, 38.85)
+## Couches de rendu par lieu (aucune à l'extérieur : tout est sur la couche 1).
+const COUCHES := {}
 
 @warning_ignore("unused_signal")
 signal fin_chapitre
@@ -192,6 +199,11 @@ var enigmes: EnigmesCour
 var extras: ExtrasCour
 ## Étiquettes d'état des pupitres (kiosque, relais, coffret, refuge, approche).
 var etiquettes: Dictionary = {}
+## v54 : combat fictif (moteur commun), émetteur O71, sa ceinture, les rencontres D-71 et G-71.
+var combat: CombatManager
+var emetteur: Stabilisateur
+var ceinture: Ceinture
+var rencontres: RencontresCour
 
 
 func _ready() -> void:
@@ -228,6 +240,9 @@ func _ready() -> void:
 	_jardin()
 	_lointain()
 	_lumieres()
+	combat = CombatManager.new(self)
+	combat.name = "Combat"
+	add_child(combat)
 	enigmes = EnigmesCour.new(self)
 	enigmes.name = "Enigmes"
 	add_child(enigmes)
@@ -236,6 +251,7 @@ func _ready() -> void:
 	extras.name = "Extras"
 	add_child(extras)
 	extras.construire()
+	_outil_o71()
 	zone_niveau = _zone_joueur("ZoneNiveau", EMPRISE)
 	zone_porche = _zone_joueur("ZonePorche", interieur("porche").grow(-0.2))
 	zone_porche.body_entered.connect(func(_b): arriver())
@@ -1190,6 +1206,12 @@ func arreter_narration() -> void:
 		enigmes.arreter_tout()
 	if extras != null:
 		extras.arreter_tout()
+	if rencontres != null:
+		rencontres.arreter_tout()
+	if emetteur != null:
+		emetteur.arreter_tout()
+	if combat != null:
+		combat.arreter()
 	for tw in _tweens:
 		if tw != null and (tw as Tween).is_valid():
 			(tw as Tween).kill()
@@ -1226,6 +1248,10 @@ func restaurer_etat() -> void:
 	mettre_a_jour_passages(false)
 	enigmes.restaurer_etat()
 	extras.restaurer_etat()
+	# Les charges d'O71 ne sont jamais gardées : quatre à chaque reprise (point sûr).
+	emetteur.restaurer_etat()
+	rencontres.restaurer_etat()
+	ceinture.restaurer()
 	if Jeu.a("chapitre_8"):
 		chapitre_fini = true
 		Jeu.figer_bilan()
@@ -1233,6 +1259,36 @@ func restaurer_etat() -> void:
 
 func preparer_reprise() -> void:
 	pass
+
+
+## L'émetteur O71 (v54) : facultatif, sur l'établi de la maintenance (accessible dès le début) ;
+## RECHARGER à l'établi et au pupitre du refuge ; cible inerte d'exercice ; ceinture ; rencontres.
+func _outil_o71() -> void:
+	emetteur = Stabilisateur.new(self)
+	emetteur.name = "Emetteur"
+	emetteur.regler_o71(POSITION_O71)
+	add_child(emetteur)
+	emetteur.construire()
+	emetteur.cible_simulation = CIBLE_SIMULATION
+	emetteur.ajouter_recharge(Fab.t_pos(RECHARGE_MAINTENANCE, Vector3(0, 180, 0)), "maintenance")
+	emetteur.ajouter_recharge(EnigmesCour.sur(enigmes.plateau_refuge, 0.0, -0.22), "jardin")
+	var z := "maintenance"
+	# Socle de recharge (petit pupitre posé sur l'établi) et cible d'exercice peinte au mur sud.
+	_lot(z).boite(Vector3(0.3, 0.1, 0.06), Fab.t_pos(RECHARGE_MAINTENANCE + Vector3(0, -0.06, 0.03)), Fab.simple("socle_recharge_o71", Color("#4a5a4c"), 0.6))
+	_lot(z).boite(Vector3(0.6, 0.6, 0.02), Fab.t_pos(CIBLE_SIMULATION + Vector3(0, 0, 0.02)), Fab.simple("cible_simulation_cour", Color("#d9cfa8"), 0.8))
+	_lot(z).cylindre(0.2, 0.01, Fab.t_pos(CIBLE_SIMULATION + Vector3(0, 0, 0.005), Vector3(90, 0, 0)), Fab.simple("cible_cercle_cour", Color("#5c6b4f"), 0.8), 24)
+	_lot(z).cylindre(0.07, 0.012, Fab.t_pos(CIBLE_SIMULATION, Vector3(90, 0, 0)), Fab.simple("cible_centre_cour", Color("#d9cfa8"), 0.8), 16)
+	_ecrit("EXERCICE O71 — SANS CHARGE", CIBLE_SIMULATION + Vector3(0, 0.42, 0.0), Vector3(0, 180, 0), 30, 0.001, Color("#2a2820"))
+	rencontres = RencontresCour.new(self)
+	rencontres.name = "Rencontres"
+	add_child(rencontres)
+	rencontres.construire()
+	emetteur.fn_cibles = rencontres.cibles
+	ceinture = Ceinture.new()
+	ceinture.id_outil = "O71"
+	ceinture.drapeau = "s7_o71"
+	ceinture.nom_outil = "l'émetteur"
+	add_child(ceinture)
 
 
 func _zone_joueur(nom: String, r: Rect2) -> Area3D:

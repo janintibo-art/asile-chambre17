@@ -131,6 +131,14 @@ func _carnet() -> Array:
 			ch6 = (n6 as SortieService).emetteur.charges
 		var ce6 := _ceinture()
 		objets.append("Émetteur O61 : %d / %d charges" % [ch6, Stabilisateur.CHARGES_MAX] + (" (à la ceinture)" if ce6 != null and ce6.range else ""))
+	if Jeu.chapitre == 7 and Jeu.a("s7_o71"):
+		# Cour (v54) : l'émetteur de jardin et ses charges (quatre à chaque reprise).
+		var n7 = Jeu.niveau
+		var ch7 := 4
+		if is_instance_valid(n7) and n7 is CourSilence and (n7 as CourSilence).emetteur != null:
+			ch7 = (n7 as CourSilence).emetteur.charges
+		var ce7 := _ceinture()
+		objets.append("Émetteur O71 : %d / 4 charges" % ch7 + (" (à la ceinture)" if ce7 != null and ce7.range else ""))
 	if Jeu.a("cle") and not Jeu.a("tiroir_ouvert"):
 		objets.append("Petite clé")
 	if Jeu.a("uv"):
@@ -298,6 +306,8 @@ func combat_courant() -> CombatManager:
 		return (n as Laboratoire).combat
 	if is_instance_valid(n) and n is SortieService and (n as SortieService).combat != null:
 		return (n as SortieService).combat
+	if is_instance_valid(n) and n is CourSilence and (n as CourSilence).combat != null:
+		return (n as CourSilence).combat
 	return null
 
 
@@ -309,7 +319,7 @@ func _difficulte() -> Dictionary:
 	var choix: Array = Jeu.CHOIX["difficulte"]
 	var i := maxi(0, choix.find(CombatManager.difficulte()))
 	var suivant: String = choix[(i + 1) % choix.size()]
-	return _bouton("Difficulté des rencontres (sous-sol, laboratoire, sortie de service) : %s" % LIBELLES_DIFFICULTE[i], func(): changer_difficulte(suivant))
+	return _bouton("Difficulté des rencontres (sous-sol, laboratoire, sortie de service, cour) : %s" % LIBELLES_DIFFICULTE[i], func(): changer_difficulte(suivant))
 
 
 ## Rend vrai si la difficulté a changé.
@@ -344,6 +354,7 @@ func _confort() -> Array:
 		r.append(_texte("Sous-sol : avec le bâton de service en main, clic sur un adversaire pour le frapper, C (ou RB) maintenu pour se protéger."))
 		r.append(_texte("Laboratoire : avec le stabilisateur O51 en main, F (ou X) ou clic sur l'adversaire pour une impulsion ; trois charges, RECHARGER en préparation ou dans un refuge (trois charges à chaque reprise)."))
 		r.append(_texte("Sortie de service : l'émetteur O61 (vestiaire, facultatif) s'utilise de même ; pendant la rencontre, une impulsion qui ne vise rien coûte une charge. RECHARGER au vestiaire ou au refuge de l'atelier."))
+		r.append(_texte("Cour : l'émetteur O71 (établi de la maintenance, facultatif) a quatre charges ; mêmes règles, portée 6 m. RECHARGER à l'établi ou au refuge du jardin (quatre charges à chaque reprise)."))
 		r.append(_cycle("vibrations", VALEURS["vibrations"], ["normales", "réduites", "coupées"], "Vibrations de la manette"))
 		r.append(_difficulte())
 		return r

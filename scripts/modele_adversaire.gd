@@ -10,14 +10,19 @@ const D41 := "res://modeles/d41.glb"
 const G41 := "res://modeles/g41.glb"
 ## v49 : le Veilleur G-61 du chapitre 6.
 const G61 := "res://modeles/g61.glb"
+## v54 : la Souche D-71 et l'Entretien G-71 du chapitre 7.
+const D71 := "res://modeles/d71.glb"
+const G71 := "res://modeles/g71.glb"
 const ANIMS := {
 	D41: ["attente", "marche", "apparition", "anticipation", "attaque", "recuperation", "impact", "neutralise", "retrait"],
 	G41: ["veille", "reveil", "balayage", "preparation", "attaque", "recuperation", "impact", "desactivation", "neutralise"],
 	G61: ["veille", "deplacement", "retour", "signal", "anticipation", "attaque", "recuperation", "impact", "arret", "neutralise"],
+	D71: ["attente", "deplacement", "signal", "anticipation", "attaque", "recuperation", "impact", "calme", "neutralise"],
+	G71: ["veille", "deplacement", "retour", "signal", "anticipation", "attaque", "recuperation", "impact", "arret", "neutralise"],
 }
 const BOUCLES := ["attente", "marche", "veille", "balayage", "deplacement", "retour"]
 ## Animations qui restent sur leur dernière pose (pas de retour au repos).
-const FIGEES := ["anticipation", "neutralise", "retrait", "desactivation", "preparation", "signal", "arret"]
+const FIGEES := ["anticipation", "neutralise", "retrait", "desactivation", "preparation", "signal", "arret", "calme"]
 const FONDU := 0.18
 
 ## Pour les essais : un chemin forcé (par exemple introuvable) remplace celui demandé.

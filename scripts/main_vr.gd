@@ -734,7 +734,7 @@ func _appliquer() -> void:
 ## la v49), ou null.
 static func ceinture() -> Ceinture:
 	var n = Jeu.niveau
-	if is_instance_valid(n) and (n is SousSol or n is Laboratoire or n is SortieService):
+	if is_instance_valid(n) and (n is SousSol or n is Laboratoire or n is SortieService or n is CourSilence):
 		var c = n.get("ceinture")
 		return c if c is Ceinture else null
 	return null

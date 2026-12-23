@@ -55,6 +55,8 @@ var exercices := 0
 ## Couleurs de l'outil.
 var couleur_corps := Color("#c9b25a")
 var couleur_anneau := Color("#bfe3e8")
+## v54 : nombre de charges de l'outil (O71 : quatre ; O51 et O61 : trois, inchangés).
+var charges_max := CHARGES_MAX
 var charges := CHARGES_MAX
 var impulsions := 0
 var refus := 0
@@ -93,6 +95,26 @@ func regler_o61(pos: Vector3) -> void:
 	couleur_anneau = Color("#9fd8c4")
 
 
+## Règle l'outil pour l'émetteur de jardin O71 du chapitre 7 (v54) : quatre charges, 0,6 s entre
+## deux impulsions, portée 6 m ; recharge à la maintenance et au refuge du jardin.
+func regler_o71(pos: Vector3) -> void:
+	id_outil = "O71"
+	drapeau = "s7_o71"
+	nom_outil = "Émetteur de jardin (O71)"
+	nom_court = "émetteur"
+	portee = 6.0
+	delai = 0.6
+	charges_max = 4
+	charges = 4
+	position_outil = pos
+	zones_recharge = ["maintenance"]
+	texte_recharge = "Recharger à l'établi de la maintenance ou au refuge du jardin."
+	texte_protege = "Depuis le refuge, utilise le pupitre (FEUILLE, STATION ou ISOLER)."
+	rate_consomme = true
+	couleur_corps = Color("#cfe3c4")
+	couleur_anneau = Color("#a8e0b4")
+
+
 func construire() -> void:
 	var o: Objet = labo.objet(id_outil, nom_outil, Vector3(0.07, 0.09, 0.26), Fab.simple("outil_" + id_outil, couleur_corps, 0.5, 0.3), position_outil, Vector3(0, 80, 0), null, true)
 	o.mass = 0.6
@@ -107,6 +129,8 @@ func construire() -> void:
 	o.add_child(poignee)
 	# O51 : un anneau diffus ; O61 : trois anneaux lumineux (outil de diagnostic, dossier).
 	var n_anneaux := 3 if id_outil == "O61" else 1
+	if id_outil == "O71":
+		_reperes_o71(o)
 	for k in n_anneaux:
 		var anneau := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
@@ -138,6 +162,21 @@ func construire() -> void:
 	_montrer()
 
 
+## O71 (dossier) : modèle compact vert pâle, repères géométriques visibles (losange, triangle,
+## bandes) et un seul anneau carré à l'avant.
+func _reperes_o71(o: Objet) -> void:
+	var sombre := Fab.simple("reperes_o71", Color("#2f4a38"), 0.6)
+	# Trois bandes vers la poignée (l'affichage des charges reste lisible devant elles).
+	for k in 3:
+		Fab.boite(o, Vector3(0.074, 0.004, 0.008), Vector3(0, 0.046, 0.118 - k * 0.016), sombre)
+	Fab.boite(o, Vector3(0.03, 0.03, 0.004), Vector3(0.037, 0.0, -0.06), sombre, Vector3(0, 90, 45))
+	Fab.boite(o, Vector3(0.03, 0.03, 0.004), Vector3(-0.037, 0.0, -0.06), sombre, Vector3(0, 90, 45))
+	var cadre := Fab.simple("cadre_o71", Color("#e6f0dc"), 0.5)
+	for b in [[Vector3(0.09, 0.012, 0.012), Vector3(0, 0.04, -0.135)], [Vector3(0.09, 0.012, 0.012), Vector3(0, -0.04, -0.135)],
+			[Vector3(0.012, 0.09, 0.012), Vector3(0.04, 0, -0.135)], [Vector3(0.012, 0.09, 0.012), Vector3(-0.04, 0, -0.135)]]:
+		Fab.boite(o, b[0], b[1], cadre)
+
+
 ## Un bouton RECHARGER (préparation, pupitres des refuges).
 func ajouter_recharge(t: Transform3D, zone: String) -> Bouton:
 	var b := Bouton.new()
@@ -151,10 +190,11 @@ func ajouter_recharge(t: Transform3D, zone: String) -> Bouton:
 	bm.size = Vector3(0.2, 0.07, 0.02)
 	mi.mesh = bm
 	mi.material_override = Fab.simple("touche_recharge", Color("#cfe0c8"), 0.5)
-	mi.layers = int(labo.COUCHES.get(zone, 1)) | 1
+	var couches = labo.get("COUCHES")
+	mi.layers = (int(couches.get(zone, 1)) if couches is Dictionary else 1) | 1
 	b.add_child(mi)
 	Fab.texte(b, "RECHARGER " + id_outil, Vector3(0, 0, 0.012), 18, 0.0007, Vector3.ZERO, Color("#22241f"))
-	b.fn_invite = func(_t): return "Recharger %s (%d / %d)" % [("l'" if nom_court.begins_with("é") else "le ") + nom_court, charges, CHARGES_MAX]
+	b.fn_invite = func(_t): return "Recharger %s (%d / %d)" % [("l'" if nom_court.begins_with("é") else "le ") + nom_court, charges, charges_max]
 	b.sur_activer = func(_t): recharger(true)
 	boutons_recharge.append(b)
 	return b
@@ -172,14 +212,14 @@ func recharger(avec_son: bool) -> bool:
 	if not lieu_de_recharge(labo.position_joueur()):
 		_message(texte_recharge)
 		return false
-	if charges >= CHARGES_MAX:
-		_message("%s chargé : %d / %d." % [nom_court.capitalize(), charges, CHARGES_MAX])
+	if charges >= charges_max:
+		_message("%s chargé : %d / %d." % [nom_court.capitalize(), charges, charges_max])
 		return false
-	charges = CHARGES_MAX
+	charges = charges_max
 	_montrer()
 	if avec_son:
 		Sons.jouer("sfx_allumage", objet.global_position, -10.0)
-		Jeu.dire("%s rechargé : %d charges." % [nom_court.capitalize(), CHARGES_MAX], 2.5)
+		Jeu.dire("%s rechargé : %d charges." % [nom_court.capitalize(), charges_max], 2.5)
 	return true
 
 
@@ -349,9 +389,9 @@ func _montrer() -> void:
 	if _affichage == null:
 		return
 	var barres := ""
-	for k in CHARGES_MAX:
+	for k in charges_max:
 		barres += "▮" if k < charges else "▯"
-	_affichage.text = "%s  %s  %d/%d" % [id_outil, barres, charges, CHARGES_MAX]
+	_affichage.text = "%s  %s  %d/%d" % [id_outil, barres, charges, charges_max]
 
 
 ## Un message à la fois, jamais à chaque image.
@@ -384,9 +424,9 @@ static func pieces_valides(d) -> bool:
 	return true
 
 
-## À la reprise (toujours depuis un point sûr), l'outil repart avec ses trois charges : la règle
-## est affichée dans l'aide et sur l'outil.
+## À la reprise (toujours depuis un point sûr), l'outil repart avec toutes ses charges (trois, quatre
+## pour O71) : la règle est affichée dans l'aide et sur l'outil.
 func restaurer_etat() -> void:
-	charges = CHARGES_MAX
+	charges = charges_max
 	_derniere = -10.0
 	_montrer()

@@ -70,7 +70,7 @@ func _groupes() -> Array:
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
 		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
-		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41], ["deplacement", _deplacement_v42], ["sous_sol_extras", _sous_sol_extras_v44], ["labo_ceinture", _labo_ceinture_v45], ["campagne6", _campagne6_v46], ["sortie", _sortie_v46], ["sortie_enigmes", _sortie_enigmes_v47], ["sortie_g61", _sortie_g61_v47], ["sortie_fin", _sortie_fin_v47], ["sortie_o61", _sortie_o61_v49], ["sortie_veilleur", _sortie_veilleur_v49], ["memoire6", _memoire6_v50], ["finitions6", _finitions6_v50], ["audit10", _audit10_v51], ["cour", _cour_v52], ["cour_enigmes", _cour_enigmes_v53],
+		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41], ["deplacement", _deplacement_v42], ["sous_sol_extras", _sous_sol_extras_v44], ["labo_ceinture", _labo_ceinture_v45], ["campagne6", _campagne6_v46], ["sortie", _sortie_v46], ["sortie_enigmes", _sortie_enigmes_v47], ["sortie_g61", _sortie_g61_v47], ["sortie_fin", _sortie_fin_v47], ["sortie_o61", _sortie_o61_v49], ["sortie_veilleur", _sortie_veilleur_v49], ["memoire6", _memoire6_v50], ["finitions6", _finitions6_v50], ["audit10", _audit10_v51], ["cour", _cour_v52], ["cour_enigmes", _cour_enigmes_v53], ["cour_combat", _cour_combat_v54],
 	]
 
 
@@ -12302,7 +12302,7 @@ func _cour_enigmes_v53() -> void:
 	(e.boutons["Refuge_Feuille"] as Bouton).sur_activer.call(null)
 	(e.boutons["Refuge_Calmer"] as Bouton).sur_activer.call(null)
 	(e.boutons["Refuge_Station"] as Bouton).sur_activer.call(null)
-	ok(sans_feuille.contains("FEUILLE") and Jeu.a("s7_d71_resolu") and e.methodes.get("d71") == "calmer" and e.commande_g71 == "station" and not Jeu.a("s7_o71") and not e.resoudre("d71", "calmer", "", true) and e.refus_resolution("g71", "combat", "neutralise") == "combat", "CE23 C7-43 depuis le refuge, sans outil : FEUILLE puis CALMER résout D-71 (une seule fois) ; STATION disponible ; aucun combat en v53")
+	ok(sans_feuille.contains("FEUILLE") and Jeu.a("s7_d71_resolu") and e.methodes.get("d71") == "calmer" and e.commande_g71 == "station" and not Jeu.a("s7_o71") and not e.resoudre("d71", "calmer", "", true) and e.refus_resolution("g71", "combat", "neutralise") == "pas_neutralise", "CE23 C7-43 depuis le refuge, sans outil : FEUILLE puis CALMER résout D-71 (une seule fois) ; STATION disponible ; combat refusé sans rencontre neutralisée (v54)")
 	# ---------------------------------------------------------------- C7-45 G-71 bloqué, ISOLER
 	(e.boutons["Refuge_Valider"] as Bouton).sur_activer.call(null)
 	var isoler_tot := _msg_cour(e, func(): e.choisir_g71("isoler"))
@@ -12478,3 +12478,586 @@ func _cour_enigmes_v53() -> void:
 ## Le temps du retour de G-71 jusqu'à son quai, avec une marge.
 func QUAI_DUREE_G71() -> float:
 	return EnigmesCour.POSITION_G71.distance_to(EnigmesCour.QUAI_G71) / EnigmesCour.VITESSE_G71 + 0.8
+
+
+
+# =========================================================================
+# v54 : combats de la cour, D-71 / G-71 et l'émetteur O71 (recette C7-51 à C7-73)
+# =========================================================================
+
+const ETAPES_JARDIN := ["s7_sortie", "s7_arrivee", "s7_plan", "s7_m71", "s7_signal", "s7_m72", "s7_copie", "s7_a71", "s7_a72", "s7_courant"]
+
+
+## Une cour au jardin ouvert (E49–E53 faites), corps sur le parvis, difficulté donnée.
+func _cour_jardin(f: Dictionary, difficulte := "normal") -> CourSilence:
+	_relire(f)
+	Jeu.changer_chapitre(7)
+	Jeu.reprise_directe = false
+	Jeu.reglages["difficulte"] = difficulte
+	for d in ETAPES_JARDIN:
+		Jeu.poser(d)
+	var c := await _nouvelle_cour()
+	c.restaurer_etat()
+	_placer_corps_cour(Vector3(104.0, 0, 14.5))
+	await _images_physiques(3)
+	return c
+
+
+## Rencontre mise en jeu tout de suite (sans attendre les délais), gardien à sa place.
+func _forcer_rencontre(c: CourSilence, enc: String) -> Rencontre:
+	var rc := c.rencontres
+	Jeu.poser("s7_%s_vu" % enc)
+	rc.signaler(enc)
+	rc.etats[enc] = "ACTIF"
+	rc._actif_depuis[enc] = c.combat.temps() - 10.0
+	rc._montrer_signal(enc, false)
+	return rc.rencontres[enc]
+
+
+func _placer_gardien(c: CourSilence, enc: String, p: Vector3) -> void:
+	var n: Node3D = c.enigmes.d71 if enc == "d71" else c.enigmes.g71
+	n.position = p
+	var r: Rencontre = c.rencontres.rencontres.get(enc)
+	if r != null:
+		r._prochain = p
+		r._destination = p
+		r._recalcul_dans = 0.0
+
+
+func _viser_o71(c: CourSilence, depuis: Vector3, vers: Vector3) -> void:
+	c.emetteur.fn_visee = func(): return [depuis, vers - depuis]
+
+
+func _vers_gardien(c: CourSilence, enc: String) -> Vector3:
+	return (c.rencontres.rencontres[enc] as Rencontre).cible.position_reception()
+
+
+## Trois impulsions acceptées sur un gardien, depuis un point du jardin à découvert (le gardien
+## est d'abord placé à 3 m, à découvert lui aussi).
+func _neutraliser(c: CourSilence, enc: String, joueur: Vector3, gardien: Vector3) -> Array:
+	var res := []
+	_placer_corps_cour(joueur)
+	_placer_gardien(c, enc, gardien)
+	await _images_physiques(2)
+	for k in 3:
+		await attendre(Rencontre.DELAI_OUTIL + 0.1)
+		c.emetteur._derniere = -10.0
+		c.emetteur.charges = 4
+		_placer_gardien(c, enc, gardien)
+		await _images_physiques(2)
+		_viser_o71(c, joueur + Vector3(0, 1.3, 0), _vers_gardien(c, enc))
+		res.append(c.emetteur.impulsion())
+	return res
+
+
+## Le gardien est-il à une place permise (sa zone, aucun interdit) ?
+func _gardien_permis(enc: String, p: Vector3) -> bool:
+	var q := Vector2(p.x, p.z)
+	var z: Rect2 = RencontresCour.ZONE_D71 if enc == "d71" else RencontresCour.ZONE_G71
+	if not z.grow(0.03).has_point(q):
+		return false
+	for r in RencontresCour.interdits_jardin():
+		if (r as Rect2).has_point(q):
+			return false
+	return true
+
+
+func _recharger_cour(c: CourSilence) -> CourSilence:
+	for o in Jeu.objets.values():
+		if o != null and is_instance_valid(o) and (o as Objet).tenu:
+			(o as Objet).lacher(false)
+	Jeu.sauvegarder()
+	var f := _fichier_courant()
+	await _fin_cour_v52()
+	_relire(f)
+	var c2 := await _nouvelle_cour()
+	c2.restaurer_etat()
+	await _images_physiques(2)
+	return c2
+
+
+func _cour_combat_v54() -> void:
+	print("-- La cour du silence : D-71, G-71 et l'émetteur O71 (v54) --")
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	if not Jeu.sous_titre.is_connected(_noter_sous_titre):
+		Jeu.sous_titre.connect(_noter_sous_titre)
+	if not Jeu.message.is_connected(_noter_message):
+		Jeu.message.connect(_noter_message)
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	var diff_avant = Jeu.reglages.get("difficulte", "normal")
+	var f_t := await _fichier_v51_fini("temoin")
+	# ---------------------------------------------------------------- modèles
+	var c := await _cour_jardin(f_t)
+	var e := c.enigmes
+	var rc := c.rencontres
+	var md: ModeleAdversaire = rc.modeles.get("d71")
+	var mg: ModeleAdversaire = rc.modeles.get("g71")
+	var vol_caches := true
+	for v in e._volumes["D-71"] + e._volumes["G-71"]:
+		vol_caches = vol_caches and not (v as Node3D).visible
+	var imp := ConfigFile.new()
+	imp.load("res://modeles/d71.glb.import")
+	ok(md != null and mg != null and md.nombre_triangles() > 800 and mg.nombre_triangles() > 800 and md.nombre_triangles() < 6000 and mg.nombre_triangles() < 6000 and vol_caches and not e.rids_gardien("d71").is_empty() and not e.rids_gardien("g71").is_empty() and imp.get_value("params", "meshes/generate_lods", false) == true, "CC01 modèles originaux D-71 et G-71 chargés (squelette, animations, LOD à l'import) ; volumes provisoires cachés, collision gardée")
+	# ---------------------------------------------------------------- C7-51 près du gardien : pas d'activation
+	_placer_corps_cour(Vector3(118.4, 0, 8.0))
+	await attendre(EnigmesCour.DELAI_D71 + 0.6)
+	var colle: bool = not Jeu.a("s7_d71_vu") and rc.etats["d71"] == "DORMANT"
+	# ---------------------------------------------------------------- C7-51 signaux et activations
+	_sous_titres.clear()
+	_placer_corps_cour(Vector3(104.0, 0, 14.5))
+	await _images_physiques(3)
+	_placer_corps_cour(Vector3(112.0, 0, 14.5))
+	var t0: float = c.combat.temps()
+	var t_signal_d := -1.0
+	var t_actif_d := -1.0
+	var t_actif_g := -1.0
+	var contour_vu := false
+	for k in 900:
+		await _images_physiques(1)
+		var t: float = c.combat.temps() - t0
+		if t_signal_d < 0.0 and rc.etats["d71"] == "SIGNAL":
+			t_signal_d = t
+		if rc.etats["d71"] == "SIGNAL" and rc._contour.visible:
+			contour_vu = true
+		if t_actif_d < 0.0 and rc.etats["d71"] == "ACTIF":
+			t_actif_d = t
+		if t_actif_g < 0.0 and rc.etats["g71"] == "ACTIF":
+			t_actif_g = t
+			break
+	ok(colle and t_signal_d >= EnigmesCour.DELAI_D71 - 0.05 and t_actif_d - t_signal_d >= RencontresCour.DELAI_INITIAL - 0.05 and t_actif_g - t_actif_d >= RencontresCour.DECALAGE_G71 - 0.05 and contour_vu and not rc._contour.visible and rc.nombre_animes() == 2 and str(_sous_titres).contains("Refuge accessible"), "CC02 C7-51 collé au gardien : rien ; depuis le refuge : signal de D-71 après 2 s (contour fixe), actif 2 s plus tard ; G-71 actif au moins 3 s après D-71")
+	# ---------------------------------------------------------------- C7-53 n'est pas ici : C7-52 deux adversaires, un jeton
+	c.combat.touche.connect(func(_d, _p): c.combat.sante = CombatManager.SANTE_MAX)
+	_placer_gardien(c, "d71", Vector3(116.3, 0, 13.1))
+	_placer_gardien(c, "g71", Vector3(116.3, 0, 15.9))
+	_placer_corps_cour(Vector3(116.3, 0, 14.5))
+	rc.anticipations_max = 0
+	rc.jetons_refuses = 0
+	var attaques_avant: int = (rc.rencontres["d71"] as Rencontre).attaques + (rc.rencontres["g71"] as Rencontre).attaques
+	await attendre(6.0)
+	var attaques: int = (rc.rencontres["d71"] as Rencontre).attaques + (rc.rencontres["g71"] as Rencontre).attaques - attaques_avant
+	ok(rc.nombre_animes() <= 2 and rc.anticipations_max == 1 and rc.jetons_refuses > 0 and attaques >= 2 and c.combat.degats_recus > 0 and c.combat.nb_evenements() <= CombatManager.MAX_EVENEMENTS, "CC03 C7-52 les deux adversaires autour du joueur : jamais plus d'un coup préparé à la fois (jeton), les deux attaquent tour à tour")
+	# ---------------------------------------------------------------- C7-59 deux corps, joueur jamais coincé
+	var d_min := 99.0
+	var j_min := 99.0
+	var pj := Vector3(116.3, 0, 14.5)
+	for k in 120:
+		await _images_physiques(1)
+		var pd: Vector3 = e.d71.position
+		var pg: Vector3 = e.g71.position
+		d_min = minf(d_min, Vector2(pd.x - pg.x, pd.z - pg.z).length())
+		j_min = minf(j_min, minf(Vector2(pd.x - pj.x, pd.z - pj.z).length(), Vector2(pg.x - pj.x, pg.z - pj.z).length()))
+	var sortie_libre: bool = c.volume_libre(Vector3(115.0, 0, 14.5)) and not _rayon_bloque(pj, Vector3(113.5, 0, 14.5))
+	ok(d_min >= RencontresCour.RAYONS["d71"] + RencontresCour.RAYONS["g71"] - 0.02 and j_min >= 0.55 and sortie_libre and _gardien_permis("d71", e.d71.position) and _gardien_permis("g71", e.g71.position), "CC04 C7-59 poursuite à deux : les corps ne se pénètrent pas, ni le joueur ; le chemin du refuge reste libre")
+	# ---------------------------------------------------------------- C7-55 anticipation puis refuge
+	_placer_gardien(c, "d71", Vector3(116.3, 0, 13.3))
+	_placer_gardien(c, "g71", Vector3(121.0, 0, 21.0))
+	var rd: Rencontre = rc.rencontres["d71"]
+	var vu_anticipe := false
+	for k in 240:
+		await _images_physiques(1)
+		if rd.etat == "ANTICIPATION":
+			vu_anticipe = true
+			break
+	var degats_avant: int = c.combat.degats_recus
+	_placer_corps_cour(Vector3(113.6, 0, 14.5))
+	await attendre(0.4)
+	var annule: bool = rd.etat != "ANTICIPATION" and rc.jeton != "d71"
+	await attendre(2.0)
+	ok(vu_anticipe and annule and c.combat.degats_recus == degats_avant, "CC05 C7-55 D-71 prépare un coup, le joueur rentre au refuge : préparation annulée tout de suite, jeton rendu, aucun dégât")
+	# ---------------------------------------------------------------- C7-56 corps et tête aux limites
+	_placer_corps_cour(Vector3(114.35, 0, 14.5))
+	await _images_physiques(3)
+	var dedans_degats := c.combat.recevoir({"id": "enc_d71_9001", "source": "enc_d71", "degats": 10.0})
+	var dedans_cmd: String = e.refus_resolution("d71", "calmer", "")
+	_placer_corps_cour(Vector3(114.95, 0, 14.5))
+	await _images_physiques(3)
+	await attendre(CombatManager.IMMUNITE + 0.1)
+	var dehors_degats := c.combat.recevoir({"id": "enc_d71_9002", "source": "enc_d71", "degats": 10.0})
+	var dehors_cmd: String = e.refus_resolution("d71", "calmer", "")
+	ok(not dedans_degats and dedans_cmd == "commande" and dehors_degats and dehors_cmd == "hors_refuge", "CC06 C7-56 corps au bord du refuge : protégé et commandes permises ; corps dehors : exposé, commandes refusées (même règle, le corps compte)")
+	# ---------------------------------------------------------------- C7-57 téléportation
+	_placer_gardien(c, "g71", Vector3(121.0, 0, 21.0))
+	var sur_g: bool = c.destination_permise(Vector3(121.2, 0, 21.1))
+	var a_cote: bool = c.destination_permise(Vector3(118.0, 0, 21.0))
+	var approche: bool = c.destination_permise(Vector3(128.0, 0, 14.5))
+	ok(not sur_g and a_cote and not approche, "CC07 C7-57 téléportation : jamais sur un gardien (même déplacé), libre à côté ; jamais au-delà de la grille de l'approche fermée")
+	await _fin_cour_v52()
+	# ---------------------------------------------------------------- C7-58 rondes nord et sud
+	c = await _cour_jardin(f_t)
+	e = c.enigmes
+	rc = c.rencontres
+	_placer_corps_cour(Vector3(112.0, 0, 14.5))
+	_forcer_rencontre(c, "d71")
+	_forcer_rencontre(c, "g71")
+	var hors := 0
+	var points_d := {}
+	var points_g := {}
+	for k in 600:
+		await _images_physiques(1)
+		if not _gardien_permis("d71", e.d71.position) or not _gardien_permis("g71", e.g71.position):
+			hors += 1
+		points_d[rc.ronde_i["d71"]] = true
+		points_g[rc.ronde_i["g71"]] = true
+	var rd2: Rencontre = rc.rencontres["d71"]
+	var rg2: Rencontre = rc.rencontres["g71"]
+	ok(hors == 0 and points_d.size() >= 2 and points_g.size() >= 2 and rd2.distance_parcourue > 2.0 and rg2.distance_parcourue > 2.0 and rd2.attaques == 0 and rg2.attaques == 0, "CC08 C7-58 rondes nord et sud (10 s, joueur au refuge) : toujours dans leur boucle, jamais dans le refuge élargi, le massif, la haie, l'arbre ni la grille ; aucune attaque")
+	# ---------------------------------------------------------------- budget de chemin
+	var calc_d: int = rd2.calculs_chemin
+	var calc_g: int = rg2.calculs_chemin
+	await attendre(3.0)
+	var par_s: float = float(rd2.calculs_chemin - calc_d + rg2.calculs_chemin - calc_g) / 3.0
+	ok(par_s <= float(RencontresCour.BUDGET_CHEMINS) + 2.0 and rd2.recalcul_min == RencontresCour.RECALCUL, "CC09 chemin en cache : %.1f calculs complets par seconde à deux (au plus 4 par adversaire, budget partagé de 8)" % par_s)
+	# ---------------------------------------------------------------- ronde bloquée (A10-03)
+	rc.ronde_i["d71"] = 1
+	_placer_gardien(c, "d71", Vector3(117.6, 0, 8.0))
+	_placer_corps_cour(Vector3(120.0, 0, 8.0))
+	Jeu.reglages["difficulte"] = "exploration"
+	var saute := false
+	var ecart_min := 99.0
+	var p_avant: Vector3 = e.d71.position
+	var saut_max := 0.0
+	for k in 480:
+		await _images_physiques(1)
+		var pd: Vector3 = e.d71.position
+		ecart_min = minf(ecart_min, Vector2(pd.x - 120.0, pd.z - 8.0).length())
+		saut_max = maxf(saut_max, pd.distance_to(p_avant))
+		p_avant = pd
+		if rc.ronde_i["d71"] != 1:
+			saute = true
+			break
+	var pas_traverse: bool = ecart_min >= RencontresCour.RAYONS["d71"] + 0.18 and saut_max < 0.05
+	Jeu.reglages["difficulte"] = "normal"
+	ok(saute and pas_traverse, "CC10 A10-03 point de ronde occupé par le joueur : D-71 attend sans traverser ni se téléporter, puis passe au point suivant")
+	await _fin_cour_v52()
+	# ---------------------------------------------------------------- C7-53 Exploration sans outil
+	c = await _cour_jardin(f_t, "exploration")
+	e = c.enigmes
+	rc = c.rencontres
+	_placer_corps_cour(Vector3(112.0, 0, 14.5))
+	_forcer_rencontre(c, "d71")
+	_forcer_rencontre(c, "g71")
+	await attendre(1.5)
+	_placer_corps_cour(Vector3(118.6, 0, 9.4))
+	var pos_d: Vector3 = e.d71.position
+	await attendre(4.0)
+	var rd3: Rencontre = rc.rencontres["d71"]
+	var vers_joueur: bool = rc.destination("d71", Vector3(118.6, 0, 9.4)).distance_to(Vector3(118.6, 0, 9.4)) < 0.9
+	ok(rd3.distance_parcourue > 0.5 and rd3.facteur_vitesse == RencontresCour.FACTEUR_EXPLORATION and rd3.attaques == 0 and rc.jetons_pris == 0 and c.combat.degats_recus == 0 and not vers_joueur and c.destination_permise(Vector3(104, 0, 14.5)) and not Jeu.a("s7_o71") and e.isoler_disponible(), "CC11 C7-53 Exploration sans outil : rondes visibles et lentes, jamais vers le joueur, aucun coup ni dégât ; sortie vers le parvis libre ; ISOLER proposé")
+	await _fin_cour_v52()
+	# ---------------------------------------------------------------- C7-54 Assisté / Difficile
+	c = await _cour_jardin(f_t, "assiste")
+	e = c.enigmes
+	rc = c.rencontres
+	_placer_corps_cour(Vector3(112.0, 0, 14.5))
+	_forcer_rencontre(c, "d71")
+	_forcer_rencontre(c, "g71")
+	var pd_assiste := CombatManager.facteur_degats() * ProfilEnnemi.d71().degats
+	var ant_assiste := CombatManager.anticipation_pour(ProfilEnnemi.d71())
+	var g_attend: bool = not rc.peut_anticiper("g71") and rc.destination("g71", Vector3(116.3, 0, 16.2)).distance_to(Vector3(116.3, 0, 16.2)) > 1.0
+	Jeu.reglages["difficulte"] = "difficile"
+	var pd_diff := CombatManager.facteur_degats() * ProfilEnnemi.g71().degats
+	var ant_diff := CombatManager.anticipation_pour(ProfilEnnemi.d71())
+	rc.jeton = ""
+	var g_libre: bool = rc.peut_anticiper("g71")
+	rc.jeton = ""
+	Jeu.reglages["difficulte"] = "normal"
+	ok(is_equal_approx(pd_assiste, 5.0) and is_equal_approx(ant_assiste, 2.8) and is_equal_approx(pd_diff, 18.0) and is_equal_approx(ant_diff, 1.19) and g_attend and g_libre, "CC12 C7-54 Assisté : D-71 5 de dégâts, signal 2,8 s, G-71 reste dans sa ronde sans préparer de coup tant que D-71 menace ; Difficile : G-71 18, signal 1,19 s")
+	await _fin_cour_v52()
+	# ---------------------------------------------------------------- C7-61 à C7-65 O71
+	c = await _cour_jardin(f_t)
+	e = c.enigmes
+	rc = c.rencontres
+	var em := c.emetteur
+	var o71 := obj("O71")
+	var compte := 0
+	for o in Jeu.objets.values():
+		if (o as Objet).id_objet == "O71":
+			compte += 1
+	var depart: bool = o71 != null and o71.actif and CourSilence.nom_zone(o71.global_position) == "maintenance" and not Jeu.a("s7_o71") and compte == 1 and not Jeu.objets_rappelables().has("O71")
+	o71 = _prendre_labo("O71")
+	var carnet := str(Menu.new(null)._carnet())
+	ok(depart and Jeu.a("s7_o71") and em.charges == 4 and em.charges_max == 4 and em.portee == 6.0 and em.delai == 0.6 and em._affichage.text == "O71  ▮▮▮▮  4/4" and carnet.contains("Émetteur O71 : 4 / 4 charges") and Menu.new(null).combat_courant() == c.combat and Stabilisateur.CHARGES_MAX == 3, "CC13 C7-61 O71 sur l'établi de la maintenance, un seul ; pris : quatre charges affichées en barres et en chiffres (portée 6 m, 0,6 s) ; O51 et O61 gardent trois charges")
+	_placer_corps_cour(Vector3(93.5, 0, 34.0))
+	await _images_physiques(3)
+	_viser_o71(c, Vector3(93.5, 1.3, 34.0), Vector3(93.5, 1.3, 30.0))
+	var vide := em.impulsion()
+	_viser_o71(c, Vector3(95.5, 1.4, 35.0), CourSilence.CIBLE_SIMULATION)
+	var exo := em.impulsion()
+	ok(vide == "aucune_cible" and exo == "exercice" and em.charges == 4 and em.impulsions == 0 and em.rates == 0 and em.exercices == 1 and c.combat.nb_evenements() == 0, "CC14 C7-63 hors rencontre : impulsion dans le vide sans coût ; cible inerte de la maintenance : exercice, aucune charge")
+	_forcer_rencontre(c, "d71")
+	_placer_corps_cour(Vector3(117.0, 0, 9.5))
+	_placer_gardien(c, "d71", Vector3(120.0, 0, 8.0))
+	await _images_physiques(3)
+	em._derniere = -10.0
+	_viser_o71(c, Vector3(117.0, 1.3, 9.5), _vers_gardien(c, "d71"))
+	var touche := em.impulsion()
+	var rd4: Rencontre = rc.rencontres["d71"]
+	ok(touche == "ok" and em.charges == 3 and rd4.charges == 2 and em.impulsions == 1, "CC15 C7-61 une impulsion volontaire sur D-71 : une charge, un impact (encore 2)")
+	em._derniere = -10.0
+	_viser_o71(c, Vector3(117.0, 1.3, 9.5), Vector3(113.0, 1.3, 5.0))
+	var rate := em.impulsion()
+	ok(rate == "rate" and em.charges == 2 and rd4.charges == 2 and em.rates == 1, "CC16 C7-62 pendant la rencontre, une impulsion qui ne vise rien : une charge, aucun dégât")
+	em._derniere = -10.0
+	_placer_gardien(c, "d71", Vector3(124.0, 0, 8.0))
+	_placer_corps_cour(Vector3(115.5, 0, 9.0))
+	await _images_physiques(3)
+	_viser_o71(c, Vector3(115.5, 1.3, 9.0), _vers_gardien(c, "d71"))
+	var loin := em.impulsion()
+	em._derniere = -10.0
+	_placer_gardien(c, "d71", Vector3(111.6, 0, 7.0))
+	_placer_corps_cour(Vector3(108.6, 0, 7.0))
+	await _images_physiques(3)
+	_viser_o71(c, Vector3(108.6, 1.3, 7.0), _vers_gardien(c, "d71"))
+	var haie := em.impulsion()
+	ok(loin == "hors_portee" and haie == "obstacle" and rd4.charges == 2 and em.charges == 0, "CC17 C7-64 hors de portée (8,5 m) ou à travers la clôture du jardin : aucun impact, la charge part comme annoncé")
+	em._derniere = -10.0
+	var a_vide := em.impulsion()
+	var dehors_r := em.recharger(false)
+	_placer_corps_cour(Vector3(104.0, 0, 14.5))
+	await _images_physiques(3)
+	var parvis_r := em.recharger(false)
+	_placer_corps_cour(Vector3(112.0, 0, 14.5))
+	await _images_physiques(3)
+	var refuge_r := em.recharger(false)
+	var plein := em.recharger(false)
+	em._derniere = -10.0
+	var depuis_refuge := em.impulsion()
+	em.charges = 1
+	_placer_corps_cour(Vector3(94.4, 0, 34.6))
+	await _images_physiques(3)
+	var maint_r := em.recharger(false)
+	ok(a_vide == "charges" and not dehors_r and not parvis_r and refuge_r and not plein and depuis_refuge == "protege" and maint_r and em.charges == 4 and em.boutons_recharge.size() == 2, "CC18 C7-65 à zéro : « Aucune charge » ; recharge refusée au jardin et sur le parvis ; au refuge et à l'établi : quatre charges, jamais plus ; aucune impulsion depuis le refuge")
+	# C7-68 suivi perdu puis retrouvé
+	var main := FausseMain.new()
+	add_child(main)
+	o71.lacher(false)
+	o71.saisir(main)
+	main.suivi = false
+	_placer_gardien(c, "d71", Vector3(120.0, 0, 8.0))
+	_placer_corps_cour(Vector3(117.0, 0, 9.5))
+	await _images_physiques(3)
+	em._derniere = -10.0
+	_viser_o71(c, Vector3(117.0, 1.3, 9.5), _vers_gardien(c, "d71"))
+	var sans := em.impulsion()
+	await attendre(Rencontre.DELAI_OUTIL + 0.1)
+	_placer_gardien(c, "d71", Vector3(120.0, 0, 8.0))
+	await _images_physiques(2)
+	_viser_o71(c, Vector3(117.0, 1.3, 9.5), _vers_gardien(c, "d71"))
+	main.suivi = true
+	var avec := em.impulsion()
+	ok(sans == "suivi" and avec == "ok" and em.charges == 3 and rd4.charges == 1, "CC19 C7-68 main non suivie : aucune impulsion ni charge ; suivi retrouvé : l'appui suivant compte une fois")
+	# C7-69 deux appuis, un seul ; PC : clic sur la cible
+	var coups := [0]
+	c.combat.coup_porte.connect(func(_id): coups[0] += 1)
+	var vite := em.impulsion()
+	o71.lacher(false)
+	_dernier_message = ""
+	rd4.cible.sur_activer.call(null)
+	var sans_outil := _dernier_message
+	var hauteurs := true
+	for nom in ["Refuge_Feuille", "Refuge_Calmer", "Refuge_Station", "Refuge_Valider", "Refuge_Isoler", "Refuge_Confirmer"]:
+		var y: float = (e.boutons[nom] as Node3D).global_position.y
+		hauteurs = hauteurs and y >= 0.85 and y <= 1.35
+	ok(vite == "delai" and coups[0] == 0 and sans_outil.contains("refuge") and rd4.charges == 1 and hauteurs, "CC20 C7-69 deux appuis en 0,6 s : un seul coup ; clic sans outil : conseil du refuge, rien d'autre ; commandes du refuge entre 0,85 et 1,35 m")
+	main.queue_free()
+	await _fin_cour_v52()
+	# ---------------------------------------------------------------- C7-66 / C7-67 ceinture, rappel
+	c = await _cour_jardin(f_t)
+	o71 = _prendre_labo("O71")
+	var ce := c.ceinture
+	var ok_cycles := true
+	for k in 1000:
+		ok_cycles = ok_cycles and ce.ranger(o71) and ce.retirer(prise) == o71
+	var instances := 0
+	for o in Jeu.objets.values():
+		if (o as Objet).id_objet == "O71":
+			instances += 1
+	ce.ranger(o71)
+	var rappel_range := Jeu.objets_rappelables().has("O71")
+	var hist: int = ce.historique.size()
+	c = await _recharger_cour(c)
+	var relu: bool = c.ceinture.range and obj("O71").range_ceinture and Jeu.equipement.get("ceinture") == "O71" and c.emetteur.charges == 4
+	ok(ok_cycles and instances == 1 and hist <= Ceinture.MAX_HISTORIQUE and not rappel_range and relu and MainVR.ceinture() == c.ceinture, "CC21 C7-67 mille rangements : un seul O71, journal borné ; rangé, pas rappelable ; la reprise le remet à la ceinture avec quatre charges")
+	o71 = c.ceinture.retirer(prise)
+	var tenu_rappel := Jeu.objets_rappelables().has("O71")
+	o71.lacher(false)
+	o71.global_position = Vector3(118.0, 0.2, 20.0)
+	var rappelable := Jeu.objets_rappelables().has("O71")
+	Jeu.rappeler("O71")
+	await _images_physiques(2)
+	var e7 := Jeu.equipement_propre({"version": Jeu.VERSION_EQUIPEMENT, "ceinture": "O71"}, {"s7_o71": true}, {}, 7)
+	var o61_7 := Jeu.equipement_propre({"version": Jeu.VERSION_EQUIPEMENT, "ceinture": "O61"}, {"s6_o61": true, "s7_o71": true}, {}, 7)
+	var o71_6 := Jeu.equipement_propre({"version": Jeu.VERSION_EQUIPEMENT, "ceinture": "O71"}, {"s7_o71": true}, {}, 6)
+	ok(not tenu_rappel and rappelable and CourSilence.nom_zone(o71.global_position) == "maintenance" and e7.get("ceinture") == "O71" and o61_7.get("ceinture", "") == "" and o71_6.get("ceinture", "") == "", "CC22 C7-66 tenu : pas de rappel ; perdu au jardin : rappelé à l'établi ; O71 seulement dans la cour, O61 n'y vient pas")
+	await _fin_cour_v52()
+	# ---------------------------------------------------------------- C7-60 G-71 vers son quai depuis sa ronde
+	c = await _cour_jardin(f_t)
+	e = c.enigmes
+	rc = c.rencontres
+	_placer_corps_cour(Vector3(112.0, 0, 14.5))
+	_forcer_rencontre(c, "d71")
+	var rg: Rencontre = _forcer_rencontre(c, "g71")
+	_placer_gardien(c, "g71", Vector3(116.0, 0, 18.2))
+	await _images_physiques(2)
+	(e.boutons["Refuge_Station"] as Bouton).sur_activer.call(null)
+	(e.boutons["Refuge_Valider"] as Bouton).sur_activer.call(null)
+	var menace_retour := true
+	var hors_g := 0
+	var t_quai := -1.0
+	var t1: float = c.combat.temps()
+	for k in 1500:
+		await _images_physiques(1)
+		menace_retour = menace_retour and not rg.menace()
+		if not _gardien_permis("g71", e.g71.position):
+			hors_g += 1
+		if e.etat_g71 == "quai":
+			t_quai = c.combat.temps() - t1
+			break
+	ok(menace_retour and hors_g == 0 and t_quai > 0.0 and t_quai < 25.0 and rg.attaques == 0 and rg.peut_etre_vise(), "CC23 C7-60 G-71 renvoyé depuis sa ronde : contourne le massif (points de passage), arrive à quai en %.1f s, ne menace jamais en route mais reste une cible" % t_quai)
+	await _fin_cour_v52()
+	# ---------------------------------------------------------------- C7-70 résolution concurrente
+	c = await _cour_jardin(f_t)
+	e = c.enigmes
+	rc = c.rencontres
+	o71 = _prendre_labo("O71")
+	_placer_corps_cour(Vector3(112.0, 0, 14.5))
+	_forcer_rencontre(c, "d71")
+	rg = _forcer_rencontre(c, "g71")
+	rg.charges = 1
+	_placer_corps_cour(Vector3(112.0, 0, 14.5))
+	await _images_physiques(2)
+	e.commande_g71 = "station"
+	e.etat_g71 = "quai"
+	_placer_gardien(c, "g71", EnigmesCour.QUAI_G71)
+	_placer_corps_cour(Vector3(121.0, 0, 20.2))
+	await _images_physiques(3)
+	c.emetteur._derniere = -10.0
+	_viser_o71(c, Vector3(121.0, 1.3, 20.2), _vers_gardien(c, "g71"))
+	var derniere := c.emetteur.impulsion()
+	var confirme := e.resoudre("g71", "maintenance", "quai", true)
+	ok(derniere == "ok" and not confirme and e.methodes.get("g71") == "combat" and e.arret_g71 == "neutralise" and rc.etats["g71"] == "RESOLU" and not rg.active() and rg.cible.collision_layer == 0 and rc.jeton != "g71" and e.refus_resolution("g71", "maintenance", "quai") == "deja", "CC24 C7-70 dernière impulsion et CONFIRMER au même moment : le premier valide gagne (combat), une seule méthode, cible retirée")
+	# D-71 calmé pendant qu'il prépare un coup : plus aucune cible ni jeton.
+	var rd5: Rencontre = rc.rencontres["d71"]
+	_placer_corps_cour(Vector3(112.0, 0, 14.5))
+	await _images_physiques(3)
+	e.commande_d71 = "feuille"
+	rc.jeton = "d71"
+	e.calmer()
+	ok(Jeu.a("s7_d71_resolu") and e.methodes.get("d71") == "calmer" and rc.jeton == "" and not rd5.active() and rc.etats["d71"] == "RESOLU" and c.porte_ouverte("approche") == false, "CC25 C7-70 D-71 calmé au pupitre : rencontre retirée, jeton rendu ; une seule méthode")
+	await attendre(CourSilence.DUREE_PORTE + 0.3)
+	ok(c.porte_ouverte("approche"), "CC26 les deux résolus (combat et pupitre) : l'approche du pavillon s'ouvre")
+	await _fin_cour_v52()
+	# ---------------------------------------------------------------- C7-71 quatre combinaisons
+	var combos := [["combat", "combat"], ["combat", "maintenance"], ["calmer", "combat"], ["calmer", "maintenance"]]
+	var tous_ok := true
+	var detail := []
+	for co in combos:
+		c = await _cour_jardin(f_t)
+		e = c.enigmes
+		rc = c.rencontres
+		_prendre_labo("O71")
+		_placer_corps_cour(Vector3(112.0, 0, 14.5))
+		_forcer_rencontre(c, "d71")
+		_forcer_rencontre(c, "g71")
+		if co[0] == "combat":
+			await _neutraliser(c, "d71", Vector3(117.0, 0, 9.5), Vector3(120.0, 0, 8.0))
+		else:
+			_placer_corps_cour(Vector3(112.0, 0, 14.5))
+			await _images_physiques(3)
+			e.selectionner_feuille()
+			e.calmer()
+		if co[1] == "combat":
+			await _neutraliser(c, "g71", Vector3(119.0, 0, 19.6), Vector3(121.0, 0, 21.5))
+		else:
+			_placer_corps_cour(Vector3(112.0, 0, 14.5))
+			await _images_physiques(3)
+			e.choisir_g71("station")
+			e.valider_station()
+			for k in 900:
+				await _images_physiques(1)
+				if e.etat_g71 == "quai":
+					break
+			e.confirmer_g71()
+		await attendre(CourSilence.DUREE_PORTE + 0.3)
+		_placer_corps_cour(Vector3(130.0, 0, 12.0))
+		await _images_physiques(3)
+		var acces := e.demander_acces(false)
+		var m: Dictionary = e.methodes
+		var bilan := Jeu.texte_gardiens(m)
+		var bon: bool = m.get("d71") == co[0] and m.get("g71") == co[1] and c.porte_ouverte("approche") and acces and Jeu.a("s7_b71_imprime")
+		bon = bon and bilan.contains("neutralisé à l'émetteur" if "combat" in co else "calmé")
+		tous_ok = tous_ok and bon
+		detail.append("%s/%s:%s" % [co[0], co[1], "ok" if bon else "NON"])
+		await _fin_cour_v52()
+	ok(tous_ok, "CC27 C7-71 quatre combinaisons D/G (combat ou pupitre) : l'approche s'ouvre et B71 sort pour chacune, méthodes et rapport exacts (%s)" % ", ".join(PackedStringArray(detail)))
+	# ---------------------------------------------------------------- C7-72 défaite avec un ennemi résolu
+	c = await _cour_jardin(f_t)
+	e = c.enigmes
+	rc = c.rencontres
+	_prendre_labo("O71")
+	_placer_corps_cour(Vector3(112.0, 0, 14.5))
+	_forcer_rencontre(c, "d71")
+	_forcer_rencontre(c, "g71")
+	await _neutraliser(c, "d71", Vector3(117.0, 0, 9.5), Vector3(120.0, 0, 8.0))
+	Jeu.point_controle = "cour_refuge"
+	var defaites := [0]
+	c.combat.defaite.connect(func(): defaites[0] += 1)
+	c.combat.sante = 5.0
+	_placer_corps_cour(Vector3(119.0, 0, 19.6))
+	await _images_physiques(3)
+	await attendre(CombatManager.IMMUNITE + 0.1)
+	c.combat.recevoir({"id": "enc_g71_9100", "source": "enc_g71", "degats": 12.0})
+	var vaincu: bool = c.combat.vaincu and defaites[0] == 1 and not (rc.rencontres["g71"] as Rencontre).active()
+	c.arreter_narration()
+	c = await _recharger_cour(c)
+	e = c.enigmes
+	rc = c.rencontres
+	var relu_ok: bool = c.combat.sante == CombatManager.SANTE_MAX and not c.combat.vaincu and Jeu.a("s7_d71_resolu") and e.methodes.get("d71") == "combat" and rc.etats["d71"] == "RESOLU" and not rc.rencontres.has("d71") and rc.etats["g71"] == "DORMANT" and e.g71.position == EnigmesCour.POSITION_G71 and c.ancre_reprise(Jeu.point_controle)[0].distance_to(Vector3(112, 0, 14.5)) < 0.01
+	_sous_titres.clear()
+	_placer_corps_cour(Vector3(112.0, 0, 14.5))
+	for k in 600:
+		await _images_physiques(1)
+		if rc.etats["g71"] != "DORMANT":
+			break
+	ok(vaincu and relu_ok and rc.etats["g71"] == "SIGNAL" and str(_sous_titres).contains("Zone de sécurité") and c.emetteur.charges == 4, "CC28 C7-72 défaite quand D-71 est neutralisé : reprise au refuge, santé pleine, D-71 reste résolu (aucune rencontre), G-71 repart au signal, O71 à quatre charges")
+	# ---------------------------------------------------------------- C7-73 pause, menu, changement de chapitre
+	_forcer_rencontre(c, "g71")
+	_placer_corps_cour(Vector3(119.0, 0, 19.6))
+	await attendre(0.6)
+	Jeu.en_pause = true
+	await _images_physiques(2)
+	var pg_avant: Vector3 = e.g71.position
+	var rg6: Rencontre = rc.rencontres["g71"]
+	var att_avant: int = rg6.attaques
+	await attendre(2.5)
+	var fige: bool = e.g71.position == pg_avant and rg6.attaques == att_avant and rg6.etat != "ANTICIPATION" and rc._roues < 0 and (rc.modeles["g71"] as ModeleAdversaire).vitesse() == 0.0
+	Jeu.en_pause = false
+	await _images_physiques(2)
+	var grace: bool = not c.combat.peut_agir()
+	c.arreter_narration()
+	var pg2: Vector3 = e.g71.position
+	await attendre(1.0)
+	ok(fige and grace and e.g71.position == pg2 and rc.sons_actifs.is_empty() and rc.jeton == "", "CC29 C7-73 pause ou menu : ni ronde, ni coup, ni roues, animation figée ; 1 s de grâce au retour ; fin ou changement de chapitre : tout s'arrête")
+	await _fin_cour_v52()
+	# ---------------------------------------------------------------- reprise d'une rencontre signalée
+	c = await _cour_jardin(f_t)
+	Jeu.poser("s7_d71_vu")
+	Jeu.poser("s7_g71_vu")
+	c = await _recharger_cour(c)
+	e = c.enigmes
+	rc = c.rencontres
+	_placer_corps_cour(Vector3(112.0, 0, 14.5))
+	await _images_physiques(3)
+	var pupitre_tot: bool = e._commande_permise("d71")
+	var dormant: bool = rc.etats["d71"] == "DORMANT" and rc.rencontres.is_empty()
+	await attendre(EnigmesCour.DELAI_D71 + 0.4)
+	ok(pupitre_tot and dormant and rc.etats["d71"] == "SIGNAL" and e.d71.position == EnigmesCour.POSITION_D71, "CC30 reprise avec les gardiens déjà signalés : le pupitre sert tout de suite ; la rencontre recommence au signal en entrant au refuge, gardien à sa place")
+	await _fin_cour_v52()
+	_effacer_sauvegardes()
+	Jeu.nouvelle_partie()
+	Jeu.reglages["difficulte"] = diff_avant
+	Jeu.en_vr = vr_avant

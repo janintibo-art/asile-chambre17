@@ -74,7 +74,7 @@ const LOGEMENTS := {
 }
 const INSERABLES := ["M71", "M72", "A71", "A72"]
 const BRANCHES := ["nord", "sud"]
-## Méthodes permises (dossier, 03) ; « combat » arrive avec l'émetteur O71 en v54.
+## Méthodes permises (dossier, 03) ; « combat » : rencontre neutralisée à l'émetteur O71 (v54).
 const METHODES := {"d71": ["calmer", "combat"], "g71": ["maintenance", "combat"]}
 const ARRETS_G71 := {"maintenance": ["quai", "isole"], "combat": ["neutralise"]}
 const NOMS_GARDIENS := {"d71": "D-71", "g71": "G-71"}
@@ -126,6 +126,15 @@ var _bandeaux: Dictionary = {}
 var _priorite_kiosque: Node3D
 var _priorite_relais: Node3D
 var fiche_copie: Bouton
+## v54 : plateau du pupitre du refuge (la recharge d'O71 s'y pose), volumes provisoires et corps des
+## gardiens (le modèle remplace les volumes ; la collision reste).
+var plateau_refuge: Transform3D
+var _volumes: Dictionary = {}
+var _corps: Dictionary = {}
+## v54 : trajet de G-71 vers son quai par les points de passage de sa rencontre (recalcul borné).
+const RECALCUL_G71 := 0.25
+var _cible_retour := Vector3.INF
+var _recalcul_dans := 0.0
 
 
 func _init(c: CourSilence = null) -> void:
@@ -609,13 +618,14 @@ func marche(avec_son: bool) -> bool:
 
 
 # =========================================================================
-# E54 : les gardiens du jardin (modèles provisoires, sans combat en v53)
+# E54 : les gardiens du jardin (v54 : mobiles, résolus au pupitre ou à l'émetteur O71)
 # =========================================================================
 
 func _gardien(nom: String, pos: Vector3, couleur: Color, roues: bool) -> Node3D:
 	var n := Node3D.new()
 	n.name = nom
 	cour.add_child(n)
+	var avant := n.get_child_count()
 	var coque := Fab.simple("coque_" + nom, couleur, 0.55, 0.15)
 	var sombre := Fab.simple("socle_gardien", Color("#3d4140"), 0.5, 0.4)
 	if roues:
@@ -631,6 +641,10 @@ func _gardien(nom: String, pos: Vector3, couleur: Color, roues: bool) -> Node3D:
 		Fab.boite(n, Vector3(0.56, 0.26, 0.34), Vector3(0, 1.36, 0), coque)
 	Fab.texte(n, nom, Vector3(0, 0.75, 0.26 if not roues else 0.46), 48, 0.0011, Vector3.ZERO, Color("#22241f"))
 	Fab.texte(n, nom, Vector3(0, 0.75, -0.26 if not roues else -0.46), 48, 0.0011, Vector3(0, 180, 0), Color("#22241f"))
+	var vol: Array = []
+	for k in range(avant, n.get_child_count()):
+		vol.append(n.get_child(k))
+	_volumes[nom] = vol
 	var bandeau := Fab.texte(n, "", Vector3(0, 1.85, 0), 40, 0.0011, Vector3.ZERO, Color("#8d2f28"))
 	bandeau.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	bandeau.outline_size = 8
@@ -647,8 +661,26 @@ func _gardien(nom: String, pos: Vector3, couleur: Color, roues: bool) -> Node3D:
 	cs.shape = cyl
 	cs.position = Vector3(0, 0.75, 0)
 	corps.add_child(cs)
+	_corps[nom] = corps
 	n.position = pos
 	return n
+
+
+## Le modèle original est chargé (v54) : volumes provisoires et étiquettes latérales cachés ; le
+## bandeau de lecture et la collision restent.
+func cacher_volumes(enc: String) -> void:
+	for v in _volumes.get(NOMS_GARDIENS[enc], []):
+		if is_instance_valid(v):
+			(v as Node3D).visible = false
+
+
+## La collision du gardien, que ses propres contrôles de trajet ne comptent pas.
+func rids_gardien(enc: String) -> Array[RID]:
+	var r: Array[RID] = []
+	var c = _corps.get(NOMS_GARDIENS[enc])
+	if c != null and is_instance_valid(c):
+		r.append((c as StaticBody3D).get_rid())
+	return r
 
 
 func _gardiens() -> void:
@@ -661,6 +693,7 @@ func _gardiens() -> void:
 func _refuge() -> void:
 	var z := "jardin"
 	var plateau := cour._pupitre(z, Vector3(112.0, 0, 12.4), 0.0, "REFUGE", "refuge")
+	plateau_refuge = plateau
 	var defs := [["Feuille", "FEUILLE", -0.24, 0.02, Color("#cfe0c8")], ["Calmer", "CALMER", -0.04, 0.02, Color("#cfc8b1")],
 		["Station", "STATION", -0.33, -0.12, Color("#cfe0c8")], ["Valider", "VALIDER", -0.11, -0.12, Color("#cfc8b1")],
 		["Isoler", "ISOLER", 0.11, -0.12, Color("#e3c99a")], ["Confirmer", "CONFIRMER", 0.33, -0.12, Color("#bcd0dc")]]
@@ -775,8 +808,8 @@ static func methode_valide(enc: String, m) -> bool:
 
 ## Pourquoi une résolution est refusée maintenant ("" : permise). La transition vérifie elle-même
 ## ses prérequis : gardien signalé et non résolu, chapitre en cours, méthode et arrêt cohérents,
-## commande choisie depuis le refuge ; aucune autre résolution en cours. Le combat (v54) n'existe
-## pas encore : refusé.
+## commande choisie depuis le refuge ; aucune autre résolution en cours. v54 : le combat demande
+## une rencontre neutralisée (toutes ses impulsions reçues), quel que soit l'endroit du joueur.
 func refus_resolution(enc: String, methode: String, arret: String) -> String:
 	if _transaction:
 		return "transaction"
@@ -795,7 +828,8 @@ func refus_resolution(enc: String, methode: String, arret: String) -> String:
 	if not Jeu.a("s7_courant") or not Jeu.a("s7_%s_vu" % enc):
 		return "trop_tot"
 	if methode == "combat":
-		return "combat"
+		var r: Rencontre = rencontre(enc)
+		return "pas_neutralise" if r == null or r.charges > 0 else ""
 	if not corps_au_refuge():
 		return "hors_refuge"
 	if enc == "d71" and commande_d71 != "feuille":
@@ -805,6 +839,14 @@ func refus_resolution(enc: String, methode: String, arret: String) -> String:
 	if arret == "isole" and commande_g71 != "isoler":
 		return "pas_isole"
 	return ""
+
+
+## La rencontre animée du gardien (v54), ou null avant son signal.
+func rencontre(enc: String) -> Rencontre:
+	if cour.rencontres == null:
+		return null
+	var r = cour.rencontres.rencontres.get(enc)
+	return r if r != null and is_instance_valid(r) else null
 
 
 ## Résolution unique et atomique : la première valide gagne.
@@ -837,8 +879,11 @@ func _appliquer(enc: String, methode: String, arret: String, avec_son: bool) -> 
 		arret_g71 = arret
 		etat_g71 = "resolu"
 		commande_g71 = ""
+		_cible_retour = Vector3.INF
 		if arret == "quai":
 			g71.position = QUAI_G71
+	if cour.rencontres != null:
+		cour.rencontres.resolu(enc, methode)
 	var deux := Jeu.a("s7_d71_resolu") and Jeu.a("s7_g71_resolu")
 	if deux:
 		cour.ouvrir_porte("approche", avec_son)
@@ -846,7 +891,9 @@ func _appliquer(enc: String, methode: String, arret: String, avec_son: bool) -> 
 	_transaction = false
 	if avec_son:
 		Sons.jouer("sfx_succes", (boutons["Refuge_Confirmer" if enc == "g71" else "Refuge_Calmer"] as Node3D).global_position, -8.0)
-		if enc == "d71":
+		if methode == "combat":
+			Jeu.dire("%s neutralisé : l'émetteur l'a mis hors service." % NOMS_GARDIENS[enc], 3.5)
+		elif enc == "d71":
 			Jeu.dire("D-71 calmé : fréquence FEUILLE acceptée.", 3.5)
 		else:
 			Jeu.dire("G-71 en maintenance." + (" Arrêté sur place." if arret == "isole" else " À quai."), 3.5)
@@ -867,6 +914,9 @@ func suivre_signaux(delta: float) -> void:
 	var p := Vector3(c.global_position.x, 0, c.global_position.z)
 	var abrite := CourSilence.zone_protegee(p)
 	if CourSilence.nom_zone(p) != "jardin" and not abrite:
+		# v54 : sorti avant le premier signal, la prochaine entrée recommence le délai.
+		if not Jeu.a("s7_d71_vu"):
+			_t_jardin = 0.0
 		return
 	if not Jeu.a("s7_d71_vu"):
 		_t_jardin += delta
@@ -894,38 +944,57 @@ func signaler(enc: String, avec_son: bool) -> void:
 		Jeu.sauvegarder()
 
 
-## Le chemin restant de G-71 est-il encombré par le corps du joueur ?
+## Le chemin restant de G-71 (vers le point visé) est-il encombré par le corps du joueur ?
 func chemin_encombre() -> bool:
 	var c := cour.corps_joueur()
 	if c == null:
 		return false
 	var q := Vector2(c.global_position.x, c.global_position.z)
-	var p := Geometry2D.get_closest_point_to_segment(q, Vector2(g71.position.x, g71.position.z), Vector2(QUAI_G71.x, QUAI_G71.z))
+	var vise := _cible_retour if _cible_retour != Vector3.INF else QUAI_G71
+	var p := Geometry2D.get_closest_point_to_segment(q, Vector2(g71.position.x, g71.position.z), Vector2(vise.x, vise.z))
 	return p.distance_to(q) < DEGAGEMENT_G71
 
 
-## Retour de G-71 au quai : ligne droite libre (rien entre son poste et son quai), vitesse limitée ;
-## il attend si le joueur est sur son trajet et ISOLER est proposé après 10 s. Jamais en pause.
+## Retour de G-71 au quai, vitesse limitée ; il attend si le joueur est sur son trajet et ISOLER est
+## proposé après 10 s. Jamais en pause, menu ou lecture. v54 : depuis n'importe quel point de sa
+## ronde, par les points de passage de sa rencontre (jamais à travers le massif ni le refuge) ; le
+## plus court chemin est recalculé 4 fois par seconde au plus, chaque pas réel reste contrôlé. Avant
+## le signal (pas encore de rencontre), il est à son poste : la ligne droite vers le quai est libre.
 func avancer_g71(delta: float) -> void:
 	if etat_g71 != "retour" or Jeu.en_pause or cour.chapitre_fini:
+		_cible_retour = Vector3.INF
+		_recalcul_dans = 0.0
 		return
-	if chemin_encombre():
-		temps_bloque += delta
-		if Jeu.temps() - _dernier_encombre > 6.0:
-			_dernier_encombre = Jeu.temps()
-			Jeu.dire("G-71 attend : passage encombré.", 3.0)
-		if temps_bloque >= ATTENTE_ISOLER and not isoler_offert:
-			isoler_offert = true
-			Jeu.dire("Retour bloqué. ISOLER est disponible au refuge.", 4.0)
-			_montrer()
+	if cour.combat != null and not cour.combat.monde_actif():
 		return
-	temps_bloque = 0.0
-	var d := QUAI_G71 - g71.position
+	var r := rencontre("g71")
+	_recalcul_dans -= delta
+	if _cible_retour == Vector3.INF or _recalcul_dans <= 0.0 or g71.position.distance_to(_cible_retour) < 0.01:
+		_cible_retour = r.prochain_point(g71.position, QUAI_G71) if r != null else QUAI_G71
+		_recalcul_dans = RECALCUL_G71
+	if chemin_encombre() or (r != null and r.en_attente):
+		_attendre_g71(delta)
+		return
+	var cible := _cible_retour
+	var d := cible - g71.position
 	d.y = 0.0
 	var pas := VITESSE_G71 * delta
+	if r != null and d.length() > 0.001 and not r.segment_permis(g71.position, g71.position + d.normalized() * minf(pas, d.length())):
+		_recalcul_dans = 0.0
+		_attendre_g71(delta)
+		return
+	temps_bloque = 0.0
+	if r != null and d.length() > 0.001:
+		r.distance_parcourue += minf(pas, d.length())
+		r.temps_roulage += delta
+	if d.length() <= pas and cible.distance_to(QUAI_G71) > 0.01:
+		g71.position = Vector3(cible.x, g71.position.y, cible.z)
+		_recalcul_dans = 0.0
+		return
 	if d.length() <= pas:
 		g71.position = QUAI_G71
 		etat_g71 = "quai"
+		_cible_retour = Vector3.INF
 		if cour.is_inside_tree():
 			Sons.jouer("sfx_fixation", g71.global_position + Vector3(0, 0.3, 0), -6.0)
 		Jeu.dire("G-71 à quai : CONFIRMER.", 4.0)
@@ -933,6 +1002,17 @@ func avancer_g71(delta: float) -> void:
 		return
 	g71.position += d.normalized() * pas
 	g71.rotation.y = lerp_angle(g71.rotation.y, atan2(-d.x, -d.z), clampf(delta * 4.0, 0.0, 1.0))
+
+
+func _attendre_g71(delta: float) -> void:
+	temps_bloque += delta
+	if Jeu.temps() - _dernier_encombre > 6.0:
+		_dernier_encombre = Jeu.temps()
+		Jeu.dire("G-71 attend : passage encombré.", 3.0)
+	if temps_bloque >= ATTENTE_ISOLER and not isoler_offert:
+		isoler_offert = true
+		Jeu.dire("Retour bloqué. ISOLER est disponible au refuge.", 4.0)
+		_montrer()
 
 
 ## Un gardien occupe-t-il ce point (téléportation) ?
@@ -1056,8 +1136,8 @@ func _montrer() -> void:
 	_etiquette("coffret", "PORTAIL INTÉRIEUR\nSOUS TENSION" if Jeu.a("s7_courant") else ("PORTAIL INTÉRIEUR\nPRÊT : MARCHE" if manque.is_empty() else "PORTAIL INTÉRIEUR\nMANQUE : " + " / ".join(PackedStringArray(manque))))
 	_etiquette("approche", "B71 DÉLIVRÉE" if Jeu.a("s7_b71_imprime") else "APPROCHE — PAVILLON")
 	# Refuge : état des deux gardiens.
-	var e_d := "CALMÉ" if Jeu.a("s7_d71_resolu") else ("FEUILLE : CALMER" if commande_d71 == "feuille" else ("ACTIF" if Jeu.a("s7_d71_vu") else "EN VEILLE"))
-	var e_g := "EN MAINTENANCE"
+	var e_d := ("NEUTRALISÉ" if methodes.get("d71", "") == "combat" else "CALMÉ") if Jeu.a("s7_d71_resolu") else ("FEUILLE : CALMER" if commande_d71 == "feuille" else ("ACTIF" if Jeu.a("s7_d71_vu") else "EN VEILLE"))
+	var e_g := "NEUTRALISÉ" if methodes.get("g71", "") == "combat" else "EN MAINTENANCE"
 	if not Jeu.a("s7_g71_resolu"):
 		e_g = {"retour": "VERS LE QUAI", "quai": "À QUAI : CONFIRMER"}.get(etat_g71, "ACTIF" if Jeu.a("s7_g71_vu") else "EN VEILLE")
 		if commande_g71 == "isoler":
@@ -1069,10 +1149,10 @@ func _montrer() -> void:
 	_etiquette("refuge", "D-71 : %s\nG-71 : %s" % [e_d, e_g])
 	if _bandeaux.has("D-71"):
 		var bd: Label3D = _bandeaux["D-71"]
-		bd.text = "D-71 — CALMÉ" if Jeu.a("s7_d71_resolu") else ("ANOMALIE — S'ÉLOIGNER" if Jeu.a("s7_d71_vu") else "D-71 — EN VEILLE")
+		bd.text = ("D-71 — NEUTRALISÉ" if methodes.get("d71", "") == "combat" else "D-71 — CALMÉ") if Jeu.a("s7_d71_resolu") else ("ANOMALIE — S'ÉLOIGNER" if Jeu.a("s7_d71_vu") else "D-71 — EN VEILLE")
 		bd.modulate = Color("#2f5a3a") if Jeu.a("s7_d71_resolu") else Color("#8d2f28")
 		var bg: Label3D = _bandeaux["G-71"]
-		bg.text = "G-71 — EN MAINTENANCE" if Jeu.a("s7_g71_resolu") else ("ENTRETIEN — S'ÉLOIGNER" if Jeu.a("s7_g71_vu") else "G-71 — EN VEILLE")
+		bg.text = ("G-71 — NEUTRALISÉ" if methodes.get("g71", "") == "combat" else "G-71 — EN MAINTENANCE") if Jeu.a("s7_g71_resolu") else ("ENTRETIEN — S'ÉLOIGNER" if Jeu.a("s7_g71_vu") else "G-71 — EN VEILLE")
 		bg.modulate = Color("#2f5a3a") if Jeu.a("s7_g71_resolu") else Color("#8d2f28")
 
 
@@ -1185,7 +1265,11 @@ func restaurer_etat() -> void:
 	temps_bloque = 0.0
 	_t_jardin = 0.0
 	_t_g71 = 0.0
+	_cible_retour = Vector3.INF
 	g71.position = POSITION_G71
+	d71.position = POSITION_D71
+	d71.rotation.y = PI * 0.6
+	g71.rotation.y = PI * 0.75
 	if Jeu.a("s7_d71_resolu"):
 		methodes["d71"] = methode_relue(pieces, "d71")
 	if Jeu.a("s7_g71_resolu"):

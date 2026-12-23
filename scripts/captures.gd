@@ -1275,6 +1275,10 @@ func _cour() -> void:
 		await _cour_enigmes(a)
 		print("captures terminées")
 		return
+	if OS.get_cmdline_user_args().has("--combat"):
+		await _cour_combat(a)
+		print("captures terminées")
+		return
 	vue(Vector3(66.7, 1.62, 10.5), Vector3(72.0, 1.3, 11.0))
 	await capturer("k01_sas_depart_porte_fermee_pupitre", 40)
 	a.ouvrir_porte("service", false)
@@ -1528,6 +1532,97 @@ func _sortie_finitions(a: SortieService) -> void:
 func _tourner_vers_camera(n: Node3D) -> void:
 	var d := cam.global_position - n.global_position
 	n.rotation.y = atan2(-d.x, -d.z)
+
+
+## Les gardiens du jardin et l'émetteur O71 (v54, --chapitre=7 --combat) : m01 à m14. Les états et
+## les poses sont posés directement (monde arrêté), sans son.
+func _cour_combat(a: CourSilence) -> void:
+	var e := a.enigmes
+	var rc := a.rencontres
+	var em := a.emetteur
+	a.combat.fn_actif = func() -> bool: return false
+	Jeu.instantane_acte2 = {"priorite": "temoin", "methode_g61": "maintenance", "source": "chapitre6"}
+	for d in ["s7_sortie", "s7_arrivee", "s7_plan", "s7_m71", "s7_signal", "s7_m72", "s7_copie", "s7_a71", "s7_a72", "s7_courant"]:
+		Jeu.poser(d)
+	a.restaurer_etat()
+	vue(Vector3(93.6, 1.45, 34.2), Vector3(94.2, 0.9, 35.5))
+	await capturer("m01_maintenance_etabli_O71_et_recharge", 40)
+	em._montrer_faisceau(Vector3(95.6, 1.4, 36.6), CourSilence.CIBLE_SIMULATION)
+	em._fin_faisceau = INF
+	vue(Vector3(95.0, 1.6, 35.4), Vector3(96.4, 1.4, 38.85))
+	await capturer("m02_cible_d_exercice_sans_charge")
+	em._faisceau.visible = false
+	vue(Vector3(93.82, 1.08, 35.42), Vector3(93.9, 0.95, 35.5), 35.0)
+	await capturer("m03_O71_quatre_charges_barres_et_chiffres")
+	Jeu.poser("s7_d71_vu")
+	e._montrer()
+	rc.signaler("d71")
+	vue(Vector3(115.0, 1.62, 10.5), Vector3(120.0, 0.9, 8.0))
+	_tourner_vers_camera(e.d71)
+	if rc.modeles.has("d71"):
+		(rc.modeles["d71"] as ModeleAdversaire).poser_fin("signal")
+	await capturer("m04_D71_signal_contour_fixe_ANOMALIE")
+	rc.etats["d71"] = "ACTIF"
+	rc._montrer_signal("d71", false)
+	if rc.modeles.has("d71"):
+		(rc.modeles["d71"] as ModeleAdversaire).jouer("attente")
+	vue(Vector3(118.4, 1.4, 9.2), Vector3(120.0, 0.95, 8.0))
+	_tourner_vers_camera(e.d71)
+	await capturer("m05_D71_la_Souche_de_face")
+	vue(Vector3(121.6, 1.2, 9.6), Vector3(120.0, 0.85, 8.0))
+	_tourner_vers_camera(e.d71)
+	e.d71.rotation.y += 0.9
+	await capturer("m06_D71_de_trois_quarts")
+	if rc.modeles.has("d71"):
+		(rc.modeles["d71"] as ModeleAdversaire).poser_fin("anticipation")
+	rc._montrer_signal("d71", true)
+	vue(Vector3(118.2, 1.62, 9.0), Vector3(120.0, 1.0, 8.0))
+	_tourner_vers_camera(e.d71)
+	await capturer("m07_D71_preparation_visible")
+	rc._montrer_signal("d71", false)
+	Jeu.poser("s7_g71_vu")
+	e._montrer()
+	rc.signaler("g71")
+	if rc.modeles.has("g71"):
+		(rc.modeles["g71"] as ModeleAdversaire).poser_fin("signal")
+	vue(Vector3(118.6, 1.5, 19.6), Vector3(121.0, 0.7, 21.0))
+	_tourner_vers_camera(e.g71)
+	await capturer("m08_G71_signal_bandeau_ENTRETIEN")
+	rc.etats["g71"] = "ACTIF"
+	rc._montrer_signal("g71", false)
+	if rc.modeles.has("g71"):
+		(rc.modeles["g71"] as ModeleAdversaire).jouer("veille")
+	vue(Vector3(122.4, 1.1, 19.9), Vector3(121.0, 0.55, 21.0))
+	_tourner_vers_camera(e.g71)
+	e.g71.rotation.y -= 0.7
+	await capturer("m09_G71_l_Entretien_de_trois_quarts")
+	if rc.modeles.has("g71"):
+		(rc.modeles["g71"] as ModeleAdversaire).poser_fin("anticipation")
+	rc._montrer_signal("g71", true)
+	vue(Vector3(119.8, 1.62, 20.0), Vector3(121.0, 0.7, 21.0))
+	_tourner_vers_camera(e.g71)
+	await capturer("m10_G71_outils_deplies_preparation")
+	rc._montrer_signal("g71", false)
+	rc._creer("d71")
+	em._montrer_faisceau(Vector3(117.0, 1.3, 9.6), (rc.rencontres["d71"] as Rencontre).cible.position_reception())
+	em._fin_faisceau = INF
+	vue(Vector3(116.2, 1.62, 10.2), Vector3(120.0, 1.0, 8.0))
+	await capturer("m11_impulsion_O71_vers_D71")
+	em._faisceau.visible = false
+	vue(Vector3(112.6, 1.45, 14.0), Vector3(112.0, 0.95, 12.4))
+	await capturer("m12_refuge_pupitre_RECHARGER_O71")
+	vue(Vector3(113.5, 1.7, 14.5), Vector3(121.0, 0.6, 14.5), 80.0)
+	await capturer("m13_jardin_depuis_le_refuge_deux_gardiens")
+	e.poser_resolu("d71", "combat", "")
+	e.poser_resolu("g71", "combat", "neutralise")
+	if rc.modeles.has("d71"):
+		(rc.modeles["d71"] as ModeleAdversaire).poser_fin("neutralise")
+	if rc.modeles.has("g71"):
+		(rc.modeles["g71"] as ModeleAdversaire).poser_fin("neutralise")
+	vue(Vector3(117.6, 1.5, 10.2), Vector3(120.0, 0.4, 8.0))
+	await capturer("m14_D71_neutralise")
+	vue(Vector3(119.0, 1.4, 19.0), Vector3(121.0, 0.3, 21.0))
+	await capturer("m15_G71_neutralise")
 
 
 ## L'émetteur O61 et le Veilleur G-61 (v49, --chapitre=6 --combat) : v01 à v09. Les états et

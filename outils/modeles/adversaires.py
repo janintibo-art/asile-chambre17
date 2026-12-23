@@ -5,7 +5,8 @@
 # Lancer avec le module Blender pour Python (bpy 5.3) :
 #   python3 -I outils/modeles/adversaires.py
 # Résultat : modeles/d41.glb et modeles/g41.glb ; v49 : modeles/g61.glb (python3 -I
-# outils/modeles/adversaires.py g61 pour ne refaire que lui).
+# outils/modeles/adversaires.py g61 pour ne refaire que lui) ; v54 : modeles/d71.glb et
+# modeles/g71.glb (python3 -I outils/modeles/adversaires.py d71 g71).
 #
 # Conventions (vérifiées par les tests du groupe « adversaires ») :
 #   - mètre Godot, origine aux pieds (D-41) ou sous le socle (G-41) ;
@@ -614,9 +615,186 @@ def g61():
 	exporter(os.path.join(MODELES, "g61.glb"))
 
 
+# =========================================================================
+# D-71, la Souche (v54, chapitre 7)
+# =========================================================================
+
+def d71():
+	"""Créature de référence artificielle : une souche de résine montée sur trois racines-pieds,
+	tronc vrillé, deux branches inégales (la gauche longue et fourchue, la droite courte), un nœud
+	en guise de tête cerclé d'une bague de mesure. Pas un patient : aucun vêtement, aucun visage.
+	1,5 m de haut. Repères de mesure peints (bandes claires) pour une lecture sans couleur."""
+	vider()
+	os_ = [
+		("base", (0, 0, 0.18), (0, 0, 0.42), None),
+		("racine_a", (0, 0.06, 0.3), (0, 0.42, 0.02), "base"),
+		("racine_b", (-0.06, -0.04, 0.3), (-0.36, -0.24, 0.02), "base"),
+		("racine_c", (0.06, -0.04, 0.3), (0.36, -0.24, 0.02), "base"),
+		("tronc", (0, 0, 0.42), (0.02, 0.02, 0.95), "base"),
+		("buste", (0.02, 0.02, 0.95), (0.0, 0.04, 1.25), "tronc"),
+		("tete", (0.0, 0.04, 1.25), (0.02, 0.07, 1.5), "buste"),
+		("branche_g", (-0.12, 0.02, 1.12), (-0.46, 0.1, 1.0), "buste"),
+		("rameau_g", (-0.46, 0.1, 1.0), (-0.66, 0.24, 0.72), "branche_g"),
+		("branche_d", (0.12, 0.02, 1.08), (0.3, 0.08, 0.96), "buste"),
+	]
+	arm = armature("D71_squelette", os_)
+	resine = materiau("resine_d71", texture_peau("resine_d71", (0.46, 0.38, 0.3), 71), rugosite=0.75)
+	repere = materiau("repere_d71", couleur=(0.86, 0.84, 0.76), rugosite=0.6)
+	metal = materiau("bague_d71", couleur=(0.3, 0.32, 0.31), rugosite=0.45, metallique=0.6)
+	c = Corps()
+	# Trois racines-pieds, épaisses au départ, effilées au sol, chacune terminée par un patin.
+	for nom, bout in (("racine_a", (0, 0.42, 0.03)), ("racine_b", (-0.36, -0.24, 0.03)), ("racine_c", (0.36, -0.24, 0.03))):
+		depart = Vector((0, 0, 0.3)) + Vector(bout).normalized() * 0.06
+		milieu = (Vector(depart) + Vector(bout)) / 2 + Vector((0, 0, 0.08))
+		c.ajouter(membre(tuple(depart), tuple(milieu), 0.09, 0.06, 10), nom, resine)
+		c.ajouter(membre(tuple(milieu), bout, 0.06, 0.03, 10), nom, resine)
+		c.ajouter(ovoide(bout, (0.06, 0.06, 0.025), 10, 5), nom, metal)
+	# Socle des racines et tronc vrillé (deux segments décalés), bandes de mesure claires.
+	c.ajouter(ovoide((0, 0, 0.3), (0.17, 0.16, 0.14), 12, 8), "base", resine)
+	c.ajouter(membre((0, 0, 0.38), (0.03, 0.01, 0.7), 0.15, 0.12, 12), "tronc", resine)
+	c.ajouter(membre((0.03, 0.01, 0.68), (0.02, 0.03, 0.98), 0.125, 0.14, 12), "tronc", resine)
+	for z in (0.55, 0.8):
+		c.ajouter(membre((0.02, 0.01, z), (0.02, 0.01, z + 0.03), 0.145, 0.145, 14), "tronc", repere)
+	# Buste noueux, plus large à gauche ; une excroissance à droite.
+	c.ajouter(ovoide((-0.02, 0.03, 1.1), (0.2, 0.15, 0.17), 12, 8,
+		lambda p: Vector((p.x * (1.2 if p.x < 0 else 0.9), p.y, p.z))), "buste", resine)
+	c.ajouter(ovoide((0.12, 0.08, 1.2), (0.06, 0.05, 0.07), 8, 6), "buste", resine)
+	# Tête : un nœud oblong, penché, cerclé d'une bague de mesure ; une fente claire en guise d'œil.
+	c.ajouter(membre((0.0, 0.04, 1.22), (0.01, 0.05, 1.3), 0.07, 0.06, 10), "tete", resine)
+	c.ajouter(ovoide((0.02, 0.07, 1.39), (0.11, 0.1, 0.13), 12, 8,
+		lambda p: Vector((p.x + p.z * 0.25, p.y, p.z))), "tete", resine)
+	c.ajouter(membre((0.02, 0.07, 1.36), (0.02, 0.07, 1.385), 0.115, 0.115, 16), "tete", metal)
+	c.ajouter(boite((0.03, 0.165, 1.42), (0.09, 0.012, 0.016), 0.004), "tete", repere, lisse=False)
+	# Branche gauche, longue, fourchue au bout (trois brindilles).
+	c.ajouter(membre((-0.12, 0.02, 1.12), (-0.46, 0.1, 1.0), 0.07, 0.05, 10), "branche_g", resine)
+	c.ajouter(membre((-0.3, 0.06, 1.06), (-0.32, 0.08, 1.06 + 0.03), 0.075, 0.075, 12), "branche_g", repere)
+	c.ajouter(membre((-0.46, 0.1, 1.0), (-0.66, 0.24, 0.72), 0.05, 0.03, 8), "rameau_g", resine)
+	for dx, dz in ((-0.05, -0.04), (0.04, -0.06), (0.0, 0.05)):
+		c.ajouter(membre((-0.64, 0.22, 0.75), (-0.74 + dx, 0.32, 0.6 + dz), 0.02, 0.006, 6), "rameau_g", resine)
+	# Branche droite, courte, repliée, terminée par un moignon cerclé.
+	c.ajouter(membre((0.12, 0.02, 1.08), (0.3, 0.08, 0.96), 0.06, 0.045, 10), "branche_d", resine)
+	c.ajouter(ovoide((0.31, 0.085, 0.95), (0.05, 0.05, 0.05), 8, 6), "branche_d", metal)
+	c.objet("D71_corps", arm)
+
+	repos = {"base": {"r": (0, 0, 0), "t": (0, 0, 0)}, "tronc": (0, 0, 0), "buste": (0, 0, 0), "tete": (0, 0, 0),
+		"branche_g": (0, 0, 0), "rameau_g": (0, 0, 0), "branche_d": (0, 0, 0),
+		"racine_a": (0, 0, 0), "racine_b": (0, 0, 0), "racine_c": (0, 0, 0)}
+	def p(**k):
+		d = dict(repos)
+		d.update(k)
+		return d
+	animation(arm, "attente", {0.0: p(), 1.4: p(tronc=(0, 4, 3), tete=(6, 0, 14), branche_g=(0, -6, 0)), 2.8: p(tronc=(0, -3, -2), tete=(-4, 0, -10), rameau_g=(6, 0, 0)), 4.2: p()})
+	# Déplacement : les trois racines se lèvent tour à tour, le tronc tangue.
+	pas = {}
+	for k in range(7):
+		t = k * 0.25
+		leve = ("racine_a", "racine_b", "racine_c")[k % 3]
+		d = p(base={"r": (0, 0, 4 * math.sin(k * 2.1)), "t": (0, 0, 0.02 * (k % 2))}, tronc=(4 * math.sin(k * 1.3), 3 * math.cos(k * 1.3), 0), tete=(0, 0, 6 * math.sin(k)))
+		if k < 6:
+			d[leve] = (-22, 0, 0)
+		pas[t] = d
+	animation(arm, "deplacement", pas)
+	# Signal : la tête se redresse, les branches s'écartent et restent ouvertes (contour fixe au sol).
+	animation(arm, "signal", {0.0: p(), 0.5: p(tete=(-14, 0, 0), branche_g=(0, -14, 10), branche_d=(0, 12, -8)), 1.0: p(tete=(-10, 0, 0), buste=(-6, 0, 0), branche_g=(0, -18, 12), branche_d=(0, 14, -10))})
+	# Anticipation : la longue branche recule et se lève, le buste se tord, les racines s'ancrent.
+	arme = p(buste=(0, 0, 26), tronc=(0, 0, 8), tete=(-6, 0, -18), branche_g=(0, -40, 50), rameau_g=(-30, 0, 0), racine_a=(10, 0, 0))
+	animation(arm, "anticipation", {0.0: p(), 0.7: p(buste=(0, 0, 16), branche_g=(0, -24, 30), rameau_g=(-16, 0, 0)), 1.4: arme})
+	frappe = p(buste=(-10, 0, -24), tronc=(-6, 0, -8), tete=(8, 0, 10), branche_g=(0, 20, -30), rameau_g=(20, 0, 0), racine_a=(10, 0, 0))
+	animation(arm, "attaque", {0.0: arme, 0.16: frappe, 0.5: p(buste=(-6, 0, -16), branche_g=(0, 12, -20), rameau_g=(10, 0, 0))})
+	animation(arm, "recuperation", {0.0: frappe, 1.2: p()})
+	animation(arm, "impact", {0.0: p(), 0.07: p(tronc=(10, 0, -6), buste=(12, 0, -8), tete=(-14, 0, 10)), 0.35: p()})
+	# Calmé : les branches retombent, la tête s'incline, la souche s'immobilise (pose figée).
+	animation(arm, "calme", {0.0: p(), 0.8: p(tete=(20, 0, 8), branche_g=(0, 18, -30), rameau_g=(24, 0, 0), branche_d=(0, -10, 20)),
+		1.6: p(base={"r": (0, 0, 0), "t": (0, 0, -0.04)}, buste=(10, 0, 0), tete=(30, 0, 12), branche_g=(0, 26, -40), rameau_g=(30, 0, 0), branche_d=(0, -14, 26))})
+	# Neutralisé : la souche s'affaisse sur ses racines, branches au sol.
+	animation(arm, "neutralise", {0.0: p(),
+		0.3: p(tronc=(0, 0, 10), buste=(14, 0, 6), tete=(18, 0, -12)),
+		1.5: p(base={"r": (0, 0, 0), "t": (0, 0, -0.14)}, racine_a=(18, 0, 0), racine_b=(18, 0, 0), racine_c=(18, 0, 0),
+			tronc=(24, 0, 14), buste=(30, 0, 10), tete=(40, 0, -16), branche_g=(0, 30, -60), rameau_g=(40, 0, 0), branche_d=(0, -20, 40))})
+	exporter(os.path.join(MODELES, "d71.glb"))
+
+
+# =========================================================================
+# G-71, l'Entretien (v54, chapitre 7)
+# =========================================================================
+
+def g71():
+	"""Petit robot d'entretien des jardins à quatre roues : carter bas et usé (vert-jaune délavé,
+	coins frottés), mât court portant une tête de capteurs, deux outils repliés sur le dos (sécateur
+	et râteau) qui se déplient pour le signal et le contact fictif ; gyrophare éteint. 1,15 m."""
+	vider()
+	os_ = [
+		("chassis", (0, 0, 0), (0, 0, 0.45), None),
+		("roues", (0, 0, 0.13), (0, 0.12, 0.13), "chassis"),
+		("mat", (0, -0.1, 0.45), (0, -0.1, 0.85), "chassis"),
+		("tete", (0, -0.1, 0.85), (0, -0.1, 1.1), "mat"),
+		("outil_g", (-0.18, -0.2, 0.5), (-0.18, 0.25, 0.5), "chassis"),
+		("outil_d", (0.18, -0.2, 0.5), (0.18, 0.25, 0.5), "chassis"),
+	]
+	arm = armature("G71_squelette", os_)
+	carter = materiau("carter_g71", texture_peinture("peinture_g71", (0.62, 0.66, 0.36), (0.45, 0.45, 0.42), 171), rugosite=0.6, metallique=0.1)
+	sombre = materiau("g71_sombre", couleur=(0.13, 0.14, 0.13), rugosite=0.55, metallique=0.4)
+	clair = materiau("g71_bandes", couleur=(0.88, 0.86, 0.8), rugosite=0.6)
+	c = Corps()
+	# Châssis bas, carter bombé, pare-chocs sombres avant et arrière, bandes claires de signalisation.
+	c.ajouter(boite((0, 0, 0.3), (0.62, 0.82, 0.26), 0.06), "chassis", carter, lisse=False)
+	c.ajouter(boite((0, 0, 0.17), (0.58, 0.78, 0.06), 0.015), "chassis", sombre, lisse=False)
+	c.ajouter(ovoide((0, 0.02, 0.43), (0.28, 0.36, 0.06), 14, 6), "chassis", carter)
+	for sy in (-1, 1):
+		c.ajouter(boite((0, 0.43 * sy, 0.22), (0.56, 0.05, 0.1), 0.015), "chassis", sombre, lisse=False)
+		c.ajouter(boite((0, 0.415 * sy, 0.32), (0.4, 0.012, 0.035)), "chassis", clair, lisse=False)
+	# Quatre roues crantées.
+	for sx in (-1, 1):
+		for sy in (-1, 1):
+			c.ajouter(membre((0.31 * sx - 0.04 * sx, 0.27 * sy, 0.13), (0.31 * sx + 0.04 * sx, 0.27 * sy, 0.13), 0.13, 0.13, 14), "roues", sombre)
+			c.ajouter(membre((0.31 * sx + 0.04 * sx, 0.27 * sy, 0.13), (0.31 * sx + 0.05 * sx, 0.27 * sy, 0.13), 0.06, 0.06, 10), "roues", clair)
+	# Mât et tête de capteurs (deux optiques et une visière), gyrophare éteint.
+	c.ajouter(membre((0, -0.1, 0.45), (0, -0.1, 0.86), 0.045, 0.04, 10), "mat", sombre)
+	c.ajouter(boite((0, -0.08, 0.95), (0.3, 0.18, 0.16), 0.04), "tete", carter, lisse=False)
+	for sx in (-1, 1):
+		c.ajouter(membre((0.075 * sx, 0.0, 0.96), (0.075 * sx, 0.04, 0.96), 0.035, 0.035, 12), "tete", sombre)
+	c.ajouter(boite((0, 0.02, 1.03), (0.28, 0.03, 0.02), 0.005), "tete", clair, lisse=False)
+	c.ajouter(membre((0, -0.12, 1.03), (0, -0.12, 1.1), 0.035, 0.03, 10), "tete", clair)
+	# Outils repliés le long du carter : sécateur (gauche), râteau (droite).
+	c.ajouter(membre((-0.18, -0.2, 0.5), (-0.18, 0.18, 0.5), 0.025, 0.02, 8), "outil_g", sombre)
+	c.ajouter(boite((-0.2, 0.22, 0.5), (0.01, 0.1, 0.03), 0.0, (0, 0, 12)), "outil_g", clair, lisse=False)
+	c.ajouter(boite((-0.16, 0.22, 0.5), (0.01, 0.1, 0.03), 0.0, (0, 0, -12)), "outil_g", clair, lisse=False)
+	c.ajouter(membre((0.18, -0.2, 0.5), (0.18, 0.18, 0.5), 0.025, 0.02, 8), "outil_d", sombre)
+	c.ajouter(boite((0.18, 0.2, 0.5), (0.14, 0.02, 0.02)), "outil_d", sombre, lisse=False)
+	for i in range(5):
+		c.ajouter(boite((0.12 + i * 0.03, 0.22, 0.48), (0.008, 0.008, 0.05)), "outil_d", clair, lisse=False)
+	c.objet("G71_corps", arm)
+
+	repos = {"chassis": (0, 0, 0), "mat": (0, 0, 0), "tete": (0, 0, 0), "outil_g": (0, 0, 0), "outil_d": (0, 0, 0)}
+	def p(**k):
+		d = dict(repos)
+		d.update(k)
+		return d
+	def roule(nom, tete):
+		cles = {}
+		for i in range(5):
+			cles[i * 0.25] = p(roues=(i * 90.0, 0, 0), tete=tete, chassis=(1.5 if i % 2 else 0, 0, 0))
+		animation(arm, nom, cles)
+	animation(arm, "veille", {0.0: p(), 1.5: p(tete=(0, 0, 18)), 3.0: p(), 4.5: p(tete=(0, 0, -18)), 6.0: p()})
+	roule("deplacement", (0, 0, 0))
+	roule("retour", (-8, 0, 0))
+	deplie = p(outil_g=(16, 0, -10), outil_d=(16, 0, 10), tete=(6, 0, 0))
+	animation(arm, "signal", {0.0: p(), 0.5: p(mat=(-6, 0, 0), tete=(10, 0, 0)), 1.0: deplie})
+	arme = p(outil_g=(36, 0, -16), outil_d=(30, 0, 18), mat=(-8, 0, 0), tete=(-8, 0, 0), chassis=(-3, 0, 0))
+	animation(arm, "anticipation", {0.0: p(), 0.8: deplie, 1.6: arme})
+	frappe = p(outil_g=(-10, 0, -4), outil_d=(-14, 0, 6), mat=(8, 0, 0), tete=(4, 0, 0), chassis=(4, 0, 0))
+	animation(arm, "attaque", {0.0: arme, 0.15: frappe, 0.5: p(outil_g=(0, 0, -6), outil_d=(0, 0, 8), mat=(4, 0, 0))})
+	animation(arm, "recuperation", {0.0: frappe, 1.2: p()})
+	animation(arm, "impact", {0.0: p(), 0.06: p(chassis=(-5, 0, 3), mat=(-10, 0, 6), tete=(12, 0, -10)), 0.3: p()})
+	animation(arm, "arret", {0.0: p(), 0.6: p(tete=(-10, 0, 0)), 1.2: p(mat=(10, 0, 0), tete=(-28, 0, 0))})
+	animation(arm, "neutralise", {0.0: p(), 0.2: p(mat=(0, 0, 9), tete=(10, 0, 14)), 0.45: p(mat=(0, 0, -7), tete=(-8, 0, -12)),
+		1.4: p(chassis=(2, 0, 3), mat=(22, 0, 8), tete=(-36, 0, 16), outil_g=(-6, 0, -20), outil_d=(-6, 0, 24))})
+	exporter(os.path.join(MODELES, "g71.glb"))
+
+
 if __name__ == "__main__":
 	import sys
 	# python3 -I adversaires.py g61 : seulement les modèles nommés (les autres restent tels quels).
-	FABRIQUES = {"d41": d41, "g41": g41, "g61": g61}
+	FABRIQUES = {"d41": d41, "g41": g41, "g61": g61, "d71": d71, "g71": g71}
 	for nom in (sys.argv[1:] or list(FABRIQUES)):
 		FABRIQUES[nom]()

@@ -1043,8 +1043,8 @@ const ORDRE_RAPPEL := ["K01", "UV01", "B01", "T01", "F01", "D01", "D02", "D03",
 	# Sortie de service (v49) : l'émetteur de service O61.
 	"O61",
 	# Cour du silence (v53) : plaque, module, cartouches (rappelables tant qu'ils ne sont pas logés),
-	# autorisation B71 (réutilisable).
-	"M71", "M72", "A71", "A72", "B71"]
+	# autorisation B71 (réutilisable) ; v54 : l'émetteur de jardin O71 (facultatif).
+	"M71", "M72", "A71", "A72", "B71", "O71"]
 
 
 ## Objets essentiels que l'on peut rappeler à tout moment : déjà pris en main une fois
