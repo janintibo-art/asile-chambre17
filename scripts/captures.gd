@@ -56,6 +56,10 @@ func _lancer() -> void:
 		await _sortie()
 		get_tree().quit()
 		return
+	if principal.pavillon != null:
+		await _pavillon()
+		get_tree().quit()
+		return
 	if principal.cour != null:
 		await _cour()
 		get_tree().quit()
@@ -1277,6 +1281,39 @@ func _sortie() -> void:
 	cam.rotation_degrees = Vector3(-90, 0, 0)
 	await capturer("f15_plan_vu_de_dessus")
 	soleil.queue_free()
+	print("captures terminées")
+
+
+## Le pavillon condamné en maquette (v66, --chapitre=8) : p01 à p12, toutes portes ouvertes.
+func _pavillon() -> void:
+	var a: Pavillon = principal.pavillon
+	var ui: CanvasLayer = principal.interface
+	ui.regler_fondu(0.0)
+	ui.visible = false
+	cam = Camera3D.new()
+	add_child(cam)
+	cam.current = true
+	cam.near = 0.02
+	await get_tree().create_timer(1.0).timeout
+	for nom in a.bloqueurs:
+		a.ouvrir_porte(nom, false)
+	var vues := [
+		["p01_sas_vers_la_reception", Vector3(139.0, 1.62, 13.6), Vector3(146.0, 1.3, 14.6)],
+		["p02_reception", Vector3(145.0, 1.62, 17.6), Vector3(155.0, 1.2, 11.5)],
+		["p03_reception_porte_nord_et_programme", Vector3(148.4, 1.62, 14.6), Vector3(152.0, 1.5, 9.5)],
+		["p04_activites", Vector3(147.0, 1.62, 8.2), Vector3(152.5, 1.0, 1.0)],
+		["p05_souvenirs", Vector3(157.2, 1.62, 6.6), Vector3(163.5, 1.1, 1.2)],
+		["p06_atelier", Vector3(148.4, 1.62, 21.0), Vector3(152.0, 1.1, 28.0)],
+		["p07_observation_vitre", Vector3(160.0, 1.62, 26.0), Vector3(164.6, 1.4, 20.2)],
+		["p08_observation_borne", Vector3(157.2, 1.62, 22.4), Vector3(162.0, 1.2, 28.0)],
+		["p09_salon", Vector3(157.0, 1.62, 15.6), Vector3(165.5, 1.2, 12.4)],
+		["p10_salon_vers_le_raccourci", Vector3(165.0, 1.62, 16.0), Vector3(156.0, 1.2, 14.2)],
+		["p11_bureau", Vector3(166.8, 1.62, 16.4), Vector3(173.0, 1.2, 12.2)],
+		["p12_sas_de_sortie", Vector3(174.8, 1.62, 13.4), Vector3(180.0, 1.3, 15.0)],
+	]
+	for v in vues:
+		vue(v[1], v[2], 75.0)
+		await capturer(v[0], 12)
 	print("captures terminées")
 
 

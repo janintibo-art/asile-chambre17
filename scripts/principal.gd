@@ -18,6 +18,8 @@ var laboratoire: Laboratoire
 var sortie: SortieService
 ## Chapitre 7 : la cour du silence (v52, null ailleurs).
 var cour: CourSilence
+## Chapitre 8 : le pavillon condamné, en visite seulement (v66, null ailleurs).
+var pavillon: Pavillon
 ## Chapitre dont le décor est construit : 1 à 4.
 var chapitre_construit := 1
 var joueur: Node3D
@@ -67,7 +69,12 @@ func _ready() -> void:
 			forcer_ecran = true
 	var essai := Jeu.chapitre_essai(args)
 	if essai > 0 and not mode_test and dossier_captures == "" and parcours <= 0.0:
-		Jeu.preparer_essai(essai)
+		# Une seule fois au lancement : la scène est rechargée quand on quitte la visite.
+		if not Jeu.demarrage_visite and Jeu.visite_demandee(args):
+			Jeu.demarrage_visite = true
+			Jeu.visite = true
+		elif not Jeu.demarrage_visite:
+			Jeu.preparer_essai(essai)
 	else:
 		essai = 0
 	chapitre_construit = Parcours.chapitre_du_parcours(args) if parcours > 0.0 else _chapitre_a_construire(args)
@@ -79,7 +86,7 @@ func _ready() -> void:
 	if not OS.has_feature("android"):
 		get_window().title = "ASILE - Le Protocole 17 (PC Écran)" if OS.has_feature("ecran") else "ASILE - Le Protocole 17 (PC VR)"
 		if essai > 0:
-			get_window().title += " - essai du chapitre %d" % essai
+			get_window().title += " - essai du chapitre %d" % chapitre_construit
 	if not Jeu.en_vr:
 		_preparer_fenetre()
 	_environnement()
@@ -218,7 +225,7 @@ var _qualite_en_place := {}
 
 ## Renfort de lumière par chapitre (v45, retour de Tibo : sous-sol et laboratoire trop sombres) :
 ## [exposition, lumière ambiante], multipliés au réglage Luminosité. Les lampes ne changent pas.
-const RENFORT_LUMIERE := {4: [1.5, 2.2], 5: [1.4, 2.0], 7: [1.0, 1.5]}
+const RENFORT_LUMIERE := {4: [1.5, 2.2], 5: [1.4, 2.0], 7: [1.0, 1.5], 8: [1.5, 2.2]}
 
 
 func _appliquer_luminosite() -> void:
@@ -238,7 +245,9 @@ func _chapitre_a_construire(args: PackedStringArray) -> int:
 	if mode_test or dossier_captures != "":
 		for a in args:
 			if a.begins_with("--chapitre="):
-				return clampi(int(a.substr(11)), 1, Jeu.CHAPITRES)
+				return clampi(int(a.substr(11)), 1, Pavillon.CHAPITRE)
+	if Jeu.visite and not mode_test:
+		return Pavillon.CHAPITRE
 	# La scène vient d'être rechargée : la partie en mémoire dit où l'on est.
 	if Jeu.demarrage_direct or Jeu.reprise_directe:
 		return Jeu.chapitre
@@ -257,7 +266,17 @@ func _construire() -> void:
 	haut_parleur.bus = "Voix"
 	haut_parleur.unit_size = 8.0
 	haut_parleur.max_distance = 30.0
-	if chapitre_construit == 7:
+	if chapitre_construit == Pavillon.CHAPITRE:
+		pavillon = Pavillon.new()
+		pavillon.name = "Pavillon"
+		add_child(pavillon)
+		Jeu.niveau = pavillon
+		pavillon.fin_visite.connect(_fin_visite)
+		depart = Pavillon.DEPART
+		cap = Pavillon.CAP_DEPART
+		add_child(haut_parleur)
+		haut_parleur.position = Pavillon.HAUT_PARLEUR
+	elif chapitre_construit == 7:
 		cour = CourSilence.new()
 		cour.name = "CourSilence"
 		add_child(cour)
@@ -376,6 +395,9 @@ func _demarrer() -> void:
 	interface.regler_fondu(1.0)
 	_bloquer(true)
 	Jeu.demarrage_direct = false
+	if Jeu.visite:
+		_lancer_visite()
+		return
 	if not Jeu.reprise_directe:
 		Musique.accueil()
 	if Jeu.reprise_directe:
@@ -1302,6 +1324,60 @@ func aller_au_chapitre(n: int) -> void:
 		"Le changement de chapitre n'a pas pu être écrit. Rien n'est perdu : tu es toujours dans le même chapitre.",
 		[["Réessayer", func(): aller_au_chapitre(n)], ["Annuler", func(): _revenir()]])
 	interface.regler_fondu(0.85)
+
+
+# --- Visite du pavillon (v66) --------------------------------------------------------------------
+
+## Depuis le menu Partie : la partie est écrite et refermée, puis le pavillon est construit.
+func visiter_pavillon() -> void:
+	if not Jeu.commencer_visite():
+		interface.fermer_menu()
+		interface.ouvrir_ecran("Sauvegarde impossible",
+			"Ta partie n'a pas pu être écrite, la visite n'a pas commencé. Rien n'est perdu : tu es toujours au même endroit.",
+			[["Réessayer", func(): visiter_pavillon()], ["Annuler", func(): _revenir()]])
+		interface.regler_fondu(0.85)
+		return
+	_changer_visite()
+
+
+## Quitte la visite : retour à l'accueil, qui propose de continuer la vraie partie.
+func quitter_visite() -> void:
+	Jeu.finir_visite()
+	_changer_visite()
+
+
+func _changer_visite() -> void:
+	Sons.arreter_ponctuels()
+	Musique.arreter(0.6)
+	Jeu.en_pause = false
+	_recharger()
+
+
+func _lancer_visite() -> void:
+	Musique.arreter(1.0)
+	interface.fermer_ecran()
+	_bloquer(false)
+	interface.fondre(1.0, 0.0, 2.0)
+	Jeu.dire(Fin.INTRO_VISITE, 9.0)
+
+
+func _fin_visite() -> void:
+	if _fin:
+		return
+	_fin = true
+	_bloquer(true)
+	interface.fermer_menu()
+	interface.fondre(0.0, 1.0, 1.2)
+	var tw := create_tween()
+	tw.tween_interval(1.4)
+	tw.tween_callback(_ecran_fin_visite)
+
+
+func _ecran_fin_visite() -> void:
+	interface.regler_fondu(1.0)
+	interface.ouvrir_ecran(Fin.TITRE_VISITE, Fin.texte_visite(pavillon.duree, pavillon.visites.size(), Pavillon.ZONES.size()),
+		[["Refaire la visite", func(): _changer_visite()], ["Revenir à ma partie", func(): quitter_visite()], ["Quitter le jeu", func(): quitter()]])
+	interface.fondre(1.0, 0.82, 1.5)
 
 
 # --- Actions des menus ---------------------------------------------------------------------------

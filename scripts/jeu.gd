@@ -298,6 +298,9 @@ var _sauvegarde_demandee := false
 ## Une partie est-elle chargée ou commencée ? Faux au lancement, tant que le joueur n'a pas choisi
 ## « Continuer » ou « Nouvelle partie » : jusque-là, rien n'est jamais écrit dans la sauvegarde (v24).
 var session_ouverte := false
+## Visite du pavillon en cours (v66) : aucune partie n'est ouverte pendant ce temps.
+var visite := false
+var demarrage_visite := false
 ## Nouveaux essais d'une sauvegarde automatique qui a échoué : attente en secondes avant
 ## chacun. Après le dernier, le jeu attend la prochaine étape (v25).
 const DELAIS_ESSAI := [5.0, 15.0, 45.0, 120.0]
@@ -1632,6 +1635,30 @@ static func chapitre_essai(args: PackedStringArray) -> int:
 		if a.begins_with("--essai-chapitre="):
 			return clampi(int(a.substr(17)), 1, CHAPITRES)
 	return 0
+
+
+## « --essai-chapitre=8 » (v66) : la visite du pavillon, encore hors de la campagne.
+static func visite_demandee(args: PackedStringArray) -> bool:
+	return args.has("--essai-chapitre=%d" % Pavillon.CHAPITRE)
+
+
+## Commence la visite du pavillon : la partie en cours est d'abord écrite, puis refermée. Pendant la
+## visite, aucune partie n'est ouverte, donc rien ne peut être sauvegardé. Rend faux (et ne change
+## rien) si l'écriture échoue.
+func commencer_visite() -> bool:
+	if sauvegarder_pour_quitter() == "echec":
+		return false
+	detacher_decor()
+	fermer_session()
+	visite = true
+	return true
+
+
+## Fin de la visite : l'accueil relira la partie dans son fichier, comme au lancement du jeu.
+func finir_visite() -> void:
+	visite = false
+	detacher_decor()
+	fermer_session()
 
 
 ## Prépare la partie d'essai du chapitre n (v42) : si elle est déjà sur ce chapitre, elle continue ;

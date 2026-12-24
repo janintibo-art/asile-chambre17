@@ -73,6 +73,15 @@ const TEXTE_COUR := "Acte II. La porte du sas donne sur la cour de service : enf
 const INTRO_COUR := "[Derrière toi, la porte de l'atelier s'est refermée. Devant, une porte de service et un pupitre.]"
 const TITRE_7 := "Chapitre 7 terminé"
 const TEXTE_7 := "Le sas du pavillon est franchi. T-06 est encore de l'autre côté."
+const INTRO_VISITE := "Visite du pavillon condamné, encore en maquette. Rien n'est sauvegardé ici, ta partie est gardée."
+const TITRE_VISITE := "Visite terminée"
+
+
+## Écran de fin de la visite du pavillon (v66).
+static func texte_visite(secondes: float, vus: int, total: int) -> String:
+	return "Tu as vu %d lieux sur %d en %d min %02d. Les énigmes, le vrai décor et l'ambiance arrivent dans les prochaines versions." % [vus, total, int(secondes) / 60, int(secondes) % 60]
+
+
 const SUITE_7 := "Chapitre 8 : le pavillon condamné, à venir dans une prochaine version."
 const ANNONCE_ARCHIVES := "Haut-parleur : « Accès autorisé. Dossier du patient 17… en cours de recherche. »"
 const IMPRIMANTE := "[Derrière la grille, une imprimante se met en route]"

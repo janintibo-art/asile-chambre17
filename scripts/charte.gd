@@ -14,6 +14,7 @@ const REPERES := {
 	5: {"mot": "LABORATOIRE", "fond": Color("#1f6470"), "police": 46},
 	6: {"mot": "SORTIE", "fond": Color("#6d5a2c"), "police": 60},
 	7: {"mot": "COUR", "fond": Color("#a8481c"), "police": 60},
+	8: {"mot": "PAVILLON", "fond": Color("#7a3f5c"), "police": 54},
 }
 const CLAIR := Color("#efe9d6")
 const TAILLE_REPERE := Vector2(0.50, 0.60)
@@ -38,6 +39,11 @@ static func mur(secteur: int) -> ShaderMaterial:
 			return Fab.usure("mur_labo", {"couleur": Color("#c3c6bd"), "couleur_bande": Color("#7f8d90"), "hauteur_bande": 1.15,
 				"couleur_ecaille": Color("#d2d3ca"), "ecaillage": 1.0, "seuil_ecaille": 0.78, "coulures": 0.1, "salete": 0.18,
 				"echelle": 0.42, "rugosite": 0.62, "contraste": 0.07})
+		8:
+			# Papier peint rose passé, bas de mur en bois clair : trop accueillant.
+			return Fab.usure("mur_pavillon", {"couleur": Color("#cbb3a4"), "couleur_bande": Color("#b08d63"), "hauteur_bande": 0.9,
+				"couleur_ecaille": Color("#d9c9ba"), "ecaillage": 1.0, "seuil_ecaille": 0.8, "coulures": 0.12, "salete": 0.2,
+				"echelle": 0.42, "rugosite": 0.85, "contraste": 0.08})
 	return Fab.m_mur()
 
 
@@ -57,6 +63,10 @@ static func sol(secteur: int) -> ShaderMaterial:
 			m.set_shader_parameter("clair", Color("#c6c9c1"))
 			m.set_shader_parameter("sombre", Color("#8b9799"))
 			m.set_shader_parameter("humidite", 0.15)
+		8:
+			m.set_shader_parameter("clair", Color("#b9976b"))
+			m.set_shader_parameter("sombre", Color("#a5835a"))
+			m.set_shader_parameter("humidite", 0.1)
 	return m
 
 
@@ -110,6 +120,13 @@ static func _dessin(lot: Fab.Lot, secteur: int, t: Transform3D, clair: Material,
 				var p := PrismMesh.new()
 				p.size = Vector3(0.28 - i * 0.06, 0.13, 0.004)
 				lot.ajouter(p, t * Fab.t_pos(Vector3(0, -0.03 + i * 0.07, 0.002 + i * 0.001)), clair)
+		8:  # une plante en pot, bien droite
+			_plat(lot, t, Vector2(0, -0.11), Vector2(0.15, 0.09), clair)
+			_plat(lot, t, Vector2(0, -0.055), Vector2(0.19, 0.025), clair)
+			_plat(lot, t, Vector2(0, 0.045), Vector2(0.016, 0.18), clair)
+			for i in 3:
+				_plat(lot, t, Vector2(-0.055, 0.0 + i * 0.05), Vector2(0.10, 0.022), clair)
+				_plat(lot, t, Vector2(0.055, 0.02 + i * 0.05), Vector2(0.10, 0.022), clair)
 
 
 static func _plat(lot: Fab.Lot, t: Transform3D, centre: Vector2, taille: Vector2, m: Material, avance := 0.0) -> void:

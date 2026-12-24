@@ -44,6 +44,9 @@ func onglet_actif() -> String:
 
 
 func entrees() -> Array:
+	# Pendant la visite du pavillon (v66), aucune partie n'est ouverte : seuls les réglages restent.
+	if Jeu.visite and page in ["carnet", "aides", "partie", "enquete"]:
+		return _visite()
 	match page:
 		"carnet":
 			return _carnet()
@@ -588,6 +591,7 @@ func _partie() -> Array:
 				continue
 			var texte: String = texte_chapitre(autre, "aller_vers", "au chapitre %d" % autre)
 			r.append(_bouton(("Revenir " if autre < Jeu.chapitre else "Aller ") + texte, func(): _confirmer_chapitre = autre))
+	r.append(_bouton("Visiter le pavillon (chapitre 8, maquette)", func(): principal.visiter_pavillon()))
 	r.append(_bouton("Quitter le jeu", func(): principal.quitter()))
 	match Jeu.etat_sauvegarde():
 		"attente":
@@ -600,6 +604,26 @@ func _partie() -> Array:
 	r.append(_texte(VersionJeu.texte()))
 	r.append(_bouton("Crédits", func(): Jeu.lire("Crédits", texte_credits())))
 	r.append(_bouton("Licences (Godot Engine, OpenXR)", func(): Jeu.lire("Licences", texte_licences())))
+	return r
+
+
+# --- Visite du pavillon (v66) ----------------------------------------------------------
+
+func _visite() -> Array:
+	var r := [_titre("Visite du pavillon condamné")]
+	var p = Jeu.niveau
+	if p is Pavillon and is_instance_valid(p):
+		r.append(_texte(p.objectif()))
+		var ici: String = Pavillon.NOMS.get(Pavillon.nom_zone(p.position_joueur()), "")
+		if ici != "":
+			r.append(_texte("Tu es ici : %s." % ici))
+	r.append(_bouton("Reprendre", func(): principal.fermer_menu()))
+	if Jeu.en_vr:
+		r.append(_bouton("Recentrer la vue", func(): principal.recentrer()))
+		r.append(_bouton("Recalibrer la hauteur", func(): principal.recalibrer_hauteur()))
+	r.append(_bouton("Revenir à ma partie", func(): principal.quitter_visite()))
+	r.append(_bouton("Quitter le jeu", func(): principal.quitter()))
+	r.append(_texte("Maquette : rien n'est sauvegardé pendant la visite. Ta partie est gardée comme tu l'as laissée."))
 	return r
 
 

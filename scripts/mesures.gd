@@ -247,6 +247,8 @@ func _zone() -> String:
 		return Aile.nom_zone(cam.global_position)
 	if Jeu.niveau is CourSilence and is_instance_valid(Jeu.niveau):
 		return "cour_" + CourSilence.nom_zone(cam.global_position)
+	if Jeu.niveau is Pavillon and is_instance_valid(Jeu.niveau):
+		return "pavillon_" + Pavillon.nom_zone(cam.global_position)
 	if Jeu.niveau is SortieService and is_instance_valid(Jeu.niveau):
 		return "sortie_" + SortieService.nom_zone(cam.global_position)
 	if Jeu.niveau is Laboratoire and is_instance_valid(Jeu.niveau):
