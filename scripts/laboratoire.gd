@@ -17,6 +17,8 @@ extends Node3D
 ## zone_sure, ancre_reprise, signal fin_chapitre.
 
 const E := 0.18
+## Meubles et appareils faits avec Blender (v60) : outils/modeles/labo.py.
+const MODELES := "res://modeles/labo.glb"
 const H := 3.0
 const H_PORTE := 2.15
 const L_PORTE := 1.20
@@ -100,6 +102,8 @@ const ANNONCE := "Voix du sas : « Matricule 17 reconnu. Vous êtes en retard po
 @warning_ignore("unused_signal")
 signal fin_chapitre
 
+## Pose des modèles Blender (v60).
+var decor: DecorGlb
 var lampes: Dictionary = {}
 var monde: StaticBody3D
 var objets_noeud: Node3D
@@ -151,6 +155,7 @@ func _ready() -> void:
 	add_child(lumieres)
 	for z in ZONES:
 		lots[z] = Fab.Lot.new()
+	decor = DecorGlb.new(self, COUCHES, [MODELES])
 	_sols_et_plafonds()
 	_murs()
 	for nom in PORTES:
@@ -165,6 +170,7 @@ func _ready() -> void:
 	_essai()
 	_noyau()
 	_sas_sortie()
+	_details()
 	_lumieres()
 	zone_niveau = _zone_joueur("ZoneNiveau", EMPRISE)
 	zone_essai = _zone_joueur("ZoneEssai", (ZONES["essai"] as Rect2).grow(-0.3))
@@ -495,6 +501,16 @@ func _bloc(zone: String, taille: Vector3, centre: Vector3, mat: Material, angle 
 	Fab.collision(monde, taille, centre, Vector3(0, angle, 0))
 
 
+## Comme _bloc, mais habillé d'un modèle Blender quand il existe (repère t du modèle) ; sinon
+## l'ancienne boîte. La collision est la même dans les deux cas.
+func _bloc_modele(zone: String, taille: Vector3, centre: Vector3, mat: Material, nom: String, t: Transform3D, angle := 0.0) -> bool:
+	Fab.collision(monde, taille, centre, Vector3(0, angle, 0))
+	if decor.poser(zone, nom, t) != null:
+		return true
+	_lot(zone).boite(taille, Fab.t_pos(centre, Vector3(0, angle, 0)), mat)
+	return false
+
+
 func _bandes(zone: String, centre: Vector3, longueur: float, le_long_de_z: bool) -> void:
 	var n := int(longueur / 0.3)
 	for i in n:
@@ -513,8 +529,9 @@ func _pupitre(zone: String, pos: Vector3, angle: float, etiquette: String) -> La
 	var t := Fab.t_pos(pos, Vector3(0, angle, 0))
 	pupitres[zone] = t
 	var metal := Fab.simple("pupitre_gris", Color("#7b8077"), 0.6, 0.3)
-	_lot(zone).boite(Vector3(0.9, 0.9, 0.5), t * Fab.t_pos(Vector3(0, 0.45, 0)), metal)
-	_lot(zone).boite(Vector3(0.9, 0.04, 0.55), t * Fab.t_pos(Vector3(0, 0.96, 0.03), Vector3(20, 0, 0)), Fab.simple("pupitre_plateau", Color("#3f4541"), 0.7))
+	if decor.poser(zone, "Pupitre", t) == null:
+		_lot(zone).boite(Vector3(0.9, 0.9, 0.5), t * Fab.t_pos(Vector3(0, 0.45, 0)), metal)
+		_lot(zone).boite(Vector3(0.9, 0.04, 0.55), t * Fab.t_pos(Vector3(0, 0.96, 0.03), Vector3(20, 0, 0)), Fab.simple("pupitre_plateau", Color("#3f4541"), 0.7))
 	# Le solide s'arrête sous le plateau incliné (v50) : à 1 m, il recouvrait les touches, que
 	# la visée (souris, rayon de la manette) ne pouvait plus atteindre.
 	Fab.collision(monde, Vector3(0.9, HAUT_SOLIDE_PUPITRE, 0.55), pos + Vector3(0, HAUT_SOLIDE_PUPITRE / 2, 0), Vector3(0, angle, 0))
@@ -527,8 +544,8 @@ func _pupitre(zone: String, pos: Vector3, angle: float, etiquette: String) -> La
 ## Terminal à écran cathodique vert, posé sur un meuble (le meuble est solide).
 func _terminal(zone: String, pos: Vector3, angle: float, texte: String) -> Label3D:
 	var t := Fab.t_pos(pos, Vector3(0, angle, 0))
-	_bloc(zone, Vector3(1.0, 0.78, 0.6), pos + Vector3(0, 0.39, 0), Fab.simple("meuble_terminal", Color("#8a8574"), 0.8), angle)
-	_lot(zone).boite(Vector3(0.5, 0.42, 0.42), t * Fab.t_pos(Vector3(0, 1.0, -0.05)), Fab.simple("boitier_crt", Color("#c9c2a6"), 0.7))
+	if not _bloc_modele(zone, Vector3(1.0, 0.78, 0.6), pos + Vector3(0, 0.39, 0), Fab.simple("meuble_terminal", Color("#8a8574"), 0.8), "TerminalLabo", t, angle):
+		_lot(zone).boite(Vector3(0.5, 0.42, 0.42), t * Fab.t_pos(Vector3(0, 1.0, -0.05)), Fab.simple("boitier_crt", Color("#c9c2a6"), 0.7))
 	_lot(zone).boite(Vector3(0.4, 0.3, 0.01), t * Fab.t_pos(Vector3(0, 1.02, 0.165)), Fab.emissif("ecran_crt_vert", Color("#123a22"), 0.8))
 	var l := _ecrit(texte, Vector3.ZERO, Vector3.ZERO, 24, 0.0008, Color("#7fe0a0"))
 	l.transform = t * Fab.t_pos(Vector3(0, 1.02, 0.172))
@@ -540,6 +557,9 @@ func _rayonnage(zone: String, centre: Vector3, longueur: float) -> void:
 	var metal := Fab.m_metal_vert()
 	var p := 0.45
 	Fab.collision(monde, Vector3(longueur, 2.1, p), centre + Vector3(0, 1.05, 0))
+	var milieu: Vector2 = (ZONES[zone] as Rect2).get_center()
+	if decor.poser(zone, "RayonnageBandes%03d" % roundi(longueur * 100), Fab.t_pos(centre, Vector3(0, 0.0 if centre.z < milieu.y else 180.0, 0))) != null:
+		return
 	var couleurs := [Color("#5a5f66"), Color("#7a6a4e"), Color("#3c4046"), Color("#8a7f62")]
 	for i in 4:
 		var y := 0.1 + i * 0.62
@@ -609,14 +629,16 @@ func _couloir() -> void:
 func _accueil() -> void:
 	var z := "accueil"
 	# Comptoir, terminal de transfert, téléphone, paperasse, lampe crème.
-	_bloc(z, Vector3(3.0, 1.0, 0.6), Vector3(28.6, 0.5, 2.0), Fab.m_bois())
+	_bloc_modele(z, Vector3(3.0, 1.0, 0.6), Vector3(28.6, 0.5, 2.0), Fab.m_bois(), "ComptoirLabo", Fab.t_pos(Vector3(28.6, 0, 2.0)))
 	etiquettes["terminal_accueil"] = _terminal(z, Vector3(27.2, 0, 0.6), 0.0, "L-04 :\nTRANSFERT EN ATTENTE")
-	_lot(z).boite(Vector3(0.22, 0.08, 0.18), Fab.t_pos(Vector3(29.4, 1.04, 2.0)), Fab.simple("telephone", Color("#2a2c27"), 0.6))
+	if decor.poser(z, "TelephoneBureau", Fab.t_pos(Vector3(29.4, 1.0, 2.0), Vector3(0, 180, 0))) == null:
+		_lot(z).boite(Vector3(0.22, 0.08, 0.18), Fab.t_pos(Vector3(29.4, 1.04, 2.0)), Fab.simple("telephone", Color("#2a2c27"), 0.6))
 	for i in 4:
 		_lot(z).boite(Vector3(0.3, 0.012, 0.21), Fab.t_pos(Vector3(27.8 + i * 0.35, 1.006 + i * 0.002, 1.95), Vector3(0, 8 * i - 10, 0)), Fab.m_papier())
-	_lot(z).cylindre(0.12, 0.05, Fab.t_pos(Vector3(30.2, 1.03, 2.05)), Fab.simple("pied_lampe", Color("#3a3a33"), 0.6), 10)
+	if decor.poser(z, "PiedLampe", Fab.t_pos(Vector3(30.2, 1.0, 2.05))) == null:
+		_lot(z).cylindre(0.12, 0.05, Fab.t_pos(Vector3(30.2, 1.03, 2.05)), Fab.simple("pied_lampe", Color("#3a3a33"), 0.6), 10)
 	_lot(z).cylindre(0.16, 0.2, Fab.t_pos(Vector3(30.2, 1.35, 2.05)), Fab.emissif("abat_jour_creme", Color("#e8dcb5"), 0.9), 12)
-	_bloc(z, Vector3(0.5, 1.9, 0.4), Vector3(31.55, 0.95, 0.4), Fab.m_metal_vert())
+	_bloc_modele(z, Vector3(0.5, 1.9, 0.4), Vector3(31.55, 0.95, 0.4), Fab.m_metal_vert(), "ArmoireEtroite", Fab.t_pos(Vector3(31.55, 0, 0.4)))
 	_ecrit("REGISTRE DES TRANSFERTS", Vector3(29.0, 1.6, 0.12), Vector3.ZERO, 30, 0.0009, Color("#22241f"))
 
 
@@ -648,13 +670,13 @@ func _originaux() -> void:
 func _preparation() -> void:
 	var z := "preparation"
 	# Établi, batterie de recharge fictive, tablette ; silhouettes d'outillage au mur.
-	_bloc(z, Vector3(2.4, 0.9, 0.7), Vector3(28.0, 0.45, 12.45), Fab.simple("etabli", Color("#6b5d4a"), 0.85))
-	_bloc(z, Vector3(0.7, 1.2, 0.5), Vector3(31.4, 0.6, 12.5), Fab.simple("batterie_recharge", Color("#4f5a55"), 0.6, 0.3))
+	_bloc_modele(z, Vector3(2.4, 0.9, 0.7), Vector3(28.0, 0.45, 12.45), Fab.simple("etabli", Color("#6b5d4a"), 0.85), "EtabliLabo", Fab.t_pos(Vector3(28.0, 0, 12.45)))
+	_bloc_modele(z, Vector3(0.7, 1.2, 0.5), Vector3(31.4, 0.6, 12.5), Fab.simple("batterie_recharge", Color("#4f5a55"), 0.6, 0.3), "BatterieRecharge", Fab.t_pos(Vector3(31.4, 0, 12.5)))
 	_ecrit("RECHARGE", Vector3(31.4, 1.35, 12.24), Vector3(0, 180, 0), 28, 0.0009, Color("#e9e2cf"))
 	_lot(z).boite(Vector3(2.4, 1.0, 0.02), Fab.t_pos(Vector3(28.0, 1.7, 12.89)), Fab.simple("panneau_outils", Color("#c9c2a6"), 0.8))
 	for i in 5:
 		_lot(z).boite(Vector3(0.08, 0.5 - i * 0.05, 0.01), Fab.t_pos(Vector3(27.1 + i * 0.45, 1.7, 12.875)), Fab.simple("silhouette_outil", Color("#2a2c27"), 0.8))
-	_bloc(z, Vector3(0.5, 0.8, 1.4), Vector3(26.5, 0.4, 9.6), Fab.m_metal_vert())
+	_bloc_modele(z, Vector3(0.5, 0.8, 1.4), Vector3(26.5, 0.4, 9.6), Fab.m_metal_vert(), "Desserte", Fab.t_pos(Vector3(26.5, 0, 9.6), Vector3(0, 90, 0)))
 	_ecrit("TABLETTE", Vector3(26.76, 0.95, 9.6), Vector3(0, 90, 0), 24, 0.0008, Color("#22241f"))
 
 
@@ -665,10 +687,11 @@ func _essai() -> void:
 	# Cages de mesure vides (montants fins, rien de transparent superposé).
 	var metal := Fab.m_metal_brut()
 	for c in [Vector3(36.4, 0, 10.0), Vector3(36.4, 0, 12.0)]:
-		for dx in [-0.5, 0.5]:
-			for dz in [-0.5, 0.5]:
-				_lot(z).cylindre(0.02, 2.2, Fab.t_pos(c + Vector3(dx, 1.1, dz)), metal, 6)
-		_lot(z).boite(Vector3(1.04, 0.04, 1.04), Fab.t_pos(c + Vector3(0, 2.2, 0)), metal)
+		if decor.poser(z, "CageMesure", Fab.t_pos(c)) == null:
+			for dx in [-0.5, 0.5]:
+				for dz in [-0.5, 0.5]:
+					_lot(z).cylindre(0.02, 2.2, Fab.t_pos(c + Vector3(dx, 1.1, dz)), metal, 6)
+			_lot(z).boite(Vector3(1.04, 0.04, 1.04), Fab.t_pos(c + Vector3(0, 2.2, 0)), metal)
 		Fab.collision(monde, Vector3(1.0, 2.2, 1.0), c + Vector3(0, 1.1, 0))
 	# Coffre du dossier D51 : sa caisse ; la porte et la serrure sont dans labo_enigmes.gd.
 	_bloc(z, Vector3(0.8, 0.6, 0.5), Vector3(34.8, 0.3, 12.6), Fab.simple("coffre", Color("#5d6a62"), 0.5, 0.5))
@@ -681,8 +704,9 @@ func _noyau() -> void:
 	_pupitre(z, Vector3(43.25, 0, 9.3), -90.0, "CONSERVATEUR\nEN VEILLE")
 	# L'appareil : métal anthracite, anneaux lumineux fixes (jamais de clignotement).
 	var c := Vector3(40.0, 0, 11.2)
-	_lot(z).cylindre(0.9, 0.3, Fab.t_pos(c + Vector3(0, 0.15, 0)), Fab.simple("socle_noyau", Color("#2e3133"), 0.5, 0.6), 20)
-	_lot(z).cylindre(0.45, 2.3, Fab.t_pos(c + Vector3(0, 1.45, 0)), Fab.simple("colonne_noyau", Color("#3a3d40"), 0.45, 0.6), 16)
+	if decor.poser(z, "Conservateur", Fab.t_pos(c, Vector3(0, 180, 0))) == null:
+		_lot(z).cylindre(0.9, 0.3, Fab.t_pos(c + Vector3(0, 0.15, 0)), Fab.simple("socle_noyau", Color("#2e3133"), 0.5, 0.6), 20)
+		_lot(z).cylindre(0.45, 2.3, Fab.t_pos(c + Vector3(0, 1.45, 0)), Fab.simple("colonne_noyau", Color("#3a3d40"), 0.45, 0.6), 16)
 	# Les anneaux lumineux (fixes, jamais de clignotement) sont dans labo_enigmes.gd : ils changent
 	# de forme et de couleur avec la phase du noyau.
 	Fab.collision(monde, Vector3(1.8, 2.6, 1.8), c + Vector3(0, 1.3, 0))
@@ -698,6 +722,12 @@ func _sas_sortie() -> void:
 	signal_porte.layers = COUCHES[z]
 	signal_porte.name = "SignalSortie"
 	_ecrit("SORTIE DE SERVICE — ACCÈS RESTREINT", Vector3(46.0, 2.35, 4.11), Vector3.ZERO, 26, 0.0009, Color("#22241f"))
+
+
+## Accessoires de plus (v60), dans un lieu sûr et loin des objets des énigmes.
+func _details() -> void:
+	if decor.poser("preparation", "BouteillesGaz", Fab.t_pos(Vector3(31.7, 0, 9.8), Vector3(0, -90, 0))) != null:
+		Fab.collision(monde, Vector3(0.32, 1.55, 0.82), Vector3(31.7, 0.775, 9.8))
 
 
 # =========================================================================
