@@ -6,6 +6,9 @@ extends Node
 ##   ajouter --parcours-combat pour la scène de combat séparée, --sha=<commit> pour l'écrire.
 ##   v45 : --parcours-labo fait la même visite dans le laboratoire (chapitre 5, R-51 et P-51).
 ##   v50 : --parcours-sortie visite les 10 lieux de la sortie de service (chapitre 6, Veilleur G-61).
+##   v56 : --parcours-cour visite les 13 lieux de la cour (chapitre 7), le jardin calme puis avec
+##   D-71 et G-71 en ronde réelle ; avec --parcours-combat, la scène de combat du jardin est écrite
+##   dans un résumé à part (resume_parcours_combat_…).
 ## C'est un banc d'essai du RENDU sur PC écran (vues fixes), pas un banc d'essai de combat ni une
 ## partie jouée : ses chiffres ne se transposent pas à la VR. Le corps du joueur test est déplacé
 ## avec la caméra (l'IA, l'audio et les zones voient le même joueur que l'image) ; difficulté
@@ -114,6 +117,8 @@ func mesurer(nom: String, depuis: Vector3, vers: Vector3, fois := 1.0, verif := 
 ## « ok » seul ou suivi d'une précision entre parenthèses (v42).
 ## Quel chapitre construire pour le parcours demandé (v50).
 static func chapitre_du_parcours(args: PackedStringArray) -> int:
+	if args.has("--parcours-cour"):
+		return 7
 	if args.has("--parcours-sortie"):
 		return 6
 	if args.has("--parcours-labo"):
@@ -140,6 +145,8 @@ func _verifier_lieu(depuis: Vector3) -> String:
 	if a == null or not is_instance_valid(a):
 		a = principal.get("sortie")
 	if a == null or not is_instance_valid(a):
+		a = principal.get("cour")
+	if a == null or not is_instance_valid(a):
 		return "ok"
 	var p: Vector3 = a.position_joueur()
 	if Vector2(p.x, p.z).distance_to(Vector2(depuis.x, depuis.z)) > 0.5:
@@ -165,6 +172,9 @@ func _lancer() -> void:
 			combat_separe = true
 		elif arg.begins_with("--sha="):
 			sha = arg.substr(6).strip_edges().left(40)
+	if principal.get("cour") != null:
+		await _lancer_cour()
+		return
 	if principal.get("sortie") != null:
 		await _lancer_sortie()
 		return
@@ -413,6 +423,135 @@ func _lancer_sortie() -> void:
 	get_tree().quit(1 if echecs > 0 or chemin_resume == "" else 0)
 
 
+## Visite de mesure de la cour (v56, --parcours-cour, dossier du chapitre 7, C7-79) : les treize lieux
+## (sas compris), le jardin calme, puis D-71 et G-71 réveillés par le vrai chemin (drapeaux d'arrivée
+## au jardin, corps au refuge, délais du jeu) et vérifiés en ronde réelle en Exploration : distance
+## parcourue par chacun, aucune attaque, au moins un dans l'image. Mêmes règles que les autres
+## visites (corps avec la caméra, WARMUP, mémoire par étape). Fin jamais déclenchée.
+func _lancer_cour() -> void:
+	var a: CourSilence = principal.cour
+	var ui: CanvasLayer = principal.interface
+	ui.regler_fondu(0.0)
+	ui.visible = false
+	Jeu.nouvelle_partie()
+	Jeu.chapitre_ouvert = 7
+	Jeu.chapitre = 7
+	Jeu.recommencer_chapitre()
+	Jeu.reglages["difficulte"] = "exploration"
+	cam = Camera3D.new()
+	add_child(cam)
+	cam.current = true
+	cam.near = 0.02
+	cam.far = 400.0
+	await get_tree().create_timer(1.0).timeout
+	var rc := a.rencontres
+	await mesurer("C01_sas", Vector3(66.7, 1.62, 10.5), Vector3(72.0, 1.3, 11.0))
+	# Le chemin de la partie jusqu'au jardin (E49–E53), sans les gardiens vus : passages ouverts.
+	for d in ["s7_sortie", "s7_arrivee", "s7_plan", "s7_m71", "s7_signal", "s7_m72", "s7_copie", "s7_a71", "s7_a72", "s7_courant"]:
+		Jeu.poser(d)
+	a.mettre_a_jour_passages(false)
+	await mesurer("C02_porche", Vector3(74.5, 1.62, 12.4), Vector3(80.0, 1.4, 10.0))
+	await mesurer("C03_allee_arrivee", Vector3(76.6, 1.62, 10.5), Vector3(90.0, 2.0, 12.0))
+	await mesurer("C04_parvis", Vector3(84.0, 1.7, 16.0), Vector3(110.0, 1.6, 14.5))
+	await mesurer("C05_allee_nord", Vector3(84.0, 1.62, 2.0), Vector3(110.0, 1.4, 2.0))
+	await mesurer("C06_serre", Vector3(93.5, 1.62, -0.6), Vector3(93.5, 1.2, -7.0))
+	await mesurer("C07_kiosque", Vector3(106.0, 1.62, -0.6), Vector3(106.0, 1.2, -7.0))
+	await mesurer("C08_allee_sud", Vector3(84.0, 1.62, 27.0), Vector3(110.0, 1.4, 27.0))
+	await mesurer("C09_maintenance", Vector3(91.0, 1.62, 29.6), Vector3(90.0, 1.2, 38.0))
+	await mesurer("C10_relais", Vector3(104.5, 1.62, 29.6), Vector3(105.0, 1.2, 38.0))
+	# Le jardin calme, vu du parvis par la grille ouverte (le corps n'y est pas encore entré).
+	await mesurer("C11_jardin_calme", Vector3(108.6, 1.62, 14.5), Vector3(122.0, 1.0, 14.5), 1.0, func() -> String:
+		return "ok" if rc.etats["d71"] == "DORMANT" and rc.etats["g71"] == "DORMANT" else "ÉCHEC : un gardien est déjà réveillé")
+	# Le corps entre au refuge : le jeu voit les gardiens, les signale puis les active lui-même,
+	# avec ses délais (rien n'est forcé).
+	vue(Vector3(112.6, 1.62, 14.5), Vector3(121.0, 1.0, 14.5))
+	Mesures.couper_fenetre()
+	Mesures.etape_forcee = "WARMUP_attente_gardiens"
+	await _attendre_que(func() -> bool: return rc.etats["d71"] == "ACTIF" and rc.etats["g71"] == "ACTIF", 90.0)
+	var d0 := {}
+	var a0 := {}
+	for enc in RencontresCour.ENCS:
+		var r: Rencontre = rc.rencontres.get(enc)
+		d0[enc] = r.distance_parcourue if r != null else 0.0
+		a0[enc] = r.attaques if r != null else 0
+	await mesurer("C12_jardin_deux_gardiens", Vector3(112.6, 1.62, 14.5), Vector3(121.0, 1.0, 14.5), 1.5, func() -> String:
+		var morceaux: Array = []
+		var vus := 0
+		for enc in RencontresCour.ENCS:
+			var r: Rencontre = rc.rencontres.get(enc)
+			if rc.etats[enc] != "ACTIF" or r == null:
+				return "ÉCHEC : %s n'est pas actif (état %s)" % [RencontresCour.NOMS[enc], rc.etats[enc]]
+			var dist: float = r.distance_parcourue - d0[enc]
+			var n: Node3D = a.enigmes.d71 if enc == "d71" else a.enigmes.g71
+			if _dans_image(n, 0.8):
+				vus += 1
+			morceaux.append("%s ronde %.2f m, %d attaques" % [RencontresCour.NOMS[enc], dist, r.attaques - a0[enc]])
+			if dist <= 0.0:
+				return "ÉCHEC : %s ne bouge pas (%s)" % [RencontresCour.NOMS[enc], ", ".join(PackedStringArray(morceaux))]
+			if r.attaques != a0[enc]:
+				return "ÉCHEC : attaque en Exploration (%s)" % ", ".join(PackedStringArray(morceaux))
+		if vus == 0:
+			return "ÉCHEC : aucun gardien dans l'image"
+		return "ok (%s ; %d dans l'image)" % [", ".join(PackedStringArray(morceaux)), vus])
+	if combat_separe:
+		await _scene_combat_cour()
+	# Les deux gardiens rangés (résolution posée directement : visite de rendu, pas une partie).
+	a.enigmes._appliquer("d71", "calmer", "", false)
+	a.enigmes._appliquer("g71", "maintenance", "isole", false)
+	await mesurer("C13_jardin_resolu", Vector3(112.6, 1.62, 14.5), Vector3(121.0, 1.0, 14.5), 0.5, func() -> String:
+		return "ok" if Jeu.a("s7_d71_resolu") and Jeu.a("s7_g71_resolu") else "ÉCHEC : les gardiens ne sont pas rangés")
+	a.mettre_a_jour_passages(false)
+	await mesurer("C14_approche_pavillon", Vector3(127.0, 1.62, 14.5), Vector3(150.0, 4.5, 15.0))
+	await mesurer("C15_sas_pavillon", Vector3(138.8, 1.62, 14.5), Vector3(143.5, 1.4, 14.5), 1.0, func() -> String:
+		return "ÉCHEC : la fin s'est déclenchée" if a.chapitre_fini else "ok")
+	ui.visible = true
+	ui.ouvrir_menu("carnet")
+	await mesurer("C16_carnet_ouvert", Vector3(84.0, 1.7, 16.0), Vector3(110.0, 1.6, 14.5), 0.5)
+	ui.fermer_menu()
+	Mesures.couper_fenetre()
+	Mesures.etape_forcee = ""
+	_ecrire_resume()
+	get_tree().quit(1 if echecs > 0 or chemin_resume == "" else 0)
+
+
+## Scène de combat du jardin (--parcours-cour --parcours-combat, C7-80) : difficulté « normal », le
+## joueur test à découvert dans la zone de D-71, sans émetteur ; santé remise à 100 à chaque coup.
+## On compte les préparations vues et les attaques de chacun ; résumé écrit à part.
+func _scene_combat_cour() -> void:
+	var a: CourSilence = principal.cour
+	var rc := a.rencontres
+	Jeu.reglages["difficulte"] = "normal"
+	var vus := {}
+	var a0 := {}
+	for enc in RencontresCour.ENCS:
+		var r: Rencontre = rc.rencontres.get(enc)
+		a0[enc] = r.attaques if r != null else 0
+	a.combat.touche.connect(func(_d, _p): a.combat.sante = CombatManager.SANTE_MAX)
+	var suivi := func():
+		for enc in RencontresCour.ENCS:
+			var r: Rencontre = rc.rencontres.get(enc)
+			if r != null and is_instance_valid(r):
+				vus["%s:%s" % [enc, r.etat]] = true
+	get_tree().process_frame.connect(suivi)
+	var g: Vector3 = a.enigmes.d71.position
+	var j := Vector3(clampf(g.x - 1.6, 115.0, 124.5), 1.62, clampf(g.z + 1.0, 5.2, 11.0))
+	await mesurer("C12b_combat_jardin", j, g + Vector3(0, 1.0, 0), 2.0, func() -> String:
+		var total := 0
+		var detail: Array = []
+		for enc in RencontresCour.ENCS:
+			var r: Rencontre = rc.rencontres.get(enc)
+			var n: int = (r.attaques - a0[enc]) if r != null else 0
+			total += n
+			detail.append("%s %d attaques" % [RencontresCour.NOMS[enc], n])
+		if total == 0 or not (vus.has("d71:ANTICIPATION") or vus.has("g71:ANTICIPATION")):
+			return "ÉCHEC : aucune attaque observée (états vus : %s)" % ",".join(PackedStringArray(vus.keys()))
+		return "ok (%s, %d coups reçus)" % [", ".join(PackedStringArray(detail)), a.combat.degats_recus]
+	)
+	get_tree().process_frame.disconnect(suivi)
+	Jeu.reglages["difficulte"] = "exploration"
+	vue(Vector3(112.6, 1.62, 14.5), Vector3(121.0, 1.0, 14.5))
+
+
 ## Scène de combat de l'atelier (--parcours-sortie --parcours-combat) : G-61 en ronde, difficulté
 ## « normal », joueur test à découvert à côté de lui, sans émetteur ; santé remise à 100.
 func _scene_combat_sortie() -> void:
@@ -520,10 +659,30 @@ static func percentile(v: Array, p: float) -> float:
 
 
 func _ecrire_resume() -> void:
+	# v56 (C7-80) : la scène de combat du jardin a son propre résumé, jamais mêlé à la visite.
+	if principal != null and principal.get("cour") != null:
+		var visite := resultats.filter(func(r): return not String(r[0]).contains("combat"))
+		var combats := resultats.filter(func(r): return String(r[0]).contains("combat"))
+		if not combats.is_empty():
+			var tout := resultats
+			resultats = combats
+			_ecrire_un_resume("resume_parcours_combat_")
+			var chemin_combat := chemin_resume
+			resultats = visite
+			_ecrire_un_resume("resume_parcours_")
+			resultats = tout
+			if chemin_combat == "":
+				chemin_resume = ""
+			return
+	_ecrire_un_resume("resume_parcours_")
+
+
+func _ecrire_un_resume(prefixe: String) -> void:
+	chemin_resume = ""
 	var dossier := Mesures.dossier if Mesures.dossier != "" else OS.get_user_data_dir().path_join("mesures")
 	DirAccess.make_dir_recursive_absolute(dossier)
 	var horodatage := Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
-	var chemin := dossier.path_join("resume_parcours_%s.csv" % horodatage)
+	var chemin := dossier.path_join("%s%s.csv" % [prefixe, horodatage])
 	var f := FileAccess.open(chemin, FileAccess.WRITE)
 	if f == null:
 		push_warning("Parcours : impossible d'écrire " + chemin)

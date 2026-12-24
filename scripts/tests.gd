@@ -70,7 +70,7 @@ func _groupes() -> Array:
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
 		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
-		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41], ["deplacement", _deplacement_v42], ["sous_sol_extras", _sous_sol_extras_v44], ["labo_ceinture", _labo_ceinture_v45], ["campagne6", _campagne6_v46], ["sortie", _sortie_v46], ["sortie_enigmes", _sortie_enigmes_v47], ["sortie_g61", _sortie_g61_v47], ["sortie_fin", _sortie_fin_v47], ["sortie_o61", _sortie_o61_v49], ["sortie_veilleur", _sortie_veilleur_v49], ["memoire6", _memoire6_v50], ["finitions6", _finitions6_v50], ["audit10", _audit10_v51], ["cour", _cour_v52], ["cour_enigmes", _cour_enigmes_v53], ["cour_combat", _cour_combat_v54],
+		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41], ["deplacement", _deplacement_v42], ["sous_sol_extras", _sous_sol_extras_v44], ["labo_ceinture", _labo_ceinture_v45], ["campagne6", _campagne6_v46], ["sortie", _sortie_v46], ["sortie_enigmes", _sortie_enigmes_v47], ["sortie_g61", _sortie_g61_v47], ["sortie_fin", _sortie_fin_v47], ["sortie_o61", _sortie_o61_v49], ["sortie_veilleur", _sortie_veilleur_v49], ["memoire6", _memoire6_v50], ["finitions6", _finitions6_v50], ["audit10", _audit10_v51], ["cour", _cour_v52], ["cour_enigmes", _cour_enigmes_v53], ["cour_combat", _cour_combat_v54], ["cour_finitions", _cour_finitions_v56],
 	]
 
 
@@ -13061,3 +13061,208 @@ func _cour_combat_v54() -> void:
 	Jeu.nouvelle_partie()
 	Jeu.reglages["difficulte"] = diff_avant
 	Jeu.en_vr = vr_avant
+
+
+## v56 : finitions de la cour (dossier du chapitre 7, lot V55 : C7-75 à C7-78, C7-81, C7-82).
+func _cour_finitions_v56() -> void:
+	print("-- La cour du silence : refuge, accessibilité, voix, mémoire (v56) --")
+	if ch != null:
+		ch.queue_free()
+		ch = null
+		await get_tree().process_frame
+	if not Jeu.sous_titre.is_connected(_noter_sous_titre):
+		Jeu.sous_titre.connect(_noter_sous_titre)
+	var vr_avant: bool = Jeu.en_vr
+	Jeu.en_vr = false
+	var diff_avant = Jeu.reglages.get("difficulte", "normal")
+	var reg_avant: Dictionary = Jeu.reglages.duplicate()
+	var f_t := await _fichier_v51_fini("temoin")
+	# ---------------------------------------------------------------- C7-75 refuge debout, assis, une main
+	var c := await _cour_jardin(f_t)
+	var e := c.enigmes
+	var hauteurs_ok := true
+	var portee_ok := true
+	for nom in ["Feuille", "Calmer", "Station", "Valider", "Isoler", "Confirmer"]:
+		var b: Bouton = e.boutons["Refuge_" + nom]
+		var q: Vector3 = b.position_reception()
+		# Debout comme assis (épaule vers 1,0 m) : entre 0,8 et 1,2 m.
+		hauteurs_ok = hauteurs_ok and q.y > 0.8 and q.y < 1.2
+		# Une main tendue (60 cm) depuis un point du sol vert, devant le pupitre et libre.
+		var trouve := false
+		for dz in [0.45, 0.55, 0.65]:
+			var p := Vector3(q.x, 0, q.z + dz)
+			if CourSilence.zone_protegee(p) and c.volume_libre(p) and Vector2(p.x - q.x, p.z - q.z).length() <= 0.66:
+				trouve = true
+				break
+		portee_ok = portee_ok and trouve
+	var sorties := c.volume_libre(Vector3(110.6, 0, 14.5)) and c.volume_libre(Vector3(112.3, 0, 14.5)) and c.volume_libre(Vector3(114.3, 0, 14.5))
+	ok(hauteurs_ok and portee_ok and sorties, "CF01 C7-75 refuge : les six commandes entre 0,8 et 1,2 m (debout ou assis), chacune à portée d'une main depuis le sol vert ; les deux sorties du refuge restent libres")
+	# ---------------------------------------------------------------- C7-76 sans clignotement
+	Jeu.reglages["sans_clignotement"] = true
+	Jeu.reglages["difficulte"] = "normal"
+	var lumieres: Array = c.find_children("*", "Light3D", true, false)
+	var avant_l := lumieres.map(func(l): return [(l as Light3D).light_energy, (l as Light3D).light_color, (l as Light3D).visible])
+	_placer_corps_cour(Vector3(112.0, 0, 14.5))
+	var bascules := 0
+	var vu_contour: bool = c.rencontres._contour.visible
+	var vu_bande: bool = c.rencontres._bande.visible
+	var lum_fixes := true
+	for k in 420:
+		await get_tree().physics_frame
+		if c.rencontres._contour.visible != vu_contour:
+			bascules += 1
+			vu_contour = c.rencontres._contour.visible
+		if c.rencontres._bande.visible != vu_bande:
+			bascules += 1
+			vu_bande = c.rencontres._bande.visible
+		if k % 30 == 0:
+			for i in lumieres.size():
+				var l: Light3D = lumieres[i]
+				lum_fixes = lum_fixes and is_equal_approx(l.light_energy, avant_l[i][0]) and l.light_color.is_equal_approx(avant_l[i][1]) and l.visible == avant_l[i][2]
+	var signale: bool = c.rencontres.etats["d71"] != "DORMANT"
+	ok(signale and lum_fixes and bascules <= 4, "CF02 C7-76 sans clignotement : pendant les signaux et le réveil des gardiens, aucune lumière ne varie ; contour et bande ne s'allument et ne s'éteignent qu'aux changements d'état (%d bascules en 7 s)" % bascules)
+	await _fin_cour_v52()
+	# ---------------------------------------------------------------- C7-77 sans audio, grand texte
+	Jeu.reglages["vol_general"] = 0.0
+	Jeu.reglages["taille_texte"] = 1.6
+	Jeu.reglages["sans_clignotement"] = false
+	Jeu.reglages["difficulte"] = "exploration"
+	Sons.appliquer_volumes()
+	c = await _cour_jardin(f_t, "exploration")
+	e = c.enigmes
+	_sous_titres.clear()
+	_placer_corps_cour(Vector3(104.0, 0, 14.5))
+	await _images_physiques(3)
+	_placer_corps_cour(Vector3(112.0, 0, 14.5))
+	var contour_vu := false
+	var bande_vue := false
+	for k in 900:
+		await get_tree().physics_frame
+		contour_vu = contour_vu or c.rencontres._contour.visible
+		bande_vue = bande_vue or c.rencontres._bande.visible
+		if Jeu.a("s7_g71_vu") and c.rencontres.etats["g71"] != "DORMANT":
+			break
+	var textes := "\n".join(PackedStringArray(_sous_titres))
+	var lisible: bool = textes.contains(EnigmesCour.TEXTE_V74) and textes.contains(EnigmesCour.TEXTE_V75)
+	# Le pupitre se lit et répond sans aucun son : les étiquettes d'état et les refus sont écrits.
+	e.selectionner_feuille()
+	e.calmer()
+	ok(lisible and contour_vu and bande_vue and Jeu.a("s7_d71_resolu") and c.etiquettes.has("refuge"), "CF03 C7-77 son coupé, grand texte : les deux signaux arrivent en sous-titres (V74, V75) et en repères visibles (contour, bande) ; le refuge se résout sans rien entendre")
+	await _fin_cour_v52()
+	Jeu.reglages["vol_general"] = reg_avant.get("vol_general", 1.0)
+	Jeu.reglages["taille_texte"] = reg_avant.get("taille_texte", 1.0)
+	Sons.appliquer_volumes()
+	# ---------------------------------------------------------------- C7-78 voix avant les gags
+	c = await _cour_jardin(f_t, "exploration")
+	var x := c.extras
+	Jeu.betises.erase("meteo")
+	x._fin_gag = -INF
+	x._son_gag("sfx_gresillement", Vector3(106.2, 0.92, 37.0), -12.0)
+	var gag_joue: bool = not x._sons_gags.is_empty()
+	_sous_titres.clear()
+	c.dire_voix(CourSilence.V71, 9.0)
+	var gag_coupe: bool = x._sons_gags.is_empty()
+	x._fin_gag = -INF
+	x.meteo(true)
+	var refuse: bool = not Jeu.betises.has("meteo") and _sous_titres.size() == 1 and _sous_titres[0] == CourSilence.V71
+	c._voix_jusqua = -INF
+	x._fin_gag = -INF
+	x.meteo(true)
+	var apres: bool = Jeu.betises.has("meteo") and _sous_titres.size() == 2
+	ok(gag_joue and gag_coupe and refuse and apres, "CF04 C7-78 une voix passe avant les gags : le son du gag en cours est coupé net, aucun gag ne recouvre la voix ; la voix finie, le gag repart")
+	await _fin_cour_v52()
+	# ---------------------------------------------------------------- C7-82 dix défaites et reprises
+	Jeu.reglages["difficulte"] = "normal"
+	c = await _cour_jardin(f_t)
+	Jeu.poser("s7_d71_vu")
+	Jeu.poser("s7_g71_vu")
+	var defaites := 0
+	var uniques := true
+	var reprises := []
+	for k in 10:
+		var r: Rencontre = await _cour_rencontre_prete(c)
+		_placer_corps_cour(Vector3(118.0, 0, 9.0))
+		await _images_physiques(2)
+		# La seconde de grâce après une reprise passée, le combat peut agir.
+		await attendre(1.2)
+		var vaincu := [false]
+		var lien := func(): vaincu[0] = true
+		c.combat.defaite.connect(lien)
+		c.combat.recevoir({"id": "test_defaite_%d" % k, "source": "d71", "degats": CombatManager.DEGATS_MAX})
+		for essai in 6:
+			if c.combat.vaincu:
+				break
+			c.combat._derniere_touche = -100.0
+			c.combat.recevoir({"id": "test_defaite_%d_%d" % [k, c.combat.degats_recus], "source": "d71", "degats": CombatManager.DEGATS_MAX})
+		if vaincu[0]:
+			defaites += 1
+		c.combat.defaite.disconnect(lien)
+		c.arreter_narration()
+		# Comme principal.reprendre_apres_defaite : la partie écrite puis relue, le lieu reconstruit.
+		c = await _recharger_cour(c)
+		_placer_corps_cour(Vector3(112.0, 0, 14.5))
+		await _images_physiques(3)
+		uniques = uniques and c.combat.sante == CombatManager.SANTE_MAX and not Jeu.a("s7_d71_resolu") and not Jeu.a("s7_g71_resolu")
+		uniques = uniques and c.find_children("*", "Rencontre", true, false).size() <= 2 and c.find_children("*", "ModeleAdversaire", true, false).size() == 2
+		uniques = uniques and _objets_actifs("O71") <= 1 and get_tree().get_nodes_in_group("niveau").size() <= 1 and c.rencontres.sons.size() <= RencontresCour.MAX_SONS
+		if k == 4 or k == 9:
+			for j in 4:
+				await get_tree().process_frame
+			reprises.append(_memoire_moteur())
+	var r5: Array = reprises[0]
+	var r10: Array = reprises[1]
+	print("  MESURES defaite;objets;noeuds;ressources;orphelins;memoire_mo")
+	print("  MESURES 5;%d;%d;%d;%d;%d" % r5)
+	print("  MESURES 10;%d;%d;%d;%d;%d" % r10)
+	ok(defaites == 10 and uniques and r10[1] == r5[1] and r5[3] == 0 and r10[3] == 0 and absi(int(r10[2]) - int(r5[2])) <= 20, "CF05 C7-82 dix défaites dans le jardin puis reprises : santé pleine, gardiens non résolus, jamais de gardien, de rencontre ni d'émetteur en double ; nœuds identiques et zéro orphelin à la 5e et à la 10e (%s → %s)" % [str(r5), str(r10)])
+	await _fin_cour_v52()
+	# ---------------------------------------------------------------- C7-81 vingt tours des chapitres 1 à 7
+	for k in 4:
+		await get_tree().process_frame
+	var mesures := []
+	for tour in 21:
+		Jeu.nouvelle_partie()
+		var cb := Chambre.new()
+		add_child(cb)
+		await get_tree().process_frame
+		cb.queue_free()
+		await get_tree().process_frame
+		for fab in [_nouvelle_aile, _nouvelles_archives, _nouveau_sous_sol, _nouveau_labo, _nouvelle_sortie, _nouvelle_cour]:
+			var n: Node = await fab.call()
+			n.queue_free()
+			Jeu.niveau = null
+			await get_tree().process_frame
+		for k in 4:
+			await get_tree().process_frame
+		if tour == 1 or tour == 10 or tour == 20:
+			mesures.append([tour] + _memoire_moteur())
+	print("  MESURES tour;objets;noeuds;ressources;orphelins;memoire_mo")
+	for mm in mesures:
+		print("  MESURES %d;%d;%d;%d;%d;%d" % mm)
+	var m10: Array = mesures[1]
+	var m20: Array = mesures[2]
+	ok(m20[2] == m10[2] and m10[4] == 0 and m20[4] == 0 and absi(int(m20[1]) - int(m10[1])) <= 50 and absi(int(m20[3]) - int(m10[3])) <= 20, "CF06 C7-81 vingt tours chambre 17 → … → sortie → cour : nœuds identiques, zéro orphelin, objets et ressources stables entre le 10e et le 20e tour (%s → %s)" % [str(m10), str(m20)])
+	# ---------------------------------------------------------------- C7-79 / C7-80 parcours de la cour
+	var pm := Parcours.new()
+	pm.resultats = [["C12_jardin_deux_gardiens", [16.0], 1, 1, 1.0, 1.0, 1.0, "ok"], ["C12b_combat_jardin", [16.0], 1, 1, 1.0, 1.0, 1.0, "ok (D-71 2 attaques)"]]
+	var visite := pm.resultats.filter(func(r): return not String(r[0]).contains("combat"))
+	pm.free()
+	ok(Parcours.chapitre_du_parcours(PackedStringArray(["--parcours", "--parcours-cour"])) == 7 and Parcours.chapitre_du_parcours(PackedStringArray(["--parcours"])) == 4 and visite.size() == 1, "CF07 C7-79/80 --parcours-cour construit la cour ; la scène de combat est séparée de la visite (résumé à part)")
+	_effacer_sauvegardes()
+	Jeu.nouvelle_partie()
+	for cle in reg_avant:
+		Jeu.reglages[cle] = reg_avant[cle]
+	Sons.appliquer_volumes()
+	Jeu.reglages["difficulte"] = diff_avant
+	Jeu.en_vr = vr_avant
+
+
+## D-71 réveillé et actif (sans attendre les délais) pour la boucle des défaites.
+func _cour_rencontre_prete(c: CourSilence) -> Rencontre:
+	var rc := c.rencontres
+	if rc.etats["d71"] == "DORMANT":
+		rc.signaler("d71")
+	rc.etats["d71"] = "ACTIF"
+	rc._actif_depuis["d71"] = c.combat.temps() - 10.0
+	await get_tree().physics_frame
+	return rc.rencontres.get("d71")

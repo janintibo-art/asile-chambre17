@@ -304,7 +304,7 @@ func consulter_plan(source: String, avec_son: bool) -> void:
 		return
 	if source == "radio":
 		Sons.jouer("sfx_gresillement", boutons["RadioParvis"].global_position, -12.0)
-		Jeu.afficher_sous_titre("Radio : " + TEXTES_N72P[p], 7.0)
+		cour.dire_voix("Radio : " + TEXTES_N72P[p], 7.0)
 	else:
 		Jeu.lire(TITRE_N72, CourSilence.TEXTE_N72 + "\n\n" + TITRES_N72P[p] + " : " + TEXTES_N72P[p])
 	if premiere:
@@ -489,7 +489,7 @@ func transmettre(avec_son: bool) -> bool:
 		var texte := MERCI_SIGNAL if copie_faite else "T-06 : « Signal reçu. Je suis toujours au pavillon. Continuez ; la copie vous attend au relais. »"
 		if priorite() == "temoin":
 			texte += "\n" + REPONSE_TEMOIN
-		Jeu.afficher_sous_titre(texte, 7.0)
+		cour.dire_voix(texte, 7.0)
 		Jeu.dire("Signal transmis. La cartouche ONDE sort dans le bac ; le raccourci nord s'ouvre.", 4.0)
 		Jeu.sauvegarder()
 	return true
@@ -561,7 +561,7 @@ func copier(avec_son: bool) -> bool:
 		Jeu.point_controle = "cour_sud"
 		Sons.jouer("sfx_succes", (boutons["Copier"] as Node3D).global_position, -8.0)
 		if signal_fait:
-			Jeu.afficher_sous_titre(MERCI_COPIE, 6.0)
+			cour.dire_voix(MERCI_COPIE, 6.0)
 		Jeu.lire(TITRE_N76, TEXTE_N76)
 		Jeu.dire("Copie enregistrée au carnet. La cartouche ANNEAU sort dans le bac ; le raccourci sud s'ouvre.", 4.0)
 		Jeu.sauvegarder()
@@ -940,7 +940,7 @@ func signaler(enc: String, avec_son: bool) -> void:
 		Jeu.point_controle = "cour_refuge"
 		var n: Node3D = d71 if enc == "d71" else g71
 		Sons.jouer("sfx_signal_g61" if enc == "g71" else "sfx_souffle_d41", n.global_position + Vector3(0, 1.0, 0), -10.0)
-		Jeu.afficher_sous_titre("%s : %s" % [NOMS_GARDIENS[enc], texte], 6.0)
+		cour.dire_voix("%s : %s" % [NOMS_GARDIENS[enc], texte], 6.0)
 		Jeu.sauvegarder()
 
 

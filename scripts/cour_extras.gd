@@ -84,7 +84,8 @@ func arreter_tout() -> void:
 
 ## Un gag : jamais après la fin, une réponse à la fois.
 func _gag_permis() -> bool:
-	if cour.chapitre_fini or Jeu.temps() < _fin_gag:
+	# v56 (C7-78) : pendant une voix, aucun gag (ni son ni sous-titre par-dessus).
+	if cour.chapitre_fini or Jeu.temps() < _fin_gag or cour.voix_en_cours():
 		return false
 	_fin_gag = Jeu.temps() + 0.8
 	return true

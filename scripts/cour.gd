@@ -215,6 +215,8 @@ var rencontres: RencontresCour
 ## v55 : maillages de modeles/cour.glb par nom, et le nœud qui porte les modèles posés.
 var _maillages: Dictionary = {}
 var decor_3d: Node3D
+## v56 (C7-78) : jusqu'à quand une voix (T-06, radio, gardiens) occupe le sous-titre (temps réel).
+var _voix_jusqua := -INF
 
 
 func _ready() -> void:
@@ -909,7 +911,7 @@ func arriver() -> void:
 		return
 	Jeu.poser("s7_arrivee")
 	Jeu.point_controle = "cour_parvis"
-	Jeu.afficher_sous_titre(V71, 9.0)
+	dire_voix(V71, 9.0)
 	Jeu.demander_sauvegarde()
 
 
@@ -1069,7 +1071,7 @@ func _batiments() -> void:
 func _refuge() -> void:
 	var z := "jardin"
 	var r := REFUGE
-	var paroi := Fab.usure("refuge_paroi", {"couleur": Color("#3e5a4c"), "couleur_ecaille": Color("#7d8a80"), "ecaillage": 1.0,
+	var paroi := Fab.usure("refuge_paroi_cour", {"couleur": Color("#3e5a4c"), "couleur_ecaille": Color("#7d8a80"), "ecaillage": 1.0,
 		"seuil_ecaille": 0.7, "rouille": 0.5, "coulures": 0.6, "salete": 0.5, "echelle": 0.8, "rugosite": 0.6, "metal": 0.25})
 	for zz in [r.position.y, r.end.y]:
 		_bloc(z, Vector3(r.size.x, 2.4, 0.12), Vector3(r.get_center().x, 1.2, zz), paroi)
@@ -1156,6 +1158,23 @@ func _lampe(pos: Vector3, couleur: Color, energie: float, portee: float) -> Omni
 	l.name = "Lampe"
 	lumieres.add_child(l)
 	return l
+
+
+# =========================================================================
+# Voix prioritaires (v56, C7-78)
+# =========================================================================
+
+## Une voix (T-06, radio, gardiens) : son sous-titre passe avant les gags, qui sont coupés net et
+## refusés tant qu'elle dure (aucun recouvrement).
+func dire_voix(texte: String, duree: float) -> void:
+	_voix_jusqua = Jeu.temps_reel() + duree
+	if extras != null and is_instance_valid(extras):
+		extras.couper_sons()
+	Jeu.afficher_sous_titre(texte, duree)
+
+
+func voix_en_cours() -> bool:
+	return Jeu.temps_reel() < _voix_jusqua
 
 
 # =========================================================================

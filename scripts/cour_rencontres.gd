@@ -197,7 +197,7 @@ func signaler(enc: String) -> void:
 		(modeles[enc] as ModeleAdversaire).jouer("signal")
 	if _deja_vu[enc]:
 		_son(enc, "sfx_signal_g61" if enc == "g71" else "sfx_souffle_d41", -10.0)
-		Jeu.afficher_sous_titre("%s : %s" % [NOMS[enc], EnigmesCour.TEXTE_V75 if enc == "g71" else EnigmesCour.TEXTE_V74], 5.0)
+		cour.dire_voix("%s : %s" % [NOMS[enc], EnigmesCour.TEXTE_V75 if enc == "g71" else EnigmesCour.TEXTE_V74], 5.0)
 
 
 ## Le corps est-il dans le jardin ou au refuge ?
