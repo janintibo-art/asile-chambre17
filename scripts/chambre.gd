@@ -1710,6 +1710,7 @@ func _lumieres() -> void:
 	chevet_lumiere.omni_attenuation = 1.6
 	# Sur PC, l'abat-jour fait de l'ombre : cône de lumière sur la table et rond au plafond.
 	chevet_lumiere.shadow_enabled = pc
+	chevet_lumiere.add_to_group(Qualite.GROUPE_OMBRES)
 	chevet_lumiere.shadow_opacity = 0.7  # le tissu de l'abat-jour laisse passer un peu de lumière
 	chevet_lumiere.shadow_bias = 0.02
 	chevet_lumiere.shadow_normal_bias = 0.6
@@ -1721,6 +1722,7 @@ func _lumieres() -> void:
 	fenetre_lumiere.spot_range = 5.5
 	fenetre_lumiere.spot_angle = 34.0
 	fenetre_lumiere.shadow_enabled = pc
+	fenetre_lumiere.add_to_group(Qualite.GROUPE_OMBRES)
 	fenetre_lumiere.light_volumetric_fog_energy = 1.2
 	fenetre_lumiere.position = Vector3(2.95, 2.9, -1.2)
 	lumieres.add_child(fenetre_lumiere)

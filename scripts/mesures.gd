@@ -30,6 +30,12 @@ var _dernier := {}
 var _mesure_viewport := false
 ## Étape écrite dans la colonne « etape » à la place de celle du jeu (parcours de mesure, v37).
 var etape_forcee := ""
+## Bilan par lieu (v63), écrit à côté du CSV : bilan_<date>.csv.
+var bilan := BilanMesures.new()
+var _qualite_du_fichier := ""
+var _lignes := 0
+## Secondes écrites entre deux mises à jour du bilan (le Quest peut fermer le jeu sans prévenir).
+const PERIODE_BILAN := 60
 
 
 func _ready() -> void:
@@ -43,6 +49,8 @@ func _ready() -> void:
 
 
 func _appliquer() -> void:
+	# Un réglage vient de changer : les images d'avant et d'après ne se mélangent pas (v63).
+	couper_fenetre()
 	var voulu: bool = force or bool(Jeu.reglages.get("mesures", false))
 	if voulu and not actif:
 		_demarrer()
@@ -54,13 +62,21 @@ func _demarrer() -> void:
 	dossier = _dossier_mesures()
 	var horodatage := Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
 	chemin = dossier.path_join("mesures_%s.csv" % horodatage)
+	var suite := 1
+	while FileAccess.file_exists(chemin):
+		suite += 1
+		chemin = dossier.path_join("mesures_%s_%d.csv" % [horodatage, suite])
 	_fichier = FileAccess.open(chemin, FileAccess.WRITE)
 	if _fichier == null:
 		push_warning("Mesures : impossible d'écrire %s" % chemin)
 		return
 	_fichier.store_line(ENTETE)
 	_fichier.flush()
-	_ecrire_conditions(chemin.get_basename() + "_conditions.txt")
+	# Les conditions s'écrivent avec la première ligne : au lancement, ni le casque, ni le chapitre,
+	# ni la qualité ne sont encore connus (v63).
+	_qualite_du_fichier = ""
+	_lignes = 0
+	bilan.vider()
 	actif = true
 	_debut = Time.get_ticks_msec() / 1000.0
 	_t_image = 0
@@ -81,8 +97,11 @@ func conditions() -> Array:
 		"chapitre;%d" % Jeu.chapitre,
 		"moteur;Godot " + str(Engine.get_version_info().get("string", "N/A")),
 		"rendu;" + str(RenderingServer.get_current_rendering_method()),
+		"qualite;" + Qualite.resume(Qualite.applique),
+		"hz;" + (_n(_hz(), 1) if _hz() > 0.0 else "N/A"),
+		"resolution;" + _resolution(),
 		"msaa_3d;" + str({Viewport.MSAA_DISABLED: "non", Viewport.MSAA_2X: "2x", Viewport.MSAA_4X: "4x", Viewport.MSAA_8X: "8x"}.get(vp.msaa_3d, "N/A")),
-		"echelle_3d;" + _n(vp.scaling_3d_scale),
+		"echelle_3d;" + _n(_echelle()),
 		"carte;" + RenderingServer.get_video_adapter_name().replace(";", ","),
 	]
 
@@ -97,6 +116,8 @@ func _ecrire_conditions(ou: String) -> void:
 
 
 func _arreter() -> void:
+	if actif:
+		_ecrire_bilan()
 	actif = false
 	if _fichier != null:
 		_fichier.close()
@@ -238,13 +259,84 @@ func _zone() -> String:
 
 
 func _ecrire_ligne(duree_fenetre: float) -> void:
+	# Un fichier = une seule qualité d'image (v63) : quand elle change, on commence un autre fichier.
+	var qualite := Qualite.resume(Qualite.applique)
+	if _qualite_du_fichier != qualite and _fichier != null and chemin != "":
+		if _qualite_du_fichier != "":
+			_ecrire_bilan()
+			_fichier.close()
+			var d := [_durees.duplicate(), _gpu.duplicate(), _cpu_rendu.duplicate(), _t_image]
+			_demarrer()
+			_durees = d[0]
+			_gpu = d[1]
+			_cpu_rendu = d[2]
+			_t_image = d[3]
+		_qualite_du_fichier = qualite
+		_ecrire_conditions(chemin.get_basename() + "_conditions.txt")
 	var champs := champs_ligne(duree_fenetre)
+	_noter_bilan(duree_fenetre)
+	_lignes += 1
+	if _lignes % PERIODE_BILAN == 0:
+		_ecrire_bilan()
 	if _fichier != null:
 		_fichier.store_line(";".join(champs))
 		_fichier.flush()
 	_durees.clear()
 	_gpu.clear()
 	_cpu_rendu.clear()
+
+
+## Fréquence du casque, sinon celle de l'écran si elle est connue.
+func _hz() -> float:
+	var xr := XRServer.find_interface("OpenXR")
+	if Jeu.en_vr and xr != null and xr.is_initialized():
+		return float(xr.get("display_refresh_rate"))
+	# Un écran qui ne la donne pas répond -1, ou une valeur qui n'est pas un nombre.
+	var hz := DisplayServer.screen_get_refresh_rate()
+	return hz if is_finite(hz) else 0.0
+
+
+func _resolution() -> String:
+	var xr := XRServer.find_interface("OpenXR")
+	var t := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2.ZERO
+	if Jeu.en_vr and xr != null and xr.is_initialized():
+		t = xr.get_render_target_size()
+	elif is_inside_tree():
+		t = Vector2(get_window().size)
+	return "%dx%d" % [int(t.x), int(t.y)]
+
+
+func _echelle() -> float:
+	var xr := XRServer.find_interface("OpenXR")
+	if Jeu.en_vr and xr != null:
+		return float(xr.get("render_target_size_multiplier"))
+	return get_viewport().scaling_3d_scale
+
+
+## Ajoute la fenêtre qui finit au bilan par lieu. Menu ouvert et mise en route : non comptés.
+func _noter_bilan(duree_s: float) -> void:
+	if _durees.is_empty() or Jeu.en_pause or etape_forcee.begins_with("WARMUP_"):
+		return
+	var hz := _hz()
+	# Casque retiré : le jeu tourne à vide, bien plus vite que le casque n'affiche.
+	if Jeu.en_vr and hz > 0.0 and images_par_seconde(_durees.size(), duree_s) > 2.0 * hz:
+		return
+	bilan.noter([Jeu.chapitre, _zone(), etape_forcee], _durees, _gpu, duree_s, maxi(images_lentes(_durees, hz), 0),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
+		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)
+
+
+func _ecrire_bilan() -> void:
+	if chemin == "":
+		return
+	bilan.ecrire(chemin.get_base_dir().path_join(chemin.get_file().replace("mesures_", "bilan_")),
+		[VersionJeu.numero(), VersionJeu.commit(), _profil(), "Godot " + str(Engine.get_version_info().get("string", "N/A")), _qualite_du_fichier], _hz(), _resolution())
+
+
+func _notification(quoi: int) -> void:
+	if quoi == NOTIFICATION_APPLICATION_PAUSED and actif:
+		_ecrire_bilan()
 
 
 ## Les champs d'une ligne du CSV pour la fenêtre qui vient de finir (dans l'ordre de ENTETE).

@@ -322,8 +322,8 @@ static func regler_environnement(e: Environment, mobile: bool) -> void:
 	e.fog_light_color = Color("#c3c3bc")
 	e.fog_density = 0.0045
 	e.fog_sky_affect = 0.0
-	if e.volumetric_fog_enabled:
-		e.volumetric_fog_density = 0.004
+	# Même éteint : la qualité de l'image peut rallumer ce brouillard en cours de partie (v63).
+	e.volumetric_fog_density = 0.004
 
 
 # =========================================================================
@@ -1139,6 +1139,7 @@ func _lumieres() -> void:
 	soleil.light_energy = 1.0
 	soleil.rotation_degrees = Vector3(-52.0, -35.0, 0.0)
 	soleil.shadow_enabled = not Jeu.mobile
+	soleil.add_to_group(Qualite.GROUPE_OMBRES)
 	soleil.directional_shadow_max_distance = 45.0
 	lumieres.add_child(soleil)
 	_lampe(Vector3(69.0, 2.6, 10.5), Color("#dfe6ea"), 1.0, 5.0)

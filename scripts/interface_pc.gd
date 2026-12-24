@@ -428,8 +428,8 @@ func _bouton_manette(b: JoyButton) -> bool:
 			return true
 		JOY_BUTTON_B:
 			if menu_ouvert():
-				if menu.page == "mains" or menu.page == "enquete":
-					menu.changer_page("confort" if menu.page == "mains" else "carnet")
+				if menu.page != menu.onglet_actif():
+					menu.changer_page(menu.onglet_actif())
 					_remplir_menu()
 				else:
 					fermer_menu()

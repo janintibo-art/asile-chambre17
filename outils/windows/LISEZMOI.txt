@@ -51,6 +51,7 @@ Pour désinstaller : Paramètres > Applications > ASILE - Le Protocole 17 (PC VR
 4_captures_ecran.bat         Prend 22 captures de la chambre (et de la fin du chapitre) dans le dossier « captures ».
 5_installer_sur_le_quest.bat Installe le .apk dans le Quest 3 par câble USB.
 6_mesures_de_performance.bat Récupère les fichiers de mesures (PC et Quest branché) dans ce dossier.
+7_comparer_les_qualites.bat  Mesure la cour dans les trois qualités d'image, sans casque (environ 30 minutes).
 
 4) Jouer en VR sur le PC (version PC VR)
 -------------------------------------
@@ -109,7 +110,18 @@ Si un objet tombe hors de portée : menu, onglet « Partie », bouton « Rappele
 - Quitte le jeu, puis lance 6_mesures_de_performance.bat (Quest branché en USB pour ses mesures).
 - Les fichiers arrivent dans mesures_pc et mesures_quest. Ils s'ouvrent avec Excel ou LibreOffice.
 - À côté de chaque fichier, « ..._conditions.txt » dit la version du jeu, le commit et les réglages.
+- « bilan_... » a une ligne par lieu : images par seconde, temps d'image, carte graphique, et un
+  résultat (« budget tenu », « à surveiller », « budget dépassé »). Il faut au moins 30 secondes
+  hors menu dans un lieu. Les images vraiment montrées par le casque se lisent dans ses outils.
 - Pense à remettre le réglage sur non après les essais.
+
+Comparer les qualités au casque
+- Dans le jeu : menu, « Affichage et son », « Qualité de l'image », puis « Profil ».
+- Mets les mesures sur oui et joue 2 minutes dans la cour pour chauffer.
+- Pour chaque profil : même trajet, 30 secondes au parvis, 30 secondes dans la serre, un tour
+  complet sur toi-même, puis une rencontre. Recommence trois fois.
+- Pour le Quest, compare surtout « Lissage des bords » en 2x et en 4x, sans changer autre chose.
+- Un nouveau fichier commence tout seul à chaque changement de qualité.
 
 8) Crédits et licences
 ----------------------

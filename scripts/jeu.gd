@@ -204,6 +204,12 @@ var reglages := {
 	"ceinture_cote": "droite",
 	"ceinture_hauteur": 0.0,
 	"luminosite": 1.0,
+	## Qualité de l'image (v63, voir qualite.gd) ; « profil » : suivre le profil choisi.
+	"qualite": "qualite",
+	"qualite_msaa": "profil",
+	"qualite_effets": "profil",
+	"qualite_ombres": "profil",
+	"qualite_echelle": "profil",
 	"contraste_indices": false,
 	"aides_immediates": false,
 	"vol_general": 1.0,
@@ -277,6 +283,11 @@ const CHOIX := {
 	"rotation": ["crans", "fluide"],
 	"difficulte": ["exploration", "assiste", "normal", "difficile"],
 	"ceinture_cote": ["droite", "gauche"],
+	"qualite": ["confort", "equilibre", "qualite"],
+	"qualite_msaa": ["profil", "non", "2x", "4x"],
+	"qualite_effets": ["profil", "reduits", "moderes", "complets"],
+	"qualite_ombres": ["profil", "reduites", "completes"],
+	"qualite_echelle": ["profil", "70", "85", "100"],
 }
 ## Valeurs de départ de tous les réglages (copie faite au lancement, avant de lire le fichier).
 var _defauts: Dictionary = {}
@@ -1559,6 +1570,14 @@ func reglage_sur(cle: String, valeur):
 				return defaut
 			return valeur
 	return valeur if typeof(valeur) == typeof(defaut) else defaut
+
+
+## Remet la qualité de l'image à ses valeurs de départ (v63, une seule sauvegarde).
+func qualite_par_defaut() -> void:
+	for k in ["qualite", "qualite_msaa", "qualite_effets", "qualite_ombres", "qualite_echelle"]:
+		reglages[k] = _defauts[k]
+	sauver_reglages()
+	reglages_changes.emit()
 
 
 ## Remet tous les réglages des mains à leur valeur de départ (une seule sauvegarde).

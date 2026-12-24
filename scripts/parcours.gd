@@ -639,6 +639,7 @@ func conditions() -> Array:
 		"profil;" + profil(),
 		"moteur;Godot %s" % str(v.get("string", "N/A")),
 		"rendu;" + str(RenderingServer.get_current_rendering_method()),
+		"qualite;" + Qualite.resume(Qualite.applique),
 		"resolution;%dx%d" % [int(taille.x), int(taille.y)],
 		"vsync;" + str(vs.get(DisplayServer.window_get_vsync_mode(), "N/A")),
 		"ecran_hz;" + (_n(hz, 1) if hz > 0.0 else "N/A"),

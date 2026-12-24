@@ -32,7 +32,7 @@ func onglets() -> Array:
 
 ## L'onglet à montrer actif : une sous-page garde celui d'où l'on vient (v36).
 func onglet_actif() -> String:
-	return {"enquete": "carnet", "mains": "confort"}.get(page, page)
+	return {"enquete": "carnet", "mains": "confort", "qualite": "affichage"}.get(page, page)
 
 
 func entrees() -> Array:
@@ -51,6 +51,8 @@ func entrees() -> Array:
 			return _mains()
 		"enquete":
 			return _enquete()
+		"qualite":
+			return _qualite()
 	return []
 
 
@@ -439,6 +441,7 @@ func _affichage() -> Array:
 	r.append(_cycle("taille_texte", VALEURS["taille_texte"], ["normale", "grande", "très grande"], "Taille du texte"))
 	r.append(_oui_non("sans_clignotement", "Mode sans clignotement"))
 	r.append(_cycle("luminosite", VALEURS["luminosite"], ["sombre", "normale", "claire", "très claire"], "Luminosité"))
+	r.append(_bouton("Qualité de l'image : %s" % NOMS_QUALITE[Jeu.reglages["qualite"]], func(): changer_page("qualite")))
 	r.append(_oui_non("contraste_indices", "Contraste renforcé des indices"))
 	r.append(_oui_non("aides_immediates", "Aides immédiates"))
 	var niveaux: Array = VALEURS["volume"]
@@ -451,6 +454,48 @@ func _affichage() -> Array:
 	if Jeu.reglages["mesures"]:
 		r.append(_texte(Mesures.resume()))
 	return r
+
+
+# --- Qualité de l'image (v63) -------------------------------------------------------
+
+const NOMS_QUALITE := {"confort": "Confort", "equilibre": "Équilibré", "qualite": "Qualité"}
+const AIDE_QUALITE := {
+	"confort": "Confort : l'image la plus légère, un peu moins fine. À essayer si le jeu saccade.",
+	"equilibre": "Équilibré : image nette, bords un peu moins lisses, sans les effets les plus lourds.",
+	"qualite": "Qualité : tous les effets de cette version (réglage de départ).",
+}
+const NOMS_VALEURS := {
+	"non": "non", "2x": "2x", "4x": "4x", "reduits": "réduits", "moderes": "modérés", "complets": "complets",
+	"reduites": "réduites", "completes": "complètes", "70": "70 %", "85": "85 %", "100": "100 %",
+}
+
+
+func _qualite() -> Array:
+	var r := []
+	r.append(_titre("Qualité de l'image"))
+	var profil: String = Jeu.reglages["qualite"]
+	r.append(_cycle("qualite", Jeu.CHOIX["qualite"], NOMS_QUALITE.values(), "Profil"))
+	r.append(_texte(AIDE_QUALITE[profil]))
+	r.append(_titre("Réglages avancés"))
+	r.append(_avance("msaa", "Lissage des bords"))
+	# Le Quest n'a ni ces effets ni ces ombres : pas de bouton sans effet.
+	if not Jeu.mobile:
+		r.append(_avance("effets", "Effets de lumière"))
+		r.append(_avance("ombres", "Ombres"))
+	r.append(_avance("echelle", "Finesse de l'image"))
+	r.append(_bouton("Revenir aux valeurs de départ", func(): Jeu.qualite_par_defaut()))
+	r.append(_oui_non("mesures", "Mesures de performance (fichier CSV)"))
+	if Jeu.reglages["mesures"]:
+		r.append(_texte(Mesures.resume()))
+	r.append(_bouton("Retour à l'affichage", func(): changer_page("affichage")))
+	return r
+
+
+func _avance(cle: String, titre: String) -> Dictionary:
+	var valeurs: Array = Qualite.AVANCES[cle][1]
+	var libelles := valeurs.map(func(v): return NOMS_VALEURS.get(v, ""))
+	libelles[0] = "selon le profil (%s)" % NOMS_VALEURS[Qualite.PROFILS[Jeu.reglages["qualite"]][cle]]
+	return _cycle(Qualite.AVANCES[cle][0], valeurs, libelles, titre)
 
 
 # --- Partie ------------------------------------------------------------------

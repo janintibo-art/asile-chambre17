@@ -174,26 +174,21 @@ func _environnement() -> void:
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.tonemap_white = 6.0
-	var pc := not Jeu.mobile
-	if pc:
-		e.ssao_enabled = true
+	# Quels effets sont allumés : Qualite.regler_effets (v63). Ici, seulement leur dosage.
+	if not Jeu.mobile:
 		e.ssao_radius = 0.8
 		e.ssao_intensity = 2.0
-		e.glow_enabled = true
 		e.glow_intensity = 0.35
 		e.glow_bloom = 0.04
 		e.glow_hdr_threshold = 1.1
 		if not Jeu.en_vr:
 			# PC Écran : la lumière rebondit (SSIL) et les flaques du sol reflètent (SSR).
-			e.ssil_enabled = true
 			e.ssil_radius = 3.0
 			e.ssil_intensity = 0.9
-			e.ssr_enabled = true
 			e.ssr_max_steps = 48
 			e.ssr_fade_in = 0.15
 			e.ssr_fade_out = 2.0
 			e.ssr_depth_tolerance = 0.3
-			e.volumetric_fog_enabled = true
 			e.volumetric_fog_density = 0.012
 			e.volumetric_fog_albedo = Color(0.75, 0.82, 0.85)
 			e.volumetric_fog_length = 10.0
@@ -202,10 +197,23 @@ func _environnement() -> void:
 	add_child(env)
 	Jeu.reglages_changes.connect(_appliquer_luminosite)
 	_appliquer_luminosite()
-	var vp := get_viewport()
-	vp.msaa_3d = Viewport.MSAA_4X
-	if pc and not Jeu.en_vr:
-		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+	_qualite_forcee = Qualite.choix_forces(OS.get_cmdline_args() + OS.get_cmdline_user_args())
+	Jeu.reglages_changes.connect(_appliquer_qualite)
+	_appliquer_qualite()
+
+
+var _qualite_forcee := {}
+
+
+## Qualité de l'image (v63) : rien n'est refait quand un autre réglage change.
+func _appliquer_qualite() -> void:
+	var choix := Qualite.choisir(Jeu.reglages, _qualite_forcee)
+	if choix != _qualite_en_place:
+		_qualite_en_place = choix
+		Qualite.appliquer(choix, env.environment, get_viewport(), xr, Jeu.en_vr, Jeu.mobile)
+
+
+var _qualite_en_place := {}
 
 
 ## Renfort de lumière par chapitre (v45, retour de Tibo : sous-sol et laboratoire trop sombres) :
@@ -320,6 +328,9 @@ func _construire() -> void:
 		chambre.fin_chapitre.connect(_fin_chapitre)
 		add_child(haut_parleur)
 		haut_parleur.position = Vector3(2.8, 2.5, 4.72)
+	# Les lampes du décor viennent d'être posées : leurs ombres suivent la qualité choisie.
+	if not _qualite_en_place.is_empty():
+		Qualite.regler_ombres(self, _qualite_en_place["ombres"], Jeu.mobile)
 	menu = Menu.new(self)
 	if Jeu.en_vr:
 		var jv := JoueurVR.new()
