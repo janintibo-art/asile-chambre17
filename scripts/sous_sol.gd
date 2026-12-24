@@ -193,6 +193,7 @@ func _ready() -> void:
 	_details()
 	_seuil()
 	_zones_rencontres()
+	Charte.poser_repere(self, _lot("entree"), 4, Fab.t_pos(Vector3(3.91, 1.6, 7.2), Vector3(0, -90, 0)))
 	_lumieres()
 	combat = CombatManager.new(self)
 	combat.name = "Combat"
@@ -222,11 +223,16 @@ func _ready() -> void:
 # Sols, plafonds, murs
 # =========================================================================
 
+## Secteur dont un lieu porte les couleurs (v64). Le sas du laboratoire est celui du chapitre 5 : mêmes murs, même sol.
+static func secteur_de(zone: String) -> int:
+	return 5 if zone == "sas_labo" else 4
+
+
 func _sols_et_plafonds() -> void:
-	_sol = Fab.shader_mat("res://shaders/sol.gdshader")
+	_sol = Charte.sol(4)
 	for z in ZONES:
 		var r: Rect2 = ZONES[z]
-		_dalle(r, COUCHES[z])
+		_dalle(r, COUCHES[z], _sol if secteur_de(z) == 4 else Charte.sol(secteur_de(z)))
 		var c := r.get_center()
 		(lots[z] as Fab.Lot).boite(Vector3(r.size.x, 0.1, r.size.y), Fab.t_pos(Vector3(c.x, H + 0.05, c.y)), Fab.m_plafond())
 		Fab.collision(monde, Vector3(r.size.x, 0.1, r.size.y), Vector3(c.x, H + 0.05, c.y))
@@ -234,14 +240,14 @@ func _sols_et_plafonds() -> void:
 	Fab.collision(monde, Vector3(26.6, 0.1, 13.6), Vector3(13.0, -0.05, 6.5))
 
 
-func _dalle(r: Rect2, couche: int) -> void:
+func _dalle(r: Rect2, couche: int, mat: ShaderMaterial = null) -> void:
 	var sol := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(r.size.x, 0.1, r.size.y)
 	sol.mesh = bm
 	var c := r.get_center()
 	sol.position = Vector3(c.x, -0.05, c.y)
-	sol.material_override = _sol
+	sol.material_override = mat if mat != null else _sol
 	sol.layers = couche
 	sol.name = "Sol"
 	add_child(sol)
@@ -282,7 +288,6 @@ func _pan(centre: Vector3, taille: Vector3, le_long_de_z: bool, cote_a: String, 
 	if taille.x <= 0.001 or taille.y <= 0.001 or taille.z <= 0.001:
 		return
 	Fab.collision(monde, taille, centre)
-	var mur := Fab.m_mur()
 	var demi := taille
 	var decalage := Vector3.ZERO
 	if le_long_de_z:
@@ -292,9 +297,9 @@ func _pan(centre: Vector3, taille: Vector3, le_long_de_z: bool, cote_a: String, 
 		demi.z = E / 2
 		decalage.z = E / 4
 	if cote_a != "":
-		_lot(cote_a).boite(demi, Fab.t_pos(centre - decalage), mur)
+		_lot(cote_a).boite(demi, Fab.t_pos(centre - decalage), Charte.mur(secteur_de(cote_a)))
 	if cote_b != "":
-		_lot(cote_b).boite(demi, Fab.t_pos(centre + decalage), mur)
+		_lot(cote_b).boite(demi, Fab.t_pos(centre + decalage), Charte.mur(secteur_de(cote_b)))
 
 
 static func _trou(centre: float, largeur := L_PORTE) -> Array:

@@ -14,6 +14,12 @@ var _confirmer := false
 var _confirmer_chapitre := 0
 ## Carnet d'enquête global (v36) : 0 = tous les chapitres ouverts, sinon un seul.
 var filtre_enquete := 0
+## Page des indices affichée dans le casque (v64) : 0 = les plus récents.
+const INDICES_PAR_PAGE := 6
+var page_indices := 0
+## Page du carnet d'enquête dans le casque (v64), en « lignes » d'un bouton.
+const LIGNES_ENQUETE := 12.0
+var page_enquete := 0
 
 
 func _init(p: Node) -> void:
@@ -22,6 +28,8 @@ func _init(p: Node) -> void:
 
 func changer_page(nom: String) -> void:
 	page = nom
+	page_indices = 0
+	page_enquete = 0
 	_confirmer = false
 	_confirmer_chapitre = 0
 
@@ -78,6 +86,10 @@ func _carnet() -> Array:
 	var r := []
 	r.append(_titre("Objectif"))
 	r.append(_texte(Jeu.objectif()))
+	# Où l'on est (v64) : un repère en VR, où l'on tourne vite sur soi-même.
+	var ici := Carnet.lieu()
+	if ici != "":
+		r.append(_texte("Tu es ici : %s." % ici))
 	# Combat fictif (v34) : la santé, seulement dans le sous-sol.
 	var cm := combat_courant()
 	if cm != null:
@@ -166,17 +178,18 @@ func _carnet() -> Array:
 			r.append(_bouton("Prendre %s à la ceinture" % cei.nom_outil, func(): cei.prendre_pour(j)))
 		elif cei.porteur_du_baton(j) != null:
 			r.append(_bouton("Ranger %s à la ceinture" % cei.nom_outil, func(): cei.ranger_depuis(j)))
+	# Ce qui est déjà fait (v64) : utile en reprenant une partie. Jamais ce qui reste à trouver.
+	var faits := Carnet.faits()
+	if not faits.is_empty():
+		r.append(_titre("Déjà fait"))
+		var recents := faits.slice(-Carnet.FAITS_MONTRES)
+		var debut := "" if recents.size() == faits.size() else "%d étapes avant, puis :\n" % (faits.size() - recents.size())
+		r.append(_texte(debut + "\n".join(recents.map(func(f): return "• " + str(f)))))
 	r.append(_titre("Indices lus"))
-	var aucun := true
-	for n in Jeu.notes:
-		var id: String = n["id"]
-		if id in ["D01", "D02", "D03"] and Jeu.a("note_assemblee"):
-			continue
-		aucun = false
-		var titre: String = n["titre"]
-		var texte: String = n["texte"]
-		r.append(_bouton("Relire : " + titre, func(): Jeu.lire(titre, texte)))
-	if aucun:
+	var lus: Array = Jeu.notes.filter(func(n): return not (n["id"] in ["D01", "D02", "D03"] and Jeu.a("note_assemblee")))
+	r.append_array(_paginer(lus.map(func(n): return _bouton("Relire : " + str(n["titre"]), func(): Jeu.lire(n["titre"], n["texte"]))),
+		"Indices plus anciens", "Indices les plus récents"))
+	if lus.is_empty():
 		r.append(_texte("Rien pour l'instant."))
 	if n_frag == 3 and not Jeu.a("note_assemblee"):
 		r.append(_bouton("Assembler les fragments sur le bureau", func(): principal.assembler_fragments()))
@@ -193,6 +206,20 @@ func _carnet() -> Array:
 	return r
 
 
+## Dans le casque, une longue liste rendrait le panneau trop haut pour être lu sans lever la tête
+## (v64) : les plus récents d'abord, par pages de INDICES_PAR_PAGE. À l'écran, la page défile déjà.
+func _paginer(boutons: Array, suite: String, retour: String) -> Array:
+	if not Jeu.en_vr or boutons.size() <= INDICES_PAR_PAGE:
+		return boutons
+	var pages := ceili(boutons.size() / float(INDICES_PAR_PAGE))
+	page_indices = posmod(page_indices, pages)
+	var fin := boutons.size() - page_indices * INDICES_PAR_PAGE
+	var r := boutons.slice(maxi(0, fin - INDICES_PAR_PAGE), fin)
+	var libelle := (suite if page_indices < pages - 1 else retour) + " (page %d sur %d)" % [page_indices + 1, pages]
+	r.append(_bouton(libelle, func(): page_indices = (page_indices + 1) % pages))
+	return r
+
+
 # --- Carnet d'enquête global (v36) -------------------------------------------
 
 ## Lecture seule : relire une note n'agit jamais sur un niveau, seul le chapitre en cours a un
@@ -205,25 +232,50 @@ func _enquete() -> Array:
 	r.append(_titre("Carnet d'enquête"))
 	r.append(_bouton("Afficher : " + _nom_filtre(filtre_enquete), func(): _filtre_suivant()))
 	var entrees := Jeu.carnet_global(filtre_enquete)
+	var blocs := []
 	var ch_vu := 0
 	for e in entrees:
 		var ch: int = e["chapitre"]
 		if ch != ch_vu:
 			ch_vu = ch
-			r.append(_titre("Chapitre %d : %s" % [ch, Jeu.NOMS_CHAPITRE[ch]]))
+			blocs.append(_titre("Chapitre %d : %s" % [ch, Jeu.NOMS_CHAPITRE[ch]]))
 		var titre: String = e["titre"]
 		var texte: String = e["texte"]
-		r.append(_bouton(("Preuve : " if e["preuve"] else "Relire : ") + titre, func(): Jeu.lire(titre, texte)))
+		blocs.append(_bouton(("Preuve : " if e["preuve"] else "Relire : ") + titre, func(): Jeu.lire(titre, texte)))
 	if entrees.is_empty():
-		r.append(_texte("Rien pour l'instant."))
+		blocs.append(_texte("Rien pour l'instant."))
 	var bilans := Jeu.bilans_figes()
 	if filtre_enquete != 0:
 		bilans = bilans.filter(func(b): return b["chapitre"] == filtre_enquete)
 	if not bilans.is_empty():
-		r.append(_titre("Bilans des chapitres terminés"))
+		blocs.append(_titre("Bilans des chapitres terminés"))
 		for b in bilans:
-			r.append(_texte(str(b["titre"]) + "\n" + "\n".join(PackedStringArray(b["lignes"]))))
+			blocs.append(_texte(str(b["titre"]) + "\n" + "\n".join(PackedStringArray(b["lignes"]))))
+	r.append_array(_page_enquete(blocs))
 	r.append(_bouton("Retour au carnet", func(): changer_page("carnet")))
+	return r
+
+
+## Le carnet complet peut compter une centaine d'entrées et sept bilans : dans le casque, il se lit
+## par pages d'une hauteur raisonnable (v64). À l'écran, la page défile déjà.
+func _page_enquete(blocs: Array) -> Array:
+	if not Jeu.en_vr:
+		return blocs
+	var pages := [[]]
+	var poids := 0.0
+	for b in blocs:
+		var p: float = 1.0 if b["type"] != "texte" else 0.5 * str(b["texte"]).split("\n").size()
+		# Un titre ne reste pas seul en bas d'une page.
+		if poids + p > LIGNES_ENQUETE or (b["type"] == "titre" and poids + p + 1.0 > LIGNES_ENQUETE):
+			pages.append([])
+			poids = 0.0
+		(pages[-1] as Array).append(b)
+		poids += p
+	page_enquete = posmod(page_enquete, pages.size())
+	var r: Array = (pages[page_enquete] as Array).duplicate()
+	if pages.size() > 1:
+		var suivante := (page_enquete + 1) % pages.size()
+		r.append(_bouton("Page suivante (page %d sur %d)" % [page_enquete + 1, pages.size()], func(): page_enquete = suivante))
 	return r
 
 
@@ -237,6 +289,7 @@ func _filtre_suivant() -> void:
 	var choix := [0] + Jeu.chapitres_decouverts()
 	var i := choix.find(filtre_enquete)
 	filtre_enquete = choix[(i + 1) % choix.size()]
+	page_enquete = 0
 
 
 # --- Aides -------------------------------------------------------------------

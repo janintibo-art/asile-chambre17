@@ -171,6 +171,7 @@ func _ready() -> void:
 	_noyau()
 	_sas_sortie()
 	_details()
+	Charte.poser_repere(self, _lot("sas_entree"), 5, Fab.t_pos(Vector3(25.91, 1.6, 7.4), Vector3(0, -90, 0)))
 	_lumieres()
 	zone_niveau = _zone_joueur("ZoneNiveau", EMPRISE)
 	zone_essai = _zone_joueur("ZoneEssai", (ZONES["essai"] as Rect2).grow(-0.3))
@@ -219,7 +220,7 @@ func _ready() -> void:
 # =========================================================================
 
 func _sols_et_plafonds() -> void:
-	_sol = Fab.shader_mat("res://shaders/sol.gdshader")
+	_sol = Charte.sol(5)
 	for z in ZONES:
 		var r: Rect2 = ZONES[z]
 		_dalle(r, COUCHES[z])
@@ -284,7 +285,7 @@ func _pan(centre: Vector3, taille: Vector3, le_long_de_z: bool, cote_a: String, 
 	if taille.x <= 0.001 or taille.y <= 0.001 or taille.z <= 0.001:
 		return
 	Fab.collision(monde, taille, centre)
-	var mur := Fab.m_mur()
+	var mur := Charte.mur(5)
 	var demi := taille
 	var decalage := Vector3.ZERO
 	if le_long_de_z:

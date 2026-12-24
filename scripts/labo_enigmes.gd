@@ -441,7 +441,7 @@ func _tiroir_reference() -> void:
 	_piece(tiroir_ref, z, Vector3(0.6, 0.15, 0.012), Vector3.ZERO, Fab.m_bois())
 	_piece(tiroir_ref, z, Vector3(0.14, 0.025, 0.025), Vector3(0, 0, 0.018), Fab.m_metal_brut())
 	_piece(tiroir_ref, z, Vector3(0.56, 0.012, 0.3), Vector3(0, -0.07, -0.15), Fab.m_bois())
-	Fab.texte(tiroir_ref, "TIROIR DE RÉFÉRENCE", Vector3(0, 0.05, 0.007), 18, 0.0006, Vector3.ZERO, Color("#e9e2cf"))
+	Fab.texte(tiroir_ref, "TIROIR DE RÉFÉRENCE", Vector3(0, 0.05, 0.007), 20, 0.0006, Vector3.ZERO, Color("#e9e2cf"))
 	_fond_tiroir = Fab.collision(labo.monde, Vector3(0.56, 0.02, 0.3), Vector3(33.0, 0.565, 2.84))
 	_fond_tiroir.disabled = true
 	tiroir_ref.fn_invite = func(_t): return "Fermer le tiroir" if tiroir_ouvert else "Ouvrir le tiroir de référence"

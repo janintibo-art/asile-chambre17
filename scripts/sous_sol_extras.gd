@@ -142,7 +142,7 @@ func _manometre() -> void:
 	cadran.layers = int(SousSol.COUCHES[z]) | 1
 	var face := Fab.cylindre(manometre, 0.088, 0.004, Vector3(0, 0, 0.026), Fab.simple("cadran", Color("#e9e2cf"), 0.6), Vector3(90, 0, 0), 20)
 	face.layers = int(SousSol.COUCHES[z]) | 1
-	_t(manometre, "TRÈS PROBABLEMENT\nNORMAL", Vector3(0, -0.035, 0.03), 12, z, Color("#2f5a3a"))
+	_t(manometre, "TRÈS PROBABLEMENT\nNORMAL", Vector3(0, -0.035, 0.03), 18, z, Color("#2f5a3a"))
 	_aiguille = Node3D.new()
 	_aiguille.position = Vector3(0, 0, 0.031)
 	manometre.add_child(_aiguille)

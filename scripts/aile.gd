@@ -128,6 +128,7 @@ func _ready() -> void:
 	_sortie_de_secours()
 	_grille()
 	_meubles()
+	Charte.poser_repere(self, _lot("couloir"), 2, Fab.t_pos(Vector3(5.7, 1.6, 8.4), Vector3(0, 180, 0)))
 	_lumieres()
 	decor = DecorAile.new(self)
 	decor.construire()

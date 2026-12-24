@@ -197,7 +197,7 @@ func _ticket_et_catalogue() -> void:
 	var z := "reception"
 	# Le bac de l'imprimante est solide : le ticket y repose.
 	Fab.collision(archives.monde, Vector3(0.36, 0.015, 0.2), Vector3(23.1, 0.78, 2.08), Vector3(-12, 0, 0))
-	var ticket := archives.papier("T31", "Ticket de recherche", Vector3(0.11, 0.002, 0.15), Vector3(23.1, 0.796, 2.08), Vector3(-12, 0, 0), TEXTE_T31, TITRE_T31, 16, null, true)
+	var ticket := archives.papier("T31", "Ticket de recherche", Vector3(0.11, 0.002, 0.15), Vector3(23.1, 0.796, 2.08), Vector3(-12, 0, 0), TEXTE_T31, TITRE_T31, 20, null, true)
 	ticket.ancre_secours = Fab.t_pos(Vector3(23.1, 0.796, 2.08), Vector3(-12, 0, 0))
 	# Lecteur de tickets à droite de l'écran du catalogue.
 	fente_catalogue = _bouton("FenteCatalogue", "Lecteur de tickets du catalogue", Fab.t_pos(Vector3(26.0, 0.78, 1.93)), Vector3(0.14, 0.09, 0.2))
@@ -393,7 +393,7 @@ func _table_de_comparaison() -> void:
 	voyant_table = _voyant(bouton_comparer, Vector3(0, 0.055, 0.0))
 	bouton_comparer.sur_activer = func(_t): comparer()
 	# Le rapport sortira ici, sur la table.
-	var r := archives.papier("R31", "Rapport de comparaison", Vector3(0.15, 0.002, 0.21), p + Vector3(-0.55, 0.788, 0.2), Vector3(0, 6, 0), TEXTE_R31, TITRE_R31, 16, null, true)
+	var r := archives.papier("R31", "Rapport de comparaison", Vector3(0.15, 0.002, 0.21), p + Vector3(-0.55, 0.788, 0.2), Vector3(0, 6, 0), TEXTE_R31, TITRE_R31, 20, null, true)
 	r.ancre_secours = Fab.t_pos(p + Vector3(-0.55, 0.79, 0.2), Vector3(0, 6, 0))
 	r.activer_objet(false)
 
@@ -705,7 +705,7 @@ func _registre() -> void:
 	archives._bloc(z, Vector3(0.26, 0.012, 0.14), bac, Fab.m_metal_brut())
 	bouton_relever = _touche("BoutonRelever", "RELEVER", Fab.t_pos(Vector3(28.95, 1.36, 12.785), Vector3(0, 180, 0)), Vector3(0.16, 0.07, 0.016), z, 26)
 	bouton_relever.sur_activer = func(_t): relever()
-	var t := archives.papier("TR31", "Trace de consultation", Vector3(0.11, 0.002, 0.13), bac + Vector3(0, 0.008, 0), Vector3(0, 180, 0), TEXTE_TR31, TITRE_TR31, 16, null, true)
+	var t := archives.papier("TR31", "Trace de consultation", Vector3(0.11, 0.002, 0.13), bac + Vector3(0, 0.008, 0), Vector3(0, 180, 0), TEXTE_TR31, TITRE_TR31, 20, null, true)
 	t.ancre_secours = Fab.t_pos(bac + Vector3(0, 0.008, 0), Vector3(0, 180, 0))
 	t.activer_objet(false)
 	_montrer_phase(false)
@@ -960,7 +960,7 @@ func _armoire() -> void:
 		var valeur: String = valeurs[k]
 		t.sur_activer = func(_tn): appuyer_touche(valeur, t)
 		touches.append(t)
-	Fab.texte(archives, "EFFACER = EFF.   VALIDER = OK", Vector3.ZERO, 16, 0.0006, Vector3.ZERO, Color("#a8a495")).transform = b * Fab.t_pos(Vector3(0, -0.215, 0.032))
+	Fab.texte(archives, "OK = VALIDER", Vector3.ZERO, 20, 0.0006, Vector3.ZERO, Color("#a8a495")).transform = b * Fab.t_pos(Vector3(0, -0.215, 0.032))
 	_montrer_armoire()
 
 

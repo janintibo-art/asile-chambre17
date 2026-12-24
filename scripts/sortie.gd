@@ -192,6 +192,7 @@ func _ready() -> void:
 	_atelier()
 	_hall()
 	_sas_cour()
+	Charte.poser_repere(self, _lot("sas_labo"), 6, Fab.t_pos(Vector3(47.91, 1.6, 7.2), Vector3(0, -90, 0)))
 	_lumieres()
 	zone_niveau = _zone_joueur("ZoneNiveau", EMPRISE)
 	zone_atelier = _zone_joueur("ZoneAtelier", (ZONES["atelier"] as Rect2).grow(-0.3))
@@ -265,11 +266,16 @@ static func mur_de(zone: String) -> Material:
 			return Fab.usure("mur_sortie_brut", {"couleur": Color("#7f817c"), "couleur_bande": Color("#5c5f5b"), "hauteur_bande": 1.2,
 				"couleur_ecaille": Color("#9a9b94"), "ecaillage": 1.0, "seuil_ecaille": 0.7, "coulures": 0.8, "salete": 0.6,
 				"echelle": 0.5, "rugosite": 0.92, "contraste": 0.18})
-	return Fab.m_mur()
+	return Charte.mur(5)
 
 
 func _sol_de(zone: String) -> ShaderMaterial:
 	var amb: String = AMBIANCE_ZONE.get(zone, "")
+	if amb == "":
+		# Le sas du laboratoire : le même sol que de l'autre côté (v64).
+		if not _sols.has(amb):
+			_sols[amb] = Charte.sol(5)
+		return _sols[amb]
 	if amb != "propre" and amb != "brut":
 		return _sol
 	if not _sols.has(amb):

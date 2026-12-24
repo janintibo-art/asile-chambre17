@@ -70,7 +70,7 @@ func _groupes() -> Array:
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
 		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
-		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41], ["deplacement", _deplacement_v42], ["sous_sol_extras", _sous_sol_extras_v44], ["labo_ceinture", _labo_ceinture_v45], ["campagne6", _campagne6_v46], ["sortie_service", _sortie_v46], ["sortie_enigmes", _sortie_enigmes_v47], ["sortie_g61", _sortie_g61_v47], ["sortie_fin", _sortie_fin_v47], ["sortie_o61", _sortie_o61_v49], ["sortie_veilleur", _sortie_veilleur_v49], ["memoire6", _memoire6_v50], ["finitions6", _finitions6_v50], ["audit10", _audit10_v51], ["cour", _cour_v52], ["cour_enigmes", _cour_enigmes_v53], ["cour_combat", _cour_combat_v54], ["cour_finitions", _cour_finitions_v56], ["modeles", _modeles_v62], ["outils62", _outils_v62], ["qualite63", _qualite_v63],
+		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41], ["deplacement", _deplacement_v42], ["sous_sol_extras", _sous_sol_extras_v44], ["labo_ceinture", _labo_ceinture_v45], ["campagne6", _campagne6_v46], ["sortie_service", _sortie_v46], ["sortie_enigmes", _sortie_enigmes_v47], ["sortie_g61", _sortie_g61_v47], ["sortie_fin", _sortie_fin_v47], ["sortie_o61", _sortie_o61_v49], ["sortie_veilleur", _sortie_veilleur_v49], ["memoire6", _memoire6_v50], ["finitions6", _finitions6_v50], ["audit10", _audit10_v51], ["cour", _cour_v52], ["cour_enigmes", _cour_enigmes_v53], ["cour_combat", _cour_combat_v54], ["cour_finitions", _cour_finitions_v56], ["modeles", _modeles_v62], ["outils62", _outils_v62], ["qualite63", _qualite_v63], ["campagne64", _campagne_v64],
 	]
 
 
@@ -95,6 +95,11 @@ func _modeles_v62() -> void:
 
 func _outils_v62() -> void:
 	await TestsDecors.new(self).outils()
+
+
+## v64 (audit de la v61) : campagne entière sans combat, charte des secteurs, page Carnet.
+func _campagne_v64() -> void:
+	await TestsCampagne.new(self).lancer()
 
 
 func _lancer() -> void:
@@ -7293,10 +7298,23 @@ func _carnet_global_v36() -> void:
 		vers.call()
 	var e_pc := m.entrees()
 	Jeu.en_vr = true
-	var e_vr := m.entrees()
+	# v64 : en VR, le carnet complet se lit par pages ; mises bout à bout, elles donnent la même chose.
+	var e_vr := []
+	for k in 30:
+		var suite: Callable
+		for e in m.entrees():
+			if str(e["texte"]).begins_with("Page suivante"):
+				suite = e["action"]
+			elif not e_vr.any(func(x): return x["texte"] == e["texte"]):
+				e_vr.append(e)
+		if suite.is_valid():
+			suite.call()
+		if not suite.is_valid() or m.page_enquete == 0:
+			break
+	e_vr.append(e_vr.pop_at(e_vr.find_custom(func(x): return x["texte"] == "Retour au carnet")))
 	Jeu.en_vr = false
 	var textes := e_pc.map(func(e): return str(e["texte"]))
-	ok(m.page == "enquete" and m.onglet_actif() == "carnet" and str(textes) == str(e_vr.map(func(e): return str(e["texte"]))) and textes.has("Chapitre 1 : la chambre 17") and textes.has("Preuve : Dossier N01") and textes.has("Relire : Catalogue N31") and textes.has("Bilans des chapitres terminés") and textes.back() == "Retour au carnet", "CG10 le carnet mène au carnet d'enquête (l'onglet Carnet reste actif), identique sur PC et en VR : chapitres, notes, preuves, bilans, retour")
+	ok(m.page == "enquete" and m.onglet_actif() == "carnet" and str(textes) == str(e_vr.map(func(e): return str(e["texte"]))) and textes.has("Chapitre 1 : la chambre 17") and textes.has("Preuve : Dossier N01") and textes.has("Relire : Catalogue N31") and textes.has("Bilans des chapitres terminés") and textes.back() == "Retour au carnet", "CG10 le carnet mène au carnet d'enquête (l'onglet Carnet reste actif), identique sur PC et en VR (par pages) : chapitres, notes, preuves, bilans, retour")
 	var filtres := []
 	for k in 5:
 		filtres.append(m.filtre_enquete)

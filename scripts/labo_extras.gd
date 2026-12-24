@@ -237,7 +237,7 @@ func _distributeur() -> void:
 	distributeur.sur_activer = func(_t): distribuer(true)
 	for k in MAX_ETIQUETTES:
 		var e := _b(labo, Vector3(0.09, 0.002, 0.03), Vector3(28.6 - k * 0.12, 0.902 + k * 0.001, 12.15), Fab.simple("etiquette_blanche", Color("#f2efe4"), 0.9), z, Vector3(0, 12.0 * k - 8.0, 0))
-		Fab.texte(e, "ÉTIQUETTE\nMANQUANTE", Vector3(0, 0.0015, 0), 14, 0.0005, Vector3(-90, 0, 0), Color("#22241f"))
+		Fab.texte(e, "ÉTIQUETTE\nMANQUANTE", Vector3(0, 0.0015, 0), 18, 0.0005, Vector3(-90, 0, 0), Color("#22241f"))
 		e.visible = false
 		_etiquettes.append(e)
 
@@ -270,7 +270,7 @@ func _test_imprimante() -> void:
 	var t := Fab.t_pos(Vector3(37.3, 0, 2.4), Vector3(0, -90, 0))
 	test_imprimante = _bouton("TestImprimante", "TEST IMPRIMANTE", t * Fab.t_pos(Vector3(-0.36, 0.84, 0.27), Vector3(-60, 0, 0)), Vector3(0.17, 0.06, 0.03))
 	_b(test_imprimante, Vector3(0.15, 0.05, 0.015), Vector3.ZERO, Fab.simple("touche_test", Color("#b8b0a0"), 0.5), z)
-	Fab.texte(test_imprimante, "TEST IMPRIMANTE", Vector3(0, 0, 0.009), 16, 0.0006)
+	Fab.texte(test_imprimante, "TEST\nIMPRIMANTE", Vector3(0, 0, 0.009), 20, 0.0006)
 	test_imprimante.sur_activer = func(_t): tester_imprimante(true)
 
 
@@ -290,7 +290,7 @@ func _interphone() -> void:
 	interphone = _bouton("Interphone", "Interphone de bureau", Fab.t_pos(Vector3(38.12, 1.35, 1.4), Vector3(0, 90, 0)), Vector3(0.16, 0.22, 0.06))
 	_b(interphone, Vector3(0.14, 0.2, 0.04), Vector3.ZERO, Fab.simple("interphone", Color("#c9c2a6"), 0.6), z)
 	_b(interphone, Vector3(0.05, 0.03, 0.01), Vector3(0, -0.05, 0.022), Fab.simple("touche_appel", Color("#8d2f28"), 0.6), z)
-	Fab.texte(interphone, "SERVICE\nMÉMOIRE", Vector3(0, 0.05, 0.021), 18, 0.0006, Vector3.ZERO, Color("#22241f"))
+	Fab.texte(interphone, "SERVICE\nMÉMOIRE", Vector3(0, 0.05, 0.021), 20, 0.0006, Vector3.ZERO, Color("#22241f"))
 	interphone.fn_invite = func(_t): return "Appeler le service mémoire"
 	interphone.sur_activer = func(_t): appeler(true)
 

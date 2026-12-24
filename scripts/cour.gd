@@ -256,6 +256,7 @@ func _ready() -> void:
 	_jardin()
 	_lointain()
 	_details()
+	Charte.poser_repere(self, _lot("sas_labo"), 7, Fab.t_pos(Vector3(71.91, 1.6, 9.0), Vector3(0, -90, 0)))
 	_lumieres()
 	combat = CombatManager.new(self)
 	combat.name = "Combat"

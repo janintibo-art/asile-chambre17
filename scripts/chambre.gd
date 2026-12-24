@@ -460,7 +460,7 @@ func _table_de_nuit() -> void:
 	lampe_uv.rotation_degrees = Vector3(0, 70, 0)
 	lampe_uv.ancre_secours = Fab.t_pos(Vector3(1.70, 0.81, 0.98), Vector3(0, 70, 0))
 	var carte := _papier("I02", "Carte de la lampe", Vector3(0.085, 0.002, 0.055), Vector3.ZERO, Vector3.ZERO,
-		"LAMPE D'INSPECTION / UV / 1 PILE AA", "Carte dans le tiroir", 30, tiroir_haut)
+		"LAMPE D'INSPECTION / UV / 1 PILE AA", "Carte dans le tiroir", 22, tiroir_haut)
 	carte.position = Vector3(0.12, -0.054, -0.2)
 	carte.rotation_degrees = Vector3(0, -8, 0)
 	carte.ancre_secours = Fab.t_pos(Vector3(1.88, 0.785, 0.95))
@@ -757,7 +757,7 @@ func _horloge() -> void:
 	# Dans le repère de l'horloge : -Z... le cadran regarde vers +Z local (vers l'ouest dans la chambre).
 	# Boîtier, cadran, graduations et dos : modèle 3D
 	Fab.instance_modele(horloge, "Horloge")
-	Fab.texte(horloge, "QUARTZ", Vector3(0, -0.026, -0.0505), 18, 0.0006, Vector3(0, 180, 0), Color("#8f8f88"))
+	Fab.texte(horloge, "QUARTZ", Vector3(0, -0.026, -0.0505), 20, 0.0006, Vector3(0, 180, 0), Color("#8f8f88"))
 	for h in 12:
 		var a := deg_to_rad(h * 30.0)
 		var num := 12 if h == 0 else h
@@ -1015,7 +1015,7 @@ func _bureau() -> void:
 	# Note assemblée (apparaît quand les trois fragments sont placés)
 	note_complete = _papier("NOTE", "Ordre de service", Vector3(0.13, 0.002, 0.26), Vector3(0.62, 0.767, 3.92), Vector3(0, 90, 0),
 		"SERVICE TECHNIQUE — ACCÈS CHAMBRE 17\n\nSuite à l'incident, le verrou de secours a été reconfiguré.\nLe code temporaire correspond à l'heure exacte de l'incident, telle qu'indiquée par l'horloge de la chambre.\nFormat HHMM, quatre chiffres, sans séparateur. Ne pas modifier le réglage de l'horloge avant inspection.\n\nCopie interne — à détruire.",
-		"Ordre de service (reconstitué)", 18)
+		"Ordre de service (reconstitué)", 20)
 	note_complete.essentiel = true
 	note_complete.ancre_secours = Fab.t_pos(Vector3(0.62, 0.767, 3.92), Vector3(0, 90, 0))
 	note_complete.activer_objet(false)
@@ -1133,7 +1133,7 @@ func _porte_et_panneau() -> void:
 	add_child(pan)
 	# Boîtier, gaines (plafond et digicode) et câbles : modèle 3D, fixe
 	lot.modele("Panneau", pan.transform)
-	Fab.texte(pan, "ALIM. VERROU — SECOURS", Vector3(0, 0.15, 0.0705), 18, 0.0006, Vector3.ZERO, Color("#d8d2bf"))
+	Fab.texte(pan, "ALIM. VERROU — SECOURS", Vector3(0, 0.15, 0.0705), 20, 0.0006, Vector3.ZERO, Color("#d8d2bf"))
 	# Logement du fusible (visible quand le cache est ouvert)
 	logement = Bouton.new()
 	logement.name = "Logement"
@@ -1227,7 +1227,7 @@ func _porte_et_panneau() -> void:
 		var valeur: String = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "EFFACER", "0", "VALIDER"][k]
 		t.sur_activer = func(_tn): appuyer_touche(valeur, t)
 		touches.append(t)
-	Fab.texte(dg, "EFFACER = EFF.   VALIDER = OK", Vector3(0, -0.118, 0.036), 18, 0.0005, Vector3.ZERO, Color("#a8a495"))
+	Fab.texte(dg, "OK = VALIDER", Vector3(0, -0.118, 0.036), 20, 0.0006, Vector3.ZERO, Color("#a8a495"))
 	_rafraichir_ecran()
 
 
@@ -2006,7 +2006,7 @@ func _repas() -> void:
 	Fab.collision(monde, Vector3(0.26, 0.018, 0.36), base.origin + Vector3(0, 0.009, 0))
 	var carte := Fab.boite(self, Vector3(0.05, 0.0012, 0.075), base.origin + Vector3(0.093, 0.0068, -0.08), Fab.simple("etiquette", Color("#e3dcc5"), 0.9), Vector3(0, -6, 0))
 	carte.name = "MenuDuJour"
-	Fab.texte(carte, "MENU DU JOUR\nRagoût du chef\n(ne pas demander)", Vector3(0, 0.0008, 0), 18, 0.00028, Vector3(-90, 90, 0), Color("#3a3128"))
+	Fab.texte(carte, "MENU DU JOUR\nRagoût du chef\n(ne pas demander)", Vector3(0, 0.0008, 0), 20, 0.0004, Vector3(-90, 90, 0), Color("#3a3128"))
 	# Le bol (objet à prendre) et son ragoût gris
 	repas = _objet("R01", "Bol de ragoût douteux", Vector3(0.133, 0.055, 0.133), Fab.simple("bol", Color("#d8ccb0"), 0.4), base.origin + Vector3(0, 0.0325, -0.07), Vector3.ZERO, null, false, "cyl")
 	repas.mass = 0.35
@@ -2214,7 +2214,7 @@ func _sonnette() -> void:
 	add_child(sonnette)
 	bouton_appel = Fab.instance_modele(sonnette, "BoutonAppel")
 	sonnette.forme_boite(Vector3(0.04, 0.07, 0.07), Vector3(0.0, 0.0, 0.0))
-	Fab.texte(self, "APPEL\nINFIRMIÈRE", base.origin + Vector3(0.0332, -0.058, 0.0), 22, 0.00032, Vector3(0, 90, 0), Color("#2a2520"))
+	Fab.texte(self, "APPEL", base.origin + Vector3(0.0332, -0.058, 0.0), 30, 0.0004, Vector3(0, 90, 0), Color("#2a2520"))
 	var sm := SphereMesh.new()
 	sm.radius = 0.0075
 	sm.height = 0.008

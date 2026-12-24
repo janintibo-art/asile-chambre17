@@ -159,7 +159,7 @@ func _preuves() -> void:
 	_b(plan, Vector3(0.004, 0.07, 0.001), Vector3(0.1, -0.005, 0.0035), encre, "audio")
 	Fab.texte(plan, "ARCHIVES", Vector3(-0.1, 0.03, 0.0045), 18, 0.0007)
 	Fab.texte(plan, "NIVEAU -1", Vector3(0.1, -0.07, 0.0045), 18, 0.0007, Vector3.ZERO, Color("#7a2b22"))
-	Fab.texte(plan, "Dossiers originaux uniquement. Accès réservé.", Vector3(0, -0.125, 0.003), 16, 0.0007)
+	Fab.texte(plan, "Dossiers originaux uniquement. Accès réservé.", Vector3(0, -0.125, 0.003), 18, 0.0007)
 	plan.sur_activer = func(_t):
 		Jeu.ajouter_note("P34", TITRE_P34, TEXTE_P34)
 		Jeu.lire(TITRE_P34, TEXTE_P34)
