@@ -1,7 +1,7 @@
 extends Node
 ## Bus audio, ambiances en boucle et sons ponctuels spatialisés.
 
-const BUS := ["Voix", "Ambiance", "Effets", "Couloir"]
+const BUS := ["Voix", "Ambiance", "Effets", "Couloir", "Musique"]
 ## Le couloir s'entend étouffé tant que la porte de la chambre est fermée (filtre passe-bas).
 const COUPURE_FERMEE := 650.0
 const COUPURE_OUVERTE := 18000.0
@@ -67,6 +67,7 @@ func appliquer_volumes() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Voix"), linear_to_db(max(0.0001, r["vol_voix"])))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Ambiance"), linear_to_db(max(0.0001, r["vol_ambiance"])))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Effets"), linear_to_db(max(0.0001, r["vol_effets"])))
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Musique"), linear_to_db(max(0.0001, r["vol_musique"])))
 
 
 func flux(nom: String, boucle := false) -> AudioStream:

@@ -376,6 +376,8 @@ func _demarrer() -> void:
 	interface.regler_fondu(1.0)
 	_bloquer(true)
 	Jeu.demarrage_direct = false
+	if not Jeu.reprise_directe:
+		Musique.accueil()
 	if Jeu.reprise_directe:
 		# Changement de chapitre : la partie en mémoire continue dans le décor tout juste construit.
 		Jeu.reprise_directe = false
@@ -452,6 +454,7 @@ func _engager_depart(candidat: Dictionary, sans_ecrire := false) -> void:
 		# Une seule écriture : la scène rechargée reprend la partie neuve déjà en mémoire.
 		_reconstruire()
 		return
+	Musique.chapitre(chapitre_construit)
 	Jeu.chrono_actif = true
 	_bloquer(false)
 	if chapitre_construit == 7:
@@ -520,6 +523,7 @@ func _continuer(d: Dictionary) -> void:
 func _reconstruire() -> void:
 	# Aucun son ponctuel de l'ancien décor ne passe par-dessus le nouveau (v25).
 	Sons.arreter_ponctuels()
+	Musique.arreter(0.6)
 	Jeu.en_pause = false
 	Jeu.reprise_directe = true
 	_recharger()
@@ -545,6 +549,8 @@ func _placer_joueur(pos: Vector3, cap: float) -> void:
 ## La partie en mémoire (Jeu) reprend dans le décor construit.
 func _reprendre() -> void:
 	interface.fermer_ecran()
+	# Un chapitre déjà fini affiche son rapport juste après : rapport() prend alors le relais.
+	Musique.chapitre(chapitre_construit)
 	if chapitre_construit == 7:
 		cour.restaurer_etat()
 		var ancre7: Array = cour.ancre_reprise(Jeu.point_controle)
@@ -918,6 +924,7 @@ func _fin_chapitre() -> void:
 	if _fin:
 		return
 	_fin = true
+	Musique.arreter(3.0)
 	# Sortie très rapide, avant la fin de l'introduction : elle s'arrête là, pour que sa voix
 	# et ses sous-titres ne passent pas par-dessus l'annonce de l'alerte (v20).
 	if _intro_active:
@@ -931,6 +938,7 @@ func _fin_chapitre() -> void:
 ## Écran « Chapitre 1 terminé » avec le rapport de sortie (durée, aides, preuves, bêtises).
 func _ecran_fin() -> void:
 	_bloquer(true)
+	Musique.rapport()
 	interface.regler_fondu(1.0)
 	interface.ouvrir_ecran(Fin.TITRE, Fin.TEXTE,
 		[["Rejouer la chambre 17", func(): recommencer()], [Fin.BOUTON_AILE, func(): _proposer_aile()], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
@@ -944,6 +952,7 @@ func _fin_aile() -> void:
 	if _fin:
 		return
 	_fin = true
+	Musique.arreter(3.0)
 	if _intro_active:
 		_intro_active = false
 		Jeu.intro_terminee = true
@@ -975,6 +984,7 @@ func _fin_aile() -> void:
 ## Écran « Chapitre 2 terminé » avec le rapport d'exploration du secteur B.
 func _ecran_fin_aile() -> void:
 	_bloquer(true)
+	Musique.rapport()
 	interface.regler_fondu(1.0)
 	interface.ouvrir_ecran(Fin.TITRE_2, Fin.TEXTE_2,
 		[["Rejouer l'aile abandonnée", func(): recommencer()], [Fin.BOUTON_ARCHIVES, func(): _proposer_archives()], ["Revenir à la chambre 17", func(): aller_au_chapitre(1)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
@@ -987,6 +997,7 @@ func _fin_archives() -> void:
 	if _fin:
 		return
 	_fin = true
+	Musique.arreter(3.0)
 	if _intro_active:
 		_intro_active = false
 		Jeu.intro_terminee = true
@@ -1016,6 +1027,7 @@ func _fin_archives() -> void:
 ## Écran « Chapitre 3 terminé » avec le rapport de consultation des archives.
 func _ecran_fin_archives() -> void:
 	_bloquer(true)
+	Musique.rapport()
 	interface.regler_fondu(1.0)
 	interface.ouvrir_ecran(Fin.TITRE_3, Fin.TEXTE_3,
 		[["Rejouer les archives", func(): recommencer()], [Fin.BOUTON_SOUS_SOL, func(): _proposer_sous_sol()], ["Revenir à l'aile abandonnée", func(): aller_au_chapitre(2)], ["Revenir à la chambre 17", func(): aller_au_chapitre(1)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
@@ -1028,6 +1040,7 @@ func _fin_sous_sol() -> void:
 	if _fin:
 		return
 	_fin = true
+	Musique.arreter(3.0)
 	if _intro_active:
 		_intro_active = false
 		Jeu.intro_terminee = true
@@ -1047,6 +1060,7 @@ func _fin_sous_sol() -> void:
 ## Écran « Chapitre 4 terminé » : rejouer, revenir aux chapitres ouverts, quitter.
 func _ecran_fin_sous_sol() -> void:
 	_bloquer(true)
+	Musique.rapport()
 	interface.regler_fondu(1.0)
 	interface.ouvrir_ecran(Fin.TITRE_4, Fin.TEXTE_4,
 		[["Rejouer le sous-sol", func(): recommencer()], [Fin.BOUTON_LABO, func(): _proposer_labo()], ["Revenir aux archives", func(): aller_au_chapitre(3)], ["Revenir à l'aile abandonnée", func(): aller_au_chapitre(2)], ["Revenir à la chambre 17", func(): aller_au_chapitre(1)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
@@ -1097,6 +1111,7 @@ func _defaite_sous_sol() -> void:
 	if _fin or _defaite:
 		return
 	_defaite = true
+	Musique.defaite()
 	if sous_sol != null:
 		sous_sol.arreter_narration()
 	elif laboratoire != null:
@@ -1142,6 +1157,7 @@ func _fin_sortie() -> void:
 	if _fin:
 		return
 	_fin = true
+	Musique.arreter(3.0)
 	if _intro_active:
 		_intro_active = false
 		Jeu.intro_terminee = true
@@ -1165,6 +1181,7 @@ func _fin_sortie() -> void:
 ## aux chapitres ouverts, quitter.
 func _ecran_fin_sortie() -> void:
 	_bloquer(true)
+	Musique.rapport()
 	interface.regler_fondu(1.0)
 	interface.ouvrir_ecran(Fin.TITRE_6, Fin.TEXTE_6,
 		[["Rejouer la sortie de service", func(): recommencer()], [Fin.BOUTON_COUR, func(): _proposer_cour()], ["Revenir au laboratoire", func(): aller_au_chapitre(5)], ["Revenir au sous-sol", func(): aller_au_chapitre(4)], ["Revenir aux archives", func(): aller_au_chapitre(3)], ["Revenir à l'aile abandonnée", func(): aller_au_chapitre(2)], ["Revenir à la chambre 17", func(): aller_au_chapitre(1)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
@@ -1184,6 +1201,7 @@ func _fin_cour() -> void:
 	if _fin:
 		return
 	_fin = true
+	Musique.arreter(3.0)
 	if _intro_active:
 		_intro_active = false
 		Jeu.intro_terminee = true
@@ -1203,6 +1221,7 @@ func _fin_cour() -> void:
 ## « Continuer » : le chapitre 8 n'existe pas encore.
 func _ecran_fin_cour() -> void:
 	_bloquer(true)
+	Musique.rapport()
 	interface.regler_fondu(1.0)
 	interface.ouvrir_ecran(Fin.TITRE_7, Fin.TEXTE_7,
 		[["Rejouer la cour", func(): recommencer()], ["Revenir à la sortie de service", func(): aller_au_chapitre(6)], ["Revenir au laboratoire", func(): aller_au_chapitre(5)], ["Revenir au sous-sol", func(): aller_au_chapitre(4)], ["Revenir aux archives", func(): aller_au_chapitre(3)], ["Revenir à l'aile abandonnée", func(): aller_au_chapitre(2)], ["Revenir à la chambre 17", func(): aller_au_chapitre(1)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
@@ -1226,6 +1245,7 @@ func _fin_laboratoire() -> void:
 	if _fin:
 		return
 	_fin = true
+	Musique.arreter(3.0)
 	if _intro_active:
 		_intro_active = false
 		Jeu.intro_terminee = true
@@ -1245,6 +1265,7 @@ func _fin_laboratoire() -> void:
 ## chapitres ouverts, quitter.
 func _ecran_fin_laboratoire() -> void:
 	_bloquer(true)
+	Musique.rapport()
 	interface.regler_fondu(1.0)
 	interface.ouvrir_ecran(Fin.TITRE_5, Fin.TEXTE_5,
 		[["Rejouer le laboratoire", func(): recommencer()], [Fin.BOUTON_SORTIE, func(): _proposer_sortie()], ["Revenir au sous-sol", func(): aller_au_chapitre(4)], ["Revenir aux archives", func(): aller_au_chapitre(3)], ["Revenir à l'aile abandonnée", func(): aller_au_chapitre(2)], ["Revenir à la chambre 17", func(): aller_au_chapitre(1)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())

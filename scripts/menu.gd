@@ -503,6 +503,7 @@ func _affichage() -> Array:
 	r.append(_cycle("vol_voix", niveaux, lib, "Volume des voix"))
 	r.append(_cycle("vol_ambiance", niveaux, lib, "Volume de l'ambiance"))
 	r.append(_cycle("vol_effets", niveaux, lib, "Volume des effets"))
+	r.append(_cycle("vol_musique", niveaux, lib, "Volume de la musique"))
 	r.append(_oui_non("mesures", "Mesures de performance (fichier CSV)"))
 	if Jeu.reglages["mesures"]:
 		r.append(_texte(Mesures.resume()))
@@ -607,6 +608,7 @@ func _partie() -> Array:
 # (dossier licences du dépôt). Le texte de la voix change avec la voix choisie.
 
 const CREDIT_VOIX := "Voix de l'interphone : synthèse SVOX Pico (licence Apache 2.0), passée dans un vieux haut-parleur."
+const CREDIT_MUSIQUES := "Musiques : composées pour ce jeu, avec les instruments FluidR3 GM de Frank Wen (licence MIT)."
 const COPYRIGHT_VENDORS := "Copyright (c) 2022-present Godot XR contributors (see CONTRIBUTORS.md)."
 
 
@@ -619,6 +621,7 @@ static func texte_credits() -> String:
 		"Moteur : Godot Engine %d.%d.%d, licence MIT (godotengine.org)." % [v["major"], v["minor"], v["patch"]],
 		"Réalité virtuelle : OpenXR et le greffon Godot OpenXR Vendors (licence MIT). Sur le Quest, chargeur OpenXR de Meta (licence Apache 2.0).",
 		CREDIT_VOIX,
+		CREDIT_MUSIQUES,
 		"Modèles 3D, textures, sons et logo : fabriqués pour ce jeu.",
 		"Polices du logo : Bebas Neue et Oswald (SIL Open Font License 1.1), Special Elite (licence Apache 2.0).",
 		"",

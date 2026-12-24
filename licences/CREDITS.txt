@@ -10,11 +10,17 @@ Fabriqué pour ce jeu
   Modèles 3D (scripts Blender dans outils/modeles)
   Textures (dessinées par le code du jeu)
   Sons et ambiances (scripts dans outils/sons)
+  Musiques, compositions originales (outils/sons/musiques.py)
   Logo et images de l'installateur
 
 Voix de l'interphone
 --------------------
   Synthèse vocale SVOX Pico (voix française fr-FR), passée dans un filtre de vieux haut-parleur (outils/sons/voix.py).
+
+Instruments des musiques
+------------------------
+  FluidR3 GM, Copyright (c) 2000-2002, 2008 Frank Wen, licence MIT, joués avec FluidSynth.
+  Texte de la licence : AUTRES_LICENCES.txt
 
 Moteur et réalité virtuelle
 ---------------------------
