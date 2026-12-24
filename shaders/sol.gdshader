@@ -7,6 +7,11 @@ uniform vec3 sale : source_color = vec3(0.20, 0.17, 0.13);
 uniform sampler2D bruit : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform float taille = 0.30;
 uniform float humidite = 0.5;
+// v55 (cour) : pavés rectangulaires (rapport longueur / largeur), rangs décalés, damier atténué.
+// Valeurs par défaut : le carrelage d'avant, inchangé.
+uniform float rapport = 1.0;
+uniform float decalage = 0.0;
+uniform float damier_force = 1.0;
 
 varying vec3 wp;
 
@@ -15,10 +20,11 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 c = wp.xz / taille;
+	vec2 c = wp.xz / vec2(taille * rapport, taille);
+	c.x += decalage * mod(floor(c.y), 2.0);
 	vec2 cell = floor(c);
 	vec2 f = fract(c);
-	float damier = mod(cell.x + cell.y, 2.0);
+	float damier = mod(cell.x + cell.y, 2.0) * damier_force;
 	float n = texture(bruit, wp.xz * 0.35).r;
 	float n2 = texture(bruit, wp.xz * 2.3 + vec2(0.31, 0.77)).r;
 	float var_carreau = texture(bruit, cell * 0.137).r;

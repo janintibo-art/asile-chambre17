@@ -169,6 +169,14 @@ const RECHARGE_MAINTENANCE := Vector3(94.45, 1.0, 35.88)
 const CIBLE_SIMULATION := Vector3(96.4, 1.45, 38.85)
 ## Couches de rendu par lieu (aucune à l'extérieur : tout est sur la couche 1).
 const COUCHES := {}
+## v55 : décor en 3D fait dans Blender (outils/modeles/cour.py) et ciel peint.
+const MODELES_COUR := "res://modeles/cour.glb"
+const CIEL_COUR := "res://textures/ciel_cour.png"
+## Bâtiments dont les murs donnant sur la cour ont des fenêtres (la serre est vitrée, le porche
+## ouvert, le sas du laboratoire n'a pas de vue).
+const BATIMENTS_FENETRES := ["kiosque", "maintenance", "relais", "sas_pavillon"]
+## Distance au-delà de laquelle les petits éléments de décor ne sont plus dessinés.
+const DISTANCE_PETITS := 32.0
 
 @warning_ignore("unused_signal")
 signal fin_chapitre
@@ -204,6 +212,9 @@ var combat: CombatManager
 var emetteur: Stabilisateur
 var ceinture: Ceinture
 var rencontres: RencontresCour
+## v55 : maillages de modeles/cour.glb par nom, et le nœud qui porte les modèles posés.
+var _maillages: Dictionary = {}
+var decor_3d: Node3D
 
 
 func _ready() -> void:
@@ -222,6 +233,9 @@ func _ready() -> void:
 	lumieres = Node3D.new()
 	lumieres.name = "Lumieres"
 	add_child(lumieres)
+	decor_3d = Node3D.new()
+	decor_3d.name = "Decor3D"
+	add_child(decor_3d)
 	for z in ZONES:
 		lots[z] = Fab.Lot.new()
 	lots["loin"] = Fab.Lot.new()
@@ -239,6 +253,7 @@ func _ready() -> void:
 	_batiments()
 	_jardin()
 	_lointain()
+	_details()
 	_lumieres()
 	combat = CombatManager.new(self)
 	combat.name = "Combat"
@@ -277,27 +292,33 @@ func _physics_process(_delta: float) -> void:
 # Ciel et environnement (un seul WorldEnvironment : celui de la scène principale)
 # =========================================================================
 
-## Jour gris d'extérieur (dossier, 05) : ciel simple et lointain, brume légère, ambiance du ciel.
+## Jour gris d'extérieur (dossier, 05) : ciel nuageux irrégulier et lointain (panorama peint, v55),
+## brume légère, ambiance du ciel.
 static func regler_environnement(e: Environment, mobile: bool) -> void:
-	var ciel := ProceduralSkyMaterial.new()
-	ciel.sky_top_color = Color("#7f8b94")
-	ciel.sky_horizon_color = Color("#c2c6c4")
-	ciel.ground_bottom_color = Color("#4d4f4a")
-	ciel.ground_horizon_color = Color("#a9aba5")
-	ciel.sky_curve = 0.12
-	ciel.sun_angle_max = 1.0
-	ciel.sky_energy_multiplier = 1.0
 	var s := Sky.new()
-	s.sky_material = ciel
+	var tex: Texture2D = load(CIEL_COUR) if ResourceLoader.exists(CIEL_COUR) else null
+	if tex != null:
+		var pano := PanoramaSkyMaterial.new()
+		pano.panorama = tex
+		pano.energy_multiplier = 1.05
+		s.sky_material = pano
+	else:
+		var ciel := ProceduralSkyMaterial.new()
+		ciel.sky_top_color = Color("#7f8b94")
+		ciel.sky_horizon_color = Color("#c2c6c4")
+		ciel.ground_bottom_color = Color("#4d4f4a")
+		ciel.ground_horizon_color = Color("#a9aba5")
+		ciel.sky_curve = 0.12
+		s.sky_material = ciel
 	s.radiance_size = Sky.RADIANCE_SIZE_64 if mobile else Sky.RADIANCE_SIZE_128
 	e.sky = s
 	e.background_mode = Environment.BG_SKY
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_sky_contribution = 0.85
+	e.ambient_light_sky_contribution = 0.9
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.fog_enabled = true
-	e.fog_light_color = Color("#b8bdbc")
-	e.fog_density = 0.006
+	e.fog_light_color = Color("#c3c3bc")
+	e.fog_density = 0.0045
 	e.fog_sky_affect = 0.0
 	if e.volumetric_fog_enabled:
 		e.volumetric_fog_density = 0.004
@@ -323,16 +344,20 @@ func _sol_de(zone: String) -> ShaderMaterial:
 		var m := Fab.shader_mat("res://shaders/sol.gdshader")
 		match amb:
 			"paves":
-				m.set_shader_parameter("clair", Color("#8f8a7e"))
-				m.set_shader_parameter("sombre", Color("#77736a"))
-				m.set_shader_parameter("taille", 0.45)
-				m.set_shader_parameter("joint", Color("#4b4a44"))
+				m.set_shader_parameter("clair", Color("#8f897c"))
+				m.set_shader_parameter("sombre", Color("#7a756b"))
+				m.set_shader_parameter("taille", 0.2)
+				m.set_shader_parameter("rapport", 2.0)
+				m.set_shader_parameter("decalage", 0.5)
+				m.set_shader_parameter("damier_force", 0.35)
+				m.set_shader_parameter("joint", Color("#4a4842"))
 				m.set_shader_parameter("humidite", 0.45)
 			"terre":
-				m.set_shader_parameter("clair", Color("#646a4a"))
-				m.set_shader_parameter("sombre", Color("#575c40"))
-				m.set_shader_parameter("taille", 1.2)
-				m.set_shader_parameter("joint", Color("#3c3a2b"))
+				m.set_shader_parameter("clair", Color("#5d6646"))
+				m.set_shader_parameter("sombre", Color("#576043"))
+				m.set_shader_parameter("taille", 0.5)
+				m.set_shader_parameter("joint", Color("#566042"))
+				m.set_shader_parameter("sale", Color("#4a4632"))
 				m.set_shader_parameter("humidite", 0.3)
 			_:
 				m.set_shader_parameter("clair", Color("#a7a59a"))
@@ -345,7 +370,7 @@ func _sol_de(zone: String) -> ShaderMaterial:
 static func mur_de(zone: String) -> Material:
 	match zone:
 		"serre":
-			return Fab.simple("serre_verre", Color("#9fb3ad"), 0.25, 0.1)
+			return verre_serre(true)
 		"kiosque", "relais", "maintenance":
 			return Fab.usure("mur_cour_local", {"couleur": Color("#a49e8e"), "couleur_bande": Color("#6b6d63"), "hauteur_bande": 1.1,
 				"couleur_ecaille": Color("#b9b4a4"), "ecaillage": 1.0, "seuil_ecaille": 0.72, "coulures": 0.6, "salete": 0.5,
@@ -357,11 +382,43 @@ static func mur_de(zone: String) -> Material:
 	return facade()
 
 
-## Façades et mur du périmètre : brique et béton vieillis.
+## Façades et mur du périmètre : briques vieillies sur un soubassement de béton (v55 : appareil de
+## briques dessiné par le shader, joints en relief, coulures et mousse).
 static func facade() -> Material:
-	return Fab.usure("facade_cour", {"couleur": Color("#8a5f4a"), "couleur_bande": Color("#6f6a5f"), "hauteur_bande": 0.6,
-		"couleur_ecaille": Color("#a77a62"), "ecaillage": 1.0, "seuil_ecaille": 0.68, "coulures": 0.9, "salete": 0.7,
-		"echelle": 0.35, "rugosite": 0.95, "contraste": 0.2})
+	var cle := "facade_cour_brique"
+	if Fab._cache_mat.has(cle):
+		return Fab._cache_mat[cle]
+	Fab.init()
+	var m := Fab.shader_mat("res://shaders/brique.gdshader")
+	m.set_shader_parameter("bruit", Fab.bruit)
+	Fab._cache_mat[cle] = m
+	return m
+
+
+## Vitrage de la serre : dépoli clair côté intérieur (le jour passe), reflet sombre côté allée.
+static func verre_serre(dedans: bool) -> StandardMaterial3D:
+	var cle := "serre_verre_dedans" if dedans else "serre_verre_dehors"
+	if Fab._cache_mat.has(cle):
+		return Fab._cache_mat[cle]
+	var m := StandardMaterial3D.new()
+	if dedans:
+		m.albedo_color = Color("#b9c7c0")
+		m.roughness = 0.4
+		m.emission_enabled = true
+		m.emission = Color("#a9b8b1")
+		m.emission_energy_multiplier = 0.45
+	else:
+		m.albedo_color = Color("#5d6c6b")
+		m.roughness = 0.1
+		m.metallic = 0.35
+	Fab._cache_mat[cle] = m
+	return m
+
+
+## Béton des corniches, soubassements, appuis et pilastres.
+static func beton_cour() -> Material:
+	return Fab.usure("beton_cour", {"couleur": Color("#8d8a82"), "salete": 0.6, "coulures": 0.5, "echelle": 0.6,
+		"rugosite": 0.95, "contraste": 0.2})
 
 
 ## Grillage des clôtures : texture en damier ajouré (découpe alpha, sans transparence empilée),
@@ -574,8 +631,11 @@ func _pan(t: String, ligne: float, debut: float, fin: float, bas: float, haut: f
 	else:
 		demi.z = E / 2
 		decalage.z = E / 4
-	_lot(cote_a).boite(demi, Fab.t_pos(centre - decalage), mur_de(cote_a))
-	_lot(cote_b).boite(demi, Fab.t_pos(centre + decalage), mur_de(cote_b))
+	var serre := cote_a == "serre" or cote_b == "serre"
+	_lot(cote_a).boite(demi, Fab.t_pos(centre - decalage), verre_serre(cote_a == "serre") if serre else mur_de(cote_a))
+	_lot(cote_b).boite(demi, Fab.t_pos(centre + decalage), verre_serre(cote_b == "serre") if serre else mur_de(cote_b))
+	if bas == 0.0:
+		_habiller_pan(t, ligne, debut, fin, haut, le_long_de_z, cote_a, cote_b, serre)
 	if t == "perimetre" and bas == 0.0:
 		# Chaperon du mur haut.
 		var dessus := Vector3(E + 0.08, 0.08, l) if le_long_de_z else Vector3(l, 0.08, E + 0.08)
@@ -889,17 +949,30 @@ func _pieds(zone: String, pos: Vector3, angle: float) -> void:
 		_lot(zone).boite(Vector3(0.06, pos.y, 0.06), t * Fab.t_pos(Vector3(dx, pos.y / 2, -0.04)), Fab.simple("poteau_cloture", Color("#2f3331"), 0.5, 0.6))
 
 
+## Banc public (modèle 3D, v55) : le dossier est tourné vers la limite la plus proche du lieu ; la
+## collision reste la boîte d'assise d'avant.
 func _banc(zone: String, centre: Vector3, longueur: float, le_long_de_z: bool) -> void:
 	var taille := Vector3(0.45, 0.45, longueur) if le_long_de_z else Vector3(longueur, 0.45, 0.45)
-	_bloc(zone, taille, centre + Vector3(0, 0.225, 0), Fab.simple("banc_pierre", Color("#8f8a7d"), 0.95))
+	Fab.collision(monde, taille, centre + Vector3(0, 0.225, 0))
+	var r: Rect2 = ZONES[zone]
+	var angle: float
+	if le_long_de_z:
+		angle = 90.0 if centre.x - r.position.x < r.end.x - centre.x else -90.0
+	else:
+		angle = 0.0 if centre.z - r.position.y < r.end.y - centre.z else 180.0
+	var t := Fab.t_pos(centre, Vector3(0, angle, 0)) * Transform3D(Basis.from_scale(Vector3(longueur / 1.8, 1, 1)), Vector3.ZERO)
+	_modele("Banc", t, true, DISTANCE_PETITS)
 
 
-func _arbre(zone: String, pos: Vector3, hauteur := 5.0) -> void:
-	_bloc(zone, Vector3(0.36, hauteur * 0.55, 0.36), pos + Vector3(0, hauteur * 0.275, 0), Fab.simple("tronc", Color("#4a3d30"), 0.95))
-	var feuilles := Fab.simple("feuillage_cour", Color("#4f6343"), 0.9)
-	for i in 3:
-		var r := 1.6 - i * 0.4
-		_lot(zone).cylindre(r, 1.1, Fab.t_pos(pos + Vector3(0, hauteur * 0.55 + i * 0.8, 0)), feuilles, 8)
+## Arbre (modèle 3D, v55) : tilleul, érable ou petit arbre selon sa place, tourné au hasard (toujours le
+## même) ; la collision du tronc reste celle d'avant.
+func _arbre(_zone: String, pos: Vector3, hauteur := 5.0) -> void:
+	Fab.collision(monde, Vector3(0.36, hauteur * 0.55, 0.36), pos + Vector3(0, hauteur * 0.275, 0))
+	var a := _alea(pos.x * 3.1 + pos.z * 7.7)
+	var nom := "ArbreTilleul" if a < 0.4 else ("ArbreErable" if a < 0.8 else "ArbrePetit")
+	var k := hauteur / (5.0 if nom == "ArbrePetit" else 6.0)
+	_modele(nom, Transform3D(Basis(Vector3.UP, a * TAU).scaled(Vector3(k, k, k)), pos))
+	_modele("Feuilles", Fab.t_pos(pos + Vector3(0.4, 0, 0.3), Vector3(0, a * 360.0 + 90.0, 0)), false, DISTANCE_PETITS)
 
 
 ## Le sas reproduit du chapitre 6 : bandes au sol, imposte grillagée, porte de l'atelier condamnée
@@ -929,13 +1002,14 @@ func _parvis() -> void:
 	var pierre := Fab.simple("fontaine_pierre", Color("#9a9384"), 0.95)
 	# Fontaine sèche (bassin octogonal approché par des boîtes, vasque au centre).
 	var fc := Vector3(97.0, 0, 14.5)
+	# v55 : modèle 3D (margelle, fond sale, fût, vasque) ; collisions inchangées.
 	for i in 8:
 		var a := deg_to_rad(i * 45.0)
 		var p := fc + Vector3(cos(a), 0, sin(a)) * 1.75
-		_bloc(z, Vector3(1.5, 0.5, 0.3), p + Vector3(0, 0.25, 0), pierre, -i * 45.0 + 90.0)
-	_lot(z).boite(Vector3(3.2, 0.05, 3.2), Fab.t_pos(fc + Vector3(0, 0.03, 0)), Fab.simple("fond_fontaine", Color("#5d5a52"), 0.9))
-	_bloc(z, Vector3(0.4, 1.1, 0.4), fc + Vector3(0, 0.55, 0), pierre)
-	_lot(z).cylindre(0.55, 0.15, Fab.t_pos(fc + Vector3(0, 1.15, 0)), pierre, 10)
+		Fab.collision(monde, Vector3(1.5, 0.5, 0.3), p + Vector3(0, 0.25, 0), Vector3(0, -i * 45.0 + 90.0, 0))
+	Fab.collision(monde, Vector3(0.4, 1.1, 0.4), fc + Vector3(0, 0.55, 0))
+	_modele("Fontaine", Fab.t_pos(fc))
+	var _p := pierre
 	_banc(z, Vector3(92.0, 0, 9.0), 2.0, false)
 	_banc(z, Vector3(102.0, 0, 20.0), 2.0, false)
 	_banc(z, Vector3(92.0, 0, 20.0), 2.0, false)
@@ -957,27 +1031,35 @@ func _allees() -> void:
 	_banc("allee_nord", Vector3(99.0, 0, 3.6), 1.8, false)
 	_banc("allee_sud", Vector3(97.0, 0, 25.4), 1.8, false)
 	_banc("allee_arrivee", Vector3(81.5, 0, 6.0), 1.6, true)
-	var fer := Fab.simple("lampadaire", Color("#2f3331"), 0.5, 0.6)
 	for p in [Vector3(79.0, 0, 15.5), Vector3(95.0, 0, 0.6), Vector3(95.0, 0, 28.4)]:
-		_bloc("parvis" if p.x > 82 and p.z > 4 and p.z < 25 else ("allee_arrivee" if p.x < 82 else ("allee_nord" if p.z < 4 else "allee_sud")), Vector3(0.12, 3.6, 0.12), p + Vector3(0, 1.8, 0), fer)
+		Fab.collision(monde, Vector3(0.12, 3.6, 0.12), p + Vector3(0, 1.8, 0))
+		_modele("Lampadaire", Fab.t_pos(p, Vector3(0, _alea(p.x) * 90.0, 0)))
 
 
-## Bâtiments de la cour : tables et étagères (provisoire), étiquettes lisibles.
+## Bâtiments de la cour : mobilier en 3D (v55 : tables de culture, comptoir et radio, étagère,
+## établi, bureau du relais et son moniteur, armoires) sur les mêmes collisions ; étiquettes lisibles.
 func _batiments() -> void:
-	var table := Fab.simple("table_serre", Color("#6b5e4b"), 0.9)
 	for x in [89.0, 93.0, 97.0]:
-		_bloc("serre", Vector3(2.4, 0.85, 0.9), Vector3(x, 0.425, -5.0), table)
-		_bloc("serre", Vector3(2.4, 0.85, 0.9), Vector3(x, 0.425, -2.4), table)
+		for zz in [-5.0, -2.4]:
+			Fab.collision(monde, Vector3(2.4, 0.85, 0.9), Vector3(x, 0.425, zz))
+			_modele("TableSerre", Fab.t_pos(Vector3(x, 0, zz), Vector3(0, 180.0 if _alea(x + zz) < 0.5 else 0.0, 0)), true, DISTANCE_PETITS)
 	_ecrit("SERRE", Vector3(93.5, 2.7, -7.9), Vector3.ZERO, 64, 0.0012)
-	_bloc("kiosque", Vector3(2.0, 0.9, 0.7), Vector3(106.0, 0.45, -6.6), Fab.simple("comptoir_kiosque", Color("#8a8f86"), 0.7, 0.2))
-	_lot("kiosque").boite(Vector3(0.5, 0.3, 0.3), Fab.t_pos(Vector3(105.0, 1.05, -6.6)), Fab.simple("radio_kiosque", Color("#3d3a33"), 0.6))
+	Fab.collision(monde, Vector3(2.0, 0.9, 0.7), Vector3(106.0, 0.45, -6.6))
+	_modele("Comptoir", Fab.t_pos(Vector3(106.0, 0, -6.6)))
+	_modele("ArmoireSecours", Fab.t_pos(Vector3(103.2, 1.5, -7.91)), true, DISTANCE_PETITS)
 	_ecrit("KIOSQUE DE SECOURS", Vector3(106.0, 2.4, -7.9), Vector3.ZERO, 52, 0.0011)
-	var etagere := Fab.simple("etagere_maintenance", Color("#596059"), 0.7, 0.4)
-	_bloc("maintenance", Vector3(4.0, 2.0, 0.6), Vector3(89.0, 1.0, 38.5), etagere)
-	_bloc("maintenance", Vector3(2.2, 0.9, 0.9), Vector3(94.5, 0.45, 35.5), Fab.simple("etabli_cour", Color("#6e6250"), 0.85))
+	Fab.collision(monde, Vector3(4.0, 2.0, 0.6), Vector3(89.0, 1.0, 38.5))
+	_modele("Etagere", Fab.t_pos(Vector3(89.0, 0, 38.5)))
+	Fab.collision(monde, Vector3(2.2, 0.9, 0.9), Vector3(94.5, 0.45, 35.5))
+	_modele("Etabli", Fab.t_pos(Vector3(94.5, 0, 35.5)))
+	Fab.collision(monde, Vector3(0.5, 1.3, 0.6), Vector3(84.45, 0.65, 38.45))
+	_modele("ClasseurMetal", Fab.t_pos(Vector3(84.45, 0, 38.45), Vector3(0, 180, 0)), true, DISTANCE_PETITS)
 	_ecrit("MAINTENANCE", Vector3(91.0, 2.6, 38.88), Vector3(0, 180, 0), 56, 0.0011)
-	_bloc("relais", Vector3(3.0, 0.78, 0.8), Vector3(105.0, 0.39, 37.0), Fab.simple("meuble_relais", Color("#a49c84"), 0.8))
-	_lot("relais").boite(Vector3(0.5, 0.42, 0.42), Fab.t_pos(Vector3(105.0, 1.0, 37.0)), Fab.simple("boitier_crt", Color("#c9c2a6"), 0.7))
+	Fab.collision(monde, Vector3(3.0, 0.78, 0.8), Vector3(105.0, 0.39, 37.0))
+	_modele("MeubleRelais", Fab.t_pos(Vector3(105.0, 0, 37.0), Vector3(0, 180, 0)))
+	for xx in [109.45, 108.9]:
+		Fab.collision(monde, Vector3(0.5, 1.3, 0.6), Vector3(xx, 0.65, 38.45))
+		_modele("ClasseurMetal", Fab.t_pos(Vector3(xx, 0, 38.45), Vector3(0, 180, 0)), true, DISTANCE_PETITS)
 	_ecrit("RELAIS DE DONNÉES", Vector3(104.5, 2.6, 38.88), Vector3(0, 180, 0), 52, 0.0011)
 	_ecrit("SAS DU PAVILLON", Vector3(141.0, 2.6, 11.12), Vector3.ZERO, 52, 0.0011)
 
@@ -987,16 +1069,18 @@ func _batiments() -> void:
 func _refuge() -> void:
 	var z := "jardin"
 	var r := REFUGE
-	var paroi := Fab.simple("refuge_paroi", Color("#3e5a4c"), 0.7, 0.2)
+	var paroi := Fab.usure("refuge_paroi", {"couleur": Color("#3e5a4c"), "couleur_ecaille": Color("#7d8a80"), "ecaillage": 1.0,
+		"seuil_ecaille": 0.7, "rouille": 0.5, "coulures": 0.6, "salete": 0.5, "echelle": 0.8, "rugosite": 0.6, "metal": 0.25})
 	for zz in [r.position.y, r.end.y]:
 		_bloc(z, Vector3(r.size.x, 2.4, 0.12), Vector3(r.get_center().x, 1.2, zz), paroi)
-	_lot(z).boite(Vector3(r.size.x, 0.08, r.size.y + 0.12), Fab.t_pos(Vector3(r.get_center().x, 2.44, r.get_center().y)), paroi)
+	# v55 : toit de tôle ondulée sur pannes (modèle 3D).
+	_modele("ToitRefuge", Fab.t_pos(Vector3(r.get_center().x, 2.52, r.get_center().y)))
 	var sol := abri()
 	_lot(z).boite(Vector3(sol.size.x, 0.004, sol.size.y - 0.12), Fab.t_pos(Vector3(sol.get_center().x, 0.003, sol.get_center().y)), Fab.simple("refuge_sol", Color("#5f7f62"), 0.8))
 	for i in int(sol.size.x / 0.4):
 		_lot(z).boite(Vector3(0.06, 0.005, sol.size.y - 0.4), Fab.t_pos(Vector3(sol.position.x + 0.2 + i * 0.4, 0.0035, sol.get_center().y), Vector3(0, 35, 0)), Fab.simple("refuge_motif", Color("#87a487"), 0.8))
 	_lot(z).boite(Vector3(0.05, 0.006, sol.size.y - 0.12), Fab.t_pos(Vector3(sol.end.x - 0.025, 0.004, sol.get_center().y)), Fab.simple("ligne_abri", Color("#cfe6c4"), 0.6))
-	_ecrit("REFUGE", Vector3(r.end.x + 0.01, 2.65, r.get_center().y), Vector3(0, 90, 0), 44, 0.0011, Color("#2f5a3a"))
+	_ecrit("REFUGE", Vector3(r.end.x + 0.01, 2.85, r.get_center().y), Vector3(0, 90, 0), 44, 0.0011, Color("#2f5a3a"))
 
 
 ## Jardin de surveillance et approche : massif central, haie basse, allées de gravier ; le quai de
@@ -1004,10 +1088,12 @@ func _refuge() -> void:
 func _jardin() -> void:
 	var z := "jardin"
 	var o: Rect2 = OBSTACLES["massif"]
-	_bloc(z, Vector3(o.size.x, 0.6, o.size.y), Vector3(o.get_center().x, 0.3, o.get_center().y), Fab.simple("bordure_massif", Color("#7d776a"), 0.95))
-	_lot(z).boite(Vector3(o.size.x - 0.3, 0.5, o.size.y - 0.3), Fab.t_pos(Vector3(o.get_center().x, 0.75, o.get_center().y)), Fab.simple("feuillage_cour", Color("#4f6343"), 0.9))
+	# v55 : massif et haie en 3D sur les mêmes collisions.
+	Fab.collision(monde, Vector3(o.size.x, 0.6, o.size.y), Vector3(o.get_center().x, 0.3, o.get_center().y))
+	_modele("Massif", Fab.t_pos(Vector3(o.get_center().x, 0, o.get_center().y)))
 	var h: Rect2 = OBSTACLES["haie"]
-	_bloc(z, Vector3(h.size.x, 0.9, h.size.y), Vector3(h.get_center().x, 0.45, h.get_center().y), Fab.simple("haie_cour", Color("#3f5538"), 0.95))
+	Fab.collision(monde, Vector3(h.size.x, 0.9, h.size.y), Vector3(h.get_center().x, 0.45, h.get_center().y))
+	_modele("Haie", Fab.t_pos(Vector3(h.get_center().x, 0, h.get_center().y)))
 	var q: Vector2 = POINTS["quai_G71"]
 	_lot(z).boite(Vector3(1.6, 0.004, 1.6), Fab.t_pos(Vector3(q.x, 0.004, q.y)), Fab.simple("quai_peint", Color("#b59a3a"), 0.8))
 	_ecrit("QUAI D'ENTRETIEN", Vector3(q.x, 0.01, q.y + 1.0), Vector3(-90, 0, 0), 40, 0.0011, Color("#2a2820"))
@@ -1024,19 +1110,29 @@ func _lointain() -> void:
 	lot.boite(Vector3(16.0, 10.0, 18.0), Fab.t_pos(Vector3(68.0, 5.0, -1.0)), beton)
 	lot.boite(Vector3(16.0, 10.0, 28.0), Fab.t_pos(Vector3(68.0, 5.0, 27.0)), beton)
 	lot.boite(Vector3(6.0, 10.0, 4.0), Fab.t_pos(Vector3(79.0, 5.0, -6.0)), beton)
-	lot.boite(Vector3(12.0, 9.0, 26.0), Fab.t_pos(Vector3(150.2, 4.5, 14.5)), Fab.simple("pavillon_facade", Color("#3e3c38"), 0.95))
-	lot.boite(Vector3(12.0, 0.4, 26.6), Fab.t_pos(Vector3(150.2, 9.2, 14.5)), Fab.simple("pavillon_toit", Color("#2b2a28"), 0.9))
-	lot.boite(Vector3(0.04, 1.4, 1.0), Fab.t_pos(Vector3(144.1, 6.0, 21.5)), Fab.emissif("fenetre_jaune", Color("#e8b85a"), 1.6))
-	for zz in [5.5, 8.5, 23.5]:
-		lot.boite(Vector3(0.04, 1.4, 1.0), Fab.t_pos(Vector3(144.1, 6.0, zz)), Fab.simple("fenetre_sombre", Color("#1d1f22"), 0.3, 0.2))
+	# v55 : corniches des ailes, rangs de fenêtres sur les façades vues de la cour, pavillon en 3D.
+	for c in [Vector3(68.0, 9.9, -1.0), Vector3(68.0, 9.9, 27.0)]:
+		lot.boite(Vector3(16.4, 0.3, 18.4 if c.z < 10 else 28.4), Fab.t_pos(c), beton_cour())
+	var fen: Array = []
+	for y in [4.7, 7.7]:
+		for zz in range(-8, 41, 3):
+			if zz > 7 and zz < 14:
+				continue
+			fen.append(Fab.t_pos(Vector3(76.0, y, float(zz) + 0.5), Vector3(0, 90, 0)))
+		for xx in [77.5, 80.5]:
+			fen.append(Fab.t_pos(Vector3(xx, y, -4.0)))
+	_modeles_multiples("FenetreHaute", fen)
+	_modele("Pavillon", Fab.t_pos(Vector3(150.2, 0, 14.5)))
+	# La seule fenêtre chaude, au deuxième étage (dossier, 05).
+	lot.boite(Vector3(0.04, 1.4, 1.0), Fab.t_pos(Vector3(144.17, 7.2, 21.5)), Fab.emissif("fenetre_jaune", Color("#e8b85a"), 1.6))
 
 
 ## Lumières : le jour gris (une directionnelle, ombres sur PC seulement) ; une lampe par bâtiment.
 func _lumieres() -> void:
 	soleil = DirectionalLight3D.new()
 	soleil.name = "JourGris"
-	soleil.light_color = Color("#e3e7ea")
-	soleil.light_energy = 0.9
+	soleil.light_color = Color("#ece6da")
+	soleil.light_energy = 1.0
 	soleil.rotation_degrees = Vector3(-52.0, -35.0, 0.0)
 	soleil.shadow_enabled = not Jeu.mobile
 	soleil.directional_shadow_max_distance = 45.0
@@ -1060,6 +1156,167 @@ func _lampe(pos: Vector3, couleur: Color, energie: float, portee: float) -> Omni
 	l.name = "Lampe"
 	lumieres.add_child(l)
 	return l
+
+
+# =========================================================================
+# Décor en 3D (v55) : modèles de modeles/cour.glb, fenêtres, corniches, gouttières, lierre
+# =========================================================================
+
+## Nombre pseudo-aléatoire entre 0 et 1, toujours le même pour une même valeur (décor stable).
+static func _alea(v: float) -> float:
+	var x := sin(v * 12.9898 + 78.233) * 43758.5453
+	return x - floor(x)
+
+
+## Le maillage d'un modèle de la cour (null s'il manque : le jeu reste jouable, un avertissement).
+func maillage(nom: String) -> Mesh:
+	if _maillages.is_empty() and ResourceLoader.exists(MODELES_COUR):
+		var sc: PackedScene = load(MODELES_COUR)
+		var racine := sc.instantiate()
+		for n in racine.find_children("*", "MeshInstance3D", true, false):
+			_maillages[String(n.name)] = (n as MeshInstance3D).mesh
+		racine.free()
+	if not _maillages.has(nom):
+		push_warning("Modèle de la cour absent : " + nom)
+		return null
+	return _maillages[nom]
+
+
+## Pose un modèle (ses matériaux et ses niveaux de détail viennent du fichier). Les ombres portées
+## restent réservées au PC (la directionnelle n'en a pas sur Quest). distance : au-delà, il n'est
+## plus dessiné (0 : toujours).
+func _modele(nom: String, t: Transform3D, ombre := true, distance := 0.0) -> MeshInstance3D:
+	var m := maillage(nom)
+	if m == null:
+		return null
+	var mi := MeshInstance3D.new()
+	mi.name = nom
+	mi.mesh = m
+	mi.transform = t
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if ombre else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if distance > 0.0:
+		mi.visibility_range_end = distance
+		mi.visibility_range_end_margin = 2.0
+	decor_3d.add_child(mi)
+	return mi
+
+
+## Pose plusieurs fois le même modèle en un seul dessin par matériau (fenêtres lointaines...).
+func _modeles_multiples(nom: String, transforms: Array, ombre := false) -> MultiMeshInstance3D:
+	var m := maillage(nom)
+	if m == null or transforms.is_empty():
+		return null
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = m
+	mm.instance_count = transforms.size()
+	for i in transforms.size():
+		mm.set_instance_transform(i, transforms[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = nom + "_lot"
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if ombre else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	decor_3d.add_child(mmi)
+	return mmi
+
+
+## Habillage d'un pan de limite posé au sol : montants de la serre, corniche et fenêtres des
+## bâtiments côté cour, pilastres, lierre et herbes au pied du mur du périmètre. Rien de solide.
+func _habiller_pan(t: String, ligne: float, debut: float, fin: float, haut: float, le_long_de_z: bool, cote_a: String, cote_b: String, serre: bool) -> void:
+	var l := fin - debut
+	if serre:
+		var cadre := Fab.simple("cadre_serre", Color("#3d4a43"), 0.5, 0.5)
+		var lot := _lot("serre")
+		var n := maxi(1, int(round(l / 1.0)))
+		for i in n + 1:
+			var d := debut + l * i / n
+			var p := Vector3(ligne, haut / 2, d) if le_long_de_z else Vector3(d, haut / 2, ligne)
+			lot.boite(Vector3(E + 0.05, haut, 0.05) if le_long_de_z else Vector3(0.05, haut, E + 0.05), Fab.t_pos(p), cadre)
+		for y in [0.9, 2.1, haut - 0.04]:
+			var c := Vector3(ligne, y, (debut + fin) / 2) if le_long_de_z else Vector3((debut + fin) / 2, y, ligne)
+			lot.boite(Vector3(E + 0.05, 0.05, l) if le_long_de_z else Vector3(l, 0.05, E + 0.05), Fab.t_pos(c), cadre)
+		return
+	var dehors := ""
+	var signe := 0.0
+	if cote_a != "" and not est_batiment(cote_a):
+		dehors = cote_a
+		signe = -1.0
+	elif cote_b != "" and not est_batiment(cote_b):
+		dehors = cote_b
+		signe = 1.0
+	if dehors == "":
+		return
+	var dir := Vector3(signe, 0, 0) if le_long_de_z else Vector3(0, 0, signe)
+	var angle := (90.0 if signe > 0 else -90.0) if le_long_de_z else (0.0 if signe > 0 else 180.0)
+	var m := (debut + fin) / 2
+	var base := Vector3(ligne, 0, m) if le_long_de_z else Vector3(m, 0, ligne)
+	var le_long := Vector3(0, 0, 1) if le_long_de_z else Vector3(1, 0, 0)
+	var lot := _lot(dehors)
+	if t == "batiment":
+		var batiment := cote_b if signe < 0 else cote_a
+		lot.boite(Vector3(0.07, 0.22, l) if le_long_de_z else Vector3(l, 0.22, 0.07), Fab.t_pos(base + dir * (E / 2 + 0.035) + Vector3(0, haut - 0.11, 0)), beton_cour())
+		if batiment in BATIMENTS_FENETRES and l >= 2.2:
+			var k := maxi(1, int(l / 3.0))
+			for i in k:
+				var d := debut + l * (i + 0.5) / k
+				var p := Vector3(ligne, 0, d) if le_long_de_z else Vector3(d, 0, ligne)
+				_modele("Fenetre", Fab.t_pos(p, Vector3(0, angle, 0)), false)
+		return
+	if t != "perimetre":
+		return
+	# Mur haut : pilastres tous les 4 m environ, lierre et herbes çà et là (toujours aux mêmes places).
+	var n := int(l / 4.0)
+	for i in range(1, n + 1):
+		var d := debut + l * i / (n + 1)
+		var p := Vector3(ligne, 0, d) if le_long_de_z else Vector3(d, 0, ligne)
+		lot.boite(Vector3(0.07, haut, 0.36) if le_long_de_z else Vector3(0.36, haut, 0.07), Fab.t_pos(p + dir * (E / 2 + 0.035) + Vector3(0, haut / 2, 0)), facade())
+	for i in n + 1:
+		var d := debut + l * (i + 0.5) / (n + 1)
+		var p := Vector3(ligne, 0, d) if le_long_de_z else Vector3(d, 0, ligne)
+		var a := _alea(d * 1.7 + ligne * 0.31)
+		if a < 0.3 and l > 3.0:
+			_modele("Lierre", Fab.t_pos(p + dir * (E / 2), Vector3(0, angle, 0)), false, DISTANCE_PETITS + 8.0)
+		elif a > 0.45:
+			_modele("Herbes", Fab.t_pos(p + dir * (E / 2 + 0.25), Vector3(0, angle, 0)), false, DISTANCE_PETITS)
+	var _x := le_long
+
+
+## Petits détails posés une fois : gouttières aux angles des bâtiments vus de la cour, réglettes
+## néon des bâtiments, feuilles mortes au pied des murs, jardinières et corbeilles du parvis.
+func _details() -> void:
+	for b in BATIMENTS:
+		var r: Rect2 = ZONES[b]
+		for c in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
+			var q := Vector2(c.x + (0.16 if c.x > r.get_center().x else -0.16), c.y + (0.16 if c.y > r.get_center().y else -0.16))
+			var zq := zone_stricte(q)
+			if zq != "" and not est_batiment(zq) and b != "serre":
+				_modele("Gouttiere", Fab.t_pos(Vector3(q.x, 0, q.y), Vector3(0, rad_to_deg(atan2(q.x - c.x, q.y - c.y)), 0)), false, DISTANCE_PETITS)
+	for p in [Vector3(106.0, H, -4.0), Vector3(91.0, H, 34.0), Vector3(104.5, H, 34.0), Vector3(141.0, H, 14.5)]:
+		_modele("Plafonnier", Fab.t_pos(p), false)
+	for f in [[83.6, 5.4, 0.0], [108.4, 5.5, 0.0], [83.6, 23.5, 180.0], [108.4, 23.4, 180.0], [84.5, 1.3, 0.0], [100.5, 1.2, 0.0],
+			[85.5, 27.7, 180.0], [101.5, 27.8, 180.0], [77.3, 15.6, 180.0], [111.6, 5.4, 0.0], [124.5, 23.6, 180.0], [116.5, 23.6, 180.0],
+			[127.6, 5.4, 0.0], [136.4, 23.6, 180.0], [96.0, 1.1, 0.0], [92.5, 27.9, 180.0]]:
+		_modele("Feuilles", Fab.t_pos(Vector3(f[0], 0, f[1]), Vector3(0, f[2], 0)), false, DISTANCE_PETITS)
+	for j in [Vector3(92.0, 0, 4.45), Vector3(101.0, 0, 4.45), Vector3(92.0, 0, 24.55), Vector3(101.0, 0, 24.55)]:
+		Fab.collision(monde, Vector3(1.26, 0.52, 0.56), j + Vector3(0, 0.26, 0))
+		_modele("Jardiniere", Fab.t_pos(j), true, DISTANCE_PETITS)
+	# Intérieurs : panneaux d'affichage, tuyaux sous plafond, caisses.
+	_modele("PanneauLiege", Fab.t_pos(Vector3(109.91, 1.55, -4.0), Vector3(0, -90, 0)), false, DISTANCE_PETITS)
+	_modele("PanneauLiege", Fab.t_pos(Vector3(97.91, 1.55, 32.5), Vector3(0, -90, 0)), false, DISTANCE_PETITS)
+	_modele("PanneauLiege", Fab.t_pos(Vector3(99.09, 1.55, 37.4), Vector3(0, 90, 0)), false, DISTANCE_PETITS)
+	_modele("PanneauLiege", Fab.t_pos(Vector3(141.0, 1.55, 11.09)), false, DISTANCE_PETITS)
+	for tp in [[Vector3(87.0, 2.65, 29.09), 0.0], [Vector3(95.0, 2.65, 29.09), 0.0], [Vector3(106.5, 2.65, 38.91), 180.0],
+			[Vector3(102.5, 2.65, 38.91), 180.0], [Vector3(141.0, 2.65, 17.91), 180.0], [Vector3(106.0, 2.65, -7.91), 0.0]]:
+		_modele("Tuyauterie", Fab.t_pos(tp[0], Vector3(0, tp[1], 0)), false, DISTANCE_PETITS)
+	Fab.collision(monde, Vector3(0.8, 1.1, 0.8), Vector3(85.0, 0.55, 30.0))
+	_modele("Caisses", Fab.t_pos(Vector3(85.0, 0, 30.0), Vector3(0, 12, 0)), true, DISTANCE_PETITS)
+	# Herbes folles dans le jardin et sur l'approche, loin des chemins des gardiens.
+	for hb in [[111.2, 5.2, 0.0], [113.5, 23.8, 0.0], [119.0, 18.2, 0.0], [119.5, 10.8, 0.0], [125.2, 9.0, 90.0], [125.2, 20.0, 90.0],
+			[116.5, 7.6, 0.0], [128.0, 23.6, 0.0], [133.5, 5.0, 0.0], [137.2, 8.0, 90.0], [137.2, 21.0, 90.0], [123.0, 6.0, 30.0]]:
+		_modele("Herbes", Fab.t_pos(Vector3(hb[0], 0, hb[1]), Vector3(0, hb[2], 0)), false, DISTANCE_PETITS)
+	for c in [Vector3(93.5, 0, 8.6), Vector3(103.5, 0, 20.0)]:
+		Fab.collision(monde, Vector3(0.4, 0.9, 0.4), c + Vector3(0, 0.45, 0.18))
+		_modele("Corbeille", Fab.t_pos(c), true, DISTANCE_PETITS)
 
 
 # =========================================================================
