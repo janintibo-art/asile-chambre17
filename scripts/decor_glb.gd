@@ -28,11 +28,16 @@ func _charger() -> void:
 	for f in fichiers:
 		if not ResourceLoader.exists(f):
 			push_warning("Modèles absents : " + str(f))
+			ManifesteModeles.signaler(str(f), "")
 			continue
 		var sc: PackedScene = load(f)
 		var r := sc.instantiate()
 		for n in r.find_children("*", "MeshInstance3D", true, false):
-			if not _maillages.has(String(n.name)):
+			# Le premier nom rencontré est gardé ; un doublon est signalé (v62), jamais ignoré en silence.
+			if _maillages.has(String(n.name)):
+				push_warning("Modèle en double : %s (%s)" % [n.name, f])
+				ManifesteModeles.signaler_doublon(str(f), String(n.name))
+			else:
 				_maillages[String(n.name)] = (n as MeshInstance3D).mesh
 		r.free()
 
@@ -53,9 +58,12 @@ func poser(zone: String, nom: String, t: Transform3D, ombre := true, distance :=
 	var m := maillage(nom)
 	if m == null:
 		push_warning("Modèle absent : " + nom)
+		ManifesteModeles.signaler(", ".join(PackedStringArray(fichiers)), nom)
 		return null
 	var mi := MeshInstance3D.new()
 	mi.name = nom
+	mi.set_meta("modele", nom)
+	mi.set_meta("lieu", zone)
 	mi.mesh = m
 	mi.transform = t
 	mi.layers = int(couches[zone])

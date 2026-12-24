@@ -108,6 +108,7 @@ Si un objet tombe hors de portée : menu, onglet « Partie », bouton « Rappele
   et de la carte graphique, mémoire, endroit de la chambre, étape de l'énigme).
 - Quitte le jeu, puis lance 6_mesures_de_performance.bat (Quest branché en USB pour ses mesures).
 - Les fichiers arrivent dans mesures_pc et mesures_quest. Ils s'ouvrent avec Excel ou LibreOffice.
+- À côté de chaque fichier, « ..._conditions.txt » dit la version du jeu, le commit et les réglages.
 - Pense à remettre le réglage sur non après les essais.
 
 8) Crédits et licences

@@ -30,7 +30,7 @@ const IMAGES_MIN := 30
 var principal: Node
 var duree := DUREE_ETAPE
 var combat_separe := false
-var sha := "N/A"
+var sha := VersionJeu.commit()
 var cam: Camera3D
 var etape := ""
 ## [étape, durées d'image (ms), appels max, primitives max, durée, mémoire Mo, vidéo Mo, vérification]
@@ -634,6 +634,7 @@ func conditions() -> Array:
 	var hz := DisplayServer.screen_get_refresh_rate()
 	return [
 		"type;banc d'essai du rendu (vues fixes), pas un banc d'essai de combat ni une partie jouée",
+		"version;" + VersionJeu.numero(),
 		"commit;" + sha,
 		"profil;" + profil(),
 		"moteur;Godot %s" % str(v.get("string", "N/A")),

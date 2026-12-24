@@ -148,7 +148,7 @@ func _comparer_ciels() -> void:
 
 
 func _etiquette_projecteur() -> void:
-	etiquette_projecteur = _bouton("EtiquetteProjecteur", "Lire l'étiquette du projecteur", Fab.t_pos(Vector3(65.4, 0.85, 2.89), Vector3(0, 180, 0)), Vector3(0.32, 0.12, 0.04))
+	etiquette_projecteur = _bouton("EtiquetteProjecteur", "Lire l'étiquette du projecteur", Fab.t_pos(Vector3(65.4, 0.85, 2.881), Vector3(0, 180, 0)), Vector3(0.32, 0.12, 0.04))
 	etiquette_projecteur.sur_activer = func(_t): lire_etiquette()
 	Fab.texte(etiquette_projecteur, "GÉNÉRATEUR DE SCÈNE\nMODÈLE 04", Vector3(0, 0, 0.004), 18, 0.0007, Vector3.ZERO, Color("#22241f"))
 

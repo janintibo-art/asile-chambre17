@@ -153,6 +153,7 @@ class Lot:
 		var m := Fab.modele(nom)
 		if m == null:
 			push_warning("Modèle 3D absent : " + nom)
+			ManifesteModeles.signaler(FICHIER_MODELES, nom)
 			return
 		for s in m.get_surface_count():
 			ajouter(m, t, Fab.materiau_nomme(Fab.nom_surface(m, s)), s)
@@ -293,6 +294,7 @@ static func habiller(mi: MeshInstance3D, nom: String) -> bool:
 	var m := modele(nom)
 	if m == null:
 		push_warning("Modèle 3D absent : " + nom)
+		ManifesteModeles.signaler(FICHIER_MODELES, nom)
 		return false
 	mi.mesh = m
 	mi.material_override = null

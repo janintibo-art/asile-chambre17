@@ -60,6 +60,7 @@ func _demarrer() -> void:
 		return
 	_fichier.store_line(ENTETE)
 	_fichier.flush()
+	_ecrire_conditions(chemin.get_basename() + "_conditions.txt")
 	actif = true
 	_debut = Time.get_ticks_msec() / 1000.0
 	_t_image = 0
@@ -67,6 +68,32 @@ func _demarrer() -> void:
 	_gpu.clear()
 	_cpu_rendu.clear()
 	_mesure_viewport = false
+
+
+## Fichier compagnon du CSV (v62) : à quelle version du jeu et à quels réglages il correspond.
+func conditions() -> Array:
+	var vp := get_viewport()
+	return [
+		"version;" + VersionJeu.numero(),
+		"commit;" + VersionJeu.commit(),
+		"date;" + Time.get_datetime_string_from_system(),
+		"profil;" + _profil(),
+		"chapitre;%d" % Jeu.chapitre,
+		"moteur;Godot " + str(Engine.get_version_info().get("string", "N/A")),
+		"rendu;" + str(RenderingServer.get_current_rendering_method()),
+		"msaa_3d;" + str({Viewport.MSAA_DISABLED: "non", Viewport.MSAA_2X: "2x", Viewport.MSAA_4X: "4x", Viewport.MSAA_8X: "8x"}.get(vp.msaa_3d, "N/A")),
+		"echelle_3d;" + _n(vp.scaling_3d_scale),
+		"carte;" + RenderingServer.get_video_adapter_name().replace(";", ","),
+	]
+
+
+func _ecrire_conditions(ou: String) -> void:
+	var f := FileAccess.open(ou, FileAccess.WRITE)
+	if f == null:
+		return
+	for l in conditions():
+		f.store_line(l)
+	f.close()
 
 
 func _arreter() -> void:
@@ -97,14 +124,9 @@ func _process(_delta: float) -> void:
 	if not _mesure_viewport:
 		RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true)
 		_mesure_viewport = true
-	# Durée réelle de chaque image (v20), pas le pas de temps que le moteur donne au jeu.
 	var maintenant := Time.get_ticks_usec()
-	if _t_image == 0:
-		_t_image = maintenant
-		_t_fenetre = maintenant
+	if not noter_image(maintenant):
 		return
-	_durees.append((maintenant - _t_image) / 1000.0)
-	_t_image = maintenant
 	_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid()))
 	_cpu_rendu.append(RenderingServer.viewport_get_measured_render_time_cpu(vp.get_viewport_rid()))
 	if maintenant - _t_fenetre >= 1000000:
@@ -112,16 +134,30 @@ func _process(_delta: float) -> void:
 		_t_fenetre = maintenant
 
 
+## Note l'image qui vient de se finir à l'instant donné (µs). Durée réelle de chaque image (v20), pas
+## le pas de temps que le moteur donne au jeu. false : première image d'une fenêtre neuve, elle sert
+## seulement de point de départ (sa durée n'est pas connue).
+func noter_image(maintenant: int) -> bool:
+	if _t_image == 0:
+		_t_image = maintenant
+		_t_fenetre = maintenant
+		return false
+	_durees.append((maintenant - _t_image) / 1000.0)
+	_t_image = maintenant
+	return true
+
+
 ## Ferme la fenêtre en cours tout de suite (changement d'étape du parcours, v38) : ses images
 ## restent attribuées à l'étape qui finit (colonne fenetre_s : fenêtre incomplète, plus courte
 ## qu'une seconde), et la fenêtre suivante repart de zéro.
+## v62 : la fenêtre s'arrête à sa dernière image finie, et l'image à cheval sur les deux étapes n'est
+## comptée ni dans l'une ni dans l'autre (avant, elle était attribuée en entier à la nouvelle).
 func couper_fenetre() -> void:
 	if not actif or _t_image == 0:
 		return
-	var maintenant := Time.get_ticks_usec()
 	if not _durees.is_empty():
-		_ecrire_ligne((maintenant - _t_fenetre) / 1000000.0)
-	_t_fenetre = maintenant
+		_ecrire_ligne((_t_image - _t_fenetre) / 1000000.0)
+	_t_image = 0
 
 
 ## Images par seconde d'une fenêtre : le nombre d'images divisé par sa durée réelle.

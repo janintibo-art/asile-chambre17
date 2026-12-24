@@ -79,6 +79,11 @@ jobs:
           rm -rf addons/godotopenxrvendors
           cp -r /home/runner/vendors/asset/addons/godotopenxrvendors addons/
 
+      - name: Noter le commit dans le jeu (menu Partie, mesures)
+        run: |
+          sed -i "s|^config/commit=.*|config/commit=\"${GITHUB_SHA::7}\"|" project.godot
+          grep -q "^config/commit=\"${GITHUB_SHA::7}\"" project.godot
+
       - name: Importer le projet
         run: |
           "$GODOT" --headless --path . --import 2>&1 | tee import.log
@@ -316,6 +321,11 @@ jobs:
           key: gradle-godot-${{ env.GODOT_VERSION }}-v1
           restore-keys: |
             gradle-godot-${{ env.GODOT_VERSION }}-
+
+      - name: Noter le commit dans le jeu (menu Partie, mesures)
+        run: |
+          sed -i "s|^config/commit=.*|config/commit=\"${GITHUB_SHA::7}\"|" project.godot
+          grep -q "^config/commit=\"${GITHUB_SHA::7}\"" project.godot
 
       - name: Importer le projet
         run: |

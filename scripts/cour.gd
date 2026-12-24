@@ -1048,6 +1048,7 @@ func _batiments() -> void:
 	_ecrit("SERRE", Vector3(93.5, 2.7, -7.9), Vector3.ZERO, 64, 0.0012)
 	Fab.collision(monde, Vector3(2.0, 0.9, 0.7), Vector3(106.0, 0.45, -6.6))
 	_modele("Comptoir", Fab.t_pos(Vector3(106.0, 0, -6.6)))
+	Fab.collision(monde, Vector3(0.5, 0.3, 0.3), Vector3(105.3, 1.05, -6.6))  # la radio (v62)
 	_modele("ArmoireSecours", Fab.t_pos(Vector3(103.2, 1.5, -7.91)), true, DISTANCE_PETITS)
 	_ecrit("KIOSQUE DE SECOURS", Vector3(106.0, 2.4, -7.9), Vector3.ZERO, 52, 0.0011)
 	Fab.collision(monde, Vector3(4.0, 2.0, 0.6), Vector3(89.0, 1.0, 38.5))
@@ -1059,6 +1060,7 @@ func _batiments() -> void:
 	_ecrit("MAINTENANCE", Vector3(91.0, 2.6, 38.88), Vector3(0, 180, 0), 56, 0.0011)
 	Fab.collision(monde, Vector3(3.0, 0.78, 0.8), Vector3(105.0, 0.39, 37.0))
 	_modele("MeubleRelais", Fab.t_pos(Vector3(105.0, 0, 37.0), Vector3(0, 180, 0)))
+	Fab.collision(monde, Vector3(0.46, 0.48, 0.54), Vector3(105.0, 1.02, 37.08))  # le moniteur (v62)
 	for xx in [109.45, 108.9]:
 		Fab.collision(monde, Vector3(0.5, 1.3, 0.6), Vector3(xx, 0.65, 38.45))
 		_modele("ClasseurMetal", Fab.t_pos(Vector3(xx, 0, 38.45), Vector3(0, 180, 0)), true, DISTANCE_PETITS)
@@ -1197,6 +1199,7 @@ func maillage(nom: String) -> Mesh:
 		racine.free()
 	if not _maillages.has(nom):
 		push_warning("Modèle de la cour absent : " + nom)
+		ManifesteModeles.signaler(MODELES_COUR, nom)
 		return null
 	return _maillages[nom]
 
@@ -1210,6 +1213,7 @@ func _modele(nom: String, t: Transform3D, ombre := true, distance := 0.0) -> Mes
 		return null
 	var mi := MeshInstance3D.new()
 	mi.name = nom
+	mi.set_meta("modele", nom)
 	mi.mesh = m
 	mi.transform = t
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if ombre else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

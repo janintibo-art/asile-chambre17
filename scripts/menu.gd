@@ -498,6 +498,7 @@ func _partie() -> Array:
 		_:
 			r.append(_texte("La partie est sauvegardée automatiquement après chaque étape."))
 	r.append(_titre("À propos"))
+	r.append(_texte(VersionJeu.texte()))
 	r.append(_bouton("Crédits", func(): Jeu.lire("Crédits", texte_credits())))
 	r.append(_bouton("Licences (Godot Engine, OpenXR)", func(): Jeu.lire("Licences", texte_licences())))
 	return r

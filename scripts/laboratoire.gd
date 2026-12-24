@@ -546,6 +546,8 @@ func _terminal(zone: String, pos: Vector3, angle: float, texte: String) -> Label
 	var t := Fab.t_pos(pos, Vector3(0, angle, 0))
 	if not _bloc_modele(zone, Vector3(1.0, 0.78, 0.6), pos + Vector3(0, 0.39, 0), Fab.simple("meuble_terminal", Color("#8a8574"), 0.8), "TerminalLabo", t, angle):
 		_lot(zone).boite(Vector3(0.5, 0.42, 0.42), t * Fab.t_pos(Vector3(0, 1.0, -0.05)), Fab.simple("boitier_crt", Color("#c9c2a6"), 0.7))
+	var m := t * Fab.t_pos(Vector3(0, 1.0, -0.05))
+	Fab.collision(monde, Vector3(0.5, 0.42, 0.42), m.origin, Vector3(0, angle, 0))  # le moniteur (v62)
 	_lot(zone).boite(Vector3(0.4, 0.3, 0.01), t * Fab.t_pos(Vector3(0, 1.02, 0.165)), Fab.emissif("ecran_crt_vert", Color("#123a22"), 0.8))
 	var l := _ecrit(texte, Vector3.ZERO, Vector3.ZERO, 24, 0.0008, Color("#7fe0a0"))
 	l.transform = t * Fab.t_pos(Vector3(0, 1.02, 0.172))

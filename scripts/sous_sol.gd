@@ -656,6 +656,8 @@ func _chaufferie() -> void:
 	# Chaudière : grand cylindre debout, avec ses tuyaux vers le plafond.
 	var corps := Fab.simple("chaudiere", Color("#6f4a3a"), 0.6, 0.3)
 	Fab.collision(monde, Vector3(1.5, 2.2, 1.5), Vector3(11.5, 1.1, 1.3))
+	# Les trois départs et leurs vannes dépassent vers l'avant à hauteur de buste (v62).
+	Fab.collision(monde, Vector3(0.28, 1.1, 0.52), Vector3(11.9, 1.45, 2.3))
 	if decor.poser(z, "Chaudiere", Fab.t_pos(Vector3(11.5, 0, 1.3))) == null:
 		_lot(z).cylindre(0.75, 2.2, Fab.t_pos(Vector3(11.5, 1.1, 1.3)), corps, 20)
 		_lot(z).cylindre(0.12, 0.8, Fab.t_pos(Vector3(11.5, 2.6, 1.3)), metal, 10)

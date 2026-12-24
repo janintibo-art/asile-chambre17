@@ -31,6 +31,7 @@ func maillage(nom: String) -> Mesh:
 		r.free()
 	if not _maillages.has(nom):
 		push_warning("Modèle de l'aile absent : " + nom)
+		ManifesteModeles.signaler(MODELES, nom)
 		return null
 	return _maillages[nom]
 
@@ -42,6 +43,8 @@ func poser(zone: String, nom: String, t: Transform3D, ombre := true, distance :=
 		return null
 	var mi := MeshInstance3D.new()
 	mi.name = nom
+	mi.set_meta("modele", nom)
+	mi.set_meta("lieu", zone)
 	mi.mesh = m
 	mi.transform = t
 	mi.layers = int(Aile.COUCHES[zone])
@@ -131,6 +134,11 @@ func _sanitaires() -> void:
 		_col(Vector3(0.04, 1.7, 1.35), o + Vector3(x, 1.0, -0.675))
 	for x in [0.225, 1.525]:
 		_col(Vector3(0.45, 1.7, 0.04), o + Vector3(x, 1.0, -1.35))
+	# Portes entrouvertes (v62) : on les traversait. Mêmes angles et mêmes charnières que le modèle
+	# (cabines() dans outils/modeles/interieur.py) ; la première cabine reste ouverte.
+	for p in [[0.45, 75.0], [1.75, 25.0]]:
+		var sens := Basis(Vector3.UP, deg_to_rad(p[1])) * Vector3(0.41, 0, 0)
+		_col(Vector3(0.82, 1.7, 0.03), o + Vector3(p[0], 1.0, -1.35) + sens, Vector3(0, p[1], 0))
 	_col(Vector3(0.4, 0.43, 0.5), o + Vector3(1.95, 0.215, -0.45))
 	_col(Vector3(0.42, 0.8, 0.18), o + Vector3(1.95, 0.4, -0.1))
 	poser("sanitaires", "PlafonnierEteint", Fab.t_pos(Vector3(6.0, Aile.H, 10.0), Vector3(0, 90, 0)), false)

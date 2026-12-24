@@ -582,6 +582,8 @@ func _terminal(zone: String, pos: Vector3, angle: float, texte: String, ecran :=
 	var t := Fab.t_pos(pos, Vector3(0, angle, 0))
 	if not _bloc_modele(zone, Vector3(1.0, 0.78, 0.6), pos + Vector3(0, 0.39, 0), Fab.simple("meuble_terminal_clair", Color("#a49c84"), 0.8), "TerminalLabo", t, angle):
 		_lot(zone).boite(Vector3(0.5, 0.42, 0.42), t * Fab.t_pos(Vector3(0, 1.0, -0.05)), Fab.simple("boitier_crt", Color("#c9c2a6"), 0.7))
+	var m := t * Fab.t_pos(Vector3(0, 1.0, -0.05))
+	Fab.collision(monde, Vector3(0.5, 0.42, 0.42), m.origin, Vector3(0, angle, 0))  # le moniteur (v62)
 	_lot(zone).boite(Vector3(0.4, 0.3, 0.01), t * Fab.t_pos(Vector3(0, 1.02, 0.165)), Fab.emissif("ecran_crt_" + ecran.to_html(false), ecran, 0.8))
 	var l := _ecrit(texte, Vector3.ZERO, Vector3.ZERO, 24, 0.0008, encre)
 	l.transform = t * Fab.t_pos(Vector3(0, 1.02, 0.172))
@@ -749,7 +751,8 @@ func _controle() -> void:
 		etiquettes[["plan_gauche", "plan_droit"][k]] = note
 	if not _bloc_modele(z, Vector3(0.6, 1.1, 0.6), Vector3(65.4, 0.55, 3.2), Fab.simple("projecteur_socle", Color("#4a4d50"), 0.5, 0.4), "ProjecteurDiapo", Fab.t_pos(Vector3(65.4, 0, 3.2))):
 		_lot(z).cylindre(0.14, 0.3, Fab.t_pos(Vector3(65.4, 1.25, 3.2), Vector3(90, 0, 0)), Fab.m_metal_brut(), 12)
-	_lot(z).boite(Vector3(0.3, 0.1, 0.005), Fab.t_pos(Vector3(65.4, 0.85, 2.895)), Fab.m_papier())
+	# Devant la porte du socle : le papier était caché derrière (z = 2,889) depuis le modèle v61.
+	_lot(z).boite(Vector3(0.3, 0.1, 0.004), Fab.t_pos(Vector3(65.4, 0.85, 2.884)), Fab.m_papier())
 	_ecrit("SCÈNE / PROJECTION", Vector3(63.0, 2.65, 0.12), Vector3.ZERO, 44, 0.0011, Color("#22241f"))
 
 
@@ -781,6 +784,7 @@ func _liaison() -> void:
 	var z := "liaison"
 	_bloc_modele(z, Vector3(1.4, 0.75, 0.7), Vector3(57.0, 0.375, 12.4), Fab.m_bois(), "TableLiaison", Fab.t_pos(Vector3(57.0, 0, 12.4)))
 	_bloc_modele(z, Vector3(0.45, 0.45, 0.45), Vector3(57.0, 0.225, 11.5), Fab.m_tissu_fonce(), "ChaiseTissu", Fab.t_pos(Vector3(57.0, 0, 11.5), Vector3(0, 180, 0)))
+	Fab.collision(monde, Vector3(0.42, 0.48, 0.1), Vector3(57.0, 0.69, 11.29))  # le dossier (v62)
 	_lot(z).boite(Vector3(0.36, 0.26, 0.2), Fab.t_pos(Vector3(57.0, 0.88, 12.5)), Fab.simple("interphone_analogique", Color("#6a5a46"), 0.6))
 	_lot(z).cylindre(0.05, 0.01, Fab.t_pos(Vector3(56.9, 0.9, 12.395), Vector3(90, 0, 0)), Fab.simple("cadran", Color("#e6dcc2"), 0.6), 12)
 	_lot(z).boite(Vector3(0.18, 0.02, 0.24), Fab.t_pos(Vector3(57.5, 0.76, 12.3), Vector3(0, -8, 0)), Fab.simple("carnet_temoin", Color("#7a4a3a"), 0.9))

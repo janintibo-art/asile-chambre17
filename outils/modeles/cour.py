@@ -1107,9 +1107,8 @@ def comptoir():
 	m.boite("noir_mat", (0, 0.05, 0.31), (1.96, 0.1, 0.05))
 	for x in (-0.5, 0.5):
 		m.boite("metal_gris", (x, 0.6, 0.335), (0.3, 0.02, 0.01))
-	# Radio (là où cour.gd posait une boîte : x -1, au-dessus du plateau).
-	r = (-1.0 + 1.0, 0.0, 0.0)
-	rx = -1.0
+	# Radio, entière sur le plateau (v62 : centrée sur le bord x = -1, elle en dépassait de moitié).
+	rx = -0.7
 	m.boite("plastique_beige", (rx, 1.05, 0), (0.5, 0.3, 0.3))
 	m.boite("noir_mat", (rx - 0.08, 1.05, 0.152), (0.26, 0.2, 0.01))
 	for i in range(2):
