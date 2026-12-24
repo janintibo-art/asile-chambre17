@@ -51,10 +51,16 @@ const PORTES := {
 	"vestibule": {"de": "couloir", "vers": "vestibule", "centre": Vector3(33.8, 0, 8.49), "angle": 180.0, "plaque": "SERVICE — NIVEAU -1", "etat": "verrouillee"},
 }
 const ANGLE_OUVERT := 95.0
+## Meubles et machines faits avec Blender (v58) : outils/modeles/archives.py ; quelques
+## accessoires viennent de l'aile (outils/modeles/interieur.py).
+const MODELES := "res://modeles/archives.glb"
+const MODELES_INTERIEUR := "res://modeles/interieur.glb"
 
 @warning_ignore("unused_signal")
 signal fin_chapitre
 
+## Pose des modèles Blender (v58).
+var decor: DecorGlb
 var lampes: Dictionary = {}
 var monde: StaticBody3D
 var objets_noeud: Node3D
@@ -102,6 +108,7 @@ func _ready() -> void:
 	add_child(lumieres)
 	for z in ZONES:
 		lots[z] = Fab.Lot.new()
+	decor = DecorGlb.new(self, COUCHES, [MODELES, MODELES_INTERIEUR])
 	_sols_et_plafonds()
 	_murs()
 	for nom in PORTES:
@@ -114,6 +121,7 @@ func _ready() -> void:
 	_audio()
 	_consultation()
 	_vestibule()
+	_details()
 	_seuil()
 	_lumieres()
 	enigmes = EnigmesArchives.new(self)
@@ -330,6 +338,16 @@ func _bloc(zone: String, taille: Vector3, centre: Vector3, mat: Material, angle 
 	Fab.collision(monde, taille, centre, Vector3(0, angle, 0))
 
 
+## Comme _bloc, mais habillé d'un modèle Blender quand il existe (repère t du modèle) ; sinon
+## l'ancienne boîte. La collision est la même dans les deux cas.
+func _bloc_modele(zone: String, taille: Vector3, centre: Vector3, mat: Material, nom: String, t: Transform3D, angle := 0.0) -> bool:
+	Fab.collision(monde, taille, centre, Vector3(0, angle, 0))
+	if decor.poser(zone, nom, t) != null:
+		return true
+	_lot(zone).boite(taille, Fab.t_pos(centre, Vector3(0, angle, 0)), mat)
+	return false
+
+
 ## Texte peint ou imprimé, visible seulement dans son lieu.
 func _ecrit(texte: String, pos: Vector3, rot: Vector3, police := 40, pixel := 0.001, couleur := Color("#22241f")) -> Label3D:
 	return Fab.texte(self, texte, pos, police, pixel, rot, couleur)
@@ -349,7 +367,8 @@ func _chaise(zone: String, pos: Vector3, angle: float) -> void:
 ## Écran cathodique posé : boîtier, verre sombre, une ligne de texte verte.
 func _ecran(zone: String, pos: Vector3, angle: float, texte: String) -> Label3D:
 	var t := Fab.t_pos(pos, Vector3(0, angle, 0))
-	_lot(zone).boite(Vector3(0.42, 0.34, 0.38), t * Fab.t_pos(Vector3(0, 0.17, 0)), Fab.simple("crt_boitier", Color("#a39d88"), 0.7))
+	if decor.poser(zone, "EcranCRT", t) == null:
+		_lot(zone).boite(Vector3(0.42, 0.34, 0.38), t * Fab.t_pos(Vector3(0, 0.17, 0)), Fab.simple("crt_boitier", Color("#a39d88"), 0.7))
 	_lot(zone).boite(Vector3(0.32, 0.24, 0.01), t * Fab.t_pos(Vector3(0, 0.18, 0.191)), Fab.emissif("crt_verre", Color("#0e2a1c"), 0.5))
 	var l := _ecrit(texte, Vector3.ZERO, Vector3.ZERO, 26, 0.0009, Color("#7fe0a0"))
 	l.transform = t * Fab.t_pos(Vector3(0, 0.18, 0.198))
@@ -363,6 +382,11 @@ func _rayonnage(zone: String, centre: Vector3, longueur: float, le_long_de_z: bo
 	var p := 0.38
 	var taille := Vector3(p, 2.0, longueur) if le_long_de_z else Vector3(longueur, 2.0, p)
 	Fab.collision(monde, taille, centre + Vector3(0, 1.0, 0))
+	# Modèle Blender, l'avant tourné vers le milieu du lieu (même encombrement que les boîtes).
+	var milieu: Vector2 = (ZONES[zone] as Rect2).get_center()
+	var angle := (90.0 if centre.x < milieu.x else -90.0) if le_long_de_z else (0.0 if centre.z < milieu.y else 180.0)
+	if decor.poser(zone, "Rayonnage%03d" % roundi(longueur * 100), Fab.t_pos(centre, Vector3(0, angle, 0))) != null:
+		return
 	var couleurs := [Color("#8a7a5c"), Color("#6f6a58"), Color("#93866a"), Color("#5f6b63")]
 	for i in 5:
 		var y := 0.08 + i * 0.47
@@ -442,13 +466,14 @@ func _couloir() -> void:
 		_ecrit(d[1], Vector3(d[0] - 0.011, 2.3, 7.2), Vector3(0, -90, 0), 60, 0.0012, Color("#d8d2bf"))
 	# Un chariot de dossiers abandonné contre le mur sud.
 	var metal := Fab.m_metal_brut()
-	c.boite(Vector3(0.9, 0.03, 0.45), Fab.t_pos(Vector3(27.2, 0.75, 8.12)), metal)
-	c.boite(Vector3(0.9, 0.03, 0.45), Fab.t_pos(Vector3(27.2, 0.25, 8.12)), metal)
-	for dx in [-0.43, 0.43]:
-		for dz in [-0.2, 0.2]:
-			c.cylindre(0.012, 0.85, Fab.t_pos(Vector3(27.2 + dx, 0.45, 8.12 + dz)), metal, 8)
-	c.boite(Vector3(0.5, 0.2, 0.3), Fab.t_pos(Vector3(27.05, 0.865, 8.12), Vector3(0, 8, 0)), Fab.simple("dossiers_8a7a5c", Color("#8a7a5c"), 0.9))
-	c.boite(Vector3(0.34, 0.12, 0.3), Fab.t_pos(Vector3(27.35, 0.325, 8.1), Vector3(0, -6, 0)), Fab.simple("dossiers_6f6a58", Color("#6f6a58"), 0.9))
+	if decor.poser("couloir", "ChariotDossiers", Fab.t_pos(Vector3(27.2, 0, 8.12), Vector3(0, 180, 0))) == null:
+		c.boite(Vector3(0.9, 0.03, 0.45), Fab.t_pos(Vector3(27.2, 0.75, 8.12)), metal)
+		c.boite(Vector3(0.9, 0.03, 0.45), Fab.t_pos(Vector3(27.2, 0.25, 8.12)), metal)
+		for dx in [-0.43, 0.43]:
+			for dz in [-0.2, 0.2]:
+				c.cylindre(0.012, 0.85, Fab.t_pos(Vector3(27.2 + dx, 0.45, 8.12 + dz)), metal, 8)
+		c.boite(Vector3(0.5, 0.2, 0.3), Fab.t_pos(Vector3(27.05, 0.865, 8.12), Vector3(0, 8, 0)), Fab.simple("dossiers_8a7a5c", Color("#8a7a5c"), 0.9))
+		c.boite(Vector3(0.34, 0.12, 0.3), Fab.t_pos(Vector3(27.35, 0.325, 8.1), Vector3(0, -6, 0)), Fab.simple("dossiers_6f6a58", Color("#6f6a58"), 0.9))
 	Fab.collision(monde, Vector3(0.9, 0.9, 0.45), Vector3(27.2, 0.45, 8.12))
 	# Le lecteur de badge du vestibule est fabriqué avec les énigmes (E24).
 	var r := repere_porte("vestibule")
@@ -462,12 +487,12 @@ func _reception() -> void:
 	bureau_reception = _bureau(z, Vector3(24.5, 0, 3.4), 90.0)
 	_chaise(z, Vector3(24.4, 0, 2.6), 185.0)
 	# Imprimante sur son meuble, contre le mur nord (son bac recevra le ticket).
-	_bloc(z, Vector3(0.7, 0.7, 0.5), Vector3(23.1, 0.35, 1.8), Fab.m_metal_vert())
-	_bloc(z, Vector3(0.5, 0.24, 0.4), Vector3(23.1, 0.82, 1.8), Fab.simple("imprimante", Color("#a39d88"), 0.7))
+	_bloc_modele(z, Vector3(0.7, 0.7, 0.5), Vector3(23.1, 0.35, 1.8), Fab.m_metal_vert(), "MeubleImprimante", Fab.t_pos(Vector3(23.1, 0, 1.8)))
+	_bloc_modele(z, Vector3(0.5, 0.24, 0.4), Vector3(23.1, 0.82, 1.8), Fab.simple("imprimante", Color("#a39d88"), 0.7), "Imprimante", Fab.t_pos(Vector3(23.1, 0.7, 1.8)))
 	_lot(z).boite(Vector3(0.36, 0.015, 0.2), Fab.t_pos(Vector3(23.1, 0.78, 2.08), Vector3(-12, 0, 0)), Fab.simple("bac_imprimante", Color("#5c5a50"), 0.8))
 	_ecrit("IMPRIMANTE — RECHERCHES", Vector3(23.1, 1.25, 1.512), Vector3.ZERO, 30, 0.001)
 	# Terminal du catalogue.
-	_bloc(z, Vector3(0.8, 0.74, 0.5), Vector3(25.7, 0.37, 1.8), Fab.m_metal_vert())
+	_bloc_modele(z, Vector3(0.8, 0.74, 0.5), Vector3(25.7, 0.37, 1.8), Fab.m_metal_vert(), "MeubleCatalogue", Fab.t_pos(Vector3(25.7, 0, 1.8)))
 	ecran_catalogue = _ecran(z, Vector3(25.7, 0.74, 1.76), 0.0, "CATALOGUE\nINSÉRER UN TICKET")
 	_ecrit("CATALOGUE DES ARCHIVES", Vector3(25.7, 1.45, 1.512), Vector3.ZERO, 30, 0.001)
 	# Petit meuble à tiroirs contre le mur est.
@@ -497,10 +522,12 @@ func _dossiers() -> void:
 	_rayonnage(z, Vector3(31.08, 0, 4.0), 2.8, true)
 	# Table de comparaison au milieu : trois supports inclinés.
 	var p := table_comparaison
-	_bloc(z, Vector3(1.5, 0.05, 0.7), p + Vector3(0, 0.76, 0), Fab.m_bois())
-	for dx in [-0.68, 0.68]:
-		for dz in [-0.28, 0.28]:
-			_lot(z).boite(Vector3(0.05, 0.74, 0.05), Fab.t_pos(p + Vector3(dx, 0.37, dz)), Fab.m_metal_brut())
+	if _bloc_modele(z, Vector3(1.5, 0.05, 0.7), p + Vector3(0, 0.76, 0), Fab.m_bois(), "TableComparaison", Fab.t_pos(p)):
+		pass
+	else:
+		for dx in [-0.68, 0.68]:
+			for dz in [-0.28, 0.28]:
+				_lot(z).boite(Vector3(0.05, 0.74, 0.05), Fab.t_pos(p + Vector3(dx, 0.37, dz)), Fab.m_metal_brut())
 	Fab.collision(monde, Vector3(1.5, 0.74, 0.7), p + Vector3(0, 0.37, 0))
 	_ecrit("TABLE DE COMPARAISON", p + Vector3(0, 0.79, 0.25), Vector3(-90, 0, 0), 26, 0.001, Color("#d8d2bf"))
 
@@ -525,8 +552,8 @@ func _administration() -> void:
 	# La chaise pivotante est faite avec les gags (archives_extras.gd) ; ici, seulement son volume.
 	Fab.collision(monde, Vector3(0.42, 0.45, 0.42), Vector3(33.6, 0.225, 2.7), Vector3(0, 170, 0))
 	# Photocopieur contre le mur est.
-	_bloc(z, Vector3(0.6, 0.9, 0.8), Vector3(35.45, 0.45, 2.4), Fab.simple("photocopieur", Color("#a39d88"), 0.7))
-	_lot(z).boite(Vector3(0.56, 0.04, 0.6), Fab.t_pos(Vector3(35.45, 0.92, 2.36)), Fab.simple("capot_photocopieur", Color("#6d6a5e"), 0.6))
+	if not _bloc_modele(z, Vector3(0.6, 0.9, 0.8), Vector3(35.45, 0.45, 2.4), Fab.simple("photocopieur", Color("#a39d88"), 0.7), "Photocopieur", Fab.t_pos(Vector3(35.45, 0, 2.4), Vector3(0, -90, 0))):
+		_lot(z).boite(Vector3(0.56, 0.04, 0.6), Fab.t_pos(Vector3(35.45, 0.92, 2.36)), Fab.simple("capot_photocopieur", Color("#6d6a5e"), 0.6))
 	_lot(z).boite(Vector3(0.04, 0.02, 0.4), Fab.t_pos(Vector3(35.13, 0.5, 2.4)), Fab.simple("bac_imprimante", Color("#5c5a50"), 0.8))
 	_ecrit("COPIES", Vector3(35.145, 0.75, 2.4), Vector3(0, -90, 0), 30, 0.001)
 	_rayonnage(z, Vector3(33.6, 0, 1.72), 2.2, false)
@@ -549,13 +576,15 @@ func _audio() -> void:
 	for dx in [-0.5, 0.5]:
 		_lot(z).boite(Vector3(0.05, 0.72, 0.5), Fab.t_pos(Vector3(24.5 + dx, 0.36, 12.42)), Fab.m_bois())
 	Fab.collision(monde, Vector3(1.1, 0.72, 0.6), Vector3(24.5, 0.36, 12.42))
-	_lot(z).boite(Vector3(0.36, 0.1, 0.3), Fab.t_pos(Vector3(24.5, 0.815, 12.42)), Fab.simple("machine_a_ecrire", Color("#2c3a36"), 0.5))
-	_lot(z).cylindre(0.03, 0.4, Fab.t_pos(Vector3(24.5, 0.9, 12.52), Vector3(0, 0, 90)), Fab.m_noir(), 10)
+	if decor.poser(z, "MachineAEcrire", Fab.t_pos(Vector3(24.5, 0.765, 12.42), Vector3(0, 180, 0))) == null:
+		_lot(z).boite(Vector3(0.36, 0.1, 0.3), Fab.t_pos(Vector3(24.5, 0.815, 12.42)), Fab.simple("machine_a_ecrire", Color("#2c3a36"), 0.5))
+		_lot(z).cylindre(0.03, 0.4, Fab.t_pos(Vector3(24.5, 0.9, 12.52), Vector3(0, 0, 90)), Fab.m_noir(), 10)
 	_lot(z).boite(Vector3(0.22, 0.2, 0.004), Fab.t_pos(Vector3(24.5, 0.99, 12.55), Vector3(12, 0, 0)), Fab.m_papier())
 	_chaise(z, Vector3(24.5, 0, 11.75), 0.0)
 	# Panneaux d'isolation sur le mur nord, de part et d'autre de la porte.
 	for x in [23.2, 26.3]:
-		_lot(z).boite(Vector3(1.2, 1.4, 0.04), Fab.t_pos(Vector3(x, 1.4, 8.6)), Fab.m_tissu_fonce())
+		if decor.poser(z, "PanneauAcoustique", Fab.t_pos(Vector3(x, 1.4, 8.58))) == null:
+			_lot(z).boite(Vector3(1.2, 1.4, 0.04), Fab.t_pos(Vector3(x, 1.4, 8.6)), Fab.m_tissu_fonce())
 
 
 func _consultation() -> void:
@@ -570,7 +599,7 @@ func _consultation() -> void:
 	_ecrit("reconstruction de référence", Vector3(27.475, 1.6, p.z), Vector3(0, 90, 0), 24, 0.001)
 	_ecrit("APRÈS  |  AVANT", p + Vector3(0.17, 0.975, 0.42), Vector3(-76, 90, 0), 20, 0.0008, Color("#d8d2bf"))
 	# Lutrin du registre contre le mur sud, et sa plaque.
-	_bloc(z, Vector3(0.7, 1.0, 0.4), Vector3(29.6, 0.5, 12.55), Fab.m_bois())
+	_bloc_modele(z, Vector3(0.7, 1.0, 0.4), Vector3(29.6, 0.5, 12.55), Fab.m_bois(), "Lutrin", Fab.t_pos(Vector3(29.6, 0, 12.55)))
 	# Le registre, le portrait et les aiguilles de l'horloge changent avec l'état de la salle :
 	# ils sont faits dans archives_extras.gd.
 	_lot(z).boite(Vector3(0.58, 0.24, 0.01), Fab.t_pos(Vector3(29.6, 1.55, 12.795)), Fab.simple("plaque_aile", Color("#b9b29b"), 0.7))
@@ -595,6 +624,28 @@ func _vestibule() -> void:
 	# Bandes de sécurité au sol devant la porte.
 	for i in 5:
 		_lot(z).boite(Vector3(0.2, 0.004, 0.08), Fab.t_pos(Vector3(33.0 + i * 0.4, 0.003, 12.3), Vector3(0, 30, 0)), Fab.simple("bande_jaune", Color("#b59a3a"), 0.8))
+
+
+## Accessoires de plus (v58), loin des objets des énigmes : cartons, armoire à dossiers,
+## panneaux de liège, feuilles au sol.
+func _details() -> void:
+	# Couloir : cartons entre les portes des dossiers et de l'administration, armoire au fond.
+	if decor.poser("couloir", "CartonsSol", Fab.t_pos(Vector3(31.3, 0, 6.42))) != null:
+		Fab.collision(monde, Vector3(0.9, 0.78, 0.4), Vector3(31.3, 0.39, 6.42))
+	if decor.poser("couloir", "ClasseurMetal", Fab.t_pos(Vector3(35.48, 0, 7.75), Vector3(0, -90, 0))) != null:
+		Fab.collision(monde, Vector3(0.6, 1.3, 0.5), Vector3(35.48, 0.65, 7.75))
+	decor.poser("couloir", "PapiersSol", Fab.t_pos(Vector3(25.6, 0, 7.0), Vector3(0, 40, 0)), false, DecorGlb.DISTANCE_PETITS)
+	# Réception : panneau de liège sur le mur est, au-dessus du petit meuble.
+	decor.poser("reception", "PanneauLiege", Fab.t_pos(Vector3(26.6, 1.55, 2.9), Vector3(0, -90, 0)), false)
+	# Salle des dossiers : feuilles tombées près de la table.
+	decor.poser("dossiers", "PapiersSol", Fab.t_pos(Vector3(28.0, 0, 5.25), Vector3(0, 110, 0)), false, DecorGlb.DISTANCE_PETITS)
+	# Administration : armoire à dossiers et panneau de liège sur le mur est.
+	if decor.poser("administration", "ClasseurMetal", Fab.t_pos(Vector3(35.48, 0, 4.7), Vector3(0, -90, 0))) != null:
+		Fab.collision(monde, Vector3(0.6, 1.3, 0.5), Vector3(35.48, 0.65, 4.7))
+	decor.poser("administration", "PanneauLiege", Fab.t_pos(Vector3(35.8, 1.7, 3.6), Vector3(0, -90, 0)), false)
+	# Salle audio : cartons de bandes contre le mur est, sous le panneau.
+	if decor.poser("audio", "CartonsSol", Fab.t_pos(Vector3(26.7, 0, 12.3), Vector3(0, -90, 0))) != null:
+		Fab.collision(monde, Vector3(0.4, 0.78, 0.9), Vector3(26.7, 0.39, 12.3))
 
 
 # =========================================================================
