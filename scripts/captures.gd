@@ -882,6 +882,26 @@ func _archives() -> void:
 	print("captures terminées")
 
 
+## Accessoires faits avec Blender (v57), vus de près : --chapitre=2 --decor.
+func _decor_aile() -> void:
+	vue(Vector3(18.6, 1.62, 7.2), Vector3(12.0, 1.0, 7.4))
+	await capturer("d01_couloir_vers_l_entree", 40)
+	vue(Vector3(12.2, 1.62, 6.6), Vector3(10.0, 0.6, 7.4))
+	await capturer("d02_dalle_tombee")
+	vue(Vector3(14.2, 1.5, 7.0), Vector3(16.5, 0.6, 8.0))
+	await capturer("d03_fauteuil_roulant")
+	vue(Vector3(8.0, 1.62, 3.0), Vector3(10.6, 1.0, 4.6))
+	await capturer("d04_poste_tableau_chariot")
+	vue(Vector3(14.3, 1.62, 2.3), Vector3(11.6, 1.2, 4.6))
+	await capturer("d05_chambre_16_rideau")
+	vue(Vector3(8.6, 1.62, 9.3), Vector3(6.0, 0.9, 12.0))
+	await capturer("d06_sanitaires_cabines")
+	vue(Vector3(11.4, 1.62, 9.0), Vector3(11.2, 0.4, 11.2))
+	await capturer("d07_chambre_18")
+	vue(Vector3(16.2, 1.62, 4.8), Vector3(18.5, 1.2, 4.0))
+	await capturer("d08_local_technique")
+
+
 func _aile() -> void:
 	var a: Aile = principal.aile
 	var ui: CanvasLayer = principal.interface
@@ -913,6 +933,11 @@ func _aile() -> void:
 	if OS.get_cmdline_user_args().has("--audit7"):
 		a.ouvrir_porte_laterale(false)
 		await _audit7_aile(a)
+		print("captures terminées")
+		return
+	if OS.get_cmdline_user_args().has("--decor"):
+		a.ouvrir_porte_laterale(false)
+		await _decor_aile()
 		print("captures terminées")
 		return
 	vue(Vector3(2.8, 1.62, 6.6), Vector3(4.0, 1.4, 7.2))

@@ -67,6 +67,8 @@ const ENERGIE_ROUGE := 0.7
 ## Le joueur a franchi le seuil des archives : fin du chapitre 2.
 signal fin_chapitre
 
+## Accessoires faits avec Blender (v57) : modeles/interieur.glb.
+var decor: DecorAile
 ## Énigmes E09 à E16 (v22).
 var enigmes: EnigmesAile
 ## Preuves, gags et décor facultatifs (v23).
@@ -127,6 +129,8 @@ func _ready() -> void:
 	_grille()
 	_meubles()
 	_lumieres()
+	decor = DecorAile.new(self)
+	decor.construire()
 	enigmes = EnigmesAile.new(self)
 	enigmes.name = "Enigmes"
 	add_child(enigmes)
