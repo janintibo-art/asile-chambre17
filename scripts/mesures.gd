@@ -242,12 +242,16 @@ func _profil() -> String:
 ## Le chapitre du décor mesuré (v68) : pendant la visite d'essai du pavillon, aucune partie n'est ouverte et
 ## Jeu.chapitre vaut 1, alors qu'on se promène dans le chapitre 8.
 static func chapitre_mesure() -> int:
+	if is_instance_valid(Jeu.niveau) and Jeu.niveau is CentreControle:
+		return CentreControle.CHAPITRE
 	return Pavillon.CHAPITRE if is_instance_valid(Jeu.niveau) and Jeu.niveau is Pavillon else Jeu.chapitre
 
 
 static func etape_mesure() -> String:
 	if is_instance_valid(Jeu.niveau) and Jeu.niveau is Pavillon:
 		return (Jeu.niveau as Pavillon).enigmes.etape_courante()
+	if is_instance_valid(Jeu.niveau) and Jeu.niveau is CentreControle:
+		return (Jeu.niveau as CentreControle).etape_courante()
 	return Jeu.etape_courante()
 
 
@@ -261,6 +265,8 @@ func _zone() -> String:
 		return "cour_" + CourSilence.nom_zone(cam.global_position)
 	if Jeu.niveau is Pavillon and is_instance_valid(Jeu.niveau):
 		return "pavillon_" + Pavillon.nom_zone(cam.global_position)
+	if Jeu.niveau is CentreControle and is_instance_valid(Jeu.niveau):
+		return "controle_" + CentreControle.nom_zone(cam.global_position)
 	if Jeu.niveau is SortieService and is_instance_valid(Jeu.niveau):
 		return "sortie_" + SortieService.nom_zone(cam.global_position)
 	if Jeu.niveau is Laboratoire and is_instance_valid(Jeu.niveau):

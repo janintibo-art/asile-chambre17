@@ -22,6 +22,8 @@ var cour: CourSilence
 var visite_reprise := false
 ## Chapitre 8 : le pavillon condamné, dans la campagne (v71) ou en visite d'essai (v66). Null ailleurs.
 var pavillon: Pavillon
+## Chapitre 9 : le centre de contrôle, en maquette (v72). Null ailleurs.
+var controle: CentreControle
 ## Chapitre dont le décor est construit : 1 à 4.
 var chapitre_construit := 1
 var joueur: Node3D
@@ -79,6 +81,7 @@ func _ready() -> void:
 		Jeu.essai_prepare = true
 		if Jeu.visite_demandee(args):
 			Jeu.visite = true
+			Jeu.visite_chapitre = Jeu.chapitre_visite(args)
 		elif essai > 0:
 			Jeu.preparer_essai(essai)
 	chapitre_construit = Parcours.chapitre_du_parcours(args) if parcours > 0.0 else _chapitre_a_construire(args)
@@ -229,7 +232,7 @@ var _qualite_en_place := {}
 
 ## Renfort de lumière par chapitre (v45, retour de Tibo : sous-sol et laboratoire trop sombres) :
 ## [exposition, lumière ambiante], multipliés au réglage Luminosité. Les lampes ne changent pas.
-const RENFORT_LUMIERE := {4: [1.5, 2.2], 5: [1.4, 2.0], 7: [1.0, 1.5], 8: [1.5, 2.2]}
+const RENFORT_LUMIERE := {4: [1.5, 2.2], 5: [1.4, 2.0], 7: [1.0, 1.5], 8: [1.5, 2.2], 9: [1.5, 2.2]}
 
 
 func _appliquer_luminosite() -> void:
@@ -249,9 +252,9 @@ func _chapitre_a_construire(args: PackedStringArray) -> int:
 	if mode_test or dossier_captures != "":
 		for a in args:
 			if a.begins_with("--chapitre="):
-				return clampi(int(a.substr(11)), 1, Pavillon.CHAPITRE)
+				return clampi(int(a.substr(11)), 1, CentreControle.CHAPITRE)
 	if Jeu.visite and not mode_test:
-		return Pavillon.CHAPITRE
+		return Jeu.visite_chapitre
 	# La scène vient d'être rechargée : la partie en mémoire dit où l'on est.
 	if Jeu.demarrage_direct or Jeu.reprise_directe:
 		return Jeu.chapitre
@@ -289,6 +292,16 @@ func _construire() -> void:
 		cap = pavillon.cap_depart
 		add_child(haut_parleur)
 		haut_parleur.position = Pavillon.HAUT_PARLEUR
+	elif chapitre_construit == CentreControle.CHAPITRE:
+		controle = CentreControle.new()
+		controle.name = "CentreControle"
+		add_child(controle)
+		Jeu.niveau = controle
+		controle.fin_visite.connect(_fin_visite)
+		depart = CentreControle.DEPART
+		cap = CentreControle.CAP_DEPART
+		add_child(haut_parleur)
+		haut_parleur.position = CentreControle.HAUT_PARLEUR
 	elif chapitre_construit == 7:
 		cour = CourSilence.new()
 		cour.name = "CourSilence"
@@ -1433,11 +1446,20 @@ func aller_au_chapitre(n: int) -> void:
 
 ## Depuis le menu Partie : la partie est écrite et refermée, puis le pavillon est construit.
 func visiter_pavillon() -> void:
-	if not Jeu.commencer_visite():
+	_visiter(Pavillon.CHAPITRE)
+
+
+## La maquette du chapitre 9 (v72), par le même chemin.
+func visiter_controle() -> void:
+	_visiter(CentreControle.CHAPITRE)
+
+
+func _visiter(n: int) -> void:
+	if not Jeu.commencer_visite(n):
 		interface.fermer_menu()
 		interface.ouvrir_ecran("Sauvegarde impossible",
 			"Ta partie n'a pas pu être écrite, la visite n'a pas commencé. Rien n'est perdu : tu es toujours au même endroit.",
-			[["Réessayer", func(): visiter_pavillon()], ["Annuler", func(): _revenir()]])
+			[["Réessayer", func(): _visiter(n)], ["Annuler", func(): _revenir()]])
 		interface.regler_fondu(0.85)
 		return
 	_changer_visite()
@@ -1445,7 +1467,7 @@ func visiter_pavillon() -> void:
 
 ## Quitte la visite : retour à l'accueil, qui propose de continuer la vraie partie.
 func quitter_visite() -> void:
-	if not pavillon.enigmes.gardee():
+	if pavillon != null and not pavillon.enigmes.gardee():
 		_visite_non_gardee(quitter_visite, _partir_de_la_visite, "Revenir à ma partie quand même")
 		return
 	_partir_de_la_visite()
@@ -1471,8 +1493,10 @@ func _partir_de_la_visite() -> void:
 
 ## La visite repart de zéro ; la partie n'est pas concernée.
 func recommencer_visite() -> void:
-	pavillon.enigmes.persistant = false
-	EnigmesPavillon.effacer()
+	# La maquette n'écrit rien : la reconstruire suffit.
+	if pavillon != null:
+		pavillon.enigmes.persistant = false
+		EnigmesPavillon.effacer()
 	_changer_visite()
 
 
@@ -1484,10 +1508,15 @@ func _changer_visite() -> void:
 
 
 func _lancer_visite() -> void:
-	Musique.chapitre(Pavillon.CHAPITRE)
+	# La maquette n'a pas encore sa musique.
+	if controle == null:
+		Musique.chapitre(Pavillon.CHAPITRE)
 	interface.fermer_ecran()
 	_bloquer(false)
 	interface.fondre(1.0, 0.0, 2.0)
+	if controle != null:
+		Jeu.dire(Fin.INTRO_CONTROLE, 9.0)
+		return
 	Jeu.dire(Fin.REPRISE_VISITE if visite_reprise else Fin.INTRO_VISITE, 9.0)
 
 
@@ -1497,7 +1526,7 @@ func _fin_visite() -> void:
 	_fin = true
 	Musique.arreter(2.0)
 	# Visite finie : la prochaine repart du début.
-	if pavillon.enigmes.persistant:
+	if pavillon != null and pavillon.enigmes.persistant:
 		RapportPavillon.ecrire(pavillon.rapport)
 		EnigmesPavillon.effacer()
 	_bloquer(true)
@@ -1511,8 +1540,10 @@ func _fin_visite() -> void:
 func _ecran_fin_visite() -> void:
 	interface.regler_fondu(1.0)
 	Musique.rapport()
-	interface.ouvrir_ecran(Fin.TITRE_VISITE, Fin.TEXTE_VISITE,
-		[["Refaire la visite", func(): _changer_visite()], ["Revenir à ma partie", func(): quitter_visite()], ["Quitter le jeu", func(): quitter()]], false, Fin.entrees_visite(pavillon.rapport))
+	var texte := Fin.TEXTE_VISITE if controle == null else Fin.texte_controle(controle.duree, controle.visites.size(), CentreControle.ZONES.size())
+	var entrees := Fin.entrees_visite(pavillon.rapport) if pavillon != null else []
+	interface.ouvrir_ecran(Fin.TITRE_VISITE, texte,
+		[["Refaire la visite", func(): _changer_visite()], ["Revenir à ma partie", func(): quitter_visite()], ["Quitter le jeu", func(): quitter()]], false, entrees)
 	interface.fondre(1.0, 0.82, 1.5)
 
 

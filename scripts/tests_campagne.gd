@@ -487,18 +487,18 @@ func _prendre(id: String) -> Objet:
 func _charte() -> void:
 	var murs := {}
 	var contrastes := []
-	for s in [2, 3, 4, 5, 8]:
+	for s in [2, 3, 4, 5, 8, 9]:
 		var m := Charte.mur(s)
 		var c: Color = m.get_shader_parameter("couleur")
 		murs[c.to_html(false)] = true
 		contrastes.append(absf(c.get_luminance() - (m.get_shader_parameter("couleur_bande") as Color).get_luminance()))
-	t.ok(murs.size() == 5 and contrastes.all(func(x): return x > 0.12) and Charte.mur(1) == Fab.m_mur(), "CH01 A09 les secteurs 2 à 5 et 8 ont chacun leur mur, et le bas de mur se voit aussi en noir et blanc ; la chambre 17 garde le sien")
+	t.ok(murs.size() == 6 and contrastes.all(func(x): return x > 0.12) and Charte.mur(1) == Fab.m_mur(), "CH01 A09 les secteurs 2 à 5, 8 et 9 ont chacun leur mur, et le bas de mur se voit aussi en noir et blanc ; la chambre 17 garde le sien")
 	var mots := {}
 	var lisibles := true
 	for s in Charte.REPERES:
 		mots[Charte.REPERES[s]["mot"]] = true
 		lisibles = lisibles and _contraste(Charte.CLAIR, Charte.REPERES[s]["fond"]) >= 4.5
-	t.ok(mots.size() == 7 and lisibles, "CH02 A09 un repère par secteur (chapitres 2 à 8) : un mot différent et un contraste d'au moins 4,5 pour 1")
+	t.ok(mots.size() == 8 and lisibles, "CH02 A09 un repère par secteur (chapitres 2 à 9) : un mot différent et un contraste d'au moins 4,5 pour 1")
 	var poses := true
 	var petites := []
 	var debordent := []

@@ -89,6 +89,14 @@ const TITRE_VISITE := "Visite terminée"
 const TEXTE_VISITE := "Le sas de sortie s'est refermé derrière toi. Le pavillon continue sans toi, au même programme."
 
 
+## Visite du centre de contrôle en maquette (v72).
+const INTRO_CONTROLE := "Le centre de contrôle, encore en maquette grise. Rien n'est sauvegardé ici, ta partie est gardée."
+
+
+static func texte_controle(secondes: float, vus: int, total: int) -> String:
+	return "Tu as vu %d lieux sur %d en %d min %02d. Les énigmes, le vrai décor et l'ambiance arrivent dans les prochaines versions." % [vus, total, int(secondes) / 60, int(secondes) % 60]
+
+
 ## Écran de fin de la visite du pavillon : le rapport figé au passage du sas (v70).
 static func entrees_visite(rapport: Dictionary) -> Array:
 	return [{"type": "titre", "texte": RapportPavillon.TITRE}, {"type": "texte", "texte": RapportPavillon.texte(rapport)}]

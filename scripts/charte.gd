@@ -15,6 +15,7 @@ const REPERES := {
 	6: {"mot": "SORTIE", "fond": Color("#6d5a2c"), "police": 60},
 	7: {"mot": "COUR", "fond": Color("#a8481c"), "police": 60},
 	8: {"mot": "PAVILLON", "fond": Color("#7a3f5c"), "police": 54},
+	9: {"mot": "CONTRÔLE", "fond": Color("#3a4a7c"), "police": 54},
 }
 const CLAIR := Color("#efe9d6")
 const TAILLE_REPERE := Vector2(0.50, 0.60)
@@ -44,6 +45,11 @@ static func mur(secteur: int) -> ShaderMaterial:
 			return Fab.usure("mur_pavillon", {"couleur": Color("#d8cbb7"), "couleur_bande": Color("#a88c62"), "hauteur_bande": 0.9,
 				"couleur_ecaille": Color("#d9c9ba"), "ecaillage": 1.0, "seuil_ecaille": 0.8, "coulures": 0.12, "salete": 0.2,
 				"echelle": 0.42, "rugosite": 0.85, "contraste": 0.08})
+		9:
+			# Gris bleuté mat, bas de mur bleu nuit : les coulisses, faites pour ne pas être vues.
+			return Fab.usure("mur_controle", {"couleur": Color("#aeb5bf"), "couleur_bande": Color("#434e68"), "hauteur_bande": 1.05,
+				"couleur_ecaille": Color("#c0c5cc"), "ecaillage": 1.0, "seuil_ecaille": 0.77, "coulures": 0.15, "salete": 0.25,
+				"echelle": 0.42, "rugosite": 0.9, "contraste": 0.08})
 	return Fab.m_mur()
 
 
@@ -66,6 +72,10 @@ static func sol(secteur: int) -> ShaderMaterial:
 		8:
 			m.set_shader_parameter("clair", Color("#b9976b"))
 			m.set_shader_parameter("sombre", Color("#a5835a"))
+			m.set_shader_parameter("humidite", 0.1)
+		9:
+			m.set_shader_parameter("clair", Color("#7f8894"))
+			m.set_shader_parameter("sombre", Color("#6b7480"))
 			m.set_shader_parameter("humidite", 0.1)
 	return m
 
@@ -127,6 +137,10 @@ static func _dessin(lot: Fab.Lot, secteur: int, t: Transform3D, clair: Material,
 			for i in 3:
 				_plat(lot, t, Vector2(-0.055, 0.0 + i * 0.05), Vector2(0.10, 0.022), clair)
 				_plat(lot, t, Vector2(0.055, 0.02 + i * 0.05), Vector2(0.10, 0.022), clair)
+		9:  # trois curseurs d'un pupitre de son
+			for i in 3:
+				_plat(lot, t, Vector2(-0.11 + i * 0.11, 0.0), Vector2(0.018, 0.28), clair)
+				_plat(lot, t, Vector2(-0.11 + i * 0.11, [0.06, -0.07, 0.01][i]), Vector2(0.08, 0.04), clair, 0.002)
 
 
 static func _plat(lot: Fab.Lot, t: Transform3D, centre: Vector2, taille: Vector2, m: Material, avance := 0.0) -> void:

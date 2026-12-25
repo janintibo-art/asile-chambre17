@@ -305,6 +305,8 @@ var _sauvegarde_demandee := false
 var session_ouverte := false
 ## Visite du pavillon en cours (v66) : aucune partie n'est ouverte pendant ce temps.
 var visite := false
+## Le chapitre visité : 8 (le pavillon) ou 9 (la maquette du centre de contrôle, v72).
+var visite_chapitre := 8
 ## La partie d'essai ou la visite demandée au lancement est déjà prête : la scène peut être rechargée.
 var essai_prepare := false
 ## Nouveaux essais d'une sauvegarde automatique qui a échoué : attente en secondes avant
@@ -1660,18 +1662,26 @@ static func chapitre_essai(args: PackedStringArray) -> int:
 ## « --visite-pavillon » (v71) : la visite d'essai du pavillon, hors de la partie. Le chapitre 8 de la
 ## campagne s'essaie comme les autres, avec « --essai-chapitre=8 ».
 static func visite_demandee(args: PackedStringArray) -> bool:
-	return args.has("--visite-pavillon")
+	return chapitre_visite(args) > 0
 
 
-## Commence la visite du pavillon : la partie en cours est d'abord écrite, puis refermée. Pendant la
+## Le chapitre à visiter demandé au lancement, ou 0. « --visite-controle » (v72) : la maquette du chapitre 9.
+static func chapitre_visite(args: PackedStringArray) -> int:
+	if args.has("--visite-controle"):
+		return 9
+	return 8 if args.has("--visite-pavillon") else 0
+
+
+## Commence la visite du chapitre n : la partie en cours est d'abord écrite, puis refermée. Pendant la
 ## visite, aucune partie n'est ouverte, donc rien ne peut être sauvegardé. Rend faux (et ne change
 ## rien) si l'écriture échoue.
-func commencer_visite() -> bool:
+func commencer_visite(n := 8) -> bool:
 	if sauvegarder_pour_quitter() == "echec":
 		return false
 	detacher_decor()
 	fermer_session()
 	visite = true
+	visite_chapitre = n
 	return true
 
 

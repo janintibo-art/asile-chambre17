@@ -56,6 +56,10 @@ func _lancer() -> void:
 		await _sortie()
 		get_tree().quit()
 		return
+	if principal.controle != null:
+		await _controle()
+		get_tree().quit()
+		return
 	if principal.pavillon != null:
 		await _pavillon()
 		get_tree().quit()
@@ -1281,6 +1285,40 @@ func _sortie() -> void:
 	cam.rotation_degrees = Vector3(-90, 0, 0)
 	await capturer("f15_plan_vu_de_dessus")
 	soleil.queue_free()
+	print("captures terminées")
+
+
+## Le centre de contrôle en maquette (v72, --chapitre=9) : q01 à q13, toutes portes ouvertes.
+func _controle() -> void:
+	var a: CentreControle = principal.controle
+	var ui: CanvasLayer = principal.interface
+	ui.regler_fondu(0.0)
+	ui.visible = false
+	cam = Camera3D.new()
+	add_child(cam)
+	cam.current = true
+	cam.near = 0.02
+	await get_tree().create_timer(1.0).timeout
+	for nom in a.bloqueurs:
+		a.ouvrir_porte(nom, false)
+	var vues := [
+		["q01_sas_vers_les_postes", Vector3(175.0, 1.62, 13.6), Vector3(182.0, 1.3, 14.6)],
+		["q02_postes", Vector3(181.0, 1.62, 16.4), Vector3(190.0, 1.2, 12.0)],
+		["q03_postes_planning", Vector3(183.0, 1.62, 14.4), Vector3(188.0, 1.3, 20.0)],
+		["q04_relais", Vector3(189.6, 1.62, 7.6), Vector3(183.0, 1.1, 1.0)],
+		["q05_vitre_vers_les_cabines", Vector3(189.6, 1.62, 1.6), Vector3(196.0, 1.4, 3.4)],
+		["q06_cabines", Vector3(193.4, 1.62, 7.6), Vector3(201.0, 1.1, 0.0)],
+		["q07_repos", Vector3(195.0, 1.62, 10.6), Vector3(195.0, 1.0, 19.0)],
+		["q08_traces", Vector3(199.4, 1.62, 13.0), Vector3(207.0, 1.1, 15.0)],
+		["q09_vitre_vers_la_decision", Vector3(207.4, 1.62, 11.6), Vector3(214.0, 1.4, 12.6)],
+		["q10_incidents", Vector3(206.4, 1.62, 7.6), Vector3(212.0, 1.1, -0.6)],
+		["q11_decision", Vector3(212.4, 1.62, 11.4), Vector3(218.0, 1.1, 18.6)],
+		["q12_liaison", Vector3(223.4, 1.62, 16.0), Vector3(226.6, 1.2, 9.6)],
+		["q13_dernier_sas", Vector3(232.4, 1.62, 13.0), Vector3(236.0, 1.3, 14.8)],
+	]
+	for v in vues:
+		vue(v[1], v[2], 75.0)
+		await capturer(v[0], 12)
 	print("captures terminées")
 
 
