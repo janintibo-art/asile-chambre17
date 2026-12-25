@@ -40,8 +40,8 @@ static func mur(secteur: int) -> ShaderMaterial:
 				"couleur_ecaille": Color("#d2d3ca"), "ecaillage": 1.0, "seuil_ecaille": 0.78, "coulures": 0.1, "salete": 0.18,
 				"echelle": 0.42, "rugosite": 0.62, "contraste": 0.07})
 		8:
-			# Papier peint rose passé, bas de mur en bois clair : trop accueillant.
-			return Fab.usure("mur_pavillon", {"couleur": Color("#cbb3a4"), "couleur_bande": Color("#b08d63"), "hauteur_bande": 0.9,
+			# Ivoire chaud, bas de mur beige ocre : trop accueillant.
+			return Fab.usure("mur_pavillon", {"couleur": Color("#d8cbb7"), "couleur_bande": Color("#a88c62"), "hauteur_bande": 0.9,
 				"couleur_ecaille": Color("#d9c9ba"), "ecaillage": 1.0, "seuil_ecaille": 0.8, "coulures": 0.12, "salete": 0.2,
 				"echelle": 0.42, "rugosite": 0.85, "contraste": 0.08})
 	return Fab.m_mur()

@@ -1,6 +1,6 @@
 class_name Pavillon
 extends Node3D
-## Chapitre 8 : « Le pavillon condamné » (v66 : maquette en volumes gris ; v67 : ses énigmes).
+## Chapitre 8 : « Le pavillon condamné » (v66 : plan ; v67 : énigmes ; v68 : décor).
 ##
 ## Le chapitre n'est pas dans la campagne : ni drapeau, ni ligne dans la sauvegarde de la partie
 ## (Jeu.CHAPITRES reste à 7 jusqu'à l'intégration). L'avancement est ici, dans « faits », et dans le
@@ -24,6 +24,7 @@ const L_MODELE := 1.10
 const DEPART := Vector3(140.0, 0.0, 14.5)
 const CAP_DEPART := -PI / 2
 const HAUT_PARLEUR := Vector3(141.0, 2.75, 11.4)
+const MODELES := "res://modeles/pavillon.glb"
 const EMPRISE := Rect2(138.0, 0.0, 42.0, 29.0)
 
 ## Les neuf lieux (axes des murs). L'intérieur est ce rectangle rétréci d'une demi-épaisseur.
@@ -93,31 +94,71 @@ const MANQUE := {
 	"E63": "Il manque la certification.",
 }
 
-## Meubles gris : [lieu, taille, centre au sol (x, z), nom]. Tous solides.
+## Meubles : [lieu, boîte solide, centre au sol (x, z), nom, modèle, angle]. Le modèle (façade vers
+## +Z avant de tourner) tient dans la boîte. S'il manquait, la boîte grise et le nom reviendraient.
 const MEUBLES := [
-	["sas_cour", Vector3(1.8, 0.45, 0.45), Vector2(141.0, 17.6), "BANC"],
-	["reception", Vector3(0.7, 1.05, 3.2), Vector2(154.6, 11.2), "COMPTOIR"],
-	["reception", Vector3(2.4, 1.9, 0.5), Vector2(146.0, 19.6), "CASIERS"],
-	["reception", Vector3(2.0, 0.45, 0.5), Vector2(153.2, 19.5), "BANC"],
-	["reception", Vector3(0.45, 1.1, 0.45), Vector2(145.4, 9.6), "PLANTE"],
-	["reception", Vector3(0.45, 1.1, 0.45), Vector2(147.0, 9.6), "PLANTE"],
-	["activites", Vector3(1.6, 0.75, 1.6), Vector2(148.4, 4.2), "TABLE DE LA SÉANCE"],
-	["activites", Vector3(1.6, 0.75, 1.6), Vector2(153.4, 6.6), "TABLE DE JEUX"],
-	["activites", Vector3(0.4, 1.8, 2.4), Vector2(146.4, 1.6), "ÉTAGÈRE"],
-	["souvenirs", Vector3(0.45, 1.8, 3.0), Vector2(165.6, 4.0), "VITRINE"],
-	["souvenirs", Vector3(1.6, 0.75, 0.8), Vector2(158.3, 1.3), "TABLE"],
-	["souvenirs", Vector3(0.9, 0.8, 0.9), Vector2(158.0, 7.8), "FAUTEUIL"],
-	["atelier", Vector3(1.8, 1.2, 1.0), Vector2(147.6, 24.6), "PRESSE"],
-	["atelier", Vector3(2.4, 0.85, 0.8), Vector2(154.0, 28.3), "TABLE À DESSIN"],
-	["atelier", Vector3(0.5, 1.6, 1.6), Vector2(146.45, 27.8), "MEUBLE À AFFICHES"],
-	["observation", Vector3(3.6, 0.45, 0.5), Vector2(163.6, 23.2), "BANC"],
-	["observation", Vector3(0.6, 1.3, 0.6), Vector2(158.0, 27.8), "PROJECTEUR"],
-	["salon", Vector3(2.0, 0.75, 0.9), Vector2(158.2, 11.3), "CANAPÉ"],
-	["salon", Vector3(2.0, 0.75, 0.9), Vector2(158.2, 18.4), "CANAPÉ"],
-	["salon", Vector3(1.1, 0.4, 1.1), Vector2(163.9, 17.6), "TABLE BASSE"],
-	["bureau", Vector3(1.8, 0.78, 0.9), Vector2(168.2, 17.6), "BUREAU"],
-	["bureau", Vector3(0.45, 1.9, 1.6), Vector2(173.5, 11.4), "ARCHIVES"],
-	["sas_sortie", Vector3(1.8, 0.45, 0.45), Vector2(177.0, 11.4), "BANC"],
+	["sas_cour", Vector3(1.8, 0.45, 0.45), Vector2(141.0, 17.6), "BANC", "PvBancSas", 180.0],
+	["reception", Vector3(0.7, 1.05, 3.2), Vector2(154.6, 11.2), "COMPTOIR", "PvComptoir", -90.0],
+	["reception", Vector3(2.4, 1.9, 0.5), Vector2(146.0, 19.6), "CASIERS", "PvCasiers", 180.0],
+	["reception", Vector3(2.0, 0.45, 0.5), Vector2(153.2, 19.5), "BANC", "PvBancReception", 180.0],
+	["reception", Vector3(0.45, 1.1, 0.45), Vector2(145.4, 9.6), "PLANTE", "PvPlante", 0.0],
+	["reception", Vector3(0.45, 1.1, 0.45), Vector2(147.0, 9.6), "PLANTE", "PvPlante", 0.0],
+	["activites", Vector3(1.6, 0.75, 1.6), Vector2(148.4, 4.2), "TABLE DE LA SÉANCE", "PvTableSeance", 0.0],
+	["activites", Vector3(1.6, 0.75, 1.6), Vector2(153.4, 6.6), "TABLE DE JEUX", "PvTableJeux", 0.0],
+	["activites", Vector3(0.4, 1.8, 2.4), Vector2(146.4, 1.6), "ÉTAGÈRE", "PvEtagere", 90.0],
+	# Quatre chaises rangées au mur, et la place vide de la cinquième entre les deux paires.
+	["activites", Vector3(1.15, 0.85, 0.5), Vector2(152.05, 8.62), "CHAISES", "PvChaises", 180.0],
+	["activites", Vector3(1.15, 0.85, 0.5), Vector2(154.55, 8.62), "CHAISES", "PvChaises", 180.0],
+	["souvenirs", Vector3(0.45, 1.8, 3.0), Vector2(165.6, 4.0), "VITRINE", "PvVitrine", -90.0],
+	["souvenirs", Vector3(1.6, 0.75, 0.8), Vector2(158.3, 1.3), "TABLE", "PvTableSouvenirs", 0.0],
+	["souvenirs", Vector3(0.9, 0.8, 0.9), Vector2(158.0, 7.8), "FAUTEUIL", "PvFauteuil", 180.0],
+	["atelier", Vector3(1.8, 1.2, 1.0), Vector2(147.6, 24.6), "PRESSE", "PvPresse", 0.0],
+	["atelier", Vector3(2.4, 0.85, 0.8), Vector2(154.0, 28.3), "TABLE À DESSIN", "PvTableDessin", 180.0],
+	["atelier", Vector3(0.5, 1.6, 1.6), Vector2(146.45, 27.8), "MEUBLE À AFFICHES", "PvMeubleAffiches", 90.0],
+	["observation", Vector3(3.6, 0.45, 0.5), Vector2(163.6, 23.2), "BANC", "PvBancCinema", 0.0],
+	["observation", Vector3(0.6, 1.3, 0.6), Vector2(158.0, 27.8), "PROJECTEUR", "PvProjecteur", -90.0],
+	["salon", Vector3(2.0, 0.75, 0.9), Vector2(158.2, 11.3), "CANAPÉ", "PvCanape", 0.0],
+	["salon", Vector3(2.0, 0.75, 0.9), Vector2(158.2, 18.4), "CANAPÉ", "PvCanape", 180.0],
+	["salon", Vector3(1.1, 0.4, 1.1), Vector2(163.9, 17.6), "TABLE BASSE", "PvTableBasse", 0.0],
+	["bureau", Vector3(1.8, 0.78, 0.9), Vector2(168.2, 17.6), "BUREAU", "PvBureau", 180.0],
+	["bureau", Vector3(0.45, 1.9, 1.6), Vector2(173.5, 11.4), "ARCHIVES", "PvArchives", -90.0],
+	["sas_sortie", Vector3(1.8, 0.45, 0.45), Vector2(177.0, 11.4), "BANC", "PvBancSas", 0.0],
+]
+## Décor plat, posé contre un mur ou au sol, sans rien de solide : [lieu, modèle, position, angle].
+const HABILLAGE := [
+	["reception", "PvCadreProgramme", Vector3(152.6, 1.6, 9.1), 0.0],
+	["activites", "PvCadrePhoto", Vector3(148.4, 1.6, 0.1), 0.0],
+	["atelier", "PvCadreAffiche", Vector3(147.4, 1.6, 20.1), 0.0],
+	["atelier", "PvCadreAffiche", Vector3(152.0, 1.6, 20.1), 0.0],
+	["atelier", "PvCadreAffiche", Vector3(154.2, 1.6, 20.1), 0.0],
+	["atelier", "PvCadreAffiche", Vector3(155.9, 1.6, 22.2), -90.0],
+	["observation", "PvCadreVitre", Vector3(164.3, 1.55, 20.1), 0.0],
+	["observation", "PvRideau", Vector3(159.3, 0, 28.9), 180.0],
+	["observation", "PvRideau", Vector3(162.7, 0, 28.9), 180.0],
+	["reception", "PvFausseFenetre", Vector3(153.2, 1.65, 19.9), 180.0],
+	["activites", "PvFausseFenetre", Vector3(155.9, 1.65, 7.3), -90.0],
+	["salon", "PvFausseFenetre", Vector3(158.2, 1.65, 9.1), 0.0],
+	["salon", "PvFausseFenetre", Vector3(158.2, 1.65, 19.9), 180.0],
+	["salon", "PvTapisSalon", Vector3(160.6, 0, 14.6), 0.0],
+	["souvenirs", "PvTapisSouvenirs", Vector3(161.4, 0, 5.2), 0.0],
+	["souvenirs", "PvPortraits", Vector3(158.2, 1.75, 8.9), 180.0],
+	["reception", "PvAffichage", Vector3(144.1, 1.6, 17.2), 90.0],
+	["bureau", "PvAffichage", Vector3(166.1, 1.6, 12.0), 90.0],
+	["reception", "PvHorloge", Vector3(155.9, 2.25, 12.4), -90.0],
+	["activites", "PvHorloge", Vector3(152.6, 2.3, 8.9), 180.0],
+	["salon", "PvHorloge", Vector3(163.9, 2.3, 9.1), 0.0],
+	["atelier", "PvHorloge", Vector3(153.4, 2.3, 28.9), 180.0],
+	["sas_cour", "PvTapisSas", Vector3(141.6, 0, 14.5), 0.0],
+	["activites", "PvTraces", Vector3(148.4, 0, 4.2), 0.0],
+]
+## Les phrases aux murs : [lieu, texte, position, angle]. Elles ne servent à aucune énigme.
+const SLOGANS := [
+	["sas_cour", "CENTRE DE RÉADAPTATION\nVous allez déjà mieux.", Vector3(141.0, 1.75, 11.1), 0.0],
+	["activites", "Ici, tout le monde participe.", Vector3(146.1, 2.35, 4.6), 90.0],
+	["souvenirs", "Vos meilleurs souvenirs,\nclassés par nos soins.", Vector3(163.6, 1.9, 8.9), 180.0],
+	["salon", "FAITES COMME CHEZ VOUS.\nLes horaires sont affichés.", Vector3(163.9, 1.75, 19.9), 180.0],
+	["bureau", "TOUTE RÉPONSE EST LIBRE.\nLes autres seront corrigées.", Vector3(171.3, 1.75, 18.9), 180.0],
+	["sas_sortie", "SORTIE AUTORISÉE\nMotif de l'autorisation : aucun.", Vector3(177.0, 1.75, 17.9), 180.0],
 ]
 ## La vitre opaque de l'observation, plaquée au mur nord du côté de la salle.
 const VITRE := Vector3(164.3, 1.55, 20.12)
@@ -133,6 +174,9 @@ const DUREE_PORTE := 1.6
 signal fin_visite
 
 var monde: StaticBody3D
+var decor: DecorGlb
+## Fichier des modèles (les tests en donnent un faux pour vérifier le décor de secours).
+var fichier_modeles := MODELES
 var objets_noeud: Node3D
 var lumieres: Node3D
 var lots: Dictionary = {}
@@ -172,6 +216,7 @@ func _ready() -> void:
 	lumieres = Node3D.new()
 	lumieres.name = "Lumieres"
 	add_child(lumieres)
+	decor = DecorGlb.new(self, COUCHES, [fichier_modeles])
 	for z in ZONES:
 		lots[z] = Fab.Lot.new()
 	_sols_et_plafonds()
@@ -187,6 +232,7 @@ func _ready() -> void:
 	add_child(enigmes)
 	enigmes.construire()
 	_vitre()
+	_habiller()
 	_eclairer()
 	Charte.poser_repere(self, lots["sas_cour"], CHAPITRE, Fab.t_pos(Vector3(143.91, 1.6, 12.6), Vector3(0, -90, 0)))
 	for z in lots:
@@ -222,14 +268,14 @@ static func interieur(zone: String) -> Rect2:
 
 
 func _sols_et_plafonds() -> void:
-	var sol := Charte.sol(CHAPITRE)
 	for z in ZONES:
+		var sol := sol_de(z)
 		# Chaque dalle va jusqu'aux axes des murs : le sol continue sous les portes.
 		var r: Rect2 = ZONES[z]
 		var c := r.get_center()
 		var lot: Fab.Lot = lots[z]
 		lot.boite(Vector3(r.size.x, 0.1, r.size.y), Fab.t_pos(Vector3(c.x, -0.05, c.y)), sol)
-		lot.boite(Vector3(r.size.x, 0.1, r.size.y), Fab.t_pos(Vector3(c.x, H + 0.05, c.y)), Fab.m_plafond())
+		lot.boite(Vector3(r.size.x, 0.1, r.size.y), Fab.t_pos(Vector3(c.x, H + 0.05, c.y)), _plafond())
 	var e := EMPRISE.get_center()
 	Fab.collision(monde, Vector3(EMPRISE.size.x + 0.6, 0.1, EMPRISE.size.y + 0.6), Vector3(e.x, -0.05, e.y))
 	Fab.collision(monde, Vector3(EMPRISE.size.x + 0.6, 0.1, EMPRISE.size.y + 0.6), Vector3(e.x, H + 0.05, e.y))
@@ -306,6 +352,61 @@ func _mur(s: Array) -> void:
 	_pan(s, d - L_PORTE / 2, d + L_PORTE / 2, H_PORTE)
 
 
+static func _plafond() -> ShaderMaterial:
+	return Fab.usure("plafond_pavillon", {"couleur": Color("#cfc8b6"), "couleur_ecaille": Color("#dcd6c8"), "ecaillage": 1.0,
+		"seuil_ecaille": 0.8, "salete": 0.25, "echelle": 0.5, "rugosite": 0.92, "contraste": 0.06})
+
+
+## Sols : [clair, sombre, rapport longueur / largeur]. 1 : dalles de linoléum ; plus : parquet.
+const SOLS := {
+	"souvenirs": [Color("#a9805a"), Color("#94693f"), 5.0],
+	"salon": [Color("#a9805a"), Color("#94693f"), 5.0],
+	"bureau": [Color("#8d8872"), Color("#77725f"), 1.0],
+	"observation": [Color("#8f9a98"), Color("#7b8785"), 1.0],
+	"sas_sortie": [Color("#a7aca8"), Color("#8f9692"), 1.0],
+}
+var _sols: Dictionary = {}
+
+
+func sol_de(zone: String) -> ShaderMaterial:
+	var d: Array = SOLS.get(zone, [Color("#c3b699"), Color("#ad9c78"), 1.0])
+	if not _sols.has(d):
+		var m := Charte.sol(CHAPITRE)
+		m.set_shader_parameter("clair", d[0])
+		m.set_shader_parameter("sombre", d[1])
+		# Trop propre : la saleté est à peine plus foncée que le sol, les joints se voient peu.
+		m.set_shader_parameter("sale", (d[1] as Color).darkened(0.25))
+		m.set_shader_parameter("joint", (d[1] as Color).darkened(0.45))
+		if d[2] > 1.0:
+			m.set_shader_parameter("taille", 0.14)
+			m.set_shader_parameter("rapport", d[2])
+			m.set_shader_parameter("decalage", 0.5)
+			m.set_shader_parameter("damier_force", 0.0)
+		else:
+			m.set_shader_parameter("taille", 0.5)
+		_sols[d] = m
+	return _sols[d]
+
+
+## Chaque lieu a sa nuance : [mur, bas de mur]. Les autres gardent les couleurs du secteur.
+const NUANCES := {
+	"activites": [Color("#d6cfb4"), Color("#8f9a7c")],
+	"souvenirs": [Color("#d3bda9"), Color("#8c5a4c")],
+	"atelier": [Color("#d2cbb8"), Color("#a98460")],
+	"observation": [Color("#aab6b4"), Color("#52696c")],
+	"bureau": [Color("#b7b29d"), Color("#5e6353")],
+	"sas_sortie": [Color("#bcc3c0"), Color("#76827f")],
+}
+
+
+static func mur_de(zone: String) -> ShaderMaterial:
+	if not NUANCES.has(zone):
+		return Charte.mur(CHAPITRE)
+	return Fab.usure("mur_pavillon_" + zone, {"couleur": NUANCES[zone][0], "couleur_bande": NUANCES[zone][1], "hauteur_bande": 0.9,
+		"couleur_ecaille": (NUANCES[zone][0] as Color).lightened(0.12), "ecaillage": 1.0, "seuil_ecaille": 0.8, "coulures": 0.12, "salete": 0.2,
+		"echelle": 0.42, "rugosite": 0.85, "contraste": 0.08})
+
+
 ## Un pan de mur plein : une collision, et un habillage de chaque côté.
 func _pan(s: Array, debut: float, fin: float, bas: float) -> void:
 	var l := fin - debut
@@ -317,7 +418,15 @@ func _pan(s: Array, debut: float, fin: float, bas: float) -> void:
 	var ecart := Vector3(E / 4, 0, 0) if s[3] else Vector3(0, 0, E / 4)
 	for cote in [[s[4], -1.0], [s[5], 1.0]]:
 		if cote[0] != "":
-			(lots[cote[0]] as Fab.Lot).boite(demi, Fab.t_pos(centre + ecart * float(cote[1])), Charte.mur(CHAPITRE))
+			(lots[cote[0]] as Fab.Lot).boite(demi, Fab.t_pos(centre + ecart * float(cote[1])), mur_de(cote[0]))
+			if bas == 0.0:
+				# Plinthe et cimaise de bois : le haut du bas de mur, comme dans une salle à manger.
+				var bois := Fab.simple("plinthe_pavillon", Color("#7d5f43"), 0.6)
+				for m2 in [[0.05, 0.1, 0.012], [0.91, 0.045, 0.018]]:
+					var ep: float = m2[2]
+					var d := (E / 2 + ep / 2) * float(cote[1])
+					var c2 := Vector3(centre.x, m2[0], centre.z) + (Vector3(d, 0, 0) if s[3] else Vector3(0, 0, d))
+					(lots[cote[0]] as Fab.Lot).boite(Vector3(ep, m2[1], l) if s[3] else Vector3(l, m2[1], ep), Fab.t_pos(c2), bois)
 
 
 static func repere_porte(nom: String) -> Transform3D:
@@ -415,7 +524,7 @@ func porte_ouverte(nom: String) -> bool:
 
 
 # =========================================================================
-# Meubles gris, postes, lumières
+# Meubles, postes, lumières
 # =========================================================================
 
 static func gris() -> StandardMaterial3D:
@@ -425,11 +534,10 @@ static func gris() -> StandardMaterial3D:
 func _meuble(m: Array) -> void:
 	var taille: Vector3 = m[1]
 	var c: Vector2 = m[2]
-	(lots[m[0]] as Fab.Lot).boite(taille, Fab.t_pos(Vector3(c.x, taille.y / 2, c.y)), gris())
 	Fab.collision(monde, taille, Vector3(c.x, taille.y / 2, c.y))
-	if m[3] == "TABLE DE LA SÉANCE":
+	if decor.poser(m[0], m[4], Fab.t_pos(Vector3(c.x, 0, c.y), Vector3(0, m[5], 0))) != null:
 		return
-	# Le nom flotte au-dessus et se tourne vers le joueur : la maquette se lit sans carnet.
+	(lots[m[0]] as Fab.Lot).boite(taille, Fab.t_pos(Vector3(c.x, taille.y / 2, c.y)), gris())
 	var l := Fab.texte(self, m[3], Vector3(c.x, taille.y + 0.14, c.y), 40, 0.0011, Vector3.ZERO, Color("#3a3a36"))
 	l.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 
@@ -440,8 +548,9 @@ func _poste(id: String) -> void:
 	var t := Fab.t_pos(b["pos"], Vector3(0, float(b["angle"]), 0))
 	var taille := Vector3(b["largeur"], H_POSTE, PROFONDEUR_POSTE)
 	var lot: Fab.Lot = lots[b["zone"]]
-	lot.boite(taille - Vector3(0, 0.03, 0), t * Fab.t_pos(Vector3(0, (H_POSTE - 0.03) / 2, 0)), Fab.simple("borne_maquette", Color("#6f7c86"), 0.8))
-	lot.boite(Vector3(taille.x, 0.03, taille.z), t * Fab.t_pos(Vector3(0, H_POSTE - 0.015, 0)), Fab.simple("dessus_poste", Color("#a79c86"), 0.8))
+	if decor.poser(b["zone"], "PvPoste" + id, t) == null:
+		lot.boite(taille - Vector3(0, 0.03, 0), t * Fab.t_pos(Vector3(0, (H_POSTE - 0.03) / 2, 0)), Fab.simple("borne_maquette", Color("#6f7c86"), 0.8))
+		lot.boite(Vector3(taille.x, 0.03, taille.z), t * Fab.t_pos(Vector3(0, H_POSTE - 0.015, 0)), Fab.simple("dessus_poste", Color("#a79c86"), 0.8))
 	Fab.collision(monde, taille, b["pos"] + Vector3(0, H_POSTE / 2, 0), Vector3(0, float(b["angle"]), 0))
 	var voyant := MeshInstance3D.new()
 	var s := SphereMesh.new()
@@ -546,17 +655,28 @@ func _vitre() -> void:
 	l.name = "Texte_vitre"
 
 
+func _habiller() -> void:
+	for h in HABILLAGE:
+		decor.poser(h[0], h[1], Fab.t_pos(h[2], Vector3(0, h[3], 0)), false)
+	for g in SLOGANS:
+		var t := Fab.t_pos(g[2], Vector3(0, g[3], 0))
+		var l := Fab.texte(self, g[1], Vector3.ZERO, 110, 0.0016, Vector3.ZERO, Color("#3f2e22"))
+		l.name = "Slogan_" + str(g[0])
+		l.transform = t
+
+
 func _eclairer() -> void:
 	for z in ZONES:
 		var c := (ZONES[z] as Rect2).get_center()
 		var petit: bool = z.begins_with("sas")
 		var points := [c] if petit or z == "bureau" else [c + Vector2(-2.4, -1.6), c + Vector2(2.4, 1.6)]
 		for q in points:
-			(lots[z] as Fab.Lot).cylindre(0.22, 0.06, Fab.t_pos(Vector3(q.x, H - 0.03, q.y)), Fab.emissif("plafonnier_pavillon", Color("#fff0d2"), 1.4), 20)
+			(lots[z] as Fab.Lot).cylindre(0.22, 0.06, Fab.t_pos(Vector3(q.x, H - 0.055, q.y)), Fab.emissif("plafonnier_pavillon", Color("#fff0d2"), 1.4), 20)
+			decor.poser(z, "PvLuminaire", Fab.t_pos(Vector3(q.x, H, q.y)), false)
 			var l := OmniLight3D.new()
 			l.name = "Lampe_" + z
 			l.light_color = Color("#ffe9c6")
-			l.light_energy = 1.0
+			l.light_energy = 1.25
 			l.omni_range = 6.0 if petit else 7.0
 			l.omni_attenuation = 1.1
 			l.light_cull_mask = int(COUCHES[z]) | 3

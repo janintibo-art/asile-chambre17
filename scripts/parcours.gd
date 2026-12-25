@@ -9,6 +9,8 @@ extends Node
 ##   v56 : --parcours-cour visite les 13 lieux de la cour (chapitre 7), le jardin calme puis avec
 ##   D-71 et G-71 en ronde réelle ; avec --parcours-combat, la scène de combat du jardin est écrite
 ##   dans un résumé à part (resume_parcours_combat_…).
+##   v68 : --parcours-pavillon visite les neuf lieux du pavillon (chapitre 8), avec les pièces de la
+##   séance posées et la projection en marche puis en pause. Le fichier de la visite n'est pas touché.
 ## C'est un banc d'essai du RENDU sur PC écran (vues fixes), pas un banc d'essai de combat ni une
 ## partie jouée : ses chiffres ne se transposent pas à la VR. Le corps du joueur test est déplacé
 ## avec la caméra (l'IA, l'audio et les zones voient le même joueur que l'image) ; difficulté
@@ -117,6 +119,8 @@ func mesurer(nom: String, depuis: Vector3, vers: Vector3, fois := 1.0, verif := 
 ## « ok » seul ou suivi d'une précision entre parenthèses (v42).
 ## Quel chapitre construire pour le parcours demandé (v50).
 static func chapitre_du_parcours(args: PackedStringArray) -> int:
+	if args.has("--parcours-pavillon"):
+		return Pavillon.CHAPITRE
 	if args.has("--parcours-cour"):
 		return 7
 	if args.has("--parcours-sortie"):
@@ -147,6 +151,8 @@ func _verifier_lieu(depuis: Vector3) -> String:
 	if a == null or not is_instance_valid(a):
 		a = principal.get("cour")
 	if a == null or not is_instance_valid(a):
+		a = principal.get("pavillon")
+	if a == null or not is_instance_valid(a):
 		return "ok"
 	var p: Vector3 = a.position_joueur()
 	if Vector2(p.x, p.z).distance_to(Vector2(depuis.x, depuis.z)) > 0.5:
@@ -172,6 +178,9 @@ func _lancer() -> void:
 			combat_separe = true
 		elif arg.begins_with("--sha="):
 			sha = arg.substr(6).strip_edges().left(40)
+	if principal.get("pavillon") != null:
+		await _lancer_pavillon()
+		return
 	if principal.get("cour") != null:
 		await _lancer_cour()
 		return
@@ -507,6 +516,52 @@ func _lancer_cour() -> void:
 	ui.visible = true
 	ui.ouvrir_menu("carnet")
 	await mesurer("C16_carnet_ouvert", Vector3(84.0, 1.7, 16.0), Vector3(110.0, 1.6, 14.5), 0.5)
+	ui.fermer_menu()
+	Mesures.couper_fenetre()
+	Mesures.etape_forcee = ""
+	_ecrire_resume()
+	get_tree().quit(1 if echecs > 0 or chemin_resume == "" else 0)
+
+
+## Visite de mesure du pavillon (v68, --parcours-pavillon) : les neuf lieux, toutes les portes
+## ouvertes (le cas le plus lourd), l'album marqué, la projection en marche puis en pause. Les étapes
+## ne sont pas validées : la fin ne peut pas se déclencher, et rien ne s'écrit (persistant faux).
+func _lancer_pavillon() -> void:
+	var a: Pavillon = principal.pavillon
+	var e := a.enigmes
+	var ui: CanvasLayer = principal.interface
+	ui.regler_fondu(0.0)
+	ui.visible = false
+	cam = Camera3D.new()
+	add_child(cam)
+	cam.current = true
+	cam.near = 0.02
+	await get_tree().create_timer(1.0).timeout
+	await mesurer("P01_sas_cour", Vector3(139.0, 1.62, 13.6), Vector3(146.0, 1.3, 14.6))
+	for nom in a.bloqueurs:
+		a.ouvrir_porte(nom, false)
+	await mesurer("P02_reception", Vector3(145.0, 1.62, 17.6), Vector3(154.0, 1.2, 11.0))
+	for c in [["E58_3", "E58_TASSE"], ["E58_1", "E58_PELOTE"]]:
+		e.placer(c[0], e.pieces[c[1]], false)
+	await mesurer("P03_activites_seance", Vector3(148.4, 1.62, 6.0), Vector3(148.4, 0.95, 3.2))
+	e.marquer(1)
+	await mesurer("P04_souvenirs_album", Vector3(158.4, 1.62, 5.6), Vector3(162.4, 1.2, 1.2))
+	await mesurer("P05_atelier", Vector3(149.6, 1.62, 22.0), Vector3(151.6, 1.1, 28.0))
+	e.projeter(0)
+	await mesurer("P06_projection", Vector3(161.0, 1.62, 25.6), Vector3(161.0, 1.5, 28.8), 1.0, func() -> String:
+		return "ok" if e.scene == 0 else "ÉCHEC : rien n'est projeté")
+	e.projeter(1)
+	e.basculer_pause()
+	await mesurer("P07_projection_pause", Vector3(161.0, 1.62, 21.6), Vector3(161.0, 1.4, 28.8), 0.5, func() -> String:
+		return "ok" if e.en_pause else "ÉCHEC : la projection n'est pas en pause")
+	await mesurer("P08_salon", Vector3(157.0, 1.62, 15.6), Vector3(165.5, 1.2, 12.4))
+	await mesurer("P09_salon_vers_reception", Vector3(165.0, 1.62, 16.0), Vector3(150.0, 1.2, 14.2))
+	await mesurer("P10_bureau", Vector3(167.0, 1.62, 16.2), Vector3(172.0, 1.2, 11.4))
+	await mesurer("P11_sas_sortie", Vector3(175.6, 1.62, 13.4), Vector3(180.0, 1.3, 15.0), 1.0, func() -> String:
+		return "ÉCHEC : la fin s'est déclenchée" if a.chapitre_fini else "ok")
+	ui.visible = true
+	ui.ouvrir_menu("carnet")
+	await mesurer("P12_carnet_ouvert", Vector3(145.0, 1.62, 17.6), Vector3(154.0, 1.2, 11.0), 0.5)
 	ui.fermer_menu()
 	Mesures.couper_fenetre()
 	Mesures.etape_forcee = ""

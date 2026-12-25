@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## Pendant le jeu, un modèle qui manque ne bloque rien : le niveau garde son ancien décor en boîtes.
 ## Mais une version livrée ne doit jamais en arriver là sans qu'on le sache : les tests du groupe
-## « modeles » comparent les fichiers à cette liste, construisent les sept chapitres et échouent au
+## « modeles » comparent les fichiers à cette liste, construisent les huit décors et échouent au
 ## premier modèle manquant, en double ou d'une autre taille. Un modèle ajouté, retiré ou
 ## redimensionné dans outils/modeles/ se note donc ici.
 
@@ -167,6 +167,50 @@ const FICHIERS := {
 		"Tournevis": Vector3(0.027, 0.028, 0.228),
 		"Vetements": Vector3(0.079, 0.68, 0.764),
 		"Vis": Vector3(0.022, 0.022, 0.021),
+	},
+	"pavillon.glb": {
+		"PvAffichage": Vector3(1.4, 0.9, 0.035),
+		"PvArchives": Vector3(1.6, 1.9, 0.43),
+		"PvBancCinema": Vector3(3.6, 0.45, 0.5),
+		"PvBancReception": Vector3(2.0, 0.45, 0.5),
+		"PvBancSas": Vector3(1.8, 0.45, 0.45),
+		"PvBureau": Vector3(1.8, 0.84, 0.9),
+		"PvCadreAffiche": Vector3(0.942, 1.142, 0.03),
+		"PvCadrePhoto": Vector3(1.092, 1.192, 0.035),
+		"PvCadreProgramme": Vector3(1.692, 1.192, 0.035),
+		"PvCadreVitre": Vector3(2.932, 1.432, 0.08),
+		"PvCanape": Vector3(2.0, 0.74, 0.885),
+		"PvCasiers": Vector3(2.4, 1.9, 0.485),
+		"PvChaises": Vector3(1.1, 0.842, 0.466),
+		"PvComptoir": Vector3(3.2, 1.1, 0.7),
+		"PvEtagere": Vector3(2.4, 1.8, 0.381),
+		"PvFausseFenetre": Vector3(1.6, 1.237, 0.13),
+		"PvFauteuil": Vector3(0.9, 0.8, 0.88),
+		"PvHorloge": Vector3(0.38, 0.38, 0.062),
+		"PvLuminaire": Vector3(0.6, 0.045, 0.6),
+		"PvMeubleAffiches": Vector3(1.6, 1.6, 0.484),
+		"PvPlante": Vector3(0.442, 1.09, 0.442),
+		"PvPortraits": Vector3(2.24, 0.5, 0.036),
+		"PvPosteE57": Vector3(1.648, 2.012, 0.6),
+		"PvPosteE58": Vector3(1.248, 2.012, 0.603),
+		"PvPosteE59": Vector3(2.348, 2.062, 0.603),
+		"PvPosteE60": Vector3(1.848, 2.012, 0.6),
+		"PvPosteE61": Vector3(1.8, 1.144, 0.6),
+		"PvPosteE62": Vector3(1.948, 2.132, 0.603),
+		"PvPosteE63": Vector3(1.848, 2.162, 0.6),
+		"PvPresse": Vector3(1.8, 1.182, 0.98),
+		"PvProjecteur": Vector3(0.6, 1.265, 0.6),
+		"PvRideau": Vector3(0.8, 2.734, 0.058),
+		"PvTableBasse": Vector3(1.1, 0.427, 1.1),
+		"PvTableDessin": Vector3(2.4, 0.86, 0.8),
+		"PvTableJeux": Vector3(1.6, 0.763, 1.6),
+		"PvTableSeance": Vector3(1.6, 0.75, 1.6),
+		"PvTableSouvenirs": Vector3(1.6, 0.75, 0.8),
+		"PvTapisSalon": Vector3(3.2, 0.006, 2.4),
+		"PvTapisSas": Vector3(2.2, 0.006, 1.3),
+		"PvTapisSouvenirs": Vector3(2.6, 0.006, 1.8),
+		"PvTraces": Vector3(2.644, 0.002, 2.642),
+		"PvVitrine": Vector3(3, 1.8, 0.445),
 	},
 	"sortie.glb": {
 		"BancGalerie": Vector3(1.6, 0.44, 0.4),

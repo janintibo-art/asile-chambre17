@@ -274,7 +274,7 @@ func _construire() -> void:
 		add_child(pavillon)
 		Jeu.niveau = pavillon
 		pavillon.fin_visite.connect(_fin_visite)
-		if not mode_test and dossier_captures == "":
+		if not mode_test and dossier_captures == "" and parcours <= 0.0:
 			pavillon.enigmes.persistant = true
 			visite_reprise = pavillon.enigmes.reprendre()
 		depart = pavillon.depart

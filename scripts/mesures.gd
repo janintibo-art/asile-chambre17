@@ -94,7 +94,7 @@ func conditions() -> Array:
 		"commit;" + VersionJeu.commit(),
 		"date;" + Time.get_datetime_string_from_system(),
 		"profil;" + _profil(),
-		"chapitre;%d" % Jeu.chapitre,
+		"chapitre;%d" % chapitre_mesure(),
 		"moteur;Godot " + str(Engine.get_version_info().get("string", "N/A")),
 		"rendu;" + str(RenderingServer.get_current_rendering_method()),
 		"qualite;" + Qualite.resume(Qualite.applique),
@@ -239,6 +239,18 @@ func _profil() -> String:
 	return "PC écran"
 
 
+## Le chapitre du décor mesuré (v68) : pendant la visite du pavillon, aucune partie n'est ouverte et
+## Jeu.chapitre vaut 1, alors qu'on se promène dans le chapitre 8.
+static func chapitre_mesure() -> int:
+	return Pavillon.CHAPITRE if is_instance_valid(Jeu.niveau) and Jeu.niveau is Pavillon else Jeu.chapitre
+
+
+static func etape_mesure() -> String:
+	if is_instance_valid(Jeu.niveau) and Jeu.niveau is Pavillon:
+		return (Jeu.niveau as Pavillon).enigmes.etape_courante()
+	return Jeu.etape_courante()
+
+
 func _zone() -> String:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
@@ -323,7 +335,7 @@ func _noter_bilan(duree_s: float) -> void:
 	# Casque retiré : le jeu tourne à vide, bien plus vite que le casque n'affiche.
 	if Jeu.en_vr and hz > 0.0 and images_par_seconde(_durees.size(), duree_s) > 2.0 * hz:
 		return
-	bilan.noter([Jeu.chapitre, _zone(), etape_forcee], _durees, _gpu, duree_s, maxi(images_lentes(_durees, hz), 0),
+	bilan.noter([chapitre_mesure(), _zone(), etape_forcee], _durees, _gpu, duree_s, maxi(images_lentes(_durees, hz), 0),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)
@@ -366,7 +378,7 @@ func champs_ligne(duree_fenetre: float) -> Array:
 		_n(Time.get_ticks_msec() / 1000.0 - _debut, 1),
 		_profil(),
 		_zone(),
-		etape_forcee if etape_forcee != "" else Jeu.etape_courante(),
+		etape_forcee if etape_forcee != "" else etape_mesure(),
 		"oui" if Jeu.en_pause else "non",
 		str(images),
 		_n(_dernier["fps"], 1),

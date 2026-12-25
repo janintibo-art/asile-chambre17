@@ -1284,7 +1284,7 @@ func _sortie() -> void:
 	print("captures terminées")
 
 
-## Le pavillon condamné en maquette (v66, --chapitre=8) : p01 à p12, toutes portes ouvertes.
+## Le pavillon condamné (--chapitre=8) : p01 à p23, toutes portes ouvertes.
 func _pavillon() -> void:
 	var a: Pavillon = principal.pavillon
 	var ui: CanvasLayer = principal.interface
@@ -1322,6 +1322,17 @@ func _pavillon() -> void:
 		["p10_E61_projection", Vector3(161.0, 1.62, 25.9), Vector3(161.0, 1.5, 28.8)],
 		["p11_E62_tableau", Vector3(163.0, 1.62, 11.6), Vector3(164.6, 1.2, 11.6)],
 		["p12_E63_certification", Vector3(170.0, 1.62, 13.0), Vector3(170.0, 1.2, 11.4)],
+		["p13_sas_cour", Vector3(143.2, 1.62, 16.6), Vector3(140.0, 1.2, 12.0)],
+		["p14_reception_vers_les_casiers", Vector3(152.6, 1.62, 15.4), Vector3(146.4, 1.1, 19.0)],
+		["p15_activites_chaises", Vector3(149.6, 1.62, 2.8), Vector3(153.8, 0.9, 8.0)],
+		["p16_souvenirs_vitrine", Vector3(158.2, 1.62, 5.4), Vector3(165.4, 1.0, 4.0)],
+		["p17_atelier_presse", Vector3(150.6, 1.62, 22.2), Vector3(147.0, 0.9, 26.4)],
+		["p18_observation", Vector3(164.6, 1.62, 21.4), Vector3(159.6, 1.2, 28.6)],
+		["p19_salon", Vector3(164.6, 1.62, 18.6), Vector3(157.6, 1.0, 12.6)],
+		["p20_bureau", Vector3(172.9, 1.62, 13.4), Vector3(167.8, 0.9, 17.6)],
+		["p21_sas_sortie", Vector3(175.0, 1.62, 16.6), Vector3(179.0, 1.2, 12.0)],
+		["p22_seance_assis", Vector3(148.4, 1.15, 5.8), Vector3(148.4, 0.9, 3.2)],
+		["p23_projection_assis", Vector3(161.0, 1.15, 25.9), Vector3(161.0, 1.5, 28.8)],
 	]
 	for v in vues:
 		vue(v[1], v[2], 75.0)
