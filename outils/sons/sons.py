@@ -911,6 +911,38 @@ def sfx_roues_g61():
 	ecrire("sfx_roues_g61", x)
 
 
+# --- Le pavillon condamné (v69, chapitre 8) : un calme trop propre ----------------------------
+
+@son
+def amb_papier():
+	"""Une machine à papier derrière une cloison : un tour régulier, un galet, une feuille qui passe."""
+	d = 12.5
+	x = passe_bande(rose(d), 90, 420) * 0.22
+	x += 0.05 * np.sin(2 * np.pi * 100 * t(d)) + 0.02 * np.sin(2 * np.pi * 200 * t(d))
+	n = int(0.05 * SR)
+	for k in range(24):
+		clic = passe_bande(rng.standard_normal(n), 700, 2600) * np.exp(-np.arange(n) / (0.007 * SR))
+		poser(x, clic * (0.5 if k % 2 else 0.8), 0.2 + k * 0.5)
+	m = int(0.34 * SR)
+	for k in range(6):
+		feuille = passe_bande(rng.standard_normal(m), 1500, 5200) * np.hanning(m)
+		poser(x, feuille * 0.22, 0.45 + k * 2.0)
+	ecrire("amb_papier", passe_bas(x, 5000), True)
+
+
+@son
+def amb_projecteur():
+	"""Projecteur de cinéma : moteur, souffle de la lampe, et la griffe qui tire la pellicule."""
+	d = 8.5
+	x = passe_bande(rose(d), 200, 2400) * 0.3
+	x += 0.1 * np.sin(2 * np.pi * 100 * t(d)) + 0.05 * np.sin(2 * np.pi * 150 * t(d) + 0.6)
+	n = int(0.022 * SR)
+	for k in range(int(d * 16) - 1):
+		coup = passe_bande(rng.standard_normal(n), 1100, 4200) * np.exp(-np.arange(n) / (0.0035 * SR))
+		poser(x, coup * (0.62 if k % 2 else 0.5), k / 16.0)
+	ecrire("amb_projecteur", passe_bas(x, 6000), True)
+
+
 def main():
 	noms = sys.argv[1:] or list(SONS)
 	inconnus = [n for n in noms if n not in SONS]

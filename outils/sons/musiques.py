@@ -411,6 +411,37 @@ def mus_cour():
 	return salle(violon * 1.7 + bas * 0.6, 5.0, 0.6, 3200) + salle(choeur, 8.0, 0.85, 1900) * 0.5 + glas * 1.1 + vent * 1.3
 
 
+@musique(-24)
+def mus_pavillon():
+	"""Chapitre 8 : une valse d'accueil trop gentille, au piano feutré. Chaque phrase compte cinq
+	notes ; à la reprise, la cinquième manque et personne ne le remarque. La boîte à musique, elle,
+	s'en souvient une seule fois, de loin."""
+	D, T = 84.0, 0.74
+	phrases = [(75, 79, 82, 80, 79), (72, 75, 79, 77, 75), (74, 77, 80, 79, 77), (70, 74, 79, 77, 75)]
+	rythme = (1, 1, 2, 1, 4)
+	basses = [(51, 58, 67), (48, 55, 63), (53, 60, 68), (46, 56, 62)]
+	notes, gauche = [], []
+	for tour, debut in enumerate((3.0, 34.0)):
+		for i, ph in enumerate(phrases):
+			x = debut + i * 9 * T
+			for k, (h, l) in enumerate(zip(ph, rythme)):
+				if tour == 0 or k < 4:
+					# La reprise tombe exactement sur le temps : elle a été recopiée au propre.
+					flou = rng.uniform(0, 0.05) if tour == 0 else 0.0
+					notes.append((x + flou, l * T * 1.5, h, 56 - 3 * tour + (4 if k == 2 else 0)))
+				x += l * T
+			for mesure in range(2):
+				b = debut + (i * 9 + mesure * 3) * T
+				gauche += [(b, 2.6 * T, basses[i][0], 40), (b + T, 1.6 * T, basses[i][1], 30), (b + 2 * T, 1.6 * T, basses[i][2], 28)]
+	# La dernière phrase hésite, puis s'arrête sur une note qui n'appartient pas à la valse.
+	notes += [(64.0, 3, 75, 46), (65.2, 3, 79, 44), (66.6, 6, 82, 46), (70.6, 9, 78, 34)]
+	gauche += [(64.0, 6, 51, 34), (70.6, 10, 47, 34)]
+	piano = filtre(jouer(PIANO, notes + gauche, D), "low", 1900)
+	boite = jouer(BOITE, [(34.0 + (i * 9 + 5) * T + 0.12, 3, phrases[i][4] + 12, 44) for i in (2,)] + [(76.0, 5, 91, 34)], D, accord=-0.3)
+	fond = jouer(CORDES_LENTES, [(34, 14, 63, 34), (47, 14, 60, 34), (64, 14, 59, 36), (64, 14, 66, 30)], D, [(0, 0), (36, .25), (58, .3), (68, .5), (80, 0), (D, 0)])
+	return salle(bande(piano, 0.0035, 0.45) + boite * 0.8 + fond * 0.4, 3.0, 0.45, 2600)
+
+
 def _menace(D, mesure, bars, aigu, cloche=False):
 	"""La menace : 17 petits temps par mesure (4+4+4+5), on ne peut jamais marcher dessus."""
 	q = mesure / 17

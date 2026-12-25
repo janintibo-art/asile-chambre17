@@ -89,6 +89,8 @@ const NOMS_SCENES := ["LE GOÛTER", "LE RANGEMENT"]
 ## L'ordre dans lequel une touche fait défiler les faits (-1 : vide).
 const DEFILE := [-1, 2, 0, 3, 1]
 const DUREE_IMAGE := 5.0
+## Le fait qui contredit la version officielle : tout se tait pendant cette image.
+const IMAGE_CHAISE := 1
 
 ## E63 : ce que dit le système, la preuve qui le contredit, ce qu'il répond.
 const TOURS := [
@@ -110,7 +112,7 @@ const NOTES := {
 	"N84": ["L'album : page d'origine", ""],
 	"N85": ["L'album : version officielle", ""],
 	"N86": ["Affiche n° 1", ""], "N87": ["Affiche n° 2", ""], "N88": ["Affiche n° 3", ""], "N89": ["Affiche n° 4", ""],
-	"N90": ["Projection : le goûter", ""], "N91": ["Projection : le rangement", ""],
+	"N90": ["Transcription : le goûter", ""], "N91": ["Transcription : le rangement", ""],
 	"C81": ["Conclusion de l'aile nord", "Ils étaient cinq autour de la table. La version officielle n'en garde que quatre."],
 	"C82": ["Conclusion de l'aile sud", "Les deux scènes sont un seul après-midi. Entre les cinq qui s'assoient et les quatre qui applaudissent, on a emporté une chaise."],
 	"C83": ["Le message des affiches", "Un mot repassé à la main sur chaque affiche : PERSONNE N'EST JAMAIS PARTI. L'encre est celle de T-06."],
@@ -133,6 +135,8 @@ static var CHEMIN := "user://visite_pavillon.json"
 var pavillon: Pavillon
 ## Vrai dans le jeu seulement : ni les tests ni les images n'écrivent la vraie visite.
 var persistant := false
+## La dernière écriture a échoué : le joueur est prévenu (v69), et on réessaie toutes les 20 s.
+var echec := false
 var boutons: Dictionary = {}
 var pieces: Dictionary = {}
 ## Case → pièce posée (« E57_9H » → « E57_CHANSON »).
@@ -721,6 +725,11 @@ func projeter(s: int) -> void:
 	_montrer_image()
 
 
+## Une image défile en ce moment : le projecteur tourne, personne d'autre ne parle.
+func projection_en_cours() -> bool:
+	return scene >= 0 and not en_pause and _reste > 0.0
+
+
 func _images_de(s: int) -> Array:
 	return range(FAITS.size()).filter(func(i): return FAITS[i]["scene"] == s)
 
@@ -746,6 +755,8 @@ func basculer_pause() -> void:
 func _montrer_image() -> void:
 	var i: int = _images_de(scene)[image]
 	Jeu.afficher_sous_titre("[Projection, %s] %s" % [FAITS[i]["heure"], FAITS[i]["texte"]], DUREE_IMAGE)
+	if i == IMAGE_CHAISE:
+		pavillon.ambiance.faire_silence(DUREE_IMAGE)
 	_montrer()
 
 
@@ -816,6 +827,7 @@ func choisir(i: int) -> void:
 	choix = -1 if choix == i else i
 	Sons.jouer("sfx_clic", (boutons["Choix_%d" % i] as Node3D).global_position, -8.0)
 	_montrer()
+	enregistrer()
 
 
 func confirmer_choix() -> bool:
@@ -875,13 +887,22 @@ func _montrer() -> void:
 ## L'étape est faite : sa solution reste en place et ne bouge plus.
 func figer(etape: String) -> void:
 	if CASES.has(etape):
+		# D'abord les pièces mal placées, rendues ; ensuite les bonnes. Aucune ne peut disparaître.
+		for c in CASES[etape]:
+			var id := "%s_%s" % [etape, c]
+			if contenu.has(id) and contenu[id] != "%s_%s" % [etape, CASES[etape][c]]:
+				var rendue: Objet = pieces[contenu[id]]
+				contenu.erase(id)
+				rendue.consomme = false
+				rendue.activer_objet(true)
+				rendue.recuperer()
 		for c in CASES[etape]:
 			var id := "%s_%s" % [etape, c]
 			var juste := "%s_%s" % [etape, CASES[etape][c]]
 			if contenu.get(id, "") != juste:
 				contenu[id] = juste
 				(pieces[juste] as Objet).consommer()
-				_montrer_case(id)
+			_montrer_case(id)
 	match etape:
 		"E59":
 			marque = BONNE_LIGNE
@@ -937,14 +958,30 @@ func demander_aide() -> String:
 func etat() -> Dictionary:
 	var p := pavillon.position_joueur()
 	return {"version": VERSION_ETAT, "faits": pavillon.faits.duplicate(), "visites": pavillon.visites.keys(), "duree": pavillon.duree,
-		"pos": [p.x, p.z], "cases": contenu.duplicate(), "marque": marque, "ordre": ordre.duplicate(), "tour": tour,
+		"pos": [p.x, p.z], "cap": float(pavillon.lire_cap.call()) if pavillon.lire_cap.is_valid() else null, "cases": contenu.duplicate(), "marque": marque, "ordre": ordre.duplicate(), "tour": tour, "choix": choix, "extras": pavillon.extras.etat(),
 		"notes": notes.duplicate(), "aides": aides.duplicate()}
 
 
+## Écrit la visite. Faux si rien n'a été écrit ; « echec » dit si c'est une vraie panne.
 func enregistrer() -> bool:
 	_attente = 0.0
 	if not persistant or pavillon.chapitre_fini or not pavillon.is_inside_tree():
 		return false
+	var avant := echec
+	echec = not _ecrire_fichier()
+	if echec and not avant:
+		Jeu.dire("La visite n'a pas pu être enregistrée. Nouvel essai dans un instant, tu peux continuer.", 5.0)
+	elif avant and not echec:
+		Jeu.dire("La visite est de nouveau enregistrée.", 3.0)
+	return not echec
+
+
+## Vrai si l'on peut partir sans rien perdre.
+func gardee() -> bool:
+	return not persistant or pavillon.chapitre_fini or enregistrer()
+
+
+func _ecrire_fichier() -> bool:
 	var temp := CHEMIN + ".tmp"
 	var f := FileAccess.open(temp, FileAccess.WRITE)
 	if f == null:
@@ -1003,19 +1040,24 @@ func restaurer(d: Dictionary) -> bool:
 	if cases is Dictionary:
 		for id in cases:
 			var p = cases[id]
-			if NOMS_CASES.has(id) and p is String and pieces.has(p) and not contenu.has(id) and not (CARTES_SI.has(p) and not pavillon.faits.has(CARTES_SI[p])):
+			if NOMS_CASES.has(id) and p is String and pieces.has(p) and not contenu.has(id) and pavillon.manque(Pavillon.BORNES[id.left(3)]["si"]) == "" and not (CARTES_SI.has(p) and not pavillon.faits.has(CARTES_SI[p])):
 				placer(id, pieces[p], false)
-	marque = clampi(int(_nombre(d.get("marque"), -1)), -1, LIGNES.size() - 1)
+	# La ligne marquée n'est reprise que si la salle des souvenirs était déjà ouverte.
+	if pavillon.faits.has("E58"):
+		marque = clampi(int(_nombre(d.get("marque"), -1)), -1, LIGNES.size() - 1)
 	var o := _liste(d.get("ordre"))
 	if o.size() == 4:
 		for i in 4:
 			ordre[i] = clampi(int(_nombre(o[i], -1)), -1, FAITS.size() - 1)
-	tour = clampi(int(_nombre(d.get("tour"), 0)), 0, TOURS.size() - 1)
+	if pavillon.faits.has("E62"):
+		tour = clampi(int(_nombre(d.get("tour"), 0)), 0, TOURS.size() - 1)
+		choix = clampi(int(_nombre(d.get("choix"), -1)), -1, CHOIX.size() - 1)
 	for id in pavillon.faits:
 		figer(id)
 	pavillon.remettre_en_etat()
+	pavillon.extras.restaurer(d.get("extras"))
 	_montrer()
 	var pos := _liste(d.get("pos"))
 	if pos.size() == 2:
-		pavillon.choisir_reprise(Vector3(_nombre(pos[0], 0), 0, _nombre(pos[1], 0)))
+		pavillon.choisir_reprise(Vector3(_nombre(pos[0], 0), 0, _nombre(pos[1], 0)), _nombre(d.get("cap"), NAN))
 	return true

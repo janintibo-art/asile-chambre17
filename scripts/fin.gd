@@ -79,8 +79,10 @@ const TITRE_VISITE := "Visite terminée"
 
 
 ## Écran de fin de la visite du pavillon (v66).
-static func texte_visite(secondes: float, vus: int, total: int) -> String:
-	return "Tu as résolu les énigmes du pavillon et vu %d lieux sur %d en %d min %02d. Les preuves, les sons et la musique du lieu arrivent dans une prochaine version." % [vus, total, int(secondes) / 60, int(secondes) % 60]
+static func texte_visite(secondes: float, vus: int, total: int, preuves := 0, betises: Array = []) -> String:
+	return "Tu as résolu les énigmes du pavillon et vu %d lieux sur %d en %d min %02d." % [vus, total, int(secondes) / 60, int(secondes) % 60] \
+		+ "\n\nPreuves facultatives : %d sur %d.  Bêtises : %d sur %d." % [preuves, ExtrasPavillon.PREUVES.size(), betises.size(), ExtrasPavillon.BETISES.size()] \
+		+ ("\nObservation du service : « A perturbé des meubles administrativement conformes. »" if not betises.is_empty() else "")
 
 
 const SUITE_7 := "Chapitre 8 : le pavillon condamné, à venir dans une prochaine version."

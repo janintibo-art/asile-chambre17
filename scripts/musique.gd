@@ -8,7 +8,7 @@ extends Node
 ## Muet pendant les tests, les captures et les parcours de mesure (active = false).
 
 const MORCEAUX := {1: "mus_chambre", 2: "mus_aile", 3: "mus_archives", 4: "mus_sous_sol",
-	5: "mus_labo", 6: "mus_sortie", 7: "mus_cour"}
+	5: "mus_labo", 6: "mus_sortie", 7: "mus_cour", 8: "mus_pavillon"}
 const MENACES := {4: "mus_menace", 5: "mus_menace", 6: "mus_menace", 7: "mus_menace_cour"}
 
 const DB_ACCUEIL := -3.0
@@ -46,6 +46,10 @@ var baisse := 0.0
 ## Trois lecteurs : celui qui joue, ceux qui finissent de s'éteindre.
 var _pistes: Array[Dictionary] = []
 var _court: AudioStreamPlayer
+## Volume du moment court, et sa part encore audible (il s'éteint avec le reste, v69).
+var _court_db := 0.0
+var _court_gain := 1.0
+var _court_fondu := 0.0
 var _fond := -1
 var _charges: Dictionary = {}
 var _attente := 0.0
@@ -101,6 +105,7 @@ func chapitre(n: int) -> void:
 	etat = "chapitre"
 	chapitre_courant = n
 	_eteindre(2.0)
+	_taire_court(2.0)
 	_charges.clear()
 	for nom in [MORCEAUX.get(n, ""), MENACES.get(n, ""), "mus_decouverte"] + (["mus_frayeur", "mus_defaite"] if MENACES.has(n) else []):
 		_flux(nom)
@@ -131,6 +136,15 @@ func arreter(duree := 2.0) -> void:
 	etat = ""
 	_decouverte_dans = -1.0
 	_eteindre(duree)
+	_taire_court(duree)
+
+
+## Un vrai silence, voulu par l'histoire : la musique s'éteint et se fait attendre.
+func faire_silence(duree: float) -> void:
+	if not active or etat != "chapitre":
+		return
+	_eteindre(0.8)
+	_attente = maxf(_attente, duree + SILENCE_APRES_MENACE)
 
 
 ## Nom du morceau de fond qui joue, "" pendant un silence.
@@ -154,7 +168,7 @@ func avancer(delta: float) -> void:
 		"chapitre":
 			if not Jeu.en_pause and adversaire_proche():
 				_entrer_menace()
-			elif Jeu.intro_terminee and not Jeu.en_pause:
+			elif (Jeu.intro_terminee or Jeu.visite) and not Jeu.en_pause:
 				_repasser(delta, MORCEAUX.get(chapitre_courant, ""), DB_CALME, SILENCE_MIN, SILENCE_MAX)
 				_annoncer_decouverte(delta)
 		"menace":
@@ -168,6 +182,7 @@ func avancer(delta: float) -> void:
 					_attente = SILENCE_APRES_MENACE
 	for p in _pistes:
 		_regler(p, delta)
+	_regler_court(delta)
 
 
 ## Un adversaire qui peut vraiment frapper est-il près du joueur ? Jamais en mode Exploration.
@@ -306,5 +321,24 @@ func _jouer_court(nom: String, db: float) -> void:
 	if flux == null:
 		return
 	_court.stream = flux
-	_court.volume_db = db
+	_court_db = db
+	_court_gain = 1.0
+	_court_fondu = 0.0
+	_court.volume_db = db + baisse
 	_court.play()
+
+
+func _taire_court(duree: float) -> void:
+	_court_fondu = 1.0 / maxf(duree, 0.05)
+
+
+## Le moment court baisse sous une voix comme les autres, même s'il avait déjà commencé (B07).
+func _regler_court(delta: float) -> void:
+	if _court.stream == null:
+		return
+	_court_gain = move_toward(_court_gain, 0.0, _court_fondu * delta)
+	if _court_gain <= 0.0:
+		_court.stop()
+		_court.stream = null
+		return
+	_court.volume_db = _court_db + baisse + linear_to_db(_court_gain)

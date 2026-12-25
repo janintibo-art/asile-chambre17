@@ -189,6 +189,7 @@ L'artefact `asile-2-pc-vr-et-outils` contient aussi les fichiers `.bat` de test 
 - Version 66 : le pavillon condamné (chapitre 8) se visite en maquette. `scripts/pavillon.gd` (classe `Pavillon`) : neuf lieux derrière le sas de la cour, deux ailes à faire dans n'importe quel ordre, un raccourci, des meubles en volumes gris et une borne à l'endroit de chaque énigme à venir (E57 à E63). Le chapitre n'est pas encore dans la campagne (`Jeu.CHAPITRES` reste à 7) : on le visite par le menu Partie, « Visiter le pavillon », ou avec `--essai-chapitre=8`. La partie est écrite puis refermée avant la visite, et rien n'est sauvegardé pendant. Couleurs et repère du secteur dans `scripts/charte.gd`. Tests PV01 à PV13 (groupe `pavillon66`). Captures : `--chapitre=8`.
 - Version 67 : les énigmes du pavillon condamné, E57 à E64, remplacent les bornes de la maquette. `scripts/pavillon_enigmes.gd` (classe `EnigmesPavillon`) : programme du jour, séance, album, presse, projection, tableau du salon, certification, puis le sas. Une erreur laisse tout en place et ne coûte rien ; trois niveaux d'aide et un carnet propres à la visite. La visite est gardée dans `visite_pavillon.json`, jamais dans la sauvegarde de la partie, et reprend où on l'avait laissée. Le chapitre 8 reste hors de la campagne, son décor est encore en volumes gris.
 - Version 68 : le vrai décor du pavillon condamné et des mesures justes (audit de la v67, B01 et B02). `outils/modeles/pavillon.py` fabrique `modeles/pavillon.glb` avec Blender : 42 modèles posés à la place exacte des volumes gris (mêmes solides, mêmes hauteurs, plan, portes et énigmes inchangés ; si le fichier manque, la maquette grise revient). Chaque lieu a ses murs, son sol, ses cadres et ses phrases au mur ; les horloges sont toutes arrêtées à 3 h 17. Pendant la visite, les mesures notent le chapitre 8 et l'énigme en cours, plus le chapitre de la partie. Nouveau parcours : `--ecran --parcours --parcours-pavillon` (P01–P12), qui n'écrit rien dans la visite gardée. Captures `--chapitre=8` : p01–p23. Tests : `modeles` et le groupe `pavillon68` (PD01–PD08). Le chapitre 8 reste hors de la campagne.
+- Version 69 : l'ambiance du pavillon condamné (audit de la v67, V69 et B04 à B07). `scripts/pavillon_extras.gd` (classe `ExtrasPavillon`) : quatre preuves facultatives P81 à P84 et quatre gags (distributeur de félicitations, jeu de mémoire, tampon, rapport de la plante), gardés avec la visite, sans effet sur les énigmes ni sur la partie. `scripts/pavillon_ambiance.gd` (classe `AmbiancePavillon`) : machines audibles seulement dans leurs lieux, projecteur qui tourne avec la scène, trois annonces sous-titrées, et le silence quand la chaise disparaît. Musique `mus_pavillon`. Si la visite ne peut pas être écrite, le jeu prévient, réessaie, et demande avant de partir. Un fichier de visite contradictoire est remis d'aplomb ; le regard et le choix en cours sont gardés. Un motif musical déjà commencé baisse sous une voix. Captures `--chapitre=8` : p24–p31. Tests : groupe `pavillon69` (PX01–PX17). Le chapitre 8 reste hors de la campagne.
 - Crédits et licences (v11) : `licences/CREDITS.txt`, `licences/GODOT_COPYRIGHT.txt` (licence MIT de Godot et composants tiers du moteur, tirée du moteur par `outils/licences/extraire.gd`) et `licences/AUTRES_LICENCES.txt` (greffon OpenXR, chargeurs OpenXR, voix, polices). Ils sont copiés à côté des jeux PC, dans les installateurs et à côté de l'APK. Dans le jeu : menu, onglet « Partie », boutons « Crédits » et « Licences ».
 
 ## Organisation
@@ -243,15 +244,18 @@ scripts/
   tests_musique.gd       tests des musiques (v65)
   pavillon.gd            chapitre 8 : lieux, portes, postes, décor (v66, v68)
   pavillon_enigmes.gd    énigmes E57 à E63, aides et fichier de la visite (v67)
+  pavillon_extras.gd     preuves P81 à P84 et gags, facultatifs (v69)
+  pavillon_ambiance.gd   sons, annonces et silence du pavillon (v69)
   tests_pavillon.gd      tests de la maquette et de la visite (v66)
   tests_pavillon_enigmes.gd  tests des énigmes du pavillon (v67)
   tests_pavillon_decor.gd    tests du décor et des mesures du pavillon (v68)
+  tests_pavillon_extras.gd   tests des preuves, des gags et des sons du pavillon (v69)
 shaders/                 peinture usée, carrelage, pluie, vitre, fondu, vignette
 audio/                   sons et ambiances (.ogg)
 outils/                  miroir Maven pour Gradle, fichiers .bat pour Windows
 outils/installateur/     script Inno Setup (asile.iss) et images des installateurs
 outils/sons/             sons.py : fabrique les sons dans audio/ (python3 -I outils/sons/sons.py [noms])
-                         voix.py : fabrique la voix de l'interphone (python3 -I outils/sons/voix.py pico, puis appels, puis alerte, puis aile)
+                         voix.py : fabrique la voix de l'interphone (python3 -I outils/sons/voix.py pico, puis appels, puis alerte, puis aile… puis pavillon)
                          musiques.py : compose et enregistre les musiques (python3 -I outils/sons/musiques.py [noms] ; il faut fluidsynth et la banque FluidR3)
 outils/licences/         extraire.gd : écrit licences/GODOT_COPYRIGHT.txt (à relancer si on change de version de Godot)
 licences/                crédits et textes des licences fournis avec le jeu

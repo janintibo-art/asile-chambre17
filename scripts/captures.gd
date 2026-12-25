@@ -1284,7 +1284,7 @@ func _sortie() -> void:
 	print("captures terminées")
 
 
-## Le pavillon condamné (--chapitre=8) : p01 à p23, toutes portes ouvertes.
+## Le pavillon condamné (--chapitre=8) : p01 à p31, toutes portes ouvertes.
 func _pavillon() -> void:
 	var a: Pavillon = principal.pavillon
 	var ui: CanvasLayer = principal.interface
@@ -1329,12 +1329,23 @@ func _pavillon() -> void:
 		["p17_atelier_presse", Vector3(150.6, 1.62, 22.2), Vector3(147.0, 0.9, 26.4)],
 		["p18_observation", Vector3(164.6, 1.62, 21.4), Vector3(159.6, 1.2, 28.6)],
 		["p19_salon", Vector3(164.6, 1.62, 18.6), Vector3(157.6, 1.0, 12.6)],
+		["p24_plante", Vector3(146.2, 1.55, 10.6), Vector3(146.2, 1.2, 9.1)],
+		["p25_distributeur", Vector3(145.2, 1.6, 11.9), Vector3(144.1, 1.3, 11.9)],
+		["p26_registre", Vector3(155.45, 1.62, 11.95), Vector3(154.6, 1.07, 11.95)],
+		["p27_etagere", Vector3(147.5, 1.5, 1.6), Vector3(146.6, 1.25, 1.6)],
+		["p28_memoire", Vector3(153.4, 1.5, 5.3), Vector3(153.4, 0.8, 6.3)],
+		["p29_porte_documents", Vector3(158.55, 1.6, 2.1), Vector3(158.55, 0.75, 1.4)],
+		["p30_tiroir", Vector3(162.7, 1.45, 27.4), Vector3(162.0, 0.6, 27.6)],
+		["p31_tampon", Vector3(168.0, 1.6, 16.6), Vector3(168.0, 0.78, 17.45)],
 		["p20_bureau", Vector3(172.9, 1.62, 13.4), Vector3(167.8, 0.9, 17.6)],
 		["p21_sas_sortie", Vector3(175.0, 1.62, 16.6), Vector3(179.0, 1.2, 12.0)],
 		["p22_seance_assis", Vector3(148.4, 1.15, 5.8), Vector3(148.4, 0.9, 3.2)],
 		["p23_projection_assis", Vector3(161.0, 1.15, 25.9), Vector3(161.0, 1.5, 28.8)],
 	]
 	for v in vues:
+		if v[0] == "p24_plante":
+			# Les extras tels qu'on les laisse : tiroir ouvert, tickets, empreintes, brevet.
+			principal.pavillon.extras.restaurer({"preuves": ["P81", "P84"], "betises": ["felicitations", "table", "tampon", "plante"], "tickets": 3, "marques": 3})
 		vue(v[1], v[2], 75.0)
 		await capturer(v[0], 12)
 	print("captures terminées")

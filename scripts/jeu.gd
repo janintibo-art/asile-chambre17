@@ -588,6 +588,11 @@ func dire(texte: String, duree := 2.5) -> void:
 	message.emit(texte, duree)
 
 
+## Un message est-il encore affiché ?
+func message_en_cours() -> bool:
+	return _temps < _fin_message
+
+
 func afficher_sous_titre(texte: String, duree: float) -> void:
 	sous_titre.emit(texte, duree)
 

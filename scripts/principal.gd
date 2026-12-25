@@ -276,6 +276,7 @@ func _construire() -> void:
 		pavillon.fin_visite.connect(_fin_visite)
 		if not mode_test and dossier_captures == "" and parcours <= 0.0:
 			pavillon.enigmes.persistant = true
+			pavillon.lire_cap = _cap_joueur
 			visite_reprise = pavillon.enigmes.reprendre()
 		depart = pavillon.depart
 		cap = pavillon.cap_depart
@@ -1347,7 +1348,26 @@ func visiter_pavillon() -> void:
 
 ## Quitte la visite : retour à l'accueil, qui propose de continuer la vraie partie.
 func quitter_visite() -> void:
-	pavillon.enigmes.enregistrer()
+	if not pavillon.enigmes.gardee():
+		_visite_non_gardee(quitter_visite, _partir_de_la_visite, "Revenir à ma partie quand même")
+		return
+	_partir_de_la_visite()
+
+
+## L'écriture de la visite a échoué au moment de partir : au joueur de choisir (v69).
+func _visite_non_gardee(encore: Callable, partir: Callable, texte: String) -> void:
+	interface.fermer_menu()
+	interface.ouvrir_ecran("Visite non enregistrée",
+		"La visite n'a pas pu être écrite. Si tu pars maintenant, ce que tu as fait dans le pavillon depuis le dernier enregistrement sera perdu. Ta partie, elle, n'est pas concernée.",
+		[["Réessayer", func(): encore.call()], ["Rester dans la visite", func(): _revenir()], [texte, func(): partir.call()]])
+	interface.regler_fondu(0.85)
+
+
+func _cap_joueur() -> float:
+	return (joueur as JoueurVR).cap_actuel() if joueur is JoueurVR else ((joueur as Node3D).rotation.y if joueur is Node3D else NAN)
+
+
+func _partir_de_la_visite() -> void:
 	Jeu.finir_visite()
 	_changer_visite()
 
@@ -1367,7 +1387,7 @@ func _changer_visite() -> void:
 
 
 func _lancer_visite() -> void:
-	Musique.arreter(1.0)
+	Musique.chapitre(Pavillon.CHAPITRE)
 	interface.fermer_ecran()
 	_bloquer(false)
 	interface.fondre(1.0, 0.0, 2.0)
@@ -1378,6 +1398,7 @@ func _fin_visite() -> void:
 	if _fin:
 		return
 	_fin = true
+	Musique.arreter(2.0)
 	# Visite finie : la prochaine repart du début.
 	if pavillon.enigmes.persistant:
 		EnigmesPavillon.effacer()
@@ -1391,7 +1412,7 @@ func _fin_visite() -> void:
 
 func _ecran_fin_visite() -> void:
 	interface.regler_fondu(1.0)
-	interface.ouvrir_ecran(Fin.TITRE_VISITE, Fin.texte_visite(pavillon.duree, pavillon.visites.size(), Pavillon.ZONES.size()),
+	interface.ouvrir_ecran(Fin.TITRE_VISITE, Fin.texte_visite(pavillon.duree, pavillon.visites.size(), Pavillon.ZONES.size(), pavillon.extras.preuves.size(), pavillon.extras.betises),
 		[["Refaire la visite", func(): _changer_visite()], ["Revenir à ma partie", func(): quitter_visite()], ["Quitter le jeu", func(): quitter()]])
 	interface.fondre(1.0, 0.82, 1.5)
 
@@ -1425,8 +1446,9 @@ func recommencer() -> void:
 ## Quitter : sans partie ouverte (accueil), on quitte sans toucher aux fichiers. En partie,
 ## si la sauvegarde échoue, le jeu ne quitte pas en silence : c'est au joueur de choisir (v25).
 func quitter() -> void:
-	if pavillon != null:
-		pavillon.enigmes.enregistrer()
+	if pavillon != null and not pavillon.enigmes.gardee():
+		_visite_non_gardee(quitter, _fermer_jeu, "Quitter quand même")
+		return
 	if Jeu.sauvegarder_pour_quitter() != "echec":
 		_fermer_jeu()
 		return

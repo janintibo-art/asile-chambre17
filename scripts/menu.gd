@@ -649,6 +649,13 @@ func _visite_carnet() -> Array:
 		r.append(_texte("Rien pour l'instant."))
 	r.append_array(_paginer(e.notes.map(func(id): return _bouton("Relire : " + str(EnigmesPavillon.NOTES[id][0]), func(): e.lire(id))),
 		"Indices plus anciens", "Indices les plus récents"))
+	var x := e.pavillon.extras
+	r.append(_titre("Preuves facultatives : %d sur %d" % [x.preuves.size(), ExtrasPavillon.PREUVES.size()]))
+	for id in x.preuves:
+		r.append(_bouton("Relire : " + str(ExtrasPavillon.PREUVES[id][0]), func(): x.lire(id)))
+	r.append(_titre("Bêtises : %d sur %d" % [x.betises.size(), ExtrasPavillon.BETISES.size()]))
+	for id in x.betises:
+		r.append(_texte("• " + str(ExtrasPavillon.BETISES[id])))
 	return r
 
 

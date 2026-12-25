@@ -190,6 +190,10 @@ var faits: Array = []
 var visites: Dictionary = {}
 var duree := 0.0
 var enigmes: EnigmesPavillon
+var ambiance: AmbiancePavillon
+var extras: ExtrasPavillon
+## Donne la direction du regard du joueur (principal.gd) ; vide dans les tests.
+var lire_cap := Callable()
 ## Où la visite reprend (le sas, ou l'endroit où on l'avait laissée) et vers où l'on regarde.
 var depart := DEPART
 var cap_depart := CAP_DEPART
@@ -231,6 +235,12 @@ func _ready() -> void:
 	enigmes = EnigmesPavillon.new(self)
 	add_child(enigmes)
 	enigmes.construire()
+	ambiance = AmbiancePavillon.new(self)
+	add_child(ambiance)
+	ambiance.construire()
+	extras = ExtrasPavillon.new(self)
+	add_child(extras)
+	extras.construire()
 	_vitre()
 	_habiller()
 	_eclairer()
@@ -239,7 +249,6 @@ func _ready() -> void:
 		(lots[z] as Fab.Lot).valider(self, "Decor_" + z, COUCHES[z])
 	zone_niveau = _zone_joueur("ZoneNiveau", EMPRISE)
 	Sons.etouffer_couloir(false)
-	Sons.ambiance(self, "amb_ventilation", Vector3(161.0, 2.8, 14.5), -22.0, 4.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -337,8 +346,9 @@ static func porte_du_mur(s: Array) -> String:
 
 
 func _mur(s: Array) -> void:
-	# Les murs le long de Z débordent d'une demi-épaisseur : les coins sont fermés.
-	var bout := E / 2 if s[3] else 0.0
+	# Les murs le long de Z débordent d'une demi-épaisseur : les coins sont fermés. À 4 mm près, pour
+	# que leur bout ne perce pas dans la pièce d'à côté.
+	var bout := E / 2 - 0.004 if s[3] else 0.0
 	var debut: float = s[1] - bout
 	var fin: float = s[2] + bout
 	var nom := porte_du_mur(s)
@@ -606,7 +616,7 @@ func remettre_en_etat() -> void:
 
 
 ## Reprend à cette position si un corps y tient dans un lieu ouvert, sinon devant l'énigme du lieu.
-func choisir_reprise(p: Vector3) -> void:
+func choisir_reprise(p: Vector3, cap := NAN) -> void:
 	var zone := nom_zone(p)
 	if zone == "" or not zone_accessible(zone):
 		return
@@ -617,6 +627,9 @@ func choisir_reprise(p: Vector3) -> void:
 			var vers: Vector3 = BORNES[id]["pos"] - (p if place_libre(p) else devant)
 			cap_depart = atan2(-vers.x, -vers.z)
 	depart = p if place_libre(p) else devant
+	# Le regard d'avant ne vaut que si l'on reprend au même endroit.
+	if place_libre(p) and is_finite(cap):
+		cap_depart = wrapf(cap, -PI, PI)
 
 
 ## Assez de place pour le corps du joueur, d'après le plan seul (la physique n'est pas encore prête).
@@ -840,3 +853,5 @@ func arreter_narration() -> void:
 		if (tw as Tween).is_valid():
 			(tw as Tween).kill()
 	_tweens.clear()
+	ambiance.arreter()
+	extras.arreter()

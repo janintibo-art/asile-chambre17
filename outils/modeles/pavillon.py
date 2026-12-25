@@ -699,6 +699,75 @@ def affichage():
 	return m.construire()
 
 
+# --- Les objets facultatifs (v69) -------------------------------------------------------------
+
+def distributeur():
+	"""Distributeur mural de félicitations, 0,32 × 0,46 × 0,15 m. Dos au mur en Z = 0."""
+	m = Modele("PvDistributeur")
+	m.boite("pv_ivoire", (0, 0, 0.06), (0.32, 0.46, 0.12))
+	m.boite("pv_rouge", (0, 0.17, 0.122), (0.28, 0.09, 0.006))
+	m.boite("noir_mat", (0, 0.015, 0.121), (0.16, 0.014, 0.004))
+	m.boite("chrome", (0, 0.032, 0.124), (0.19, 0.01, 0.01))
+	m.tube("laiton", (0.115, -0.07, 0.12), (0.115, -0.07, 0.142), 0.024, 0.02, cotes=16)
+	m.boite("pv_metal", (0, -0.2, 0.135), (0.24, 0.012, 0.09))
+	m.boite("pv_metal", (0, -0.185, 0.178), (0.24, 0.04, 0.006))
+	for s in (-1, 1):
+		m.boite("pv_metal", (s * 0.118, -0.185, 0.135), (0.006, 0.04, 0.09))
+	return m.construire()
+
+
+def tampon():
+	"""Le tampon du bureau : semelle, socle et poignée tournée. Posé en Y = 0."""
+	m = Modele("PvTampon")
+	m.boite("pv_rouge", (0, 0.004, 0), (0.15, 0.008, 0.05))
+	m.boite("pv_bois_fonce", (0, 0.019, 0), (0.156, 0.022, 0.056))
+	m.tube("pv_bois", (0, 0.03, 0), (0, 0.075, 0), 0.013, 0.011, cotes=14)
+	m.tube("pv_bois", (0, 0.075, 0), (0, 0.11, 0), 0.022, 0.016, cotes=14)
+	return m.construire()
+
+
+def pancarte():
+	"""Porte-bloc accroché au mur, 0,3 × 0,42 m, avec sa pince et son crayon au bout d'un fil."""
+	m = Modele("PvPancarte")
+	m.boite("pv_bois_fonce", (0, 0, 0.006), (0.3, 0.42, 0.012))
+	m.boite("papier", (0, -0.012, 0.0135), (0.27, 0.37, 0.003))
+	m.boite("chrome", (0, 0.192, 0.018), (0.12, 0.03, 0.014))
+	m.tube("pv_ocre", (0.165, 0.1, 0.012), (0.165, -0.04, 0.012), 0.005, 0.005, cotes=8)
+	m.tube("noir_mat", (0.13, 0.19, 0.014), (0.165, 0.1, 0.012), 0.0015, 0.0015, cotes=5)
+	return m.construire()
+
+
+def porte_documents():
+	"""Porte-documents ouvert, à plat : 0,5 × 0,34 m, une feuille de chaque côté."""
+	m = Modele("PvPorteDocuments")
+	for s in (-1, 1):
+		m.boite("pv_rouge", (s * 0.127, 0.004, 0), (0.246, 0.008, 0.34))
+		m.boite("papier", (s * 0.127, 0.0095, 0), (0.21, 0.003, 0.297))
+	m.tube("pv_rouge", (0, 0.006, -0.17), (0, 0.006, 0.17), 0.007, 0.007, cotes=10)
+	return m.construire()
+
+
+def tiroir_lateral():
+	"""Tiroir 0,42 × 0,15 × 0,32 m : la façade en Z = 0, la caisse vers l'arrière."""
+	m = Modele("PvTiroir")
+	m.boite("pv_ivoire", (0, 0, 0.008), (0.42, 0.15, 0.016))
+	m.boite("chrome", (0, 0.02, 0.026), (0.13, 0.014, 0.014))
+	m.boite("pv_metal", (0, -0.062, -0.15), (0.38, 0.006, 0.3))
+	for s in (-1, 1):
+		m.boite("pv_metal", (s * 0.187, -0.02, -0.15), (0.006, 0.09, 0.3))
+	m.boite("pv_metal", (0, -0.02, -0.297), (0.38, 0.09, 0.006))
+	return m.construire()
+
+
+def brevet():
+	"""Petit brevet encadré, debout sur son chevalet : 0,26 × 0,19 m. Posé en Y = 0."""
+	m = Modele("PvBrevet")
+	m.boite("laiton", (0, 0.095, 0), (0.26, 0.19, 0.012))
+	m.boite("papier", (0, 0.095, 0.0065), (0.23, 0.16, 0.003))
+	m.boite("pv_bois_fonce", (0, 0.06, -0.035), (0.02, 0.13, 0.006), rot=(24, 0, 0))
+	return m.construire()
+
+
 def luminaire():
 	"""Plafonnier rond (repère au plafond, au centre) : couronne de laiton ; la lumière est au jeu."""
 	m = Modele("PvLuminaire")
@@ -751,6 +820,12 @@ def main():
 	portraits()
 	horloge()
 	affichage()
+	distributeur()
+	tampon()
+	pancarte()
+	porte_documents()
+	tiroir_lateral()
+	brevet()
 	tapis("PvTapisSouvenirs", 2.6, 1.8)
 	cour.exporter(SORTIE)
 

@@ -14,6 +14,7 @@ Usage :
   python3 -I outils/sons/voix.py bande04               la bande 04, piste B (v28) : audio/voix_bande04.ogg
   python3 -I outils/sons/voix.py consultation          l'appareil de consultation (v28) : audio/voix_consultation.ogg
   python3 -I outils/sons/voix.py niveau                au seuil du niveau -1 (v28) : audio/voix_niveau_moins1.ogg
+  python3 -I outils/sons/voix.py pavillon              les trois annonces du pavillon (v69) : audio/voix_pavillon_1.ogg à 3
   python3 -I outils/sons/voix.py espeak [sortie.ogg]   voix eSpeak NG (sans MBROLA)
   python3 -I outils/sons/voix.py fichier.wav [sortie.ogg]  une voix déjà enregistrée (avec l'accord écrit de la personne)
 
@@ -169,6 +170,14 @@ CONSULTATION = [("Référence retrouvée.", 500), ("Lecture de l'état antérieu
 NIVEAU = [("Accès au niveau inférieur autorisé.", 700), ("Les originaux ne sont pas conservés ici.", 0)]
 
 
+# Chapitre 8 (v69) : trois annonces, trop polies, au haut-parleur du pavillon.
+PAVILLON = [
+    [("Toute modification du programme.", 350), ("Doit être programmée.", 0)],
+    [("Nous vous remercions.", 450), ("D'avoir été spontanément conformes.", 0)],
+    [("La version officielle sera actualisée.", 500), ("Lorsque le passé sera validé.", 0)],
+]
+
+
 def cassette(sortie, phrases=None, graine=b"voix_cassette"):
     """Une voix d'homme fatigué sur une vieille bande. Pico n'a qu'une voix de femme en français :
     elle est descendue d'une quarte et ralentie, puis passée dans un magnétophone usé
@@ -223,6 +232,10 @@ def main():
     if source == "appels":
         for k, phrases in enumerate(APPELS, 1):
             fabriquer(phrases, os.path.join(PROJET, "audio", "voix_appel_%d.ogg" % k), "voix_appel_%d" % k)
+        return
+    if source == "pavillon":
+        for k, phrases in enumerate(PAVILLON, 1):
+            fabriquer(phrases, os.path.join(PROJET, "audio", "voix_pavillon_%d.ogg" % k), "voix_pavillon_%d" % k)
         return
     if source == "alerte":
         fabriquer(ALERTE, os.path.join(PROJET, "audio", "voix_alerte.ogg"), "voix_alerte")
