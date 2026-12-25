@@ -1,7 +1,8 @@
 class_name ExtrasPavillon
 extends Node
 ## Chapitre 8 : ce qui est facultatif dans le pavillon (v69). Rien ici n'ouvre une porte, ne donne
-## une réponse ni ne compte dans la partie : tout est gardé avec la visite.
+## une réponse. Tout est gardé avec la visite ; dans la campagne (v71), les preuves et les bêtises
+## sont celles de la partie (Jeu).
 ##
 ##   P81  registre du programme (réception, derrière le comptoir)
 ##   P82  étiquette d'une chaise (activités, étagère)
@@ -13,19 +14,9 @@ extends Node
 ##   tampon         trois empreintes au plus, la dernière se dénonce (bureau)
 ##   plante         le rapport de bien-être de la plante (réception)
 
-const PREUVES := {
-	"P81": ["Registre du programme", "Hier : 9 h la chanson, 11 h le jardin, 15 h le jeu.\nAujourd'hui : 9 h la chanson, 11 h le jardin, 15 h le jeu.\n\nEn bas de page, à la main :\n« Demande de changement : une promenade. Modification refusée. Motif : ce n'était pas au programme. »"],
-	"P82": ["Étiquette de chaise", "CHAISE N° 5\nAttribuée à : (le nom est couvert de blanc)\n\nDessous, une autre écriture :\n« Réattribuée. Nouveau numéro : 0. Ne plus compter. »"],
-	"P83": ["Copie annotée", "« Correction administrative n° 17. La ligne des présents a été mise à jour. »\n\nLa date est là, la signature aussi. À la ligne « justification », quelqu'un a écrit :\n« Sans objet. »"],
-	"P84": ["Protestation", "Transcription, dossier classé sans suite :\n\n« Votre rapport ne dit pas ce que j'ai vu. J'étais derrière la vitre. Je demande que ma phrase soit gardée telle quelle. »\n\nRéponse du service : « Phrase gardée. Dans un tiroir. »"],
-}
+const PREUVES := DonneesPavillon.PREUVES
 const LIEUX_PREUVES := {"P81": "reception", "P82": "activites", "P83": "souvenirs", "P84": "observation"}
-const BETISES := {
-	"felicitations": "A été félicité d'avoir attendu son tour, seul.",
-	"table": "A perdu au jeu de mémoire contre une table.",
-	"tampon": "A fait avouer un tampon.",
-	"plante": "A consulté le dossier médical d'une plante.",
-}
+const BETISES := DonneesPavillon.BETISES
 const TICKETS := ["FÉLICITATIONS\nVous avez attendu\nvotre tour.", "FÉLICITATIONS\nVous étiez le seul\ndans la file.", "FÉLICITATIONS\nCeci était\nla dernière."]
 const MARQUES := ["ABSOLUMENT CONFORME", "ABSOLUMENT CONFORME", "TAMPON NON CONFORME"]
 const RAPPORT_PLANTE := "Résidente : plante verte, pot n° 1.\n\nHumeur : stable.\nParticipation aux activités : silencieuse.\nVisites reçues : une mouche, non déclarée.\nSommeil : non observé, donc bon.\n\nConclusion : absence de plainte. Excellent état."
@@ -115,6 +106,8 @@ func _gag_permis() -> bool:
 func _betise(id: String) -> void:
 	if not betises.has(id):
 		betises.append(id)
+		if pavillon.campagne:
+			Jeu.noter_betise(id, 4.0)
 	pavillon.enigmes.enregistrer()
 
 
@@ -167,6 +160,8 @@ func trouver(id: String) -> void:
 	var nouvelle := not preuves.has(id)
 	if nouvelle:
 		preuves.append(id)
+		if pavillon.campagne:
+			Jeu.ajouter_note(id, PREUVES[id][0], PREUVES[id][1])
 		Jeu.dire("Preuve trouvée : %s (%d sur %d). Elle est dans ton carnet." % [str(PREUVES[id][0]).to_lower(), preuves.size(), PREUVES.size()], 4.0)
 		pavillon.enigmes.enregistrer()
 	Sons.jouer("sfx_tiroir" if id == "P84" and nouvelle else "sfx_papier", (boutons["Preuve_" + id] as Node3D).global_position, -8.0)
@@ -383,7 +378,7 @@ func montrer() -> void:
 
 
 func etat() -> Dictionary:
-	return {"preuves": preuves.duplicate(), "betises": betises.duplicate(), "tickets": tickets, "marques": marques, "annonces": pavillon.ambiance.dites.duplicate()}
+	return {"tickets": tickets, "marques": marques, "annonces": pavillon.ambiance.dites.duplicate()}
 
 
 ## Relit les extras. Une valeur abîmée est ignorée ; une preuve d'un lieu encore fermé aussi.
@@ -391,7 +386,7 @@ func restaurer(d) -> void:
 	if not d is Dictionary:
 		return
 	for id in EnigmesPavillon._liste(d.get("preuves")):
-		if id is String and PREUVES.has(id) and not preuves.has(id) and pavillon.zone_accessible(LIEUX_PREUVES[id]):
+		if id is String and PREUVES.has(id) and not preuves.has(id) and (pavillon.campagne or pavillon.zone_accessible(LIEUX_PREUVES[id])):
 			preuves.append(id)
 	tickets = clampi(int(EnigmesPavillon._nombre(d.get("tickets"), 0)), 0, TICKETS.size())
 	marques = clampi(int(EnigmesPavillon._nombre(d.get("marques"), 0)), 0, MARQUES.size())

@@ -2,9 +2,11 @@ class_name Pavillon
 extends Node3D
 ## Chapitre 8 : « Le pavillon condamné » (v66 : plan ; v67 : énigmes ; v68 : décor).
 ##
-## Le chapitre n'est pas dans la campagne : ni drapeau, ni ligne dans la sauvegarde de la partie
-## (Jeu.CHAPITRES reste à 7 jusqu'à l'intégration). L'avancement est ici, dans « faits », et dans le
-## fichier à part de la visite (EnigmesPavillon). On y entre par le menu Partie ou --essai-chapitre=8.
+## Deux façons d'y être, avec le même décor et les mêmes énigmes (v71) :
+##   la campagne (« campagne » vrai) : le chapitre 8 de la partie. Jeu est seul à garder les étapes,
+##     les notes, les aides, les preuves, les bêtises, la durée et le rapport (pavillon_partie.gd) ;
+##   la visite d'essai : hors de la partie, avec son fichier à part (EnigmesPavillon), par le menu
+##     Partie ou --visite-pavillon. Rien ne passe de l'une à l'autre.
 ##
 ## Plan : on arrive par le sas de la cour (reconstruit), puis la réception. Au nord, les activités et
 ## les souvenirs ; au sud, l'atelier des affiches et l'observation. Les deux branches se font dans
@@ -172,6 +174,7 @@ const ANGLE_PASSAGE := 80.0
 const DUREE_PORTE := 1.6
 
 signal fin_visite
+signal fin_chapitre
 
 var monde: StaticBody3D
 var decor: DecorGlb
@@ -184,6 +187,8 @@ var vantaux: Dictionary = {}
 var bloqueurs: Dictionary = {}
 var zone_niveau: Area3D
 var chapitre_fini := false
+## Vrai dans la campagne ; à choisir avant l'ajout à la scène.
+var campagne := false
 ## Étapes déjà faites (E57 à E63), dans l'ordre.
 var faits: Array = []
 ## Lieux où le joueur est vraiment passé.
@@ -252,6 +257,8 @@ func _ready() -> void:
 	for z in lots:
 		(lots[z] as Fab.Lot).valider(self, "Decor_" + z, COUCHES[z])
 	zone_niveau = _zone_joueur("ZoneNiveau", EMPRISE)
+	if campagne:
+		Jeu.source_pieces = enigmes.etat_decor
 	Sons.etouffer_couloir(false)
 
 
@@ -267,10 +274,32 @@ func _physics_process(delta: float) -> void:
 	if z != "":
 		visites[z] = true
 	if faits.has("E63") and porte_ouverte("sortie") and corps_au_seuil():
+		franchir_seuil()
+
+
+## La fin (E64), une seule fois : le rapport est figé avant le fondu.
+func franchir_seuil() -> void:
+	if chapitre_fini or not faits.has("E63"):
+		return
+	chapitre_fini = true
+	arreter_narration()
+	if campagne:
+		Jeu.figer_bilan()
+		Jeu.poser(PartiePavillon.FIN)
+		Jeu.sauvegarder()
+		fin_chapitre.emit()
+		return
+	rapport = RapportPavillon.calculer(self)
+	fin_visite.emit()
+
+
+## Campagne : le pavillon tel que la partie relue le décrit, sans son ni animation.
+func restaurer_etat() -> void:
+	contexte = PartiePavillon.contexte()
+	enigmes.restaurer(PartiePavillon.etat_complet())
+	if Jeu.a(PartiePavillon.FIN):
 		chapitre_fini = true
-		rapport = RapportPavillon.calculer(self)
-		arreter_narration()
-		fin_visite.emit()
+		Jeu.figer_bilan()
 
 
 # =========================================================================
@@ -468,7 +497,7 @@ func _porte(nom: String) -> void:
 	_plaque(p["de"], repere, p["plaque"])
 	if condamnee:
 		v.fn_invite = func(_t): return "Porte condamnée"
-		v.sur_activer = func(_t): refuser(v, "Cette porte ne s'ouvre pas pendant la visite.")
+		v.sur_activer = func(_t): refuser(v, "Cette porte ne s'ouvre plus.")
 		return
 	# Côté opposé : le nom du lieu d'où l'on vient, pour savoir revenir.
 	_plaque(p["vers"], repere * Fab.t_pos(Vector3.ZERO, Vector3(0, 180, 0)), PLAQUES_RETOUR.get(p["de"], ""))
@@ -595,6 +624,8 @@ func valider(id: String) -> bool:
 		refuser(touche, raison)
 		return false
 	faits.append(id)
+	if campagne:
+		Jeu.poser(PartiePavillon.drapeau(id))
 	_voyant(id)
 	enigmes.figer(id)
 	Sons.jouer("sfx_succes", touche.global_position, -10.0)
@@ -651,22 +682,7 @@ static func place_libre(p: Vector3) -> bool:
 
 ## Ce qu'il reste à faire, pour le carnet de la visite.
 func objectif() -> String:
-	if chapitre_fini:
-		return "Visite terminée."
-	if not faits.has("E57"):
-		return "Entrer dans la réception et remettre chaque activité à son heure."
-	var reste := []
-	if not faits.has("E59"):
-		reste.append("l'aile nord (activités, puis souvenirs)")
-	if not faits.has("E61"):
-		reste.append("l'aile sud (atelier, puis observation)")
-	if not reste.is_empty():
-		return "Visiter " + " et ".join(reste) + (", dans l'ordre que tu veux." if reste.size() == 2 else ".")
-	if not faits.has("E62"):
-		return "Rejoindre le salon et relier les conclusions au tableau."
-	if not faits.has("E63"):
-		return "Passer au bureau de validation et répondre au système."
-	return "Entrer dans le sas de sortie."
+	return "Visite terminée." if chapitre_fini else PartiePavillon.reste_a_faire(faits)
 
 
 func _vitre() -> void:

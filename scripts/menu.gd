@@ -591,7 +591,7 @@ func _partie() -> Array:
 				continue
 			var texte: String = texte_chapitre(autre, "aller_vers", "au chapitre %d" % autre)
 			r.append(_bouton(("Revenir " if autre < Jeu.chapitre else "Aller ") + texte, func(): _confirmer_chapitre = autre))
-	r.append(_bouton("Visiter le pavillon (chapitre 8, en travaux)", func(): principal.visiter_pavillon()))
+	r.append(_bouton("Visite d'essai du pavillon (à part de la partie)", func(): principal.visiter_pavillon()))
 	r.append(_bouton("Quitter le jeu", func(): principal.quitter()))
 	match Jeu.etat_sauvegarde():
 		"attente":

@@ -30,6 +30,9 @@ const LIEUX := {
 		"allee_nord": "l'allée nord", "serre": "la serre", "kiosque": "le kiosque de secours", "allee_sud": "l'allée sud",
 		"maintenance": "la maintenance", "relais": "le relais de données", "jardin": "le jardin de surveillance",
 		"approche_pavillon": "l'approche du pavillon", "sas_pavillon": "le sas du pavillon"},
+	8: {"sas_cour": "le sas de la cour", "reception": "la réception", "activites": "la salle d'activités",
+		"souvenirs": "la salle des souvenirs", "atelier": "l'atelier des affiches", "observation": "la salle d'observation",
+		"salon": "le salon collectif", "bureau": "le bureau de validation", "sas_sortie": "le sas de sortie"},
 }
 
 ## Étapes faites, par chapitre, dans l'ordre de l'histoire : [drapeau, phrase].
@@ -66,6 +69,10 @@ const FAITS := {
 		["s7_signal", "Signal de secours émis au kiosque."], ["s7_copie", "Copie enregistrée au relais."],
 		["s7_courant", "Coffret du parvis en marche."], ["s7_d71_resolu", "La Souche D-71 apaisée."],
 		["s7_g71_resolu", "L'Entretien G-71 renvoyé."], ["s7_b71_valide", "Sas du pavillon ouvert."]],
+	8: [["s8_e57", "Programme du jour remis à l'heure."], ["s8_e58", "Table de la séance reconstituée."],
+		["s8_e59", "Ligne changée retrouvée dans l'album."], ["s8_e60", "Message des affiches composé."],
+		["s8_e61", "Projection remise dans l'ordre."], ["s8_e62", "Conclusions reliées au tableau."],
+		["s8_e63", "Certification refusée, sas de sortie ouvert."]],
 }
 
 
@@ -95,6 +102,8 @@ static func nom_lieu(chapitre: int, p: Vector3) -> String:
 			cle = SortieService.nom_zone(p)
 		7:
 			cle = CourSilence.nom_zone(p)
+		8:
+			cle = Pavillon.nom_zone(p)
 	return str((LIEUX.get(chapitre, {}) as Dictionary).get(cle, ""))
 
 

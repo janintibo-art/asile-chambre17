@@ -1,6 +1,6 @@
 class_name TestsCampagne
 extends RefCounted
-## Tests de la v64 (audit de la v61, A09 à A11) : la campagne entière du chapitre 1 au chapitre 7,
+## Tests de la v64 (audit de la v61, A09 à A11) : la campagne entière du chapitre 1 au chapitre 8,
 ## sans combat ni outil facultatif, relue depuis le fichier après chaque étape ; la charte des
 ## secteurs ; la page Carnet ; la taille des inscriptions. Groupe « campagne64 ».
 
@@ -11,7 +11,7 @@ const LIGNE_DECOR := 0.012
 const LIGNE_MAIN := 0.008
 ## Où se trouve la main, chapitre par chapitre : ce que le joueur lâche tombe là, dans le niveau.
 const MAIN := [Vector3(2.5, 1.2, 2.5), Vector3(8.0, 1.0, 7.2), Vector3(23.0, 1.0, 7.2), Vector3(6.0, 1.0, 6.0),
-	Vector3(29.0, 1.0, 6.0), Vector3(50.0, 1.0, 6.0), Vector3(74.0, 1.0, 10.5)]
+	Vector3(29.0, 1.0, 6.0), Vector3(50.0, 1.0, 6.0), Vector3(74.0, 1.0, 10.5), Vector3(150.0, 1.0, 14.5)]
 
 var t: Node
 ## Le corps du joueur, qui déclenche les zones.
@@ -71,15 +71,18 @@ func _campagne() -> void:
 	await _suivant(7)
 	await _chapitre_7()
 	_fin(7, "CP07")
+	await _suivant(8)
+	await _chapitre_8()
+	_fin(8, "CP11")
 	t.ok(_ecarts.is_empty() and _reprises >= 40, "CP08 A11 %d reprises depuis le fichier, une après chaque étape : mêmes étapes faites, mêmes objets essentiels (%s)" % [_reprises, "aucun écart" if _ecarts.is_empty() else ", ".join(PackedStringArray(_ecarts))])
-	# Le fichier final, relu par un jeu neuf, garde les sept chapitres finis.
-	await _relire(7)
+	# Le fichier final, relu par un jeu neuf, garde les huit chapitres finis.
+	await _relire(8)
 	var finis := 0
-	for n in range(1, 8):
+	for n in range(1, 9):
 		var d: Dictionary = Jeu.drapeaux if n == Jeu.chapitre else Jeu.blocs[n]["flags"]
 		if d.has(Jeu.REGISTRE[n]["fin"]):
 			finis += 1
-	t.ok(finis == 7 and Jeu.bilans_figes().size() == 7, "CP09 A11 partie finie puis relue : les sept chapitres sont terminés, avec leurs sept bilans")
+	t.ok(finis == 8 and Jeu.bilans_figes().size() == 8, "CP09 A11 partie finie puis relue : les huit chapitres sont terminés, avec leurs huit bilans")
 
 
 func _chapitre_1() -> void:
@@ -315,6 +318,22 @@ func _chapitre_7() -> void:
 	_niveau().franchir_seuil()
 
 
+## Le pavillon (v71) : l'aile sud d'abord, et une reprise au milieu de la certification.
+func _chapitre_8() -> void:
+	var gestes := TestsPavillonEnigmes.new(t)
+	for id in ["E57", "E60", "E61", "E58", "E59", "E62"]:
+		gestes._resoudre(_niveau().enigmes, id)
+		await t.attendre(Pavillon.DUREE_PORTE + 0.2)
+		await _etape(id)
+	for i in EnigmesPavillon.TOURS.size():
+		gestes._agir(_niveau().enigmes, "Choix_%d" % EnigmesPavillon.TOURS[i]["preuve"])
+		await _etape("E63, réponse %d choisie" % (i + 1))
+		gestes._agir(_niveau().enigmes, "Valider_E63")
+		await t.attendre(Pavillon.DUREE_PORTE + 0.2 if i == 2 else 0.0)
+		await _etape("E63, réponse %d" % (i + 1))
+	await _placer(Vector3(177.0, 0, 14.5))
+
+
 ## Bilan d'un chapitre : terminé, aucun outil facultatif, aucune rencontre finie par un combat.
 func _fin(n: int, code: String) -> void:
 	var sans := FACULTATIFS.all(func(f): return not Jeu.a(f))
@@ -395,7 +414,9 @@ func _relire(n: int) -> void:
 
 func _construire(n: int) -> void:
 	await _vider()
-	var niveau: Node3D = [Chambre, Aile, Archives, SousSol, Laboratoire, SortieService, CourSilence][n - 1].new()
+	var niveau: Node3D = [Chambre, Aile, Archives, SousSol, Laboratoire, SortieService, CourSilence, Pavillon][n - 1].new()
+	if niveau is Pavillon:
+		niveau.campagne = true
 	t.add_child(niveau)
 	Jeu.niveau = niveau
 	t.prise.global_position = MAIN[n - 1]
@@ -481,7 +502,7 @@ func _charte() -> void:
 	var poses := true
 	var petites := []
 	var debordent := []
-	for n in range(1, 8):
+	for n in range(1, 9):
 		t._effacer_sauvegardes()
 		Jeu.nouvelle_partie()
 		Jeu.chapitre_ouvert = n
@@ -512,7 +533,7 @@ func _charte() -> void:
 			if haut < (LIGNE_MAIN if anc is Objet or a_plat else LIGNE_DECOR) - 0.00001:
 				petites.append("ch. %d « %s » %.1f mm" % [n, l.text.left(24).replace("\n", " "), haut * 1000.0])
 	t.ok(poses, "CH03 A09 chaque secteur a son repère, visible à un mètre et demi, rien devant")
-	t.ok(petites.is_empty(), "CH04 A10 aucune inscription trop petite en VR dans les sept chapitres : 12 mm au moins sur le décor, 8 mm sur ce qui se lit en main ou posé à plat (%s)" % ("aucune" if petites.is_empty() else ", ".join(PackedStringArray(petites))))
+	t.ok(petites.is_empty(), "CH04 A10 aucune inscription trop petite en VR dans les huit chapitres : 12 mm au moins sur le décor, 8 mm sur ce qui se lit en main ou posé à plat (%s)" % ("aucune" if petites.is_empty() else ", ".join(PackedStringArray(petites))))
 	t.ok(debordent.is_empty(), "CH06 A10 aucun texte ne déborde de sa feuille (%s)" % ("aucun" if debordent.is_empty() else ", ".join(PackedStringArray(debordent))))
 	# Les sas communs : mêmes murs des deux côtés.
 	t.ok(SousSol.secteur_de("sas_labo") == 5 and SousSol.secteur_de("pompes") == 4 and Archives.secteur_de("sas") == 2 and Archives.secteur_de("audio") == 3 and SortieService.mur_de("sas_labo") == Charte.mur(5), "CH05 A09 les sas communs à deux chapitres ont les mêmes murs des deux côtés")
@@ -540,13 +561,13 @@ static func _luminance(c: Color) -> float:
 # --- La page Carnet (A10) -----------------------------------------------------------------------
 
 func _carnet() -> void:
-	var niveaux := {2: Aile.ZONES, 3: Archives.ZONES, 4: SousSol.ZONES, 5: Laboratoire.ZONES, 6: SortieService.ZONES, 7: CourSilence.ZONES}
+	var niveaux := {2: Aile.ZONES, 3: Archives.ZONES, 4: SousSol.ZONES, 5: Laboratoire.ZONES, 6: SortieService.ZONES, 7: CourSilence.ZONES, 8: Pavillon.ZONES}
 	var nommes := true
 	for n in niveaux:
 		for z in niveaux[n]:
 			var c: Vector2 = (niveaux[n][z] as Rect2).get_center()
 			nommes = nommes and Carnet.nom_lieu(n, Vector3(c.x, 1.6, c.y)) == Carnet.LIEUX[n].get(z, "?")
-	t.ok(nommes and Carnet.nom_lieu(1, Vector3(2, 1.6, 2)) == "la chambre 17" and Carnet.nom_lieu(3, Vector3(500, 0, 0)) == "", "CA01 A10 chaque lieu des sept chapitres a un nom en clair dans le carnet")
+	t.ok(nommes and Carnet.nom_lieu(1, Vector3(2, 1.6, 2)) == "la chambre 17" and Carnet.nom_lieu(3, Vector3(500, 0, 0)) == "", "CA01 A10 chaque lieu des huit chapitres a un nom en clair dans le carnet")
 	Jeu.nouvelle_partie()
 	var m := Menu.new(null)
 	var vide := not _textes(m).has("Déjà fait")

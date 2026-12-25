@@ -1627,7 +1627,7 @@ func refus_fin() -> String:
 
 
 ## Fin du chapitre 7 (E56) : une seule fois ; N79, rapport figé (priorité d'origine), chapitre_8,
-## sauvegarde. Le chapitre 8 n'existe pas encore : rien ne s'ouvre au-delà de la cour.
+## sauvegarde. Le pavillon (chapitre 8) s'ouvre depuis l'écran de fin (v71).
 func franchir_seuil() -> void:
 	if refus_fin() != "":
 		return

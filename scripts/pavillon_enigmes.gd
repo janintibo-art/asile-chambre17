@@ -18,6 +18,8 @@ extends Node
 ##
 ## La visite a son propre fichier (CHEMIN), jamais celui de la campagne. Les pièces posées, les
 ## réglages, les notes et les aides y sont ; une pièce qui traînait revient à sa place de départ.
+## Dans la campagne (v71), rien n'est écrit ici : les étapes, les notes, les aides, les preuves et les
+## bêtises sont dans Jeu, et le reste (pièces posées, réglages) lui est rendu par etat_decor().
 
 const VERSION_ETAT := 1
 const ETAPES := ["E57", "E58", "E59", "E60", "E61", "E62", "E63"]
@@ -104,31 +106,10 @@ const TOURS := [
 const CHOIX := ["D'ACCORD", "LA PAGE\nD'ORIGINE", "LA\nPROJECTION", "LE MESSAGE\nDES AFFICHES"]
 const FIN_CERTIF := "« Certification refusée : dossier trop authentique. Félicitations. Le sas de sortie est ouvert, veuillez l'emprunter avec cohérence. »"
 
-## Notes de la visite : elles restent dans le carnet de la visite, jamais dans celui de la partie.
-const NOTES := {
-	"N81": ["Programme du jour", "9 h : la chanson (rond bleu).\n11 h : le jardin (carré vert).\n15 h : le jeu (triangle ocre).\n\nHier : même programme.\nDemain : même programme."],
-	"N82": ["Photo de la séance", "La table vue d'en haut. La tasse est à la place 3. Les trois autres objets sont flous."],
-	"N83": ["Feuille de la séance", "On compte les places dans l'ordre 1, 2, 3, 4, puis de nouveau 1.\n\nLa pelote est juste avant la tasse.\nLa radio est juste après la tasse."],
-	"N84": ["L'album : page d'origine", ""],
-	"N85": ["L'album : version officielle", ""],
-	"N86": ["Affiche n° 1", ""], "N87": ["Affiche n° 2", ""], "N88": ["Affiche n° 3", ""], "N89": ["Affiche n° 4", ""],
-	"N90": ["Transcription : le goûter", ""], "N91": ["Transcription : le rangement", ""],
-	"N92": ["Mot laissé à l'entrée", ""], "N93": ["Mot laissé près de la sortie", ""],
-	"C81": ["Conclusion de l'aile nord", "Ils étaient cinq autour de la table. La version officielle n'en garde que quatre."],
-	"C82": ["Conclusion de l'aile sud", "Les deux scènes sont un seul après-midi. Entre les cinq qui s'assoient et les quatre qui applaudissent, on a emporté une chaise."],
-	"C83": ["Le message des affiches", "Un mot repassé à la main sur chaque affiche : PERSONNE N'EST JAMAIS PARTI. L'encre est celle de T-06."],
-}
+## Notes : au carnet de la visite, ou à celui de la partie dans la campagne.
+const NOTES := DonneesPavillon.NOTES
 
-## Trois niveaux : où regarder, comment faire, la réponse.
-const AIDES := {
-	"E57": ["Le programme est affiché au mur, près de la porte des activités.", "Chaque heure du programme a une forme et un mot. Mets la même plaque sous la même heure.", "9 h la chanson, 11 h le jardin, 15 h le jeu, puis VALIDER."],
-	"E58": ["Il y a une photo au mur et une feuille sur le pupitre. Il faut les deux.", "La photo donne la place de la tasse. La feuille dit ce qui vient juste avant et juste après elle.", "Place 1 le livre, 2 la pelote, 3 la tasse, 4 la radio, puis VALIDER au pupitre."],
-	"E59": ["Compare les deux pages ligne par ligne.", "Oublie la façon d'écrire. Cherche la ligne qui ne raconte plus la même chose.", "Marque la quatrième ligne, le nombre de présents, puis CONFIRMER."],
-	"E60": ["Quatre affiches sont aux murs de l'atelier. Chacune a un numéro.", "Sur chaque affiche, un mot est repassé à la main. Place les mots dans l'ordre des numéros.", "PERSONNE, N'EST, JAMAIS, PARTI, puis IMPRIMER."],
-	"E61": ["Regarde les deux scènes jusqu'au bout.", "Une horloge est visible sur chaque image. Mélange les deux scènes pour suivre les heures.", "Cinq personnes s'assoient, on emporte une chaise, quatre personnes applaudissent, on photographie la table, puis VALIDER."],
-	"E62": ["Les cartes viennent des deux ailes. Relis tes conclusions dans le carnet.", "La page d'origine a été vue, la version officielle a été recopiée. L'heure explique le changement.", "En haut : la page d'origine, puis la version officielle. En bas : la projection, puis le message des affiches."],
-	"E63": ["Lis ce que le système affirme. Une de tes preuves dit le contraire.", "Le nombre de présents, l'interruption, les départs : chaque phrase a sa preuve.", "Dans l'ordre : la page d'origine, la projection, le message des affiches. CONFIRMER à chaque fois."],
-}
+const AIDES := DonneesPavillon.AIDES
 
 ## Le fichier de la visite. Les tests en changent.
 static var CHEMIN := "user://visite_pavillon.json"
@@ -214,8 +195,12 @@ static func texte_note(id: String, contexte := ContextePavillon.new()) -> String
 	return NOTES[id][1]
 
 
-## Une note lue va au carnet de la visite. Rend vrai si elle est nouvelle.
+## Une note lue va au carnet. Rend vrai si elle est nouvelle.
 func noter(id: String) -> bool:
+	if pavillon.campagne:
+		var nouvelle := not Jeu.a_note(id)
+		_ajouter(id)
+		return nouvelle
 	if notes.has(id):
 		return false
 	notes.append(id)
@@ -964,7 +949,9 @@ func figer(etape: String) -> void:
 
 
 func _ajouter(id: String) -> void:
-	if not notes.has(id):
+	if pavillon.campagne:
+		Jeu.ajouter_note(id, NOTES[id][0], texte_note(id, pavillon.contexte))
+	elif not notes.has(id):
 		notes.append(id)
 
 
@@ -1001,15 +988,31 @@ func demander_aide() -> String:
 # =========================================================================
 
 func etat() -> Dictionary:
-	var p := pavillon.position_joueur()
-	return {"version": VERSION_ETAT, "faits": pavillon.faits.duplicate(), "visites": pavillon.visites.keys(), "duree": pavillon.duree,
-		"pos": [p.x, p.z], "cap": float(pavillon.lire_cap.call()) if pavillon.lire_cap.is_valid() else null, "cases": contenu.duplicate(), "marque": marque, "ordre": ordre.duplicate(), "tour": tour, "choix": choix, "extras": pavillon.extras.etat(), "contexte": pavillon.contexte.priorite,
-		"notes": notes.duplicate(), "aides": aides.duplicate()}
+	var d := etat_decor()
+	d.merge({"faits": pavillon.faits.duplicate(), "duree": pavillon.duree, "contexte": pavillon.contexte.priorite,
+		"notes": notes.duplicate(), "aides": aides.duplicate()})
+	d["extras"].merge({"preuves": pavillon.extras.preuves.duplicate(), "betises": pavillon.extras.betises.duplicate()})
+	return d
+
+
+## Ce que seul le décor sait : c'est aussi tout ce que la campagne range pour lui (v71).
+func etat_decor() -> Dictionary:
+	# Tant que le corps n'est pas suivi (reprise, casque pas encore prêt), on garde l'endroit de reprise.
+	var c := pavillon.corps_joueur()
+	var p := c.global_position if c != null else pavillon.depart
+	var cap = pavillon.cap_depart if c == null else (float(pavillon.lire_cap.call()) if pavillon.lire_cap.is_valid() else null)
+	return {"version": VERSION_ETAT, "visites": pavillon.visites.keys(), "pos": [p.x, p.z], "cap": cap,
+		"cases": contenu.duplicate(), "marque": marque, "ordre": ordre.duplicate(), "tour": tour, "choix": choix, "extras": pavillon.extras.etat()}
 
 
 ## Écrit la visite. Faux si rien n'a été écrit ; « echec » dit si c'est une vraie panne.
+## Dans la campagne, c'est Jeu qui écrit la partie, avec ses propres essais en cas de panne.
 func enregistrer() -> bool:
 	_attente = 0.0
+	if pavillon.campagne:
+		if not pavillon.chapitre_fini:
+			Jeu.demander_sauvegarde()
+		return false
 	if not persistant or pavillon.chapitre_fini or not pavillon.is_inside_tree():
 		return false
 	var avant := echec

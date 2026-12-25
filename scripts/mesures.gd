@@ -239,7 +239,7 @@ func _profil() -> String:
 	return "PC écran"
 
 
-## Le chapitre du décor mesuré (v68) : pendant la visite du pavillon, aucune partie n'est ouverte et
+## Le chapitre du décor mesuré (v68) : pendant la visite d'essai du pavillon, aucune partie n'est ouverte et
 ## Jeu.chapitre vaut 1, alors qu'on se promène dans le chapitre 8.
 static func chapitre_mesure() -> int:
 	return Pavillon.CHAPITRE if is_instance_valid(Jeu.niveau) and Jeu.niveau is Pavillon else Jeu.chapitre

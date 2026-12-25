@@ -49,8 +49,8 @@ func _oter(p: Pavillon) -> void:
 
 
 func _plan() -> void:
-	t.ok(Jeu.CHAPITRES == 7 and Pavillon.CHAPITRE == 8 and Jeu.chapitre_essai(["--essai-chapitre=8"]) == 7 and Jeu.visite_demandee(["--essai-chapitre=8"]) and not Jeu.visite_demandee(["--essai-chapitre=7"]),
-		"PV01 le pavillon n'est pas encore dans la campagne : visite demandée à part")
+	t.ok(Pavillon.CHAPITRE == 8 and Jeu.visite_demandee(["--visite-pavillon"]) and Jeu.chapitre_essai(["--visite-pavillon"]) == 0 and not Jeu.visite_demandee(["--essai-chapitre=8"]),
+		"PV01 la visite d'essai se demande à part ; « --essai-chapitre=8 » est le chapitre de la campagne (v71)")
 	var sans_mur := []
 	var segs := Pavillon.segments()
 	for nom in Pavillon.PORTES:
@@ -224,7 +224,7 @@ func _sauvegarde() -> void:
 	menu.changer_page("partie")
 	var propose := false
 	for e in menu.entrees():
-		propose = propose or str(e["texte"]).begins_with("Visiter le pavillon")
+		propose = propose or str(e["texte"]).begins_with("Visite d'essai du pavillon")
 	var temp: String = Jeu.CHEMIN_SAUVEGARDE
 	var temp2: String = Jeu.CHEMIN_TEMP
 	Jeu.CHEMIN_TEMP = "user://dossier_absent/partie.tmp"

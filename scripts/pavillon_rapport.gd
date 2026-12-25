@@ -6,6 +6,7 @@ extends RefCounted
 ## change rien. Il a son propre fichier : effacer ou recommencer la visite ne l'efface pas.
 
 const TITRE := "Rapport de réadaptation — Pavillon condamné"
+const CONCLUSIONS := "Conclusions : ils étaient cinq, et personne n'est jamais parti."
 const AVIS_SANS := "Réadaptation refusée : autonomie inattendue."
 const AVIS_PREUVES := "Dossier irrecevable : trop de pièces concordantes."
 const AVIS_BETISES := "A perturbé des meubles administrativement conformes."
@@ -47,7 +48,7 @@ static func lignes(b: Dictionary) -> Array:
 		"Aides demandées : " + (str(b["aides"]) if b["aides"] > 0 else "aucune"),
 		"Preuves facultatives : %d sur %d" % [b["preuves"], ExtrasPavillon.PREUVES.size()],
 		"Bêtises : %d sur %d" % [b["betises"], ExtrasPavillon.BETISES.size()],
-		"Conclusions : ils étaient cinq, et personne n'est jamais parti.",
+		CONCLUSIONS,
 		"Choix de l'acte I : %s" % ContextePavillon.NOMS[b["priorite"]],
 		"Avis du système : « %s »" % avis(b),
 		ContextePavillon.MARGE[b["priorite"]],

@@ -108,14 +108,15 @@ var source_pieces: Callable
 
 ## Campagne (v21). Chapitre en cours : 1 (la chambre 17) ou 2 (l'aile abandonnée).
 ## Tout ce qui précède (drapeaux, carnet, durée, objets...) est l'état du chapitre en cours.
-const CHAPITRES := 7
+const CHAPITRES := 8
+const PREUVES_PAVILLON := ["P81", "P82", "P83", "P84"]
 ## Où est rangé chaque chapitre dans le fichier : la chambre 17 à la racine, les autres sous
 ## « campagne » (v26).
-const CLES_BLOC := {2: "aile", 3: "archives", 4: "sous_sol", 5: "laboratoire", 6: "sortie_service", 7: "cour"}
+const CLES_BLOC := {2: "aile", 3: "archives", 4: "sous_sol", 5: "laboratoire", 6: "sortie_service", 7: "cour", 8: "pavillon"}
 ## Drapeau posé quand un chapitre est terminé, et point de départ de chaque chapitre.
-const FINS := {1: "chapitre_2", 2: "chapitre_3", 3: "chapitre_4", 4: "chapitre_5", 5: "chapitre_6", 6: "chapitre_7", 7: "chapitre_8"}
-const DEPARTS := {1: "chambre17", 2: "aile_entree", 3: "archives_entree", 4: "sous_sol_entree", 5: "labo_entree", 6: "sortie_entree", 7: "cour_entree"}
-const NOMS_CHAPITRE := {1: "la chambre 17", 2: "l'aile abandonnée", 3: "les archives interdites", 4: "le sous-sol", 5: "le Protocole 17", 6: "la dernière porte", 7: "la cour du silence"}
+const FINS := {1: "chapitre_2", 2: "chapitre_3", 3: "chapitre_4", 4: "chapitre_5", 5: "chapitre_6", 6: "chapitre_7", 7: "chapitre_8", 8: "chapitre_9"}
+const DEPARTS := {1: "chambre17", 2: "aile_entree", 3: "archives_entree", 4: "sous_sol_entree", 5: "labo_entree", 6: "sortie_entree", 7: "cour_entree", 8: "pavillon_entree"}
+const NOMS_CHAPITRE := {1: "la chambre 17", 2: "l'aile abandonnée", 3: "les archives interdites", 4: "le sous-sol", 5: "le Protocole 17", 6: "la dernière porte", 7: "la cour du silence", 8: "le pavillon condamné"}
 ## Registre des chapitres (v39, audit n°9 GA09) : tout ce qui change d'un chapitre à l'autre, à un
 ## seul endroit. Les tables ci-dessus restent (anciens appels, format du fichier) et doivent
 ## concorder avec lui (test RG01). Ajouter un chapitre = une entrée ici, son niveau dans
@@ -153,6 +154,10 @@ const REGISTRE := {
 		"preuves": PREUVES_COUR, "betises": BETISES_COUR, "aides": AIDES_COUR, "recommencer": "Recommencer la cour",
 		"aller_vers": "à la cour (chapitre 7)", "rien": "Plus rien à résoudre dans la cour.",
 		"chaine_fin": CHAINE_FIN_COUR},
+	8: {"cle": "pavillon", "fin": "chapitre_9", "depart": "pavillon_entree", "nom": "le pavillon condamné", "titre_bilan": RapportPavillon.TITRE,
+		"preuves": PREUVES_PAVILLON, "betises": DonneesPavillon.BETISES, "aides": DonneesPavillon.AIDES, "recommencer": "Recommencer le pavillon",
+		"aller_vers": "au pavillon (chapitre 8)", "rien": "Plus rien à résoudre dans le pavillon.",
+		"chaine_fin": PartiePavillon.CHAINE_FIN},
 }
 
 
@@ -300,7 +305,8 @@ var _sauvegarde_demandee := false
 var session_ouverte := false
 ## Visite du pavillon en cours (v66) : aucune partie n'est ouverte pendant ce temps.
 var visite := false
-var demarrage_visite := false
+## La partie d'essai ou la visite demandée au lancement est déjà prête : la scène peut être rechargée.
+var essai_prepare := false
 ## Nouveaux essais d'une sauvegarde automatique qui a échoué : attente en secondes avant
 ## chacun. Après le dernier, le jeu attend la prochaine étape (v25).
 const DELAIS_ESSAI := [5.0, 15.0, 45.0, 120.0]
@@ -324,7 +330,8 @@ func _ready() -> void:
 		CHEMIN_PRECEDENTE = "user://test_sauvegarde.bak"
 		CHEMIN_REGLAGES = "user://test_reglages.cfg"
 		return
-	if chapitre_essai(OS.get_cmdline_args() + OS.get_cmdline_user_args()) > 0:
+	var args := OS.get_cmdline_args() + OS.get_cmdline_user_args()
+	if chapitre_essai(args) > 0 or visite_demandee(args):
 		# Essai d'un chapitre choisi (v42) : une partie à part, la vraie sauvegarde n'est pas
 		# touchée ; les réglages (confort, rotation…) restent ceux du joueur.
 		CHEMIN_SAUVEGARDE = "user://essai_sauvegarde.json"
@@ -462,9 +469,11 @@ static func betises_de(ch: int) -> Dictionary:
 
 
 func objectif() -> String:
+	if chapitre == 8:
+		return PartiePavillon.objectif()
 	if chapitre == 7:
 		if a("chapitre_8"):
-			return "Chapitre 7 terminé. Le pavillon condamné : à venir."
+			return "Le sas du pavillon est franchi : chapitre 8, le pavillon condamné, par l'écran de fin ou le menu Partie."
 		if a("s7_b71_valide"):
 			return "Entrer entièrement dans le sas du pavillon."
 		if a("s7_b71_imprime"):
@@ -693,6 +702,8 @@ func _calculer_bilan() -> Dictionary:
 		b["priorite"] = priorite_origine()
 		b["rencontres"] = _rencontres_cour_de(_pieces_vivantes())
 		b["ordre"] = _ordre_cour_de(_pieces_vivantes())
+	elif chapitre == 8:
+		b.merge(PartiePavillon.complement_bilan())
 	return b
 
 
@@ -929,7 +940,9 @@ static func lignes_bilan_de(b: Dictionary, ch: int) -> Array:
 			r.append("Preuves trouvées : %d sur %d" % [b["preuves"], b["preuves_total"]])
 		if int(b["betises_total"]) > 0:
 			r.append("Bêtises : %d sur %d" % [b["betises"], b["betises_total"]])
-		if ch == 7:
+		if ch == 8:
+			r.append_array(PartiePavillon.lignes_bilan(b))
+		elif ch == 7:
 			r.append("Gardiens du jardin : %s" % texte_gardiens(b.get("rencontres", {})))
 			r.append("Ordre des branches : %s" % texte_ordre(b.get("ordre", "")))
 			r.append("Priorité d'origine : %s" % texte_priorite_origine(b.get("priorite", "")))
@@ -1479,6 +1492,8 @@ func _etape_aile() -> String:
 
 
 func etape_courante() -> String:
+	if chapitre == 8:
+		return PartiePavillon.etape()
 	if chapitre == 7:
 		return _etape_cour()
 	if chapitre == 6:
@@ -1642,9 +1657,10 @@ static func chapitre_essai(args: PackedStringArray) -> int:
 	return 0
 
 
-## « --essai-chapitre=8 » (v66) : la visite du pavillon, encore hors de la campagne.
+## « --visite-pavillon » (v71) : la visite d'essai du pavillon, hors de la partie. Le chapitre 8 de la
+## campagne s'essaie comme les autres, avec « --essai-chapitre=8 ».
 static func visite_demandee(args: PackedStringArray) -> bool:
-	return args.has("--essai-chapitre=%d" % Pavillon.CHAPITRE)
+	return args.has("--visite-pavillon")
 
 
 ## Commence la visite du pavillon : la partie en cours est d'abord écrite, puis refermée. Pendant la
@@ -1698,7 +1714,8 @@ func bloc_courant() -> Dictionary:
 	var objets_sauves: Dictionary = etats_objets if objets.is_empty() else {}
 	for id in objets:
 		var o = objets[id]
-		if not is_instance_valid(o) or not o.essentiel:
+		# Les pièces du pavillon sont décrites par leurs cases (room_state), une seule fois (v71).
+		if not is_instance_valid(o) or not o.essentiel or chapitre == 8:
 			continue
 		objets_sauves[id] = o.etat_sauvegarde()
 	var donnees := {
@@ -1987,7 +2004,7 @@ static func bloc_valide(d, ch := 1) -> bool:
 		if typeof(p) != TYPE_ARRAY or p.size() != 3 or typeof(r) != TYPE_ARRAY or r.size() != 4:
 			return false
 		# v53 : la cour s'étend jusqu'à X 144 ; les autres chapitres restent à 100 m.
-		var portee := 200.0 if ch == 7 else 100.0
+		var portee := 200.0 if ch >= 7 else 100.0
 		for x in p:
 			if not _nombre_fini(x) or abs(float(x)) > portee:
 				return false
@@ -2037,6 +2054,7 @@ static func bloc_valide(d, ch := 1) -> bool:
 		5: pieces_ok = Laboratoire.pieces_valides(pieces)
 		6: pieces_ok = SortieService.pieces_valides(pieces)
 		7: pieces_ok = CourSilence.pieces_valides(pieces)
+		8: pieces_ok = PartiePavillon.pieces_valides(pieces)
 	if not pieces_ok:
 		return false
 	# Ajouts de la version 19 : absents des sauvegardes plus anciennes.
@@ -2104,6 +2122,8 @@ static func bilan_propre(b: Dictionary, ch := 1) -> Dictionary:
 					r["rencontres"][enc] = m7[enc]
 		var o7 = b.get("ordre", "")
 		r["ordre"] = o7 if typeof(o7) == TYPE_STRING and ORDRES_COUR.has(o7) else ""
+	elif ch == 8:
+		r.merge(PartiePavillon.complement_propre(b))
 	return r
 
 
@@ -2198,6 +2218,10 @@ func appliquer_donnees(d: Dictionary) -> void:
 	# et choix cohérents, règles de la v51) ouvre la cour. Un drapeau chapitre_7 isolé n'ouvre rien.
 	if sortie_terminee(campagne.get("sortie_service", {})):
 		chapitre_ouvert = maxi(chapitre_ouvert, 7)
+	# Sauvegarde d'avant la version 71 : la cour vraiment finie (chaîne E49–E56, cartouches logées,
+	# méthodes des gardiens connues) ouvre le pavillon. Un drapeau chapitre_8 isolé n'ouvre rien.
+	if cour_terminee(campagne.get("cour", {})):
+		chapitre_ouvert = maxi(chapitre_ouvert, 8)
 	# Sauvegarde d'avant la version 39 : le sous-sol terminé (toute sa chaîne validée) ouvre le
 	# chapitre 5. Sans ces traces (sous-sol rejoué depuis), rien n'est inventé.
 	if sous_sol_termine((campagne.get("sous_sol", {}) as Dictionary).get("flags", {})):
@@ -2302,6 +2326,25 @@ static func sortie_terminee(bloc) -> bool:
 		return false
 	var arret = (p as Dictionary).get("g61_arret", "")
 	return typeof(arret) == TYPE_STRING and EnigmesSortie.couple_g61_valide(m, arret)
+
+
+## v71 : vrai si un bloc de la cour montre le chapitre 7 vraiment fini, avec les règles de sa relecture.
+static func cour_terminee(bloc) -> bool:
+	if typeof(bloc) != TYPE_DICTIONARY:
+		return false
+	var f = (bloc as Dictionary).get("flags", {})
+	if typeof(f) != TYPE_DICTIONARY:
+		return false
+	for k in CHAINE_FIN_COUR:
+		if f.get(k, false) != true:
+			return false
+	var p = pieces_cour_propres((bloc as Dictionary).get("room_state", {}))
+	if typeof(p) != TYPE_DICTIONARY or typeof(p.get("sockets")) != TYPE_DICTIONARY:
+		return false
+	for id in ["M71", "M72", "A71", "A72"]:
+		if p["sockets"].get(id, false) != true:
+			return false
+	return EnigmesCour.methode_relue(p, "d71") != "" and EnigmesCour.methode_relue(p, "g71") != ""
 
 
 ## v51 (A10-06) : lecteur validé de la fin du chapitre 6, pour le chapitre 7. Vide si le chapitre 6
@@ -2610,6 +2653,8 @@ func _appliquer_bloc(d: Dictionary) -> void:
 			for avant in c[1]:
 				if a(c[0]) and not a(avant):
 					drapeaux.erase(c[0])
+	elif chapitre == 8:
+		PartiePavillon.normaliser(drapeaux)
 	elif chapitre == 5:
 		# Laboratoire (v40) : du début vers la fin, une étape sans ses prérequis est retirée ;
 		# un objet pris avant d'exister aussi (il reviendra à sa place).
@@ -2682,6 +2727,8 @@ func _appliquer_bloc(d: Dictionary) -> void:
 		_reconcilier_sortie()
 	elif chapitre == 7:
 		_reconcilier_cour()
+	elif chapitre == 8:
+		PartiePavillon.reconcilier()
 	# Ceinture (v37) : champ facultatif ; abîmé ou incohérent, la ceinture est vide.
 	equipement = equipement_propre(d.get("equipement"), drapeaux, etats_objets, chapitre) if OUTILS_CEINTURE.has(chapitre) else {}
 	_annonce_betise = -1.0
