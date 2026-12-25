@@ -66,7 +66,7 @@ func _plan() -> void:
 		if n != 1:
 			sans_mur.append(nom)
 	t.ok(sans_mur.is_empty(), "PV02 chaque porte est percée dans un seul mur, entre les deux lieux annoncés %s" % [sans_mur])
-	# Meubles et bornes : dans leur lieu, sans se chevaucher, jamais devant une porte.
+	# Meubles et postes : dans leur lieu, sans se chevaucher, jamais devant une porte.
 	var genes := []
 	var tout := []
 	for m in Pavillon.MEUBLES:
@@ -83,7 +83,7 @@ func _plan() -> void:
 			var c: Vector3 = Pavillon.PORTES[nom]["centre"]
 			if Rect2(c.x - 1.0, c.z - 1.0, 2.0, 2.0).intersects(tout[i][2]):
 				genes.append(tout[i][1] + " devant " + nom)
-	t.ok(genes.is_empty(), "PV03 meubles et bornes dans leur pièce, séparés, et un mètre libre devant chaque porte %s" % [genes])
+	t.ok(genes.is_empty(), "PV03 meubles et postes dans leur pièce, séparés, et un mètre libre devant chaque porte %s" % [genes])
 
 
 func _portes(p: Pavillon) -> void:
@@ -142,7 +142,7 @@ func _marche(p: Pavillon) -> void:
 		var devant: Vector3 = Fab.t_pos(b["pos"], Vector3(0, float(b["angle"]), 0)) * Vector3(0, 0, 0.75)
 		if not vus.has(Vector2i(roundi(devant.x / PAS), roundi(devant.z / PAS))) or not p.destination_permise(devant):
 			bornes_loin.append(id)
-	t.ok(lieux.size() == Pavillon.ZONES.size() and not lieux.has("") and ecarts == 0 and bornes_loin.is_empty(), "PV07 portes ouvertes : les neuf lieux et le devant de chaque borne sont atteints, sans jamais sortir du bâtiment %s" % [bornes_loin])
+	t.ok(lieux.size() == Pavillon.ZONES.size() and not lieux.has("") and ecarts == 0 and bornes_loin.is_empty(), "PV07 portes ouvertes : les neuf lieux et le devant de chaque poste sont atteints, sans jamais sortir du bâtiment %s" % [bornes_loin])
 	# Téléportation : ce qui est permis est libre pour le corps du joueur.
 	var faux := 0
 	for x in range(int(138 / 0.5), int(180 / 0.5)):
@@ -211,7 +211,7 @@ func _sauvegarde() -> void:
 		for e in menu.entrees():
 			l.append(str(e["texte"]))
 		libelles.append("|".join(l))
-	var bon_menu: bool = libelles[0] == libelles[1] and libelles[1] == libelles[2] and libelles[0].contains("Revenir à ma partie") and not libelles[0].contains("Recommencer")
+	var bon_menu: bool = libelles[0].contains("Revenir à ma partie") and libelles[0].contains("Recommencer la visite") and not libelles[0].contains("chapitre") and libelles[1].contains("Relire : Conclusion de l'aile nord") and libelles[2].contains("Demander un indice (niveau 1 sur 3)")
 	menu.changer_page("affichage")
 	bon_menu = bon_menu and menu.entrees().size() > 8
 	await _oter(p)
@@ -219,7 +219,7 @@ func _sauvegarde() -> void:
 	var ex := Jeu.examiner_sauvegarde()
 	t.ok(lance and avant != "" and pendant == avant and quitte == "aucune" and not Jeu.visite and ex["statut"] == "ok" and Jeu.chapitre_de(ex["donnees"]) == 1 and ex["donnees"]["flags"].has("cle"),
 		"PV11 la partie est écrite avant la visite, puis plus rien ne touche à son fichier ; elle se retrouve intacte")
-	t.ok(bon_menu, "PV12 menu de la visite : objectif, retour à la partie, réglages ; rien qui touche à la campagne")
+	t.ok(bon_menu, "PV12 menu de la visite : retour à la partie, carnet et aides de la visite, réglages ; rien qui touche à la campagne")
 	Jeu.appliquer_donnees(ex["donnees"])
 	menu.changer_page("partie")
 	var propose := false

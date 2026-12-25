@@ -18,6 +18,8 @@ var laboratoire: Laboratoire
 var sortie: SortieService
 ## Chapitre 7 : la cour du silence (v52, null ailleurs).
 var cour: CourSilence
+## La visite du pavillon continue là où on l'avait laissée (v67).
+var visite_reprise := false
 ## Chapitre 8 : le pavillon condamné, en visite seulement (v66, null ailleurs).
 var pavillon: Pavillon
 ## Chapitre dont le décor est construit : 1 à 4.
@@ -272,8 +274,11 @@ func _construire() -> void:
 		add_child(pavillon)
 		Jeu.niveau = pavillon
 		pavillon.fin_visite.connect(_fin_visite)
-		depart = Pavillon.DEPART
-		cap = Pavillon.CAP_DEPART
+		if not mode_test and dossier_captures == "":
+			pavillon.enigmes.persistant = true
+			visite_reprise = pavillon.enigmes.reprendre()
+		depart = pavillon.depart
+		cap = pavillon.cap_depart
 		add_child(haut_parleur)
 		haut_parleur.position = Pavillon.HAUT_PARLEUR
 	elif chapitre_construit == 7:
@@ -1342,7 +1347,15 @@ func visiter_pavillon() -> void:
 
 ## Quitte la visite : retour à l'accueil, qui propose de continuer la vraie partie.
 func quitter_visite() -> void:
+	pavillon.enigmes.enregistrer()
 	Jeu.finir_visite()
+	_changer_visite()
+
+
+## La visite repart de zéro ; la partie n'est pas concernée.
+func recommencer_visite() -> void:
+	pavillon.enigmes.persistant = false
+	EnigmesPavillon.effacer()
 	_changer_visite()
 
 
@@ -1358,13 +1371,16 @@ func _lancer_visite() -> void:
 	interface.fermer_ecran()
 	_bloquer(false)
 	interface.fondre(1.0, 0.0, 2.0)
-	Jeu.dire(Fin.INTRO_VISITE, 9.0)
+	Jeu.dire(Fin.REPRISE_VISITE if visite_reprise else Fin.INTRO_VISITE, 9.0)
 
 
 func _fin_visite() -> void:
 	if _fin:
 		return
 	_fin = true
+	# Visite finie : la prochaine repart du début.
+	if pavillon.enigmes.persistant:
+		EnigmesPavillon.effacer()
 	_bloquer(true)
 	interface.fermer_menu()
 	interface.fondre(0.0, 1.0, 1.2)
@@ -1409,6 +1425,8 @@ func recommencer() -> void:
 ## Quitter : sans partie ouverte (accueil), on quitte sans toucher aux fichiers. En partie,
 ## si la sauvegarde échoue, le jeu ne quitte pas en silence : c'est au joueur de choisir (v25).
 func quitter() -> void:
+	if pavillon != null:
+		pavillon.enigmes.enregistrer()
 	if Jeu.sauvegarder_pour_quitter() != "echec":
 		_fermer_jeu()
 		return
@@ -1426,4 +1444,6 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		quitter()
 	elif what == NOTIFICATION_APPLICATION_PAUSED:
+		if pavillon != null:
+			pavillon.enigmes.enregistrer()
 		Jeu.sauvegarder_pour_quitter()

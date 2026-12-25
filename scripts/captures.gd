@@ -1297,19 +1297,31 @@ func _pavillon() -> void:
 	await get_tree().create_timer(1.0).timeout
 	for nom in a.bloqueurs:
 		a.ouvrir_porte(nom, false)
+	# Des énigmes en cours, comme on les voit en jouant : quelques pièces posées, une scène projetée.
+	var e := a.enigmes
+	for c in [["E57_9H", "E57_CHANSON"], ["E58_3", "E58_TASSE"], ["E58_1", "E58_PELOTE"], ["E60_1", "E60_PERSONNE"], ["E62_VU", "E62_PAGE"]]:
+		e.placer(c[0], e.pieces[c[1]], false)
+	e.marque = 1
+	e.ordre = [0, 2, -1, -1]
+	e.choix = 1
+	e.projeter(1)
+	e.basculer_pause()
+	for id in e.pieces:
+		if not (e.pieces[id] as Objet).consomme:
+			(e.pieces[id] as Objet).activer_objet(true)
 	var vues := [
-		["p01_sas_vers_la_reception", Vector3(139.0, 1.62, 13.6), Vector3(146.0, 1.3, 14.6)],
-		["p02_reception", Vector3(145.0, 1.62, 17.6), Vector3(155.0, 1.2, 11.5)],
-		["p03_reception_porte_nord_et_programme", Vector3(148.4, 1.62, 14.6), Vector3(152.0, 1.5, 9.5)],
-		["p04_activites", Vector3(147.0, 1.62, 8.2), Vector3(152.5, 1.0, 1.0)],
-		["p05_souvenirs", Vector3(157.2, 1.62, 6.6), Vector3(163.5, 1.1, 1.2)],
-		["p06_atelier", Vector3(148.4, 1.62, 21.0), Vector3(152.0, 1.1, 28.0)],
-		["p07_observation_vitre", Vector3(160.0, 1.62, 26.0), Vector3(164.6, 1.4, 20.2)],
-		["p08_observation_borne", Vector3(157.2, 1.62, 22.4), Vector3(162.0, 1.2, 28.0)],
-		["p09_salon", Vector3(157.0, 1.62, 15.6), Vector3(165.5, 1.2, 12.4)],
-		["p10_salon_vers_le_raccourci", Vector3(165.0, 1.62, 16.0), Vector3(156.0, 1.2, 14.2)],
-		["p11_bureau", Vector3(166.8, 1.62, 16.4), Vector3(173.0, 1.2, 12.2)],
-		["p12_sas_de_sortie", Vector3(174.8, 1.62, 13.4), Vector3(180.0, 1.3, 15.0)],
+		["p01_reception", Vector3(145.0, 1.62, 17.6), Vector3(154.0, 1.2, 11.0)],
+		["p02_programme_au_mur", Vector3(152.6, 1.62, 10.9), Vector3(152.6, 1.55, 9.1)],
+		["p03_E57_programme", Vector3(150.2, 1.62, 12.4), Vector3(151.6, 1.2, 12.4)],
+		["p04_activites", Vector3(147.0, 1.62, 8.2), Vector3(151.0, 1.0, 1.0)],
+		["p05_E58_table_et_photo", Vector3(148.4, 1.75, 5.8), Vector3(148.4, 0.95, 3.2)],
+		["p06_E58_feuille", Vector3(151.0, 1.62, 3.5), Vector3(151.0, 1.25, 2.0)],
+		["p07_E59_album", Vector3(161.0, 1.62, 3.0), Vector3(161.0, 1.3, 1.2)],
+		["p08_atelier_affiches", Vector3(150.0, 1.62, 25.6), Vector3(153.6, 1.4, 20.2)],
+		["p09_E60_presse", Vector3(151.0, 1.62, 25.5), Vector3(151.0, 1.2, 27.0)],
+		["p10_E61_projection", Vector3(161.0, 1.62, 25.9), Vector3(161.0, 1.5, 28.8)],
+		["p11_E62_tableau", Vector3(163.0, 1.62, 11.6), Vector3(164.6, 1.2, 11.6)],
+		["p12_E63_certification", Vector3(170.0, 1.62, 13.0), Vector3(170.0, 1.2, 11.4)],
 	]
 	for v in vues:
 		vue(v[1], v[2], 75.0)

@@ -44,9 +44,9 @@ func onglet_actif() -> String:
 
 
 func entrees() -> Array:
-	# Pendant la visite du pavillon (v66), aucune partie n'est ouverte : seuls les réglages restent.
+	# Pendant la visite du pavillon, aucune partie n'est ouverte : elle a son carnet et ses aides.
 	if Jeu.visite and page in ["carnet", "aides", "partie", "enquete"]:
-		return _visite()
+		return _visite_aides() if page == "aides" else (_visite() if page == "partie" else _visite_carnet())
 	match page:
 		"carnet":
 			return _carnet()
@@ -591,7 +591,7 @@ func _partie() -> Array:
 				continue
 			var texte: String = texte_chapitre(autre, "aller_vers", "au chapitre %d" % autre)
 			r.append(_bouton(("Revenir " if autre < Jeu.chapitre else "Aller ") + texte, func(): _confirmer_chapitre = autre))
-	r.append(_bouton("Visiter le pavillon (chapitre 8, maquette)", func(): principal.visiter_pavillon()))
+	r.append(_bouton("Visiter le pavillon (chapitre 8, en travaux)", func(): principal.visiter_pavillon()))
 	r.append(_bouton("Quitter le jeu", func(): principal.quitter()))
 	match Jeu.etat_sauvegarde():
 		"attente":
@@ -609,21 +609,63 @@ func _partie() -> Array:
 
 # --- Visite du pavillon (v66) ----------------------------------------------------------
 
+func _enigmes_visite() -> EnigmesPavillon:
+	var p = Jeu.niveau
+	return p.enigmes if is_instance_valid(p) and p is Pavillon else null
+
+
 func _visite() -> Array:
 	var r := [_titre("Visite du pavillon condamné")]
-	var p = Jeu.niveau
-	if p is Pavillon and is_instance_valid(p):
-		r.append(_texte(p.objectif()))
-		var ici: String = Pavillon.NOMS.get(Pavillon.nom_zone(p.position_joueur()), "")
-		if ici != "":
-			r.append(_texte("Tu es ici : %s." % ici))
+	var e := _enigmes_visite()
+	if e != null:
+		r.append(_texte(e.pavillon.objectif()))
 	r.append(_bouton("Reprendre", func(): principal.fermer_menu()))
+	r.append(_bouton("Récupérer un objet perdu", func(): Jeu.recuperer_objets_perdus()))
 	if Jeu.en_vr:
 		r.append(_bouton("Recentrer la vue", func(): principal.recentrer()))
 		r.append(_bouton("Recalibrer la hauteur", func(): principal.recalibrer_hauteur()))
 	r.append(_bouton("Revenir à ma partie", func(): principal.quitter_visite()))
+	if _confirmer:
+		r.append(_bouton("Confirmer : reprendre la visite à zéro ?", func(): principal.recommencer_visite()))
+		r.append(_bouton("Annuler", func(): _confirmer = false))
+	else:
+		r.append(_bouton("Recommencer la visite", func(): _confirmer = true))
 	r.append(_bouton("Quitter le jeu", func(): principal.quitter()))
-	r.append(_texte("Maquette : rien n'est sauvegardé pendant la visite. Ta partie est gardée comme tu l'as laissée."))
+	r.append(_texte("La visite est gardée à part. Ta partie reste comme tu l'as laissée."))
+	return r
+
+
+func _visite_carnet() -> Array:
+	var r := [_titre("Carnet de la visite")]
+	var e := _enigmes_visite()
+	if e == null:
+		return r
+	r.append(_texte(e.pavillon.objectif()))
+	var ici: String = Pavillon.NOMS.get(Pavillon.nom_zone(e.pavillon.position_joueur()), "")
+	if ici != "":
+		r.append(_texte("Tu es ici : %s." % ici))
+	r.append(_titre("Indices lus"))
+	if e.notes.is_empty():
+		r.append(_texte("Rien pour l'instant."))
+	r.append_array(_paginer(e.notes.map(func(id): return _bouton("Relire : " + str(EnigmesPavillon.NOTES[id][0]), func(): e.lire(id))),
+		"Indices plus anciens", "Indices les plus récents"))
+	return r
+
+
+## Les aides de la visite sont toujours ouvertes : ici, rien n'est noté dans un rapport.
+func _visite_aides() -> Array:
+	var r := [_titre("Aide graduée")]
+	var e := _enigmes_visite()
+	var id := e.etape_courante() if e != null else ""
+	if id == "":
+		r.append(_texte("Plus rien à résoudre ici."))
+		return r
+	r.append(_texte("Énigme : %s." % str(Pavillon.BORNES[id]["titre"]).to_lower()))
+	var n: int = e.aides.get(id, 0)
+	if n < 3:
+		r.append(_bouton("Demander un indice (niveau %d sur 3)" % (n + 1), func(): Jeu.dire(e.demander_aide(), 6.0)))
+	for i in n:
+		r.append(_texte("• " + str(EnigmesPavillon.AIDES[id][i])))
 	return r
 
 
