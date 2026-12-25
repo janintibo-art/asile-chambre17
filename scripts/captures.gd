@@ -1284,7 +1284,7 @@ func _sortie() -> void:
 	print("captures terminées")
 
 
-## Le pavillon condamné (--chapitre=8) : p01 à p31, toutes portes ouvertes.
+## Le pavillon condamné (--chapitre=8) : p01 à p34, toutes portes ouvertes.
 func _pavillon() -> void:
 	var a: Pavillon = principal.pavillon
 	var ui: CanvasLayer = principal.interface
@@ -1337,6 +1337,8 @@ func _pavillon() -> void:
 		["p29_porte_documents", Vector3(158.55, 1.6, 2.1), Vector3(158.55, 0.75, 1.4)],
 		["p30_tiroir", Vector3(162.7, 1.45, 27.4), Vector3(162.0, 0.6, 27.6)],
 		["p31_tampon", Vector3(168.0, 1.6, 16.6), Vector3(168.0, 0.78, 17.45)],
+		["p32_mot_entree", Vector3(143.1, 1.6, 16.3), Vector3(143.9, 1.45, 16.3)],
+		["p33_mot_sortie", Vector3(172.7, 1.6, 16.0), Vector3(173.9, 1.45, 15.6)],
 		["p20_bureau", Vector3(172.9, 1.62, 13.4), Vector3(167.8, 0.9, 17.6)],
 		["p21_sas_sortie", Vector3(175.0, 1.62, 16.6), Vector3(179.0, 1.2, 12.0)],
 		["p22_seance_assis", Vector3(148.4, 1.15, 5.8), Vector3(148.4, 0.9, 3.2)],
@@ -1346,8 +1348,18 @@ func _pavillon() -> void:
 		if v[0] == "p24_plante":
 			# Les extras tels qu'on les laisse : tiroir ouvert, tickets, empreintes, brevet.
 			principal.pavillon.extras.restaurer({"preuves": ["P81", "P84"], "betises": ["felicitations", "table", "tampon", "plante"], "tickets": 3, "marques": 3})
+		if v[0] == "p32_mot_entree":
+			principal.pavillon.faits.append("E63")
+			principal.pavillon.enigmes.essayer_contexte("temoin")
 		vue(v[1], v[2], 75.0)
 		await capturer(v[0], 12)
+	# L'écran de fin et son rapport figé.
+	principal.pavillon.duree = 1873.0
+	principal.pavillon.rapport = RapportPavillon.calculer(principal.pavillon)
+	principal.pavillon.rapport.merge({"etapes": 7, "seuil": true, "lieux": 9, "aides": 3}, true)
+	ui.visible = true
+	principal._ecran_fin_visite()
+	await capturer("p34_rapport", 90)
 	print("captures terminées")
 
 

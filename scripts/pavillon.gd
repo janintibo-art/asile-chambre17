@@ -192,6 +192,10 @@ var duree := 0.0
 var enigmes: EnigmesPavillon
 var ambiance: AmbiancePavillon
 var extras: ExtrasPavillon
+## Le choix de l'acte I, à fournir avant l'ajout à la scène. Neutre par défaut (pavillon_contexte.gd).
+var contexte := ContextePavillon.new()
+## Le rapport de sortie, vide jusqu'au passage du sas ; ensuite il ne change plus (v70).
+var rapport: Dictionary = {}
 ## Donne la direction du regard du joueur (principal.gd) ; vide dans les tests.
 var lire_cap := Callable()
 ## Où la visite reprend (le sas, ou l'endroit où on l'avait laissée) et vers où l'on regarde.
@@ -264,6 +268,7 @@ func _physics_process(delta: float) -> void:
 		visites[z] = true
 	if faits.has("E63") and porte_ouverte("sortie") and corps_au_seuil():
 		chapitre_fini = true
+		rapport = RapportPavillon.calculer(self)
 		arreter_narration()
 		fin_visite.emit()
 
@@ -594,6 +599,8 @@ func valider(id: String) -> bool:
 	enigmes.figer(id)
 	Sons.jouer("sfx_succes", touche.global_position, -10.0)
 	var texte: String = BORNES[id]["fait"]
+	if id == "E62":
+		texte += ContextePavillon.TABLEAU[contexte.priorite]
 	if faits.has("E59") and faits.has("E61") and (id == "E59" or id == "E61"):
 		texte += " Le raccourci de la réception aussi."
 	Jeu.dire(texte, 8.0)

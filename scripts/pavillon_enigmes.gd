@@ -113,6 +113,7 @@ const NOTES := {
 	"N85": ["L'album : version officielle", ""],
 	"N86": ["Affiche n° 1", ""], "N87": ["Affiche n° 2", ""], "N88": ["Affiche n° 3", ""], "N89": ["Affiche n° 4", ""],
 	"N90": ["Transcription : le goûter", ""], "N91": ["Transcription : le rangement", ""],
+	"N92": ["Mot laissé à l'entrée", ""], "N93": ["Mot laissé près de la sortie", ""],
 	"C81": ["Conclusion de l'aile nord", "Ils étaient cinq autour de la table. La version officielle n'en garde que quatre."],
 	"C82": ["Conclusion de l'aile sud", "Les deux scènes sont un seul après-midi. Entre les cinq qui s'assoient et les quatre qui applaudissent, on a emporté une chaise."],
 	"C83": ["Le message des affiches", "Un mot repassé à la main sur chaque affiche : PERSONNE N'EST JAMAIS PARTI. L'encre est celle de T-06."],
@@ -171,6 +172,7 @@ func construire() -> void:
 	_e61()
 	_e62()
 	_e63()
+	_mots()
 	_montrer()
 
 
@@ -191,8 +193,14 @@ func _process(delta: float) -> void:
 # Outils de construction
 # =========================================================================
 
-static func texte_note(id: String) -> String:
+static func texte_note(id: String, contexte := ContextePavillon.new()) -> String:
 	match id:
+		"N92":
+			return contexte.entree()
+		"N93":
+			return contexte.sortie()
+		"C83":
+			return NOTES[id][1] + ContextePavillon.AFFICHES[contexte.priorite]
 		"N84":
 			return "\n".join(LIGNES.map(func(l): return l[0]))
 		"N85":
@@ -217,7 +225,7 @@ func noter(id: String) -> bool:
 
 func lire(id: String) -> void:
 	noter(id)
-	Jeu.lire(NOTES[id][0], texte_note(id))
+	Jeu.lire(NOTES[id][0], texte_note(id, pavillon.contexte))
 
 
 ## Repère d'un poste : au sol, face au joueur vers +Z.
@@ -860,6 +868,34 @@ func confirmer_choix() -> bool:
 
 
 # =========================================================================
+# Les deux mots (v70) : seul le texte dépend du choix de l'acte I
+# =========================================================================
+
+const MOTS := {"N92": [Vector3(143.905, 1.45, 16.3), -90.0, "sas_cour"], "N93": [Vector3(173.905, 1.45, 16.3), -90.0, "bureau"]}
+
+
+func _mots() -> void:
+	for id in MOTS:
+		var b := _bouton("Lire_" + id, "Lire : " + str(NOTES[id][0]), Fab.t_pos(MOTS[id][0], Vector3(0, MOTS[id][1], 0)), Vector3(0.4, 0.54, 0.03))
+		# Un carton sombre derrière la feuille : elle se détache du mur clair.
+		Fab.boite(b, Vector3(0.4, 0.54, 0.002), Vector3(0, 0, -0.001), Fab.simple("carton_mot", Color("#4a3a2c"), 0.9))
+		Fab.boite(b, Vector3(0.36, 0.5, 0.003), Vector3.ZERO, Fab.emissif("feuille_mot", Color("#f6f1e2"), 0.16))
+		Fab.boite(b, Vector3(0.09, 0.025, 0.002), Vector3(0, 0.25, 0.002), Fab.simple("ruban_mot", Color("#d9c98f"), 0.6))
+		var l := Fab.texte(b, "", Vector3(0, 0, 0.0025), 30, 0.0009)
+		l.width = 360.0
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_textes[id] = l
+		b.sur_activer = func(_tenu): lire(id)
+
+
+## Change de variante (visite seulement) : des phrases, rien d'autre.
+func essayer_contexte(priorite: String) -> void:
+	pavillon.contexte = ContextePavillon.new(priorite)
+	_montrer()
+	enregistrer()
+
+
+# =========================================================================
 # État visible, étape figée
 # =========================================================================
 
@@ -878,6 +914,15 @@ func _montrer() -> void:
 		(_textes["Choix_%d" % i] as Label3D).text = ("> " + CHOIX[i].replace("\n", "\n> ")) if choix == i else CHOIX[i]
 		(_textes["Choix_%d" % i] as Label3D).modulate = Color("#a3352c") if choix == i else Color("#1b1712")
 	(_textes["Systeme"] as Label3D).text = FIN_CERTIF if pavillon.faits.has("E63") else "%d / %d\n%s" % [tour + 1, TOURS.size(), TOURS[tour]["dit"]]
+	for id in MOTS:
+		(_textes[id] as Label3D).text = texte_note(id, pavillon.contexte)
+		(_textes[id] as Label3D).modulate = pavillon.contexte.encre()
+	# Le second mot n'est glissé là qu'une fois la certification refusée.
+	var glisse: bool = pavillon.faits.has("E63")
+	var mot: Bouton = boutons["Lire_N93"]
+	mot.visible = glisse
+	mot.desactive = not glisse
+	mot.collision_layer = Interactif.COUCHE if glisse else 0
 	for id in CARTES_SI:
 		var o: Objet = pieces[id]
 		if not o.consomme and not o.tenu:
@@ -958,7 +1003,7 @@ func demander_aide() -> String:
 func etat() -> Dictionary:
 	var p := pavillon.position_joueur()
 	return {"version": VERSION_ETAT, "faits": pavillon.faits.duplicate(), "visites": pavillon.visites.keys(), "duree": pavillon.duree,
-		"pos": [p.x, p.z], "cap": float(pavillon.lire_cap.call()) if pavillon.lire_cap.is_valid() else null, "cases": contenu.duplicate(), "marque": marque, "ordre": ordre.duplicate(), "tour": tour, "choix": choix, "extras": pavillon.extras.etat(),
+		"pos": [p.x, p.z], "cap": float(pavillon.lire_cap.call()) if pavillon.lire_cap.is_valid() else null, "cases": contenu.duplicate(), "marque": marque, "ordre": ordre.duplicate(), "tour": tour, "choix": choix, "extras": pavillon.extras.etat(), "contexte": pavillon.contexte.priorite,
 		"notes": notes.duplicate(), "aides": aides.duplicate()}
 
 
@@ -1021,6 +1066,8 @@ func reprendre() -> bool:
 func restaurer(d: Dictionary) -> bool:
 	if int(_nombre(d.get("version"), 0)) != VERSION_ETAT:
 		return false
+	if d.get("contexte") is String:
+		pavillon.contexte = ContextePavillon.new(d["contexte"])
 	for id in _liste(d.get("faits")):
 		if id is String and ETAPES.has(id) and not pavillon.faits.has(id) and pavillon.manque(Pavillon.BORNES[id]["si"]) == "":
 			pavillon.faits.append(id)
@@ -1029,7 +1076,7 @@ func restaurer(d: Dictionary) -> bool:
 			pavillon.visites[z] = true
 	pavillon.duree = clampf(_nombre(d.get("duree"), 0.0), 0.0, 360000.0)
 	for n in _liste(d.get("notes")):
-		if n is String and NOTES.has(n):
+		if n is String and NOTES.has(n) and (n != "N93" or pavillon.faits.has("E63")):
 			_ajouter(n)
 	var lues = d.get("aides")
 	if lues is Dictionary:

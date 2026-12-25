@@ -1401,6 +1401,7 @@ func _fin_visite() -> void:
 	Musique.arreter(2.0)
 	# Visite finie : la prochaine repart du début.
 	if pavillon.enigmes.persistant:
+		RapportPavillon.ecrire(pavillon.rapport)
 		EnigmesPavillon.effacer()
 	_bloquer(true)
 	interface.fermer_menu()
@@ -1412,8 +1413,9 @@ func _fin_visite() -> void:
 
 func _ecran_fin_visite() -> void:
 	interface.regler_fondu(1.0)
-	interface.ouvrir_ecran(Fin.TITRE_VISITE, Fin.texte_visite(pavillon.duree, pavillon.visites.size(), Pavillon.ZONES.size(), pavillon.extras.preuves.size(), pavillon.extras.betises),
-		[["Refaire la visite", func(): _changer_visite()], ["Revenir à ma partie", func(): quitter_visite()], ["Quitter le jeu", func(): quitter()]])
+	Musique.rapport()
+	interface.ouvrir_ecran(Fin.TITRE_VISITE, Fin.TEXTE_VISITE,
+		[["Refaire la visite", func(): _changer_visite()], ["Revenir à ma partie", func(): quitter_visite()], ["Quitter le jeu", func(): quitter()]], false, Fin.entrees_visite(pavillon.rapport))
 	interface.fondre(1.0, 0.82, 1.5)
 
 

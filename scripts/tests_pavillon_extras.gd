@@ -382,9 +382,8 @@ func _ecrans() -> void:
 	var l := menu.entrees().map(func(x): return str(x["texte"]))
 	Jeu.visite = false
 	var carnet: bool = l.has("Preuves facultatives : 1 sur 4") and l.has("Relire : Copie annotée") and l.has("Bêtises : 1 sur 4")
-	var avec := Fin.texte_visite(60, 9, 9, 1, p.extras.betises)
-	var sans := Fin.texte_visite(60, 9, 9)
-	t.ok(carnet and avec.contains("1 sur 4") and avec.contains("administrativement conformes") and not sans.contains("administrativement"), "PX16 le carnet et l'écran de fin comptent les preuves et les bêtises de la visite")
+	var avec := RapportPavillon.texte(RapportPavillon.calculer(p))
+	t.ok(carnet and avec.contains("Preuves facultatives : 1 sur 4") and avec.contains("Bêtises : 1 sur 4"), "PX16 le carnet et le rapport de fin comptent les preuves et les bêtises de la visite")
 	var debordent := []
 	for x in p.extras.boutons.values():
 		for y in (x as Node).find_children("*", "Label3D", true, false):

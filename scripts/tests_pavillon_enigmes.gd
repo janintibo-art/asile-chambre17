@@ -455,6 +455,9 @@ func _visibles() -> void:
 	var caches := []
 	for nom in e.boutons:
 		var b: Bouton = e.boutons[nom]
+		# Le mot de la sortie n'est pas encore glissé là (RP04 le vise).
+		if b.desactive:
+			continue
 		var place: Vector3
 		if (nom as String).begins_with("Case_E58"):
 			var c: Vector3 = b.global_position - EnigmesPavillon.TABLE_SEANCE

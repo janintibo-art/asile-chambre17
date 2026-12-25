@@ -76,13 +76,12 @@ const TEXTE_7 := "Le sas du pavillon est franchi. T-06 est encore de l'autre cô
 const INTRO_VISITE := "Le pavillon condamné. Une visite à part de la campagne, avec toutes ses énigmes. Ta partie est gardée à part."
 const REPRISE_VISITE := "La visite du pavillon reprend là où tu l'avais laissée."
 const TITRE_VISITE := "Visite terminée"
+const TEXTE_VISITE := "Le sas de sortie s'est refermé derrière toi. Le pavillon continue sans toi, au même programme."
 
 
-## Écran de fin de la visite du pavillon (v66).
-static func texte_visite(secondes: float, vus: int, total: int, preuves := 0, betises: Array = []) -> String:
-	return "Tu as résolu les énigmes du pavillon et vu %d lieux sur %d en %d min %02d." % [vus, total, int(secondes) / 60, int(secondes) % 60] \
-		+ "\n\nPreuves facultatives : %d sur %d.  Bêtises : %d sur %d." % [preuves, ExtrasPavillon.PREUVES.size(), betises.size(), ExtrasPavillon.BETISES.size()] \
-		+ ("\nObservation du service : « A perturbé des meubles administrativement conformes. »" if not betises.is_empty() else "")
+## Écran de fin de la visite du pavillon : le rapport figé au passage du sas (v70).
+static func entrees_visite(rapport: Dictionary) -> Array:
+	return [{"type": "titre", "texte": RapportPavillon.TITRE}, {"type": "texte", "texte": RapportPavillon.texte(rapport)}]
 
 
 const SUITE_7 := "Chapitre 8 : le pavillon condamné, à venir dans une prochaine version."

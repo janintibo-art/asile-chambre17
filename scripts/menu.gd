@@ -625,6 +625,14 @@ func _visite() -> Array:
 		r.append(_bouton("Recentrer la vue", func(): principal.recentrer()))
 		r.append(_bouton("Recalibrer la hauteur", func(): principal.recalibrer_hauteur()))
 	r.append(_bouton("Revenir à ma partie", func(): principal.quitter_visite()))
+	if e != null:
+		r.append(_titre("Essayer une variante"))
+		r.append(_texte("La visite ne lit pas le choix de ta partie. Ici, tu peux voir les trois : seules quelques phrases changent."))
+		for p in ContextePavillon.PRIORITES:
+			r.append(_bouton(("• " if e.pavillon.contexte.priorite == p else "") + "Acte I : " + str(ContextePavillon.NOMS[p]), func(): e.essayer_contexte(p)))
+		var dernier := RapportPavillon.dernier()
+		if not dernier.is_empty():
+			r.append(_bouton("Relire le dernier rapport", func(): Jeu.lire(RapportPavillon.TITRE, RapportPavillon.texte(dernier))))
 	if _confirmer:
 		r.append(_bouton("Confirmer : reprendre la visite à zéro ?", func(): principal.recommencer_visite()))
 		r.append(_bouton("Annuler", func(): _confirmer = false))
