@@ -594,7 +594,7 @@ func _partie() -> Array:
 			var texte: String = texte_chapitre(autre, "aller_vers", "au chapitre %d" % autre)
 			r.append(_bouton(("Revenir " if autre < Jeu.chapitre else "Aller ") + texte, func(): _confirmer_chapitre = autre))
 	r.append(_bouton("Visite d'essai du pavillon (à part de la partie)", func(): principal.visiter_pavillon()))
-	r.append(_bouton("Visiter le centre de contrôle (chapitre 9, maquette)", func(): principal.visiter_controle()))
+	r.append(_bouton("Visiter le centre de contrôle (chapitre 9, visite)", func(): principal.visiter_controle()))
 	r.append(_bouton("Quitter le jeu", func(): principal.quitter()))
 	match Jeu.etat_sauvegarde():
 		"attente":
@@ -626,7 +626,7 @@ func _visite_controle() -> Array:
 	r.append(_bouton("Revenir à ma partie", func(): principal.quitter_visite()))
 	r.append(_bouton("Recommencer la visite", func(): principal.recommencer_visite()))
 	r.append(_bouton("Quitter le jeu", func(): principal.quitter()))
-	r.append(_texte("Maquette : rien n'est sauvegardé pendant la visite. Ta partie est gardée comme tu l'as laissée."))
+	r.append(_texte("Rien n'est sauvegardé pendant la visite. Ta partie est gardée comme tu l'as laissée."))
 	return r
 
 

@@ -193,6 +193,7 @@ L'artefact `asile-2-pc-vr-et-outils` contient aussi les fichiers `.bat` de test 
 - Version 70 : le pavillon tient compte du choix de l'acte I, et rend un rapport (audit de la v67, B14 et B15). `scripts/pavillon_contexte.gd` (classe `ContextePavillon`) : trois variantes, neutre, témoin et copie, qui ne changent que des phrases de T-06 et une ligne du rapport ; mêmes énigmes, mêmes réponses, mêmes portes. La visite est neutre et ne lit jamais le choix de la partie ; son menu permet d'essayer les trois. Deux mots à lire, dans le sas d'entrée et près de la sortie. `scripts/pavillon_rapport.gd` (classe `RapportPavillon`) : durée, étapes, aides, preuves, bêtises, conclusions et avis, figés au passage du sas, gardés dans `rapport_pavillon.json`. Captures `--chapitre=8` : p32–p34. Tests : groupe `pavillon70` (RP01–RP10). Le chapitre 8 reste hors de la campagne.
 - Version 71 : le pavillon condamné devient le chapitre 8 de la campagne (audit de la v67, V71, B10, B17). `Jeu.CHAPITRES` vaut 8 : bloc `pavillon` dans la sauvegarde, étapes `s8_e57` à `s8_e63`, fin `chapitre_9`. On y entre depuis l'écran de fin de la cour ou le menu Partie. Une partie d'avant la v71 dont la cour est vraiment finie ouvre le pavillon ; une fin isolée ou incomplète n'ouvre rien. `scripts/pavillon_partie.gd` (classe `PartiePavillon`) porte ce qui est propre au chapitre : ordre des étapes, relecture, notes, rapport ; `scripts/pavillon_donnees.gd` (classe `DonneesPavillon`) porte ses textes. Chaque donnée n'est écrite qu'une fois : `room_state` ne garde que ce que seul le décor sait. Le choix de l'acte I vient de l'instantané `acte2`, jamais du chapitre 6 rejoué. La visite reste un mode d'essai à part (menu Partie ou `-- --visite-pavillon`), avec son propre fichier, jamais importé ; `--essai-chapitre=8` lance maintenant le chapitre de la campagne, et une partie d'essai ne repart plus de zéro quand on change de chapitre. Tests : groupe `pavillon71` (PI01 à PI22), et la campagne entière `campagne64` va du chapitre 1 au chapitre 8.
 - Version 72 : le centre de contrôle (chapitre 9) se visite en maquette, hors de la campagne. `scripts/controle.gd` (classe `CentreControle`) : dix lieux derrière le sas de sortie du pavillon, meubles en volumes gris, une borne à l'endroit de chaque énigme à venir (E65 à E71 ; E72 est le passage du dernier sas), une petite boucle par la salle de repos, un raccourci, et deux vitres d'observation à travers lesquelles on voit. On y entre par le menu Partie ou `-- --visite-controle` ; rien n'y est sauvegardé et `Jeu.CHAPITRES` reste à 8. Couleurs et repère « CONTRÔLE » dans la charte. Images : `--captures=… --chapitre=9` (q01 à q13). Tests : groupe `controle72` (CX01 à CX14).
+- Version 73 : un décor différent pour chaque salle du centre de contrôle. `CentreControle.AMBIANCES` donne à chaque lieu sa hauteur, son mur, son sol, son plafond et ses lampes : régie en lames de bois, relais en béton, studio en mousse lie-de-vin, salon à papier peint rayé, chambre noire sous lampe rouge, registres en damier, salle du conseil lambrissée, puits de l'antenne, dernier sas blanc. `shaders/revetement.gdshader` dessine sept revêtements de mur sans texture. `outils/modeles/controle.py` fabrique `modeles/controle.glb` avec Blender : 26 modèles à la place des volumes gris. Même plan, mêmes portes, mêmes bornes. Tests : `controle72` (CX15 à CX17), `modeles`.
 - Crédits et licences (v11) : `licences/CREDITS.txt`, `licences/GODOT_COPYRIGHT.txt` (licence MIT de Godot et composants tiers du moteur, tirée du moteur par `outils/licences/extraire.gd`) et `licences/AUTRES_LICENCES.txt` (greffon OpenXR, chargeurs OpenXR, voix, polices). Ils sont copiés à côté des jeux PC, dans les installateurs et à côté de l'APK. Dans le jeu : menu, onglet « Partie », boutons « Crédits » et « Licences ».
 
 ## Organisation
@@ -246,7 +247,7 @@ scripts/
   musique.gd             les musiques : chapitres, menace, silences, volume sous les voix (v65)
   tests_musique.gd       tests des musiques (v65)
   pavillon.gd            chapitre 8 : lieux, portes, postes, décor (v66, v68)
-  controle.gd            chapitre 9 en maquette : lieux, portes, vitres, bornes (v72)
+  controle.gd            chapitre 9 : lieux, portes, vitres, bornes (v72), décor de chaque salle (v73)
   tests_controle.gd      tests de la maquette du centre de contrôle (v72)
   pavillon_partie.gd     chapitre 8 dans la partie : étapes, relecture, rapport (v71)
   pavillon_donnees.gd    chapitre 8 : notes, aides, preuves et bêtises (v71)
@@ -260,7 +261,7 @@ scripts/
   tests_pavillon_decor.gd    tests du décor et des mesures du pavillon (v68)
   tests_pavillon_extras.gd   tests des preuves, des gags et des sons du pavillon (v69)
   tests_pavillon_contexte.gd tests des trois variantes et du rapport (v70)
-shaders/                 peinture usée, carrelage, pluie, vitre, fondu, vignette
+shaders/                 peinture usée, carrelage, revêtements du chapitre 9, pluie, vitre, fondu, vignette
 audio/                   sons et ambiances (.ogg)
 outils/                  miroir Maven pour Gradle, fichiers .bat pour Windows
 outils/installateur/     script Inno Setup (asile.iss) et images des installateurs
@@ -269,8 +270,8 @@ outils/sons/             sons.py : fabrique les sons dans audio/ (python3 -I out
                          musiques.py : compose et enregistre les musiques (python3 -I outils/sons/musiques.py [noms] ; il faut fluidsynth et la banque FluidR3)
 outils/licences/         extraire.gd : écrit licences/GODOT_COPYRIGHT.txt (à relancer si on change de version de Godot)
 licences/                crédits et textes des licences fournis avec le jeu
-outils/modeles/          meubles.py : fabrique les meubles et le décor en 3D avec Blender (python3 -I outils/modeles/meubles.py, module bpy 5.3) ; adversaires.py : D-41 et G-41 animés (v35) ; pavillon.py : décor du chapitre 8 (v68)
-modeles/                 meubles.glb : les meubles et le décor en 3D ; pavillon.glb : le pavillon condamné
+outils/modeles/          meubles.py : fabrique les meubles et le décor en 3D avec Blender (python3 -I outils/modeles/meubles.py, module bpy 5.3) ; adversaires.py : D-41 et G-41 animés (v35) ; pavillon.py : décor du chapitre 8 (v68) ; controle.py : décor du chapitre 9 (v73)
+modeles/                 meubles.glb : les meubles et le décor en 3D ; pavillon.glb : le pavillon condamné ; controle.glb : le centre de contrôle
 .github/workflows/       compilation automatique
 ```
 

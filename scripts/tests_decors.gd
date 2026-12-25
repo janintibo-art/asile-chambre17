@@ -24,6 +24,7 @@ func _niveau(chapitre: int) -> Node3D:
 		6: n = SortieService.new()
 		7: n = CourSilence.new()
 		8: n = Pavillon.new()
+		9: n = CentreControle.new()
 	t.add_child(n)
 	Jeu.niveau = n
 	await t.get_tree().process_frame
@@ -70,6 +71,7 @@ func _zones(chapitre: int) -> Dictionary:
 		5: return Laboratoire.ZONES
 		6: return SortieService.ZONES
 		8: return Pavillon.ZONES
+		9: return CentreControle.ZONES
 	return {}
 
 
@@ -81,6 +83,7 @@ func _couches(chapitre: int) -> Dictionary:
 		5: return Laboratoire.COUCHES
 		6: return SortieService.COUCHES
 		8: return Pavillon.COUCHES
+		9: return CentreControle.COUCHES
 	return {}
 
 
@@ -146,7 +149,7 @@ func modeles() -> void:
 	var caches := []
 	var poses := 0
 	var meubles_ok := {}
-	for c in range(1, 9):
+	for c in range(1, 10):
 		var n := await _niveau(c)
 		if c == 1:
 			await _fermer(n)
@@ -165,9 +168,9 @@ func modeles() -> void:
 			caches.append("ch. %d « %s »" % [c, texte])
 		_meubles(c, n, meubles_ok)
 		await _fermer(n)
-	t.ok(ManifesteModeles.manquants.is_empty() and ManifesteModeles.doublons.is_empty(), "MD03 A01 les huit décors se construisent sans un seul modèle manquant ni nom en double %s %s" % [str(ManifesteModeles.manquants), str(ManifesteModeles.doublons)])
+	t.ok(ManifesteModeles.manquants.is_empty() and ManifesteModeles.doublons.is_empty(), "MD03 A01 les neuf décors se construisent sans un seul modèle manquant ni nom en double %s %s" % [str(ManifesteModeles.manquants), str(ManifesteModeles.doublons)])
 	t.ok(mal_places.is_empty() and poses > 200, "MD04 A01 %d modèles posés : chacun dans son lieu, éclairé par les lampes de ce lieu %s" % [poses, str(mal_places)])
-	t.ok(caches.is_empty(), "MD05 A03 aucun texte des chapitres 2 à 8 n'est caché derrière un modèle %s" % str(caches))
+	t.ok(caches.is_empty(), "MD05 A03 aucun texte des chapitres 2 à 9 n'est caché derrière un modèle %s" % str(caches))
 	t.ok(meubles_ok.get("cabines", false), "MD06 A03 sanitaires : on ne traverse plus les portes entrouvertes ; on entre toujours dans la première cabine")
 	t.ok(meubles_ok.get("chaudiere", false), "MD07 A03 chaufferie : les départs de la chaudière sont solides, le passage devant reste libre")
 	t.ok(meubles_ok.get("terminaux5", false) and meubles_ok.get("terminaux6", false), "MD08 A03 laboratoire et sortie : les moniteurs des terminaux sont solides, leur écran reste visible devant")

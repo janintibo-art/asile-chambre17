@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## Pendant le jeu, un modèle qui manque ne bloque rien : le niveau garde son ancien décor en boîtes.
 ## Mais une version livrée ne doit jamais en arriver là sans qu'on le sache : les tests du groupe
-## « modeles » comparent les fichiers à cette liste, construisent les huit décors et échouent au
+## « modeles » comparent les fichiers à cette liste, construisent les neuf décors et échouent au
 ## premier modèle manquant, en double ou d'une autre taille. Un modèle ajouté, retiré ou
 ## redimensionné dans outils/modeles/ se note donc ici.
 
@@ -30,6 +30,34 @@ const FICHIERS := {
 		"Rayonnage260": Vector3(2.611, 2.0, 0.38),
 		"Rayonnage280": Vector3(2.811, 2.0, 0.38),
 		"TableComparaison": Vector3(1.5, 0.785, 0.7),
+	},
+	"controle.glb": {
+		"CtArmoireRelais": Vector3(1.2, 2, 0.585),
+		"CtBacs": Vector3(2.4, 0.882, 0.8),
+		"CtBancBeton": Vector3(1.8, 0.45, 0.45),
+		"CtCabine": Vector3(1.9, 2.2, 1.867),
+		"CtCalendrier": Vector3(3.2, 1.9, 0.089),
+		"CtCasierJetons": Vector3(2.4, 1.6, 0.472),
+		"CtDossiersTable": Vector3(2.16, 0.2, 0.637),
+		"CtEmetteur": Vector3(2, 1.9, 0.78),
+		"CtEtagereBandes": Vector3(2, 1.8, 0.43),
+		"CtFauteuil": Vector3(0.63, 0.993, 0.614),
+		"CtGrandeTable": Vector3(3.6, 0.755, 1.4),
+		"CtLecteur": Vector3(0.8, 1.2, 0.76),
+		"CtMachineCafe": Vector3(0.7, 1.7, 0.683),
+		"CtMurEcrans": Vector3(3, 1.8, 0.239),
+		"CtNegatifs": Vector3(2.4, 1.5, 0.466),
+		"CtPlanPostes": Vector3(3, 1.9, 0.12),
+		"CtPupitre": Vector3(2.4, 1.15, 0.88),
+		"CtPylone": Vector3(0.8, 4.611, 0.8),
+		"CtSechoir": Vector3(2.195, 1.9, 0.44),
+		"CtSuspension": Vector3(2.4, 1.565, 0.491),
+		"CtTableBrassage": Vector3(2, 1.18, 0.9),
+		"CtTableLumineuse": Vector3(2, 0.848, 1),
+		"CtTableMontage": Vector3(2.2, 0.93, 0.9),
+		"CtTableTri": Vector3(2.2, 0.793, 1.1),
+		"CtTouret": Vector3(0.85, 0.88, 0.871),
+		"CtVestiaire": Vector3(1.6, 1.9, 0.43),
 	},
 	"cour.glb": {
 		"ArbreErable": Vector3(6.484, 6.767, 5.62),

@@ -1,6 +1,6 @@
 class_name CentreControle
 extends Node3D
-## Chapitre 9 : « Le centre de contrôle » (v72 : maquette en volumes gris, visite seulement).
+## Chapitre 9 : « Le centre de contrôle » (v72 : plan et visite ; v73 : un décor par salle, voir AMBIANCES).
 ##
 ## Le chapitre n'est pas dans la campagne : ni drapeau, ni objet, ni sauvegarde (Jeu.CHAPITRES reste
 ## à 8 tant que les énigmes ne sont pas faites). Tout l'avancement de la visite est ici, dans
@@ -18,7 +18,6 @@ extends Node3D
 
 const CHAPITRE := 9
 const E := 0.18
-const H := 3.0
 const H_PORTE := 2.15
 const L_PORTE := 1.4
 const L_MODELE := 1.10
@@ -49,6 +48,52 @@ const NOMS := {
 ## Une couche de rendu par lieu : une lampe n'éclaire pas la pièce d'à côté à travers le mur.
 const COUCHES := {"sas_pavillon": 4, "postes": 8, "relais": 16, "cabines": 32, "repos": 64,
 	"traces": 128, "incidents": 256, "decision": 512, "liaison": 1024, "sas_sortie": 2048}
+
+## Le décor de chaque lieu (v73) : hauteur sous plafond, revêtement du mur (shaders/revetement.gdshader),
+## sol, plafond et lampes. Aucune salle ne ressemble à la précédente.
+## « lampes » : forme, couleur, énergie, portée, places depuis le centre. « sol » : clair, sombre,
+## côté de la dalle, longueur / largeur, force du damier, brillance.
+const AMBIANCES := {
+	# Encore le pavillon : le même blanc, et le repère du centre.
+	"sas_pavillon": {"haut": 3.0, "plafond": Color("#c9c8c0"), "sol": [Color("#a7aca8"), Color("#8f9692"), 0.5, 1.0, 1.0, 0.1],
+		"lampes": {"forme": "plafonnier", "couleur": Color("#f2efe4"), "energie": 1.1, "portee": 6.0, "places": [Vector2.ZERO]}},
+	# La régie : haute, lames de bois, moquette pétrole, lumière d'ambre.
+	"postes": {"haut": 4.2, "plafond": Color("#23282b"), "sol": [Color("#2c4a4f"), Color("#28444a"), 0.6, 1.0, 1.0, 0.0],
+		"mur": {"motif": 1, "pas": 0.16, "couleur": Color("#9a6a3e"), "couleur_b": Color("#6b4426"), "couleur_c": Color("#c9a45a"), "hauteur_bande": 0.9, "couleur_bande": Color("#23424a"), "rugosite": 0.6},
+		"lampes": {"forme": "suspendue", "couleur": Color("#ffc98a"), "energie": 2.1, "portee": 8.0, "places": [Vector2(-2.6, -2.3), Vector2(2.6, -2.3), Vector2(0, 2.8)]}},
+	# Les machines : béton brut, tôle au sol, chemins de câbles, néons verdâtres.
+	"relais": {"haut": 3.7, "plafond": Color("#5c605c"), "sol": [Color("#6d716c"), Color("#5e625e"), 1.2, 1.0, 0.5, 0.5],
+		"mur": {"motif": 5, "pas": 2.0, "couleur": Color("#8b8f88"), "couleur_b": Color("#6d716a"), "couleur_c": Color("#c9a227"), "hauteur_bande": 0.35, "couleur_bande": Color("#4a4f4a"), "rugosite": 0.95, "salete": 0.8},
+		"lampes": {"forme": "neon", "couleur": Color("#cfe8c8"), "energie": 1.1, "portee": 7.0, "places": [Vector2(-3.0, 1.0), Vector2(3.0, 1.0)]}},
+	# Le studio : bas de plafond, mousse lie-de-vin, parquet, presque pas d'écho.
+	"cabines": {"haut": 2.75, "plafond": Color("#2b2524"), "sol": [Color("#a9764a"), Color("#8c5c36"), 0.14, 7.0, 0.0, 0.1],
+		"mur": {"motif": 2, "pas": 0.14, "couleur": Color("#8a3b3a"), "couleur_b": Color("#4a1d1f"), "couleur_c": Color("#7a5230"), "hauteur_bande": 0.75, "couleur_bande": Color("#5a3a22"), "rugosite": 1.0, "salete": 0.1},
+		"lampes": {"forme": "plafonnier", "couleur": Color("#ffd9ae"), "energie": 1.15, "portee": 6.5, "places": [Vector2(-3.0, 0.5), Vector2(1.6, -1.6), Vector2(1.6, 2.6)]}},
+	# Le salon du personnel : papier peint rayé, moquette moutarde, globes.
+	"repos": {"haut": 2.8, "plafond": Color("#d8cbb0"), "sol": [Color("#a87a32"), Color("#9c6f2c"), 0.5, 1.0, 1.0, 0.0],
+		"mur": {"motif": 3, "pas": 0.36, "couleur": Color("#e0cfa4"), "couleur_b": Color("#c9702f"), "couleur_c": Color("#6b3a1f"), "hauteur_bande": 0.0, "couleur_plinthe": Color("#5a3a22"), "rugosite": 0.9, "salete": 0.2},
+		"lampes": {"forme": "globe", "couleur": Color("#ffcf94"), "energie": 1.2, "portee": 6.0, "places": [Vector2(0, -2.6), Vector2(0, 2.8)]}},
+	# La chambre noire : murs sombres, lampes rouges, et la table qui éclaire.
+	"traces": {"haut": 3.0, "plafond": Color("#17151a"), "sol": [Color("#3a3638"), Color("#2c292c"), 0.3, 1.0, 1.0, 0.1],
+		"mur": {"motif": 7, "couleur": Color("#6a5d62"), "couleur_c": Color("#9a4a40"), "hauteur_bande": 1.2, "couleur_bande": Color("#41363b"), "rugosite": 0.7},
+		"lampes": {"forme": "inactinique", "couleur": Color("#ff3a24"), "energie": 2.6, "portee": 8.0, "places": [Vector2(-3.6, -3.2), Vector2(-2.6, 3.4), Vector2(3.6, 0.2)]}},
+	# Les registres : blanc administratif, damier, dalles lumineuses, très clair.
+	"incidents": {"haut": 3.4, "plafond": Color("#dfe2dd"), "sol": [Color("#dcded6"), Color("#3f4a4c"), 0.5, 1.0, 1.0, 0.1],
+		"mur": {"motif": 7, "couleur": Color("#d3dbd2"), "couleur_c": Color("#5f7a6c"), "hauteur_bande": 1.1, "couleur_bande": Color("#7f9c8c"), "couleur_plinthe": Color("#3f4a4c"), "rugosite": 0.6, "salete": 0.4},
+		"lampes": {"forme": "dalle", "couleur": Color("#eef6ff"), "energie": 1.35, "portee": 7.5, "places": [Vector2(-3.4, 0), Vector2(0, 0), Vector2(3.4, 0)]}},
+	# La salle du conseil : panneaux de bois sombre, moquette verte, une seule lampe basse.
+	"decision": {"haut": 3.8, "plafond": Color("#2a211b"), "sol": [Color("#234035"), Color("#1f392f"), 0.8, 1.0, 1.0, 0.0],
+		"mur": {"motif": 6, "pas": 1.1, "couleur": Color("#5e3a24"), "couleur_b": Color("#432817"), "couleur_c": Color("#b08a4a"), "couleur_plinthe": Color("#24150c"), "rugosite": 0.45, "salete": 0.05},
+		"lampes": {"forme": "applique", "couleur": Color("#ffd7a0"), "energie": 1.1, "portee": 6.5, "places": [Vector2(-4.6, 4.4), Vector2(3.6, 3.4), Vector2(3.8, -3.8), Vector2(-3.6, -3.0)]}},
+	# Le puits de l'antenne : très haut, métal bleu nuit, un pylône qui traverse le plafond.
+	"liaison": {"haut": 4.7, "plafond": Color("#10141f"), "sol": [Color("#3c4456"), Color("#333a4a"), 0.9, 1.0, 1.0, 0.6],
+		"mur": {"motif": 4, "pas": 1.2, "couleur": Color("#3d4a68"), "couleur_b": Color("#2c3650"), "couleur_c": Color("#8b97b0"), "rugosite": 0.42, "metal": 0.35, "salete": 0.2},
+		"lampes": {"forme": "plafonnier", "couleur": Color("#8fc0ff"), "energie": 2.4, "portee": 8.0, "places": [Vector2(-1.8, -1.5), Vector2(1.6, 2.8)]}},
+	# Le dernier sas : du béton clair et un grand jour blanc. Plus rien à regarder.
+	"sas_sortie": {"haut": 3.6, "plafond": Color("#e6e6e2"), "sol": [Color("#d4d3cd"), Color("#cbcac4"), 1.5, 1.0, 1.0, 0.05],
+		"mur": {"motif": 5, "pas": 2.4, "couleur": Color("#dddcd6"), "couleur_b": Color("#cfcdc6"), "couleur_plinthe": Color("#b9b7b0"), "rugosite": 0.95, "salete": 0.05},
+		"lampes": {"forme": "verriere", "couleur": Color("#ffffff"), "energie": 1.7, "portee": 6.5, "places": [Vector2.ZERO]}},
+}
 
 ## Portes. angle 0 : s'ouvre vers le nord ; 180 : vers le sud ; -90 : vers l'est ; 90 : vers l'ouest.
 ## « si » : étapes à avoir faites ; vide : elle s'ouvre à la main. « condamnee » : devant un mur plein.
@@ -104,44 +149,67 @@ const MANQUE := {
 	"E71": "Il manque ton choix, à la liaison.",
 }
 
-## Meubles gris : [lieu, taille, centre au sol (x, z), nom]. Tous solides.
+## Meubles : [lieu, boîte solide, centre au sol (x, z), nom, modèle, angle]. Le modèle (façade vers
+## +Z avant de tourner) tient dans la boîte. S'il manquait, la boîte grise et le nom reviendraient.
 const MEUBLES := [
-	["sas_pavillon", Vector3(1.8, 0.45, 0.45), Vector2(177.0, 11.4), "BANC"],
-	["postes", Vector3(3.0, 1.9, 0.12), Vector2(189.4, 19.8), "PLAN DES POSTES"],
-	["postes", Vector3(2.4, 0.8, 0.9), Vector2(183.4, 12.2), "PUPITRE"],
-	["postes", Vector3(2.4, 0.8, 0.9), Vector2(188.6, 12.2), "PUPITRE"],
-	["postes", Vector3(0.7, 1.0, 0.7), Vector2(188.6, 13.4), "FAUTEUIL"],
-	["postes", Vector3(0.5, 1.6, 2.4), Vector2(180.4, 18.2), "CASIER À JETONS"],
-	["relais", Vector3(1.2, 2.0, 0.6), Vector2(184.5, -0.55), "ARMOIRE À RELAIS"],
-	["relais", Vector3(1.2, 2.0, 0.6), Vector2(186.5, -0.55), "ARMOIRE À RELAIS"],
-	["relais", Vector3(1.2, 2.0, 0.6), Vector2(188.5, -0.55), "ARMOIRE À RELAIS"],
-	["relais", Vector3(2.0, 0.85, 0.9), Vector2(187.0, 3.6), "TABLE DE BRASSAGE"],
-	["relais", Vector3(0.9, 0.9, 0.9), Vector2(181.0, 7.9), "BOBINE DE CÂBLE"],
-	["cabines", Vector3(1.9, 2.2, 1.9), Vector2(202.8, 0.4), "CABINE 1"],
-	["cabines", Vector3(1.9, 2.2, 1.9), Vector2(202.8, 3.2), "CABINE 2"],
-	["cabines", Vector3(1.9, 2.2, 1.9), Vector2(202.8, 6.0), "CABINE 3"],
-	["cabines", Vector3(2.2, 0.85, 0.9), Vector2(197.4, 3.2), "TABLE DE MONTAGE"],
-	["cabines", Vector3(2.0, 1.8, 0.45), Vector2(199.4, 8.6), "ÉTAGÈRE À BANDES"],
-	["repos", Vector3(2.0, 0.75, 0.9), Vector2(195.0, 19.2), "CANAPÉ"],
-	["repos", Vector3(1.0, 0.4, 0.7), Vector2(195.0, 17.6), "TABLE BASSE"],
-	["repos", Vector3(0.7, 1.7, 0.7), Vector2(192.6, 18.4), "MACHINE À CAFÉ"],
-	["repos", Vector3(0.45, 1.9, 1.6), Vector2(197.6, 11.6), "VESTIAIRE"],
-	["traces", Vector3(1.0, 0.85, 2.0), Vector2(205.3, 14.5), "TABLE LUMINEUSE"],
-	["traces", Vector3(2.4, 0.9, 0.8), Vector2(204.0, 19.3), "BACS À PHOTOS"],
-	["traces", Vector3(0.5, 1.5, 2.4), Vector2(198.45, 18.2), "NÉGATIFS"],
-	["traces", Vector3(2.2, 1.9, 0.45), Vector2(201.5, 9.45), "SÉCHOIR"],
-	["incidents", Vector3(3.2, 1.9, 0.12), Vector2(213.6, -0.8), "CALENDRIER"],
-	["incidents", Vector3(0.5, 2.0, 3.0), Vector2(204.45, 3.0), "REGISTRES"],
-	["incidents", Vector3(0.5, 2.0, 3.0), Vector2(215.55, 3.0), "REGISTRES"],
-	["incidents", Vector3(2.2, 0.8, 1.1), Vector2(210.0, 4.2), "TABLE DE TRI"],
-	["decision", Vector3(3.6, 0.76, 1.4), Vector2(216.0, 14.2), "GRANDE TABLE"],
-	["decision", Vector3(3.0, 1.8, 0.3), Vector2(218.5, 9.35), "ÉCRANS EN VEILLE"],
-	["decision", Vector3(0.8, 1.2, 0.8), Vector2(221.3, 18.6), "LECTEUR DE BANDES"],
-	["liaison", Vector3(2.0, 1.3, 0.8), Vector2(226.0, 19.3), "POSTE DE TRANSMISSION"],
-	["liaison", Vector3(0.5, 1.9, 1.8), Vector2(222.45, 10.6), "VERSIONS OFFICIELLES"],
-	["liaison", Vector3(0.45, 0.45, 1.8), Vector2(229.5, 18.2), "BANC"],
-	["sas_sortie", Vector3(1.8, 0.45, 0.45), Vector2(233.0, 11.4), "BANC"],
+	["sas_pavillon", Vector3(1.8, 0.45, 0.45), Vector2(177.0, 11.4), "BANC", "PvBancSas", 0.0],
+	["postes", Vector3(3.0, 1.9, 0.12), Vector2(189.4, 19.8), "PLAN DES POSTES", "CtPlanPostes", 180.0],
+	["postes", Vector3(2.4, 1.15, 0.9), Vector2(183.4, 12.2), "PUPITRE", "CtPupitre", 0.0],
+	["postes", Vector3(2.4, 1.15, 0.9), Vector2(188.6, 12.2), "PUPITRE", "CtPupitre", 0.0],
+	["postes", Vector3(0.7, 1.0, 0.7), Vector2(188.6, 13.4), "FAUTEUIL", "CtFauteuil", 180.0],
+	["postes", Vector3(0.5, 1.6, 2.4), Vector2(180.4, 18.2), "CASIER À JETONS", "CtCasierJetons", 90.0],
+	["relais", Vector3(1.2, 2.0, 0.6), Vector2(184.5, -0.55), "ARMOIRE À RELAIS", "CtArmoireRelais", 0.0],
+	["relais", Vector3(1.2, 2.0, 0.6), Vector2(186.5, -0.55), "ARMOIRE À RELAIS", "CtArmoireRelais", 0.0],
+	["relais", Vector3(1.2, 2.0, 0.6), Vector2(188.5, -0.55), "ARMOIRE À RELAIS", "CtArmoireRelais", 0.0],
+	["relais", Vector3(2.0, 1.2, 0.9), Vector2(187.0, 3.6), "TABLE DE BRASSAGE", "CtTableBrassage", 0.0],
+	["relais", Vector3(0.9, 0.9, 0.9), Vector2(181.0, 7.9), "TOURET DE CÂBLE", "CtTouret", 90.0],
+	["cabines", Vector3(1.9, 2.2, 1.9), Vector2(202.8, 0.4), "CABINE 1", "CtCabine", -90.0],
+	["cabines", Vector3(1.9, 2.2, 1.9), Vector2(202.8, 3.2), "CABINE 2", "CtCabine", -90.0],
+	["cabines", Vector3(1.9, 2.2, 1.9), Vector2(202.8, 6.0), "CABINE 3", "CtCabine", -90.0],
+	["cabines", Vector3(2.2, 1.0, 0.9), Vector2(197.4, 3.2), "TABLE DE MONTAGE", "CtTableMontage", 0.0],
+	["cabines", Vector3(2.0, 1.8, 0.45), Vector2(199.4, 8.6), "ÉTAGÈRE À BANDES", "CtEtagereBandes", 180.0],
+	["repos", Vector3(2.0, 0.75, 0.9), Vector2(195.0, 19.2), "CANAPÉ", "PvCanape", 180.0],
+	["repos", Vector3(1.1, 0.4, 1.1), Vector2(195.0, 17.6), "TABLE BASSE", "PvTableBasse", 0.0],
+	["repos", Vector3(0.7, 1.7, 0.7), Vector2(192.6, 18.4), "MACHINE À CAFÉ", "CtMachineCafe", 90.0],
+	["repos", Vector3(0.45, 1.9, 1.6), Vector2(197.6, 11.6), "VESTIAIRE", "CtVestiaire", -90.0],
+	["repos", Vector3(0.45, 1.1, 0.45), Vector2(197.5, 19.4), "PLANTE", "PvPlante", 0.0],
+	["traces", Vector3(1.0, 0.85, 2.0), Vector2(205.3, 14.5), "TABLE LUMINEUSE", "CtTableLumineuse", -90.0],
+	["traces", Vector3(2.4, 0.9, 0.8), Vector2(204.0, 19.3), "BACS À PHOTOS", "CtBacs", 180.0],
+	["traces", Vector3(0.5, 1.5, 2.4), Vector2(198.45, 18.2), "NÉGATIFS", "CtNegatifs", 90.0],
+	["traces", Vector3(2.2, 1.9, 0.45), Vector2(201.5, 9.45), "SÉCHOIR", "CtSechoir", 0.0],
+	["incidents", Vector3(3.2, 1.9, 0.12), Vector2(213.6, -0.8), "CALENDRIER", "CtCalendrier", 0.0],
+	["incidents", Vector3(0.5, 2.0, 2.9), Vector2(204.45, 3.0), "REGISTRES", "Rayonnage280", 90.0],
+	["incidents", Vector3(0.5, 2.0, 2.9), Vector2(215.55, 3.0), "REGISTRES", "Rayonnage280", -90.0],
+	["incidents", Vector3(2.2, 0.8, 1.1), Vector2(210.0, 4.2), "TABLE DE TRI", "CtTableTri", 0.0],
+	["decision", Vector3(3.6, 0.76, 1.4), Vector2(216.0, 14.2), "GRANDE TABLE", "CtGrandeTable", 0.0],
+	["decision", Vector3(0.5, 0.95, 0.5), Vector2(215.0, 12.9), "CHAISE", "ChaiseTissu", 0.0],
+	["decision", Vector3(0.5, 0.95, 0.5), Vector2(217.0, 12.9), "CHAISE", "ChaiseTissu", 0.0],
+	["decision", Vector3(0.5, 0.95, 0.5), Vector2(215.0, 15.5), "CHAISE", "ChaiseTissu", 180.0],
+	["decision", Vector3(0.5, 0.95, 0.5), Vector2(217.0, 15.5), "CHAISE", "ChaiseTissu", 180.0],
+	["decision", Vector3(3.0, 1.8, 0.3), Vector2(218.5, 9.35), "MUR D'ÉCRANS", "CtMurEcrans", 0.0],
+	["decision", Vector3(0.8, 1.2, 0.8), Vector2(221.3, 18.6), "LECTEUR DE BANDES", "CtLecteur", -90.0],
+	["liaison", Vector3(2.0, 1.9, 0.8), Vector2(226.0, 19.3), "ÉMETTEUR", "CtEmetteur", 180.0],
+	["liaison", Vector3(0.8, 4.6, 0.8), Vector2(228.2, 11.4), "PYLÔNE", "CtPylone", 0.0],
+	["liaison", Vector3(0.5, 1.9, 1.8), Vector2(222.45, 10.6), "VERSIONS OFFICIELLES", "PvArchives", 90.0],
+	["liaison", Vector3(0.45, 0.45, 1.8), Vector2(229.5, 18.2), "BANC", "PvBancSas", -90.0],
+	["sas_sortie", Vector3(1.8, 0.45, 0.45), Vector2(233.0, 11.4), "BANC", "CtBancBeton", 0.0],
 ]
+## Décor posé contre un mur, au sol ou au plafond, sans rien de solide : [lieu, modèle, position, angle].
+const HABILLAGE := [
+	["postes", "PvHorloge", Vector3(182.4, 2.1, 9.13), 0.0],
+	["postes", "PvHorloge", Vector3(183.4, 2.1, 9.13), 0.0],
+	["postes", "PvHorloge", Vector3(184.4, 2.1, 9.13), 0.0],
+	["relais", "CoffretElectrique", Vector3(180.2, 0.45, 1.2), 90.0],
+	["relais", "Extincteur", Vector3(191.75, 0.9, 8.0), -90.0],
+	["repos", "PvTapisSalon", Vector3(195.0, 0.004, 17.4), 0.0],
+	["repos", "PvFausseFenetre", Vector3(195.0, 1.6, 19.86), 180.0],
+	["repos", "PvHorloge", Vector3(192.13, 1.9, 11.4), 90.0],
+	["incidents", "PvHorloge", Vector3(210.0, 2.6, 8.87), 180.0],
+	["incidents", "CartonsSol", Vector3(205.0, 0.0, 7.6), 60.0],
+	["decision", "CtSuspension", Vector3(216.0, 3.8, 14.2), 0.0],
+	["decision", "CtDossiersTable", Vector3(216.0, 0.76, 14.2), 0.0],
+]
+const MODELES := ["res://modeles/controle.glb", "res://modeles/pavillon.glb", "res://modeles/archives.glb", "res://modeles/sortie.glb", "res://modeles/sous_sol.glb"]
 const TAILLE_BORNE := Vector3(0.8, 0.96, 0.5)
 ## Fin de la visite : le corps entier dans le dernier sas.
 const ZONE_FINALE := Rect2(231.0, 11.3, 4.6, 6.4)
@@ -156,6 +224,8 @@ var monde: StaticBody3D
 var objets_noeud: Node3D
 var lumieres: Node3D
 var lots: Dictionary = {}
+var decor: DecorGlb
+var _murs: Dictionary = {}
 var vantaux: Dictionary = {}
 var bloqueurs: Dictionary = {}
 var bornes: Dictionary = {}
@@ -191,6 +261,7 @@ func _ready() -> void:
 	add_child(lumieres)
 	for z in ZONES:
 		lots[z] = Fab.Lot.new()
+	decor = DecorGlb.new(self, COUCHES, MODELES)
 	_sols_et_plafonds()
 	for s in segments():
 		_mur(s)
@@ -202,6 +273,9 @@ func _ready() -> void:
 		_borne(id)
 	for v in VITRES:
 		_vitre(v)
+	for h in HABILLAGE:
+		decor.poser(h[0], h[1], Fab.t_pos(h[2], Vector3(0, h[3], 0)), false)
+	_details()
 	_eclairer()
 	Charte.poser_repere(self, lots["sas_pavillon"], CHAPITRE, Fab.t_pos(Vector3(179.91, 1.6, 12.6), Vector3(0, -90, 0)))
 	for z in lots:
@@ -236,18 +310,50 @@ static func interieur(zone: String) -> Rect2:
 	return (ZONES[zone] as Rect2).grow(-E / 2)
 
 
+static func hauteur(zone: String) -> float:
+	return AMBIANCES[zone]["haut"]
+
+
+func mur_de(zone: String) -> ShaderMaterial:
+	if not AMBIANCES[zone].has("mur"):
+		return Charte.mur(CHAPITRE)
+	if not _murs.has(zone):
+		var m := Fab.shader_mat("res://shaders/revetement.gdshader")
+		var p: Dictionary = AMBIANCES[zone]["mur"]
+		for cle in p:
+			m.set_shader_parameter(cle, p[cle])
+		_murs[zone] = m
+	return _murs[zone]
+
+
+func sol_de(zone: String) -> ShaderMaterial:
+	var d: Array = AMBIANCES[zone]["sol"]
+	var m := Charte.sol(CHAPITRE)
+	m.set_shader_parameter("clair", d[0])
+	m.set_shader_parameter("sombre", d[1])
+	m.set_shader_parameter("sale", (d[1] as Color).darkened(0.25))
+	# Moquette (brillance nulle) : pas de joint. Parquet : des joints à peine plus sombres que le bois.
+	m.set_shader_parameter("joint", d[1] if d[5] == 0.0 else (d[1] as Color).darkened(0.35 if d[3] == 1.0 else 0.12))
+	m.set_shader_parameter("taille", d[2])
+	m.set_shader_parameter("rapport", d[3])
+	m.set_shader_parameter("decalage", 0.5 if d[3] > 1.0 else 0.0)
+	m.set_shader_parameter("damier_force", d[4])
+	m.set_shader_parameter("humidite", d[5])
+	return m
+
+
 func _sols_et_plafonds() -> void:
-	var sol := Charte.sol(CHAPITRE)
 	for z in ZONES:
 		# Chaque dalle va jusqu'aux axes des murs : le sol continue sous les portes.
 		var r: Rect2 = ZONES[z]
 		var c := r.get_center()
 		var lot: Fab.Lot = lots[z]
-		lot.boite(Vector3(r.size.x, 0.1, r.size.y), Fab.t_pos(Vector3(c.x, -0.05, c.y)), sol)
-		lot.boite(Vector3(r.size.x, 0.1, r.size.y), Fab.t_pos(Vector3(c.x, H + 0.05, c.y)), Fab.m_plafond())
+		var h := hauteur(z)
+		lot.boite(Vector3(r.size.x, 0.1, r.size.y), Fab.t_pos(Vector3(c.x, -0.05, c.y)), sol_de(z))
+		lot.boite(Vector3(r.size.x, 0.1, r.size.y), Fab.t_pos(Vector3(c.x, h + 0.05, c.y)), Fab.simple("plafond_controle_" + z, AMBIANCES[z]["plafond"], 0.95))
+		Fab.collision(monde, Vector3(r.size.x, 0.1, r.size.y), Vector3(c.x, h + 0.05, c.y))
 	var e := EMPRISE.get_center()
 	Fab.collision(monde, Vector3(EMPRISE.size.x + 0.6, 0.1, EMPRISE.size.y + 0.6), Vector3(e.x, -0.05, e.y))
-	Fab.collision(monde, Vector3(EMPRISE.size.x + 0.6, 0.1, EMPRISE.size.y + 0.6), Vector3(e.x, H + 0.05, e.y))
 
 
 ## Le lieu dont le rectangle contient strictement ce point, sinon "".
@@ -328,26 +434,31 @@ func _mur(s: Array) -> void:
 	for o in ouvertures(s):
 		var a: float = o[0] - o[1] / 2
 		var b: float = o[0] + o[1] / 2
-		_pan(s, debut, a, 0.0, H)
-		_pan(s, a, b, H_PORTE, H)
+		_pan(s, debut, a, 0.0)
+		_pan(s, a, b, H_PORTE)
 		if o[2] > 0.0:
 			_pan(s, a, b, 0.0, o[2])
 		debut = b
-	_pan(s, debut, s[2] + bout, 0.0, H)
+	_pan(s, debut, s[2] + bout, 0.0)
 
 
-## Un pan de mur plein, de « bas » à « haut » : une collision, et un habillage de chaque côté.
-func _pan(s: Array, debut: float, fin: float, bas: float, haut: float) -> void:
+## Un pan de mur plein, de « bas » à « haut » (sans « haut » : jusqu'au plafond, qui n'est pas le même
+## des deux côtés) : une collision, et l'habillage de chaque lieu de son côté.
+func _pan(s: Array, debut: float, fin: float, bas: float, haut := 0.0) -> void:
 	var l := fin - debut
-	var h := haut - bas
 	var m := (debut + fin) / 2
-	var centre := Vector3(s[0], bas + h / 2, m) if s[3] else Vector3(m, bas + h / 2, s[0])
-	Fab.collision(monde, Vector3(E, h, l) if s[3] else Vector3(l, h, E), centre)
-	var demi := Vector3(E / 2, h, l) if s[3] else Vector3(l, h, E / 2)
-	var ecart := Vector3(E / 4, 0, 0) if s[3] else Vector3(0, 0, E / 4)
+	var plus_haut := haut
 	for cote in [[s[4], -1.0], [s[5], 1.0]]:
-		if cote[0] != "":
-			(lots[cote[0]] as Fab.Lot).boite(demi, Fab.t_pos(centre + ecart * float(cote[1])), Charte.mur(CHAPITRE))
+		if cote[0] == "":
+			continue
+		var sommet := haut if haut > 0.0 else hauteur(cote[0])
+		plus_haut = maxf(plus_haut, sommet)
+		var h := sommet - bas
+		var ligne: float = s[0] + E / 4 * float(cote[1])
+		(lots[cote[0]] as Fab.Lot).boite(Vector3(E / 2, h, l) if s[3] else Vector3(l, h, E / 2),
+			Fab.t_pos(Vector3(ligne, bas + h / 2, m) if s[3] else Vector3(m, bas + h / 2, ligne)), mur_de(cote[0]))
+	var h2 := plus_haut - bas
+	Fab.collision(monde, Vector3(E, h2, l) if s[3] else Vector3(l, h2, E), Vector3(s[0], bas + h2 / 2, m) if s[3] else Vector3(m, bas + h2 / 2, s[0]))
 
 
 static func repere_porte(nom: String) -> Transform3D:
@@ -445,7 +556,7 @@ func porte_ouverte(nom: String) -> bool:
 
 
 # =========================================================================
-# Meubles gris, bornes, lumières
+# Meubles, bornes, détails, lumières
 # =========================================================================
 
 static func gris() -> StandardMaterial3D:
@@ -455,9 +566,10 @@ static func gris() -> StandardMaterial3D:
 func _meuble(m: Array) -> void:
 	var taille: Vector3 = m[1]
 	var c: Vector2 = m[2]
-	(lots[m[0]] as Fab.Lot).boite(taille, Fab.t_pos(Vector3(c.x, taille.y / 2, c.y)), gris())
 	Fab.collision(monde, taille, Vector3(c.x, taille.y / 2, c.y))
-	# Le nom flotte au-dessus et se tourne vers le joueur : la maquette se lit sans carnet.
+	if decor.poser(m[0], m[4], Fab.t_pos(Vector3(c.x, 0, c.y), Vector3(0, m[5], 0))) != null:
+		return
+	(lots[m[0]] as Fab.Lot).boite(taille, Fab.t_pos(Vector3(c.x, taille.y / 2, c.y)), gris())
 	var l := Fab.texte(self, m[3], Vector3(c.x, taille.y + 0.14, c.y), 48, 0.0013, Vector3.ZERO, Color("#f2efe4"))
 	l.outline_size = 10
 	l.outline_modulate = Color("#22241f")
@@ -573,23 +685,131 @@ func _vitre(v: Dictionary) -> void:
 	cadre.valider(self, "CadreVitre_%d" % int(v["x"]), 1)
 
 
+## Ce qui donne sa forme à chaque salle, sans rien de solide à hauteur du joueur.
+func _details() -> void:
+	# Relais : chemins de câbles au plafond et tuyaux le long du mur nord.
+	var lot: Fab.Lot = lots["relais"]
+	var tole := Fab.simple("chemin_cables_controle", Color("#7b8078"), 0.5, 0.5)
+	var cables := [Fab.simple("cable_noir_controle", Color("#1c1c1c"), 0.8), Fab.simple("cable_rouge_controle", Color("#8c2f24"), 0.7), Fab.simple("cable_ocre_controle", Color("#b98a2e"), 0.7)]
+	for x in [184.5, 188.5]:
+		lot.boite(Vector3(0.5, 0.03, 9.6), Fab.t_pos(Vector3(x, 2.85, 4.0)), tole)
+		for cote in [-0.25, 0.25]:
+			lot.boite(Vector3(0.02, 0.1, 9.6), Fab.t_pos(Vector3(x + cote, 2.89, 4.0)), tole)
+		for i in 6:
+			lot.cylindre(0.028, 9.6, Fab.t_pos(Vector3(x - 0.18 + i * 0.07, 2.9, 4.0), Vector3(90, 0, 0)), cables[i % 3], 8)
+		for z in [0.4, 4.0, 7.6]:
+			for cote in [-0.25, 0.25]:
+				lot.cylindre(0.008, 0.82, Fab.t_pos(Vector3(x + cote, 3.28, z)), tole, 6)
+	for i in 3:
+		lot.cylindre(0.05 + 0.02 * i, 11.6, Fab.t_pos(Vector3(186.0, 3.0 + i * 0.22, -0.78), Vector3(0, 0, 90)), Fab.simple("tuyau_controle_%d" % i, [Color("#6f7a6f"), Color("#8c5a3a"), Color("#a8a89c")][i], 0.5, 0.4), 12)
+	# Une bande jaune au sol devant les armoires.
+	lot.boite(Vector3(6.4, 0.004, 0.09), Fab.t_pos(Vector3(186.5, 0.003, 0.35)), Fab.simple("bande_jaune_controle", Color("#c9a227"), 0.8))
+	# Cabines : des baffles de feutre sous le plafond bas.
+	for i in 7:
+		(lots["cabines"] as Fab.Lot).boite(Vector3(0.06, 0.26, 5.0), Fab.t_pos(Vector3(193.6 + i * 1.15, 2.6, 2.6)), Fab.simple("baffle_controle", Color("#5f2a2b"), 1.0))
+	# Incidents : une grille de faux plafond.
+	for i in 5:
+		(lots["incidents"] as Fab.Lot).boite(Vector3(11.8, 0.02, 0.04), Fab.t_pos(Vector3(210.0, 3.39, 0.6 + i * 1.7)), Fab.simple("grille_plafond_controle", Color("#a9aea8"), 0.6))
+	for i in 7:
+		(lots["incidents"] as Fab.Lot).boite(Vector3(0.04, 0.02, 9.8), Fab.t_pos(Vector3(204.9 + i * 1.7, 3.39, 4.0)), Fab.simple("grille_plafond_controle", Color("#a9aea8"), 0.6))
+	# Décision : un plafond à caissons.
+	var poutre := Fab.simple("poutre_controle", Color("#4a2d1b"), 0.5)
+	for i in 5:
+		(lots["decision"] as Fab.Lot).boite(Vector3(0.16, 0.24, 10.8), Fab.t_pos(Vector3(211.6 + i * 2.2, 3.68, 14.5)), poutre)
+	for i in 4:
+		(lots["decision"] as Fab.Lot).boite(Vector3(11.8, 0.2, 0.16), Fab.t_pos(Vector3(216.0, 3.7, 11.2 + i * 2.2)), poutre)
+	# Liaison : des nervures montent le long des murs, un anneau de lumière froide en haut.
+	var nervure := Fab.simple("nervure_controle", Color("#5a688a"), 0.4, 0.5)
+	for z in [9.17, 19.83]:
+		for i in 5:
+			(lots["liaison"] as Fab.Lot).boite(Vector3(0.1, 2.0, 0.14), Fab.t_pos(Vector3(222.8 + i * 1.6, 3.7, z)), nervure)
+		(lots["liaison"] as Fab.Lot).boite(Vector3(7.6, 0.05, 0.05), Fab.t_pos(Vector3(226.0, 3.2, z + (0.08 if z < 14.0 else -0.08))), Fab.emissif("filet_liaison", Color("#6fb0ff"), 1.6))
+
+
 func _eclairer() -> void:
 	for z in ZONES:
 		var c := (ZONES[z] as Rect2).get_center()
-		var petit: bool = z.begins_with("sas")
-		var ecart := Vector2(1.0, 2.8) if z == "repos" else Vector2(2.8, 1.8)
-		var points := [c] if petit else [c - ecart, c + ecart]
-		for q in points:
-			(lots[z] as Fab.Lot).cylindre(0.22, 0.06, Fab.t_pos(Vector3(q.x, H - 0.03, q.y)), Fab.emissif("plafonnier_controle", Color("#e6efff"), 1.4), 20)
-			var l := OmniLight3D.new()
-			l.name = "Lampe_" + z
-			l.light_color = Color("#dde8f6")
-			l.light_energy = 1.15
-			l.omni_range = 6.0 if petit else 7.5
-			l.omni_attenuation = 1.1
-			l.light_cull_mask = int(COUCHES[z]) | 3
-			l.position = Vector3(q.x, H - 0.45, q.y)
-			lumieres.add_child(l)
+		var d: Dictionary = AMBIANCES[z]["lampes"]
+		var i := 0
+		for place in d["places"]:
+			var q: Vector2 = c + place
+			var y := _luminaire(z, d["forme"], q, d["couleur"])
+			i += 1
+			_lampe("Lampe_%s_%d" % [z, i], Vector3(q.x, y, q.y), d["couleur"], d["energie"], d["portee"], COUCHES[z])
+	# La lampe basse du conseil et la table lumineuse éclairent vraiment.
+	_lampe("Lampe_table_decision", Vector3(216.0, 2.1, 14.2), Color("#ffe2b0"), 1.9, 5.0, COUCHES["decision"])
+	_lampe("Lampe_ecrans", Vector3(218.5, 1.5, 10.3), Color("#5c9ae0"), 0.8, 3.5, COUCHES["decision"])
+	_lampe("Lampe_table_lumineuse", Vector3(205.3, 1.5, 14.5), Color("#eef4ff"), 1.0, 3.2, COUCHES["traces"])
+	# Une petite lampe blanche par borne : ce qui se lit est toujours éclairé.
+	for id in BORNES:
+		var b: Dictionary = BORNES[id]
+		var t := Fab.t_pos(b["pos"], Vector3(0, float(b["angle"]), 0))
+		_lampe("Lampe_" + id, t * Vector3(0, 2.4, 0.9), Color("#fff2dc"), 0.6, 3.0, COUCHES[b["zone"]])
+
+
+## Pose le luminaire et rend la hauteur de sa lumière.
+func _luminaire(zone: String, forme: String, q: Vector2, couleur: Color) -> float:
+	var lot: Fab.Lot = lots[zone]
+	var h := hauteur(zone)
+	var vif := Fab.emissif("luminaire_controle_" + zone, couleur, 1.5)
+	var noir := Fab.simple("luminaire_noir_controle", Color("#1d1e20"), 0.5)
+	match forme:
+		"plafonnier":
+			lot.cylindre(0.24, 0.06, Fab.t_pos(Vector3(q.x, h - 0.03, q.y)), vif, 20)
+		"suspendue":
+			lot.cylindre(0.01, 1.0, Fab.t_pos(Vector3(q.x, h - 0.5, q.y)), noir, 6)
+			var cone := CylinderMesh.new()
+			cone.top_radius = 0.07
+			cone.bottom_radius = 0.34
+			cone.height = 0.24
+			cone.radial_segments = 20
+			cone.rings = 1
+			lot.ajouter(cone, Fab.t_pos(Vector3(q.x, h - 1.1, q.y)), noir)
+			lot.cylindre(0.26, 0.02, Fab.t_pos(Vector3(q.x, h - 1.225, q.y)), vif, 20)
+			return h - 1.35
+		"neon":
+			lot.boite(Vector3(0.22, 0.05, 1.5), Fab.t_pos(Vector3(q.x, 2.78, q.y)), noir)
+			lot.boite(Vector3(0.06, 0.05, 1.4), Fab.t_pos(Vector3(q.x, 2.74, q.y)), vif)
+			for cote in [-0.6, 0.6]:
+				lot.cylindre(0.006, h - 2.8, Fab.t_pos(Vector3(q.x, (h + 2.8) / 2, q.y + cote)), noir, 6)
+			return 2.6
+		"globe":
+			lot.cylindre(0.008, 0.3, Fab.t_pos(Vector3(q.x, h - 0.15, q.y)), noir, 6)
+			var boule := SphereMesh.new()
+			boule.radius = 0.17
+			boule.height = 0.34
+			boule.radial_segments = 20
+			boule.rings = 10
+			lot.ajouter(boule, Fab.t_pos(Vector3(q.x, h - 0.45, q.y)), vif)
+			return h - 0.6
+		"inactinique":
+			lot.boite(Vector3(0.34, 0.16, 0.22), Fab.t_pos(Vector3(q.x, h - 0.08, q.y)), noir)
+			lot.boite(Vector3(0.28, 0.02, 0.16), Fab.t_pos(Vector3(q.x, h - 0.165, q.y)), vif)
+			return h - 0.4
+		"dalle":
+			for dz in [-2.5, 0.9]:
+				lot.boite(Vector3(1.6, 0.03, 1.6), Fab.t_pos(Vector3(q.x, h - 0.012, q.y + dz)), vif)
+		"applique":
+			lot.cylindre(0.12, 0.08, Fab.t_pos(Vector3(q.x, h - 0.04, q.y)), noir, 16)
+			lot.cylindre(0.09, 0.02, Fab.t_pos(Vector3(q.x, h - 0.085, q.y)), vif, 16)
+			return h - 0.6
+		"verriere":
+			lot.boite(Vector3(3.6, 0.03, 4.4), Fab.t_pos(Vector3(q.x, h - 0.012, q.y)), vif)
+			for i in 4:
+				lot.boite(Vector3(0.05, 0.05, 4.4), Fab.t_pos(Vector3(q.x - 1.8 + i * 1.2, h - 0.04, q.y)), noir)
+	return h - 0.45
+
+
+func _lampe(nom: String, pos: Vector3, couleur: Color, energie: float, portee: float, couche: int) -> void:
+	var l := OmniLight3D.new()
+	l.name = nom
+	l.light_color = couleur
+	l.light_energy = energie
+	l.omni_range = portee
+	l.omni_attenuation = 1.1
+	l.light_cull_mask = couche | 3
+	l.position = pos
+	lumieres.add_child(l)
 
 
 # =========================================================================
@@ -664,7 +884,7 @@ func destination_permise(p: Vector3) -> bool:
 
 
 func dans_limites(p: Vector3) -> bool:
-	if p.y < -0.3 or p.y > H + 0.3:
+	if p.y < -0.3 or p.y > hauteur("liaison") + 0.3:
 		return false
 	for z in ZONES:
 		if (ZONES[z] as Rect2).grow(E).has_point(Vector2(p.x, p.z)):

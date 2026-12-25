@@ -23,6 +23,7 @@ func lancer() -> void:
 	Jeu.en_vr = false
 	_plan()
 	var p := await _neuf()
+	_decor(p)
 	await _portes(p)
 	await _marche(p)
 	await _seuil(p)
@@ -255,3 +256,34 @@ func _sauvegarde() -> void:
 	var refuse: bool = not Jeu.commencer_visite(CentreControle.CHAPITRE)
 	Jeu.CHEMIN_TEMP = temp2
 	t.ok(propose and refuse and not Jeu.visite and Jeu.session_ouverte and Jeu.a("cle") and temp == Jeu.CHEMIN_SAUVEGARDE, "CX13 si la partie ne peut pas être écrite, la visite ne commence pas et la partie reste ouverte")
+
+
+## v73 : chaque salle a son décor, les modèles tiennent dans leur boîte solide, tout reste lisible.
+func _decor(p: CentreControle) -> void:
+	var murs := {}
+	var sols := {}
+	var bas := []
+	for z in CentreControle.ZONES:
+		murs[p.mur_de(z)] = true
+		var d: Dictionary = CentreControle.AMBIANCES[z]
+		sols[(d["sol"][0] as Color).to_html()] = true
+		if CentreControle.hauteur(z) < CentreControle.H_PORTE + 0.5:
+			bas.append(z)
+	t.ok(murs.size() == 10 and sols.size() == 10 and bas.is_empty(), "CX15 les dix lieux ont chacun leur mur et leur sol, et la plaque des portes tient sous chaque plafond %s" % [bas])
+	var debords := []
+	for m in CentreControle.MEUBLES:
+		var maille := p.decor.maillage(m[4])
+		if maille == null:
+			debords.append(str(m[4]) + " absent")
+			continue
+		var boite: AABB = Transform3D(Basis(Vector3.UP, deg_to_rad(m[5])), Vector3.ZERO) * maille.get_aabb()
+		var solide := AABB(Vector3(-m[1].x / 2, 0, -m[1].z / 2), m[1]).grow(0.03)
+		if not solide.encloses(boite):
+			debords.append("%s %s" % [m[4], boite])
+	t.ok(debords.is_empty(), "CX16 chaque meuble tient dans sa boîte solide, à 3 cm près : on ne traverse rien %s" % [debords])
+	var sombres := []
+	for id in CentreControle.BORNES:
+		var l := p.lumieres.get_node_or_null("Lampe_" + id) as OmniLight3D
+		if l == null or l.light_color.get_luminance() < 0.8 or not (l.light_cull_mask & int(CentreControle.COUCHES[CentreControle.BORNES[id]["zone"]])):
+			sombres.append(id)
+	t.ok(sombres.is_empty(), "CX17 une lampe blanche éclaire chaque borne, même dans la chambre noire %s" % [sombres])
