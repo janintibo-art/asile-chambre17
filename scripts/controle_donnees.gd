@@ -53,3 +53,17 @@ const AIDES := {
 		"Prends celui qui te ressemble. L'histoire s'en souviendra, la porte non.",
 	],
 }
+
+## Preuves facultatives et bêtises (v75).
+const PREUVES := {
+	"P91": ["Étiquette d'une boîte de bande", "BANDE N° 17, CABINE 2\n\nContenu : effacé.\nMotif : une voix de trop.\n\nÀ la main, dessous :\n« On a effacé les cinq pour être sûrs d'avoir la bonne. »"],
+	"P92": ["Étiquette du crochet vide", "CROCHET EN TROP\n\nRendu au service à 15 h 25. Le manteau est à réclamer au magasin.\n\nRéponse du magasin, agrafée derrière :\n« Quel manteau ? Il n'y a jamais eu de crochet. »"],
+	"P93": ["Papier pincé sur le séchoir", "Vue 17-A retirée du fil à 17 h 05.\nRemplacée par la vue 17-B, refaite avec du matériel emprunté à la salle de repos.\n\nMerci de rendre le matériel et de l'arroser."],
+	"P94": ["Brouillon de la version officielle", "« Ils étaient » : cinq, barré. Quatre, barré. « Au complet », gardé.\n\nDans la marge :\n« Plus court. Plus calme. Et si quelqu'un compte, dites que c'est une question de point de vue. »"],
+}
+const BETISES := {
+	"cafe": "A bu trois cafés, dont un seul contenait du café.",
+	"antenne": "A parlé dans un micro qui lui a demandé de se taire, poliment.",
+	"employe": "A consulté le palmarès des employés du mois. Une chaise est en tête.",
+	"temoin": "A interrogé une plante verte sur son emploi du temps.",
+}

@@ -943,6 +943,68 @@ def amb_projecteur():
 	ecrire("amb_projecteur", passe_bas(x, 6000), True)
 
 
+# --- Le centre de contrôle (v75, chapitre 9) : des machines qui parlent entre elles -----------
+
+@son
+def amb_relais():
+	"""Une armoire à relais : bourdonnement du transformateur et petites rafales de contacts."""
+	d = 12.5
+	tt = t(d)
+	x = 0.1 * np.sin(2 * np.pi * 100 * tt) + 0.05 * np.sin(2 * np.pi * 300 * tt + 0.4) + passe_bande(rose(d), 80, 500) * 0.12
+	n = int(0.03 * SR)
+	pos = 0.3
+	while pos < d - 0.8:
+		for k in range(int(rng.integers(1, 6))):
+			coup = passe_bande(rng.standard_normal(n), 1300, 4800) * np.exp(-np.arange(n) / (0.003 * SR))
+			poser(x, coup * rng.uniform(0.25, 0.7), pos + k * 0.075)
+		pos += rng.uniform(0.35, 1.3)
+	ecrire("amb_relais", passe_bas(x, 6000), True)
+
+
+@son
+def amb_bande():
+	"""Un magnétophone qui tourne sur une bande vide : souffle, moteur, et la bobine un peu voilée."""
+	d = 10.5
+	tt = t(d)
+	x = passe_bande(rose(d), 900, 6000) * (0.3 + 0.06 * np.sin(2 * np.pi * 0.8 * tt))
+	x += 0.07 * np.sin(2 * np.pi * 50 * tt) + 0.03 * np.sin(2 * np.pi * 150 * tt)
+	m = int(0.16 * SR)
+	for k in range(int(d * 0.8)):
+		frotte = passe_bande(rng.standard_normal(m), 400, 1800) * np.hanning(m)
+		poser(x, frotte * 0.16, 0.3 + k / 0.8)
+	ecrire("amb_bande", x, True)
+
+
+@son
+def amb_onde():
+	"""Un récepteur d'ondes courtes la nuit : souffle qui va et vient, sifflement qui glisse."""
+	d = 16.5
+	tt = t(d)
+	lent = 0.6 + 0.4 * np.sin(2 * np.pi * tt / 8.0)
+	x = passe_bande(rose(d), 350, 2600) * 0.4 * lent
+	f = 640 + 130 * np.sin(2 * np.pi * tt / 16.0) + 25 * np.sin(2 * np.pi * 0.31 * tt)
+	x += np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.045 * (1.3 - lent)
+	for k in range(5):
+		b = np.sin(2 * np.pi * 880 * t(0.09)) * np.hanning(int(0.09 * SR))
+		poser(x, b * 0.11, 9.0 + k * 0.3)
+	ecrire("amb_onde", passe_bas(x, 3200), True)
+
+
+@son
+def sfx_cafe():
+	"""La machine à café : une pièce de moteur, un hoquet, le filet dans le gobelet."""
+	d = 2.6
+	tt = t(d)
+	x = np.sign(np.sin(2 * np.pi * 62 * tt)) * 0.1 * ((tt > 0.1) & (tt < 0.9))
+	x += passe_bande(rose(d), 300, 1500) * 0.4 * ((tt > 0.1) & (tt < 0.9))
+	filet = passe_bande(bruit(d), 700, 3800) * 0.3 * np.clip((tt - 1.0) * 8, 0, 1) * np.clip((2.35 - tt) * 6, 0, 1)
+	x += resonance(filet, 1400, 2.0) + filet * 0.3
+	for pos in (0.02, 0.94, 2.4):
+		m = int(0.06 * SR)
+		poser(x, passe_bande(bruit(0.06), 200, 1400) * np.exp(-np.arange(m) / (0.012 * SR)) * 0.9, pos)
+	ecrire("sfx_cafe", passe_bas(x, 6500))
+
+
 def main():
 	noms = sys.argv[1:] or list(SONS)
 	inconnus = [n for n in noms if n not in SONS]

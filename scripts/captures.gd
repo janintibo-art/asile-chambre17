@@ -1288,7 +1288,7 @@ func _sortie() -> void:
 	print("captures terminées")
 
 
-## Le centre de contrôle (--chapitre=9) : q01 à q27, toutes portes ouvertes.
+## Le centre de contrôle (--chapitre=9) : q01 à q35, toutes portes ouvertes.
 func _controle() -> void:
 	var a: CentreControle = principal.controle
 	var ui: CanvasLayer = principal.interface
@@ -1339,6 +1339,19 @@ func _controle() -> void:
 	for id in EnigmesControle.ETAPES:
 		var r := EnigmesControle.repere(id)
 		vues.append(["q%d_poste_%s" % [int(id.right(2)) - 44, id], r * Vector3(0, 1.62, 1.15), r * Vector3(0, 1.3, -0.24)])
+	# Ce qui est facultatif (v75).
+	a.extras.cafes = 2
+	a.extras.montrer()
+	vues.append_array([
+		["q28_etiquette_de_bande", Vector3(199.8, 1.55, 7.3), Vector3(199.8, 1.15, 8.6)],
+		["q29_crochet_vide", Vector3(196.3, 1.6, 11.9), Vector3(197.6, 1.35, 11.8)],
+		["q30_papier_du_sechoir", Vector3(201.8, 1.5, 10.6), Vector3(201.7, 1.1, 9.4)],
+		["q31_brouillon", Vector3(216.0, 1.6, 12.95), Vector3(216.0, 0.8, 13.8)],
+		["q32_machine_a_cafe", Vector3(194.0, 1.5, 18.2), Vector3(192.6, 1.15, 18.4)],
+		["q33_employe_du_mois", Vector3(193.4, 1.55, 16.6), Vector3(192.0, 1.5, 16.7)],
+		["q34_plante", Vector3(196.5, 1.5, 17.9), Vector3(197.5, 0.7, 19.4)],
+		["q35_micro", Vector3(225.8, 1.55, 17.9), Vector3(225.9, 1.0, 19.2)],
+	])
 	for v in vues:
 		vue(v[1], v[2], 75.0)
 		await capturer(v[0], 12)

@@ -968,7 +968,7 @@ func etat() -> Dictionary:
 	var cap = centre.cap_depart if c == null else (float(centre.lire_cap.call()) if centre.lire_cap.is_valid() else null)
 	return {"version": VERSION_ETAT, "faits": centre.faits.duplicate(), "visites": centre.visites.keys(), "duree": centre.duree,
 		"pos": [p.x, p.z], "cap": cap, "cases": contenu.duplicate(), "fils": fils.duplicate(), "negatif": negatif.duplicate(),
-		"place": place, "natures": natures.duplicate(), "gardee": gardee_c, "choix": choix, "notes": notes.duplicate(), "aides": aides.duplicate()}
+		"place": place, "natures": natures.duplicate(), "gardee": gardee_c, "choix": choix, "notes": notes.duplicate(), "aides": aides.duplicate(), "extras": centre.extras.etat()}
 
 
 ## Écrit la visite. Faux si rien n'a été écrit ; « echec » dit si c'est une vraie panne.
@@ -1067,6 +1067,7 @@ func restaurer(d: Dictionary) -> bool:
 	for id in centre.faits:
 		figer(id)
 	centre.remettre_en_etat()
+	centre.extras.restaurer(d.get("extras"))
 	_montrer()
 	var pos := EnigmesPavillon._liste(d.get("pos"))
 	if pos.size() == 2:

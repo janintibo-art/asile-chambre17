@@ -8,7 +8,7 @@ extends Node
 ## Muet pendant les tests, les captures et les parcours de mesure (active = false).
 
 const MORCEAUX := {1: "mus_chambre", 2: "mus_aile", 3: "mus_archives", 4: "mus_sous_sol",
-	5: "mus_labo", 6: "mus_sortie", 7: "mus_cour", 8: "mus_pavillon"}
+	5: "mus_labo", 6: "mus_sortie", 7: "mus_cour", 8: "mus_pavillon", 9: "mus_controle"}
 const MENACES := {4: "mus_menace", 5: "mus_menace", 6: "mus_menace", 7: "mus_menace_cour"}
 
 const DB_ACCUEIL := -3.0

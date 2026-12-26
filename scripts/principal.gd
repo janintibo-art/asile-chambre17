@@ -1522,9 +1522,7 @@ func _changer_visite() -> void:
 
 
 func _lancer_visite() -> void:
-	# Le centre de contrôle n'a pas encore sa musique.
-	if controle == null:
-		Musique.chapitre(Pavillon.CHAPITRE)
+	Musique.chapitre(CentreControle.CHAPITRE if controle != null else Pavillon.CHAPITRE)
 	interface.fermer_ecran()
 	_bloquer(false)
 	interface.fondre(1.0, 0.0, 2.0)

@@ -442,6 +442,34 @@ def mus_pavillon():
 	return salle(bande(piano, 0.0035, 0.45) + boite * 0.8 + fond * 0.4, 3.0, 0.45, 2600)
 
 
+@musique(-24)
+def mus_controle():
+	"""Chapitre 9 : une station qui émet dans le vide. Cinq bips par appel ; dès le milieu du morceau
+	il n'en reste que quatre, et le silence du cinquième dure exactement sa place. Tout à la fin, le
+	cinquième répond, seul, de très loin."""
+	D, T = 92.0, 0.62
+	bips, basse = [], []
+	for k in range(13):
+		x = 4.0 + k * 10 * T
+		for j in range(5 if k < 6 else 4):
+			bips.append((x + j * T, 0.16, 83, 74 - 4 * j))
+		basse.append((x, 9 * T, (36, 36, 32, 31, 36, 29)[k % 6], 74))
+	poste = filtre(jouer(VIBRAPHONE, bips, D) + jouer(VERRE, [(a, .3, h, f - 26) for a, _, h, f in bips], D) * 0.4, "low", 2600)
+	# 3-1-7 au vibraphone, comme entendu au téléphone ; l'orgue répond juste à côté.
+	appel = []
+	for x in (16.4, 41.2, 66.0):
+		appel += [(x, 3, 75, 62), (x + 4 * T, 3, 72, 58), (x + 8 * T, 7, 71, 66)]
+	voix = filtre(filtre(jouer(VIBRAPHONE, appel, D, glisse=[(0, 0), (40, 0), (60, -.35), (D, -.5)]), "high", 420), "low", 2300)
+	orgue = jouer(ORGUE, [(22, 13, 47, 44), (22, 13, 54, 40), (47, 14, 48, 46), (47, 14, 54, 44), (47, 14, 59, 40), (70, 14, 47, 48), (70, 14, 48, 40), (70, 14, 53, 44)], D,
+		[(0, 0), (22, 0), (28, .5), (35, .1), (47, 0), (54, .7), (61, .1), (70, 0), (78, .9), (84, .1), (D, 0)])
+	cordes = jouer(TREMOLO, grappe(66, 6, 50, 14, 60) + grappe(71, 7, 71, 13, 66), D, [(0, 0), (50, 0), (62, .5), (64, 0), (71, 0), (82, .7), (84.5, 0), (D, 0)])
+	respire = [p for x, l, _, _ in basse for p in ((x, .1), (x + l * .45, .9), (x + l * .97, .05))]
+	contre = salle(jouer(CONTREBASSE, basse, D, [(0, 0)] + respire + [(D, 0)]), 4.0, 0.4, 900)
+	fin = jouer(VIBRAPHONE, [(87.0, 4, 83, 40)], D)
+	onde = souffle(D, 700, 2400, 3.0) * 0.03 * courbe(D, [(0, 0), (4, 1), (82, 1), (85, .15), (D, 0)])
+	return salle(poste * 1.25, 2.2, 0.35, 3000) + salle(bande(voix, 0.005, 0.7), 5.0, 0.65, 2400) + salle(orgue * 0.45 + cordes * 0.4, 7.0, 0.8, 1700) + contre * 0.42 + salle(fin, 8.0, 0.9, 1600) * 0.8 + onde
+
+
 def _menace(D, mesure, bars, aigu, cloche=False):
 	"""La menace : 17 petits temps par mesure (4+4+4+5), on ne peut jamais marcher dessus."""
 	q = mesure / 17

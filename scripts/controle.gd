@@ -1,7 +1,8 @@
 class_name CentreControle
 extends Node3D
 ## Chapitre 9 : « Le centre de contrôle » (v72 : plan et visite ; v73 : un décor par salle, voir
-## AMBIANCES ; v74 : les énigmes, dans controle_enigmes.gd).
+## AMBIANCES ; v74 : les énigmes, dans controle_enigmes.gd ; v75 : sons dans controle_ambiance.gd,
+## preuves et gags dans controle_extras.gd).
 ##
 ## Le chapitre n'est pas encore dans la campagne (Jeu.CHAPITRES reste à 8) : ni drapeau, ni objet
 ## dans la partie. La visite a son propre fichier. On y entre par le menu Partie ou « --visite-controle ».
@@ -243,6 +244,8 @@ var faits: Array = []
 var visites: Dictionary = {}
 var duree := 0.0
 var enigmes: EnigmesControle
+var ambiance: AmbianceControle
+var extras: ExtrasControle
 ## Le rapport de la visite (E72), vide jusqu'au dernier sas ; ensuite il ne change plus.
 var rapport: Dictionary = {}
 ## Donne la direction du regard du joueur (principal.gd) ; vide dans les tests.
@@ -285,6 +288,12 @@ func _ready() -> void:
 	enigmes = EnigmesControle.new(self)
 	add_child(enigmes)
 	enigmes.construire()
+	ambiance = AmbianceControle.new(self)
+	add_child(ambiance)
+	ambiance.construire()
+	extras = ExtrasControle.new(self)
+	add_child(extras)
+	extras.construire()
 	for v in VITRES:
 		_vitre(v)
 	for h in HABILLAGE:
@@ -296,7 +305,6 @@ func _ready() -> void:
 		(lots[z] as Fab.Lot).valider(self, "Decor_" + z, COUCHES[z])
 	zone_niveau = _zone_joueur("ZoneNiveau", EMPRISE)
 	Sons.etouffer_couloir(false)
-	Sons.ambiance(self, "amb_ventilation", Vector3(204.0, 2.8, 8.0), -22.0, 4.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -312,7 +320,9 @@ func _physics_process(delta: float) -> void:
 		visites[z] = true
 	if faits.has("E71") and porte_ouverte("sortie") and corps_au_seuil():
 		chapitre_fini = true
-		rapport = {"duree": duree, "lieux": visites.size(), "notes": enigmes.notes.size(), "aides": enigmes.aides.values().reduce(func(a, b): return a + b, 0), "choix": enigmes.choix}
+		rapport = {"duree": duree, "lieux": visites.size(), "notes": enigmes.notes.size(), "aides": enigmes.aides.values().reduce(func(a, b): return a + b, 0), "choix": enigmes.choix,
+			"preuves": extras.preuves.size(), "betises": extras.betises.size()}
+		arreter_narration()
 		arreter_narration()
 		fin_visite.emit()
 
@@ -607,6 +617,9 @@ func valider(id: String) -> bool:
 	if id == "E71":
 		texte = "%s %s" % [EnigmesControle.CHOIX[enigmes.choix][3], texte]
 	Jeu.dire(texte, 8.0)
+	if id == "E67":
+		# On vient d'entendre la chaise partir : les machines se taisent un instant.
+		ambiance.faire_silence(6.0)
 	for nom in PORTES:
 		var si: Array = PORTES[nom].get("si", [])
 		if si.has(id) and manque(si) == "":
@@ -962,3 +975,5 @@ func arreter_narration() -> void:
 		if (tw as Tween).is_valid():
 			(tw as Tween).kill()
 	_tweens.clear()
+	ambiance.arreter()
+	extras.arreter()

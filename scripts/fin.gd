@@ -98,8 +98,9 @@ const CHOIX_CONTROLE := ["tu as gardé les faits avec toi", "tu as transmis les 
 ## Le rapport figé au passage du dernier sas (E72).
 static func texte_controle(r: Dictionary) -> String:
 	var s := int(r["duree"])
-	return "Le dossier est cohérent : cinq personnes à la table, et un compte rendu changé à 17 h. À la fin, %s.\n\nDurée : %d min %02d. Lieux vus : %d sur %d. Documents au carnet : %d sur %d. Aides demandées : %d.\n\nLes sons, la musique et les secrets de ce chapitre arrivent dans la prochaine version." % [
-		CHOIX_CONTROLE[clampi(r["choix"], 0, 2)], s / 60, s % 60, r["lieux"], CentreControle.ZONES.size(), r["notes"], EnigmesControle.NOTES.size(), r["aides"]]
+	return "Le dossier est cohérent : cinq personnes à la table, et un compte rendu changé à 17 h. À la fin, %s.\n\nDurée : %d min %02d. Lieux vus : %d sur %d. Documents au carnet : %d sur %d. Aides demandées : %d. Preuves facultatives : %d sur %d. Bêtises : %d sur %d." % [
+		CHOIX_CONTROLE[clampi(r["choix"], 0, 2)], s / 60, s % 60, r["lieux"], CentreControle.ZONES.size(), r["notes"], EnigmesControle.NOTES.size(), r["aides"],
+		r["preuves"], ExtrasControle.PREUVES.size(), r["betises"], ExtrasControle.BETISES.size()]
 
 
 ## Écran de fin de la visite du pavillon : le rapport figé au passage du sas (v70).
