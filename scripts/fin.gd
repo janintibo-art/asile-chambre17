@@ -89,12 +89,17 @@ const TITRE_VISITE := "Visite terminée"
 const TEXTE_VISITE := "Le sas de sortie s'est refermé derrière toi. Le pavillon continue sans toi, au même programme."
 
 
-## Visite du centre de contrôle (v72).
-const INTRO_CONTROLE := "Le centre de contrôle, avec son décor mais encore sans énigmes. Rien n'est sauvegardé ici, ta partie est gardée."
+## Visite du centre de contrôle (v72, énigmes en v74).
+const INTRO_CONTROLE := "Le centre de contrôle. C'est ici que l'on écrivait la version officielle. Une visite à part, ta partie est gardée."
+const REPRISE_CONTROLE := "La visite du centre de contrôle reprend là où tu l'avais laissée."
+const CHOIX_CONTROLE := ["tu as gardé les faits avec toi", "tu as transmis les faits", "tu as demandé à voir T-06"]
 
 
-static func texte_controle(secondes: float, vus: int, total: int) -> String:
-	return "Tu as vu %d lieux sur %d en %d min %02d. Les énigmes, les sons et la musique arrivent dans les prochaines versions." % [vus, total, int(secondes) / 60, int(secondes) % 60]
+## Le rapport figé au passage du dernier sas (E72).
+static func texte_controle(r: Dictionary) -> String:
+	var s := int(r["duree"])
+	return "Le dossier est cohérent : cinq personnes à la table, et un compte rendu changé à 17 h. À la fin, %s.\n\nDurée : %d min %02d. Lieux vus : %d sur %d. Documents au carnet : %d sur %d. Aides demandées : %d.\n\nLes sons, la musique et les secrets de ce chapitre arrivent dans la prochaine version." % [
+		CHOIX_CONTROLE[clampi(r["choix"], 0, 2)], s / 60, s % 60, r["lieux"], CentreControle.ZONES.size(), r["notes"], EnigmesControle.NOTES.size(), r["aides"]]
 
 
 ## Écran de fin de la visite du pavillon : le rapport figé au passage du sas (v70).

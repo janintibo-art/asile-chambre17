@@ -1,6 +1,7 @@
 class_name TestsControle
 extends RefCounted
-## Tests de la v72 : la maquette du centre de contrôle (chapitre 9), en visite hors de la campagne.
+## Tests des v72 et v73 : le plan et le décor du centre de contrôle (chapitre 9), en visite hors de la
+## campagne. Les énigmes sont dans tests_controle_enigmes.gd.
 ## Groupe « controle72 ».
 
 const PAS := 0.25
@@ -233,9 +234,9 @@ func _sauvegarde() -> void:
 		for e in menu.entrees():
 			l.append(str(e["texte"]))
 		libelles.append("|".join(l))
-	var bon_menu := true
+	var bon_menu: bool = libelles[0].contains("Visite du centre de contrôle") and libelles[0].contains("Revenir à ma partie") and libelles[0].contains("Recommencer la visite") and libelles[0].contains(CentreControle.OBJECTIFS["E68"]) and libelles[1].contains(CentreControle.OBJECTIFS["E68"]) and libelles[1].contains("Relire : Transcription") and libelles[2].contains("les traces") and libelles[2].contains("niveau 1 sur 3")
 	for l in libelles:
-		bon_menu = bon_menu and l.contains("Visite du centre de contrôle") and l.contains("Revenir à ma partie") and l.contains("Recommencer la visite") and l.contains(CentreControle.OBJECTIFS["E68"]) and not l.contains("chapitre")
+		bon_menu = bon_menu and not l.contains("chapitre")
 	bon_menu = bon_menu and Mesures.chapitre_mesure() == 9 and Mesures.etape_mesure() == "E68"
 	menu.changer_page("affichage")
 	bon_menu = bon_menu and menu.entrees().size() > 8

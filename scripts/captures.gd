@@ -1288,7 +1288,7 @@ func _sortie() -> void:
 	print("captures terminées")
 
 
-## Le centre de contrôle en maquette (v72, --chapitre=9) : q01 à q13, toutes portes ouvertes.
+## Le centre de contrôle (--chapitre=9) : q01 à q27, toutes portes ouvertes.
 func _controle() -> void:
 	var a: CentreControle = principal.controle
 	var ui: CanvasLayer = principal.interface
@@ -1301,6 +1301,19 @@ func _controle() -> void:
 	await get_tree().create_timer(1.0).timeout
 	for nom in a.bloqueurs:
 		a.ouvrir_porte(nom, false)
+	# Des énigmes en cours, comme on les voit en jouant.
+	var e := a.enigmes
+	for c in [["E65_1", "E65_FILS"], ["E65_2", "E65_VOIX"], ["E67_1", "E67_C"], ["E67_2", "E67_E"], ["E70_1", "E70_NEGATIF"]]:
+		e.placer(c[0], e.pieces[c[1]], false)
+	e.fils = [3, 0, -1, -1]
+	e.ligne = 2
+	e.negatif = [1, 1, 0]
+	e.place = 1
+	e.natures = [0, 1, 1, -1, -1, -1]
+	e.gardee_c = 1
+	e.choix = 1
+	e._montrer()
+	(e._textes["Mot"] as Label3D).text = e.texte_note("C94")
 	var vues := [
 		["q01_sas_vers_les_postes", Vector3(175.0, 1.62, 13.6), Vector3(182.0, 1.3, 14.6)],
 		["q02_postes", Vector3(181.0, 1.62, 16.4), Vector3(190.0, 1.2, 12.0)],
@@ -1315,7 +1328,17 @@ func _controle() -> void:
 		["q11_decision", Vector3(212.4, 1.62, 11.4), Vector3(218.0, 1.1, 18.6)],
 		["q12_liaison", Vector3(223.4, 1.62, 16.0), Vector3(226.6, 1.2, 9.6)],
 		["q13_dernier_sas", Vector3(232.4, 1.62, 13.0), Vector3(236.0, 1.3, 14.8)],
+		["q15_plan_des_postes", Vector3(189.2, 1.55, 17.6), Vector3(189.4, 1.2, 19.8)],
+		["q16_plaque_des_horloges", Vector3(184.6, 1.6, 11.0), Vector3(184.6, 1.6, 9.0)],
+		["q17_regle_des_relais", Vector3(184.6, 1.6, 7.0), Vector3(183.6, 1.5, 9.0)],
+		["q18_regle_sur_l_armoire", Vector3(186.5, 1.6, 1.4), Vector3(186.5, 1.4, -0.4)],
+		["q19_documents", Vector3(210.0, 1.6, 2.7), Vector3(210.0, 1.0, 4.2)],
+		["q20_mot_du_sas", Vector3(233.0, 1.6, 16.2), Vector3(233.0, 1.55, 18.0)],
 	]
+	# Chaque poste, vu par le joueur debout devant.
+	for id in EnigmesControle.ETAPES:
+		var r := EnigmesControle.repere(id)
+		vues.append(["q%d_poste_%s" % [int(id.right(2)) - 44, id], r * Vector3(0, 1.62, 1.15), r * Vector3(0, 1.3, -0.24)])
 	for v in vues:
 		vue(v[1], v[2], 75.0)
 		await capturer(v[0], 12)

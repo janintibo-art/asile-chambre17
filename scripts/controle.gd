@@ -1,10 +1,10 @@
 class_name CentreControle
 extends Node3D
-## Chapitre 9 : « Le centre de contrôle » (v72 : plan et visite ; v73 : un décor par salle, voir AMBIANCES).
+## Chapitre 9 : « Le centre de contrôle » (v72 : plan et visite ; v73 : un décor par salle, voir
+## AMBIANCES ; v74 : les énigmes, dans controle_enigmes.gd).
 ##
-## Le chapitre n'est pas dans la campagne : ni drapeau, ni objet, ni sauvegarde (Jeu.CHAPITRES reste
-## à 8 tant que les énigmes ne sont pas faites). Tout l'avancement de la visite est ici, dans
-## « faits », et disparaît avec le décor. On y entre par le menu Partie ou « --visite-controle ».
+## Le chapitre n'est pas encore dans la campagne (Jeu.CHAPITRES reste à 8) : ni drapeau, ni objet
+## dans la partie. La visite a son propre fichier. On y entre par le menu Partie ou « --visite-controle ».
 ##
 ## Plan : on arrive par le sas de sortie du pavillon (reconstruit), puis la salle des postes. Au nord,
 ## les relais et les cabines de voix ; on redescend par la salle de repos, qui rouvre sur les postes
@@ -120,23 +120,29 @@ const VITRES := [
 ]
 const VITRE_BAS := 0.95
 
-## Une borne par énigme à venir : un seul bouton, à l'endroit où l'énigme sera. « si » : étapes
-## nécessaires. « futur » : ce que l'énigme demandera.
+## Le poste de chaque énigme. « si » : étapes nécessaires. « corps » et « bord » : ses matières.
 const BORNES := {
-	"E65": {"zone": "postes", "pos": Vector3(186.0, 0, 18.9), "angle": 180.0, "titre": "LE PLANNING DES POSTES", "si": [],
-		"futur": "Retrouver qui tenait chaque poste.", "fait": "La salle des relais s'ouvre, au nord."},
-	"E66": {"zone": "relais", "pos": Vector3(182.0, 0, 3.5), "angle": 90.0, "titre": "LES RELAIS", "si": ["E65"],
-		"futur": "Relier les lignes par couleur et par symbole.", "fait": "Les cabines de voix s'ouvrent, derrière la vitre."},
-	"E67": {"zone": "cabines", "pos": Vector3(199.0, 0, -0.4), "angle": 0.0, "titre": "LA CONVERSATION COUPÉE", "si": ["E66"],
-		"futur": "Remettre une conversation dans l'ordre.", "fait": "La salle de repos s'ouvre. Elle ramène aux postes et mène aux traces."},
-	"E68": {"zone": "traces", "pos": Vector3(204.0, 0, 14.5), "angle": -90.0, "titre": "LES TRACES", "si": ["E67"],
-		"futur": "Comparer une photo et son négatif.", "fait": "La salle des incidents s'ouvre, au nord."},
-	"E69": {"zone": "incidents", "pos": Vector3(210.0, 0, -0.4), "angle": 0.0, "titre": "LE CALENDRIER", "si": ["E68"],
-		"futur": "Séparer l'événement, l'enregistrement et la correction.", "fait": "L'atelier de décision s'ouvre, et son raccourci vers les traces aussi."},
-	"E70": {"zone": "decision", "pos": Vector3(217.0, 0, 19.2), "angle": 180.0, "titre": "LES TROIS CONCLUSIONS", "si": ["E69"],
-		"futur": "Garder la conclusion que les faits soutiennent.", "fait": "La liaison s'ouvre."},
-	"E71": {"zone": "liaison", "pos": Vector3(226.0, 0, 9.9), "angle": 0.0, "titre": "LE CHOIX", "si": ["E70"],
-		"futur": "Garder les faits, les transmettre, ou demander à voir T-06.", "fait": "Le dernier sas s'ouvre."},
+	"E65": {"zone": "postes", "pos": Vector3(186.0, 0, 18.9), "angle": 180.0, "titre": "LE PLANNING DES POSTES", "si": [], "largeur": 2.0,
+		"corps": Color("#6b4426"), "bord": Color("#a8803f"),
+		"consigne": "Rends à chaque poste le jeton de celui qui y travaillait.", "fait": "La salle des relais s'ouvre, au nord."},
+	"E66": {"zone": "relais", "pos": Vector3(182.0, 0, 3.5), "angle": 90.0, "titre": "LES RELAIS", "si": ["E65"], "largeur": 2.0,
+		"corps": Color("#5e625e"), "bord": Color("#8a7430"),
+		"consigne": "Prends une ligne à gauche, puis branche-la à droite.", "fait": "La séance n° 17 arrivait en cabine 2. Les cabines de voix s'ouvrent, derrière la vitre."},
+	"E67": {"zone": "cabines", "pos": Vector3(199.0, 0, -0.4), "angle": 0.0, "titre": "LA CONVERSATION COUPÉE", "si": ["E66"], "largeur": 2.14,
+		"corps": Color("#5a3a22"), "bord": Color("#a9764a"),
+		"consigne": "Remets les cinq bandes bout à bout.", "fait": "La conversation tient d'un seul morceau. La salle de repos s'ouvre : elle ramène aux postes et mène aux traces."},
+	"E68": {"zone": "traces", "pos": Vector3(204.0, 0, 14.5), "angle": -90.0, "titre": "LES TRACES", "si": ["E67"], "largeur": 1.96,
+		"corps": Color("#3a3036"), "bord": Color("#5f3a3a"),
+		"consigne": "Pose le négatif rouge exactement sur le tirage, puis montre la place qui diffère.", "fait": "Cinq personnes sur le négatif, quatre et une plante verte sur le tirage. La salle des incidents s'ouvre, au nord."},
+	"E69": {"zone": "incidents", "pos": Vector3(210.0, 0, -0.4), "angle": 0.0, "titre": "LE CALENDRIER", "si": ["E68"], "largeur": 1.9,
+		"corps": Color("#7f9c8c"), "bord": Color("#3f4a4c"),
+		"consigne": "Pour chaque document : événement, enregistrement ou correction ?", "fait": "Les corrections arrivent toujours après. L'atelier de décision s'ouvre, et son raccourci vers les traces aussi."},
+	"E70": {"zone": "decision", "pos": Vector3(217.0, 0, 19.2), "angle": 180.0, "titre": "LES TROIS CONCLUSIONS", "si": ["E69"], "largeur": 2.1,
+		"corps": Color("#432817"), "bord": Color("#b08a4a"),
+		"consigne": "Pose sous chaque conclusion la preuve qui en parle, puis garde celle qui tient.", "fait": "Le dossier est cohérent. La liaison s'ouvre."},
+	"E71": {"zone": "liaison", "pos": Vector3(226.0, 0, 9.9), "angle": 0.0, "titre": "LE CHOIX", "si": ["E70"], "largeur": 2.0,
+		"corps": Color("#2c3650"), "bord": Color("#8b97b0"),
+		"consigne": "Que fais-tu du dossier ? Les trois réponses ouvrent le dernier sas.", "fait": "Le dernier sas s'ouvre."},
 }
 ## Ce qui manque quand une borne ou une porte refuse.
 const MANQUE := {
@@ -210,7 +216,8 @@ const HABILLAGE := [
 	["decision", "CtDossiersTable", Vector3(216.0, 0.76, 14.2), 0.0],
 ]
 const MODELES := ["res://modeles/controle.glb", "res://modeles/pavillon.glb", "res://modeles/archives.glb", "res://modeles/sortie.glb", "res://modeles/sous_sol.glb"]
-const TAILLE_BORNE := Vector3(0.8, 0.96, 0.5)
+const H_POSTE := 0.86
+const PROFONDEUR_POSTE := 0.6
 ## Fin de la visite : le corps entier dans le dernier sas.
 const ZONE_FINALE := Rect2(231.0, 11.3, 4.6, 6.4)
 const MARGE_SEUIL := 0.25
@@ -228,17 +235,23 @@ var decor: DecorGlb
 var _murs: Dictionary = {}
 var vantaux: Dictionary = {}
 var bloqueurs: Dictionary = {}
-var bornes: Dictionary = {}
 var zone_niveau: Area3D
 var chapitre_fini := false
-## Étapes de la visite déjà faites (E65 à E71), dans l'ordre. Jamais écrit nulle part.
+## Étapes de la visite déjà faites (E65 à E71), dans l'ordre.
 var faits: Array = []
 ## Lieux où le joueur est vraiment passé.
 var visites: Dictionary = {}
 var duree := 0.0
+var enigmes: EnigmesControle
+## Le rapport de la visite (E72), vide jusqu'au dernier sas ; ensuite il ne change plus.
+var rapport: Dictionary = {}
+## Donne la direction du regard du joueur (principal.gd) ; vide dans les tests.
+var lire_cap := Callable()
+## Où la visite reprend (le sas, ou l'endroit où on l'avait laissée) et vers où l'on regarde.
+var depart := DEPART
+var cap_depart := CAP_DEPART
 var _ouvertes: Dictionary = {}
 var _en_ouverture: Dictionary = {}
-var _voyants: Dictionary = {}
 var _tweens: Array = []
 
 
@@ -269,8 +282,9 @@ func _ready() -> void:
 		_porte(nom)
 	for m in MEUBLES:
 		_meuble(m)
-	for id in BORNES:
-		_borne(id)
+	enigmes = EnigmesControle.new(self)
+	add_child(enigmes)
+	enigmes.construire()
 	for v in VITRES:
 		_vitre(v)
 	for h in HABILLAGE:
@@ -298,6 +312,7 @@ func _physics_process(delta: float) -> void:
 		visites[z] = true
 	if faits.has("E71") and porte_ouverte("sortie") and corps_au_seuil():
 		chapitre_fini = true
+		rapport = {"duree": duree, "lieux": visites.size(), "notes": enigmes.notes.size(), "aides": enigmes.aides.values().reduce(func(a, b): return a + b, 0), "choix": enigmes.choix}
 		arreter_narration()
 		fin_visite.emit()
 
@@ -576,72 +591,69 @@ func _meuble(m: Array) -> void:
 	l.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 
 
-func _borne(id: String) -> void:
-	var b: Dictionary = BORNES[id]
-	var t := Fab.t_pos(b["pos"], Vector3(0, float(b["angle"]), 0))
-	var lot: Fab.Lot = lots[b["zone"]]
-	lot.boite(TAILLE_BORNE, t * Fab.t_pos(Vector3(0, TAILLE_BORNE.y / 2, 0)), Fab.simple("borne_maquette", Color("#6f7c86"), 0.8))
-	Fab.collision(monde, TAILLE_BORNE, b["pos"] + Vector3(0, TAILLE_BORNE.y / 2, 0), Vector3(0, float(b["angle"]), 0))
-	# Panneau au-dessus de la borne : le numéro, le nom et ce que l'énigme demandera.
-	lot.boite(Vector3(1.1, 0.62, 0.03), t * Fab.t_pos(Vector3(0, 1.62, -0.2)), Fab.simple("panneau_maquette", Color("#f0ecdf"), 0.8))
-	lot.boite(Vector3(0.05, 0.4, 0.03), t * Fab.t_pos(Vector3(0, 1.15, -0.2)), gris())
-	_texte_borne(t, "%s · %s" % [id, b["titre"]], Vector3(0, 1.80, -0.183), 52, 0.0011)
-	_texte_borne(t, b["futur"], Vector3(0, 1.57, -0.183), 40, 0.0011, 940.0)
-	var n := Bouton.new()
-	n.name = "Borne_" + id
-	n.nom = "Étape " + id
-	n.transform = t * Fab.t_pos(Vector3(0, TAILLE_BORNE.y + 0.03, 0.08))
-	add_child(n)
-	n.forme_boite(Vector3(0.36, 0.1, 0.26))
-	Fab.boite(n, Vector3(0.34, 0.06, 0.24), Vector3.ZERO, Fab.simple("touche_borne", Color("#d8cfae"), 0.6))
-	Fab.texte(n, "VALIDER", Vector3(0, 0.032, 0), 44, 0.0011, Vector3(-90, 0, 0))
-	n.fn_invite = func(_t): return "Étape déjà faite" if faits.has(id) else "Valider l'étape %s (essai)" % id
-	n.sur_activer = func(_t): valider(id)
-	bornes[id] = n
-	var voyant := MeshInstance3D.new()
-	var s := SphereMesh.new()
-	s.radius = 0.03
-	s.height = 0.06
-	s.radial_segments = 12
-	s.rings = 6
-	voyant.mesh = s
-	voyant.transform = t * Fab.t_pos(Vector3(0.3, TAILLE_BORNE.y + 0.03, 0.08))
-	voyant.material_override = Fab.emissif("voyant_attente", Color("#c9812a"), 1.2)
-	add_child(voyant)
-	_voyants[id] = voyant
-
-
-func _texte_borne(t: Transform3D, texte: String, pos: Vector3, police: int, pixel: float, largeur := 0.0) -> void:
-	var l := Fab.texte(self, texte, Vector3.ZERO, police, pixel, Vector3.ZERO, Color("#22241f"))
-	l.transform = t * Fab.t_pos(pos)
-	if largeur > 0.0:
-		l.width = largeur
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-
-
 ## Une étape de la visite. Refusée si une étape d'avant manque ; les portes qu'elle libère s'ouvrent.
 func valider(id: String) -> bool:
 	if chapitre_fini or faits.has(id) or not BORNES.has(id):
 		return false
+	var touche: Node3D = enigmes.boutons["Valider_" + id]
 	var raison := manque(BORNES[id]["si"])
 	if raison != "":
-		refuser(bornes[id], raison)
+		refuser(touche, raison)
 		return false
 	faits.append(id)
-	(_voyants[id] as MeshInstance3D).material_override = Fab.emissif("voyant_fait", Color("#4fa35a"), 1.4)
-	Sons.jouer("sfx_succes", (bornes[id] as Node3D).global_position, -10.0)
-	Jeu.dire(BORNES[id]["fait"], 6.0)
+	enigmes.figer(id)
+	Sons.jouer("sfx_succes", touche.global_position, -10.0)
+	var texte: String = BORNES[id]["fait"]
+	if id == "E71":
+		texte = "%s %s" % [EnigmesControle.CHOIX[enigmes.choix][3], texte]
+	Jeu.dire(texte, 8.0)
 	for nom in PORTES:
 		var si: Array = PORTES[nom].get("si", [])
 		if si.has(id) and manque(si) == "":
 			ouvrir_porte(nom, true)
+	enigmes.enregistrer()
 	return true
+
+
+## Reprise de la visite : les portes comme on les avait laissées, sans son ni animation.
+func remettre_en_etat() -> void:
+	for nom in bloqueurs:
+		var si: Array = PORTES[nom]["si"]
+		if (si.is_empty() and (visites.size() > 1 or not faits.is_empty())) or (not si.is_empty() and manque(si) == ""):
+			ouvrir_porte(nom, false)
+
+
+## Reprend à cette position si un corps y tient dans un lieu ouvert, sinon devant l'énigme du lieu,
+## sinon au départ.
+func choisir_reprise(p: Vector3, cap := NAN) -> void:
+	var zone := nom_zone(p)
+	if zone == "" or not zone_accessible(zone):
+		return
+	if place_libre(p):
+		depart = p
+		if is_finite(cap):
+			cap_depart = wrapf(cap, -PI, PI)
+		return
+	for id in BORNES:
+		if BORNES[id]["zone"] == zone:
+			depart = EnigmesControle.repere(id) * Vector3(0, 0, 0.95)
+			var vers: Vector3 = BORNES[id]["pos"] - depart
+			cap_depart = atan2(-vers.x, -vers.z)
+
+
+## Assez de place pour le corps du joueur, d'après le plan seul (la physique n'est pas encore prête).
+static func place_libre(p: Vector3) -> bool:
+	var q := Vector2(p.x, p.z)
+	for r in emprises():
+		if (r as Rect2).grow(0.35).has_point(q):
+			return false
+	var zone := nom_zone(p)
+	return zone != "" and interieur(zone).grow(-0.35).has_point(q)
 
 
 ## Ce qu'il reste à faire, pour le carnet de la visite.
 const OBJECTIFS := {
-	"E65": "Entrer dans la salle des postes et valider le planning.",
+	"E65": "Entrer dans la salle des postes et compléter le planning.",
 	"E66": "Passer aux relais, au nord de la salle des postes.",
 	"E67": "Entrer dans les cabines de voix, derrière la vitre des relais.",
 	"E68": "Souffler dans la salle de repos, puis rejoindre les traces à l'est.",
@@ -848,7 +860,7 @@ func zone_accessible(zone: String, _vus := {}) -> bool:
 ## Emprise au sol d'une borne (rectangle droit : les bornes sont tournées par quarts de tour).
 static func emprise_borne(id: String) -> Rect2:
 	var b: Dictionary = BORNES[id]
-	var t := Vector2(TAILLE_BORNE.x, TAILLE_BORNE.z)
+	var t := Vector2(b["largeur"], PROFONDEUR_POSTE)
 	if absf(float(b["angle"])) == 90.0:
 		t = Vector2(t.y, t.x)
 	return Rect2(Vector2(b["pos"].x, b["pos"].z) - t / 2, t)
@@ -937,7 +949,7 @@ func corps_joueur() -> Node3D:
 
 func position_joueur() -> Vector3:
 	var c := corps_joueur()
-	return Vector3(c.global_position.x, 0, c.global_position.z) if c != null else DEPART
+	return Vector3(c.global_position.x, 0, c.global_position.z) if c != null else depart
 
 
 func corps_au_seuil() -> bool:

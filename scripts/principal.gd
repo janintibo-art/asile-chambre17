@@ -298,8 +298,13 @@ func _construire() -> void:
 		add_child(controle)
 		Jeu.niveau = controle
 		controle.fin_visite.connect(_fin_visite)
-		depart = CentreControle.DEPART
-		cap = CentreControle.CAP_DEPART
+		# Les images et les parcours ne touchent pas à la visite.
+		if Jeu.visite and not mode_test and dossier_captures == "" and parcours <= 0.0:
+			controle.lire_cap = _cap_joueur
+			controle.enigmes.persistant = true
+			visite_reprise = controle.enigmes.reprendre()
+		depart = controle.depart
+		cap = controle.cap_depart
 		add_child(haut_parleur)
 		haut_parleur.position = CentreControle.HAUT_PARLEUR
 	elif chapitre_construit == 7:
@@ -1449,9 +1454,17 @@ func visiter_pavillon() -> void:
 	_visiter(Pavillon.CHAPITRE)
 
 
-## La maquette du chapitre 9 (v72), par le même chemin.
+## Le chapitre 9 (v72), par le même chemin.
 func visiter_controle() -> void:
 	_visiter(CentreControle.CHAPITRE)
+
+
+## Les énigmes de la visite en cours, pavillon ou centre de contrôle (null : pas de visite). Les deux
+## savent persistant, gardee, enregistrer et effacer.
+func _enigmes_visitees() -> Node:
+	if not Jeu.visite:
+		return null
+	return controle.enigmes if controle != null else (pavillon.enigmes if pavillon != null else null)
 
 
 func _visiter(n: int) -> void:
@@ -1467,7 +1480,8 @@ func _visiter(n: int) -> void:
 
 ## Quitte la visite : retour à l'accueil, qui propose de continuer la vraie partie.
 func quitter_visite() -> void:
-	if pavillon != null and not pavillon.enigmes.gardee():
+	var e = _enigmes_visitees()
+	if e != null and not e.gardee():
 		_visite_non_gardee(quitter_visite, _partir_de_la_visite, "Revenir à ma partie quand même")
 		return
 	_partir_de_la_visite()
@@ -1477,7 +1491,7 @@ func quitter_visite() -> void:
 func _visite_non_gardee(encore: Callable, partir: Callable, texte: String) -> void:
 	interface.fermer_menu()
 	interface.ouvrir_ecran("Visite non enregistrée",
-		"La visite n'a pas pu être écrite. Si tu pars maintenant, ce que tu as fait dans le pavillon depuis le dernier enregistrement sera perdu. Ta partie, elle, n'est pas concernée.",
+		"La visite n'a pas pu être écrite. Si tu pars maintenant, ce que tu as fait dans la visite depuis le dernier enregistrement sera perdu. Ta partie, elle, n'est pas concernée.",
 		[["Réessayer", func(): encore.call()], ["Rester dans la visite", func(): _revenir()], [texte, func(): partir.call()]])
 	interface.regler_fondu(0.85)
 
@@ -1493,10 +1507,10 @@ func _partir_de_la_visite() -> void:
 
 ## La visite repart de zéro ; la partie n'est pas concernée.
 func recommencer_visite() -> void:
-	# La maquette n'écrit rien : la reconstruire suffit.
-	if pavillon != null:
-		pavillon.enigmes.persistant = false
-		EnigmesPavillon.effacer()
+	var e = _enigmes_visitees()
+	if e != null:
+		e.persistant = false
+		e.effacer()
 	_changer_visite()
 
 
@@ -1508,14 +1522,14 @@ func _changer_visite() -> void:
 
 
 func _lancer_visite() -> void:
-	# La maquette n'a pas encore sa musique.
+	# Le centre de contrôle n'a pas encore sa musique.
 	if controle == null:
 		Musique.chapitre(Pavillon.CHAPITRE)
 	interface.fermer_ecran()
 	_bloquer(false)
 	interface.fondre(1.0, 0.0, 2.0)
 	if controle != null:
-		Jeu.dire(Fin.INTRO_CONTROLE, 9.0)
+		Jeu.dire(Fin.REPRISE_CONTROLE if visite_reprise else Fin.INTRO_CONTROLE, 9.0)
 		return
 	Jeu.dire(Fin.REPRISE_VISITE if visite_reprise else Fin.INTRO_VISITE, 9.0)
 
@@ -1529,6 +1543,8 @@ func _fin_visite() -> void:
 	if pavillon != null and pavillon.enigmes.persistant:
 		RapportPavillon.ecrire(pavillon.rapport)
 		EnigmesPavillon.effacer()
+	if controle != null and controle.enigmes.persistant:
+		EnigmesControle.effacer()
 	_bloquer(true)
 	interface.fermer_menu()
 	interface.fondre(0.0, 1.0, 1.2)
@@ -1540,7 +1556,7 @@ func _fin_visite() -> void:
 func _ecran_fin_visite() -> void:
 	interface.regler_fondu(1.0)
 	Musique.rapport()
-	var texte := Fin.TEXTE_VISITE if controle == null else Fin.texte_controle(controle.duree, controle.visites.size(), CentreControle.ZONES.size())
+	var texte := Fin.TEXTE_VISITE if controle == null else Fin.texte_controle(controle.rapport)
 	var entrees := Fin.entrees_visite(pavillon.rapport) if pavillon != null else []
 	interface.ouvrir_ecran(Fin.TITRE_VISITE, texte,
 		[["Refaire la visite", func(): _changer_visite()], ["Revenir à ma partie", func(): quitter_visite()], ["Quitter le jeu", func(): quitter()]], false, entrees)
@@ -1576,7 +1592,8 @@ func recommencer() -> void:
 ## Quitter : sans partie ouverte (accueil), on quitte sans toucher aux fichiers. En partie,
 ## si la sauvegarde échoue, le jeu ne quitte pas en silence : c'est au joueur de choisir (v25).
 func quitter() -> void:
-	if Jeu.visite and pavillon != null and not pavillon.enigmes.gardee():
+	var e = _enigmes_visitees()
+	if e != null and not e.gardee():
 		_visite_non_gardee(quitter, _fermer_jeu, "Quitter quand même")
 		return
 	if Jeu.sauvegarder_pour_quitter() != "echec":
@@ -1598,4 +1615,6 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_PAUSED:
 		if pavillon != null:
 			pavillon.enigmes.enregistrer()
+		if controle != null:
+			controle.enigmes.enregistrer()
 		Jeu.sauvegarder_pour_quitter()

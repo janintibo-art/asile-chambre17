@@ -47,7 +47,7 @@ func entrees() -> Array:
 	# Pendant la visite du pavillon, aucune partie n'est ouverte : elle a son carnet et ses aides.
 	if Jeu.visite and page in ["carnet", "aides", "partie", "enquete"]:
 		if Jeu.niveau is CentreControle:
-			return _visite_controle()
+			return _controle_aides() if page == "aides" else (_visite_controle() if page == "partie" else _controle_carnet())
 		return _visite_aides() if page == "aides" else (_visite() if page == "partie" else _visite_carnet())
 	match page:
 		"carnet":
@@ -612,7 +612,6 @@ func _partie() -> Array:
 
 # --- Visite du centre de contrôle (v72) -------------------------------------------------
 
-## La maquette n'a ni notes ni aides : une seule page, quel que soit l'onglet.
 func _visite_controle() -> Array:
 	var c: CentreControle = Jeu.niveau
 	var r := [_titre("Visite du centre de contrôle"), _texte(c.objectif())]
@@ -620,13 +619,50 @@ func _visite_controle() -> Array:
 	if ici != "":
 		r.append(_texte("Tu es ici : %s." % ici))
 	r.append(_bouton("Reprendre", func(): principal.fermer_menu()))
+	r.append(_bouton("Récupérer un objet perdu", func(): Jeu.recuperer_objets_perdus()))
 	if Jeu.en_vr:
 		r.append(_bouton("Recentrer la vue", func(): principal.recentrer()))
 		r.append(_bouton("Recalibrer la hauteur", func(): principal.recalibrer_hauteur()))
 	r.append(_bouton("Revenir à ma partie", func(): principal.quitter_visite()))
-	r.append(_bouton("Recommencer la visite", func(): principal.recommencer_visite()))
+	if _confirmer:
+		r.append(_bouton("Confirmer : reprendre la visite à zéro ?", func(): principal.recommencer_visite()))
+		r.append(_bouton("Annuler", func(): _confirmer = false))
+	else:
+		r.append(_bouton("Recommencer la visite", func(): _confirmer = true))
 	r.append(_bouton("Quitter le jeu", func(): principal.quitter()))
-	r.append(_texte("Rien n'est sauvegardé pendant la visite. Ta partie est gardée comme tu l'as laissée."))
+	r.append(_texte("La visite est gardée à part. Ta partie reste comme tu l'as laissée."))
+	return r
+
+
+func _controle_carnet() -> Array:
+	var c: CentreControle = Jeu.niveau
+	var e := c.enigmes
+	var r := [_titre("Carnet de la visite"), _texte(c.objectif()), _titre("Documents lus")]
+	if e.notes.is_empty():
+		r.append(_texte("Rien pour l'instant."))
+	r.append_array(_paginer(e.notes.map(func(id): return _bouton("Relire : " + str(EnigmesControle.NOTES[id][0]), func(): e.lire(id))),
+		"Documents plus anciens", "Documents les plus récents"))
+	return r
+
+
+func _controle_aides() -> Array:
+	var c: CentreControle = Jeu.niveau
+	var id := c.etape_courante()
+	return _page_aides(id, "" if id == "" else str(CentreControle.BORNES[id]["titre"]), c.enigmes.aides, EnigmesControle.AIDES, c.enigmes.demander_aide)
+
+
+## Page d'aide d'une visite : l'énigme en cours et ses trois niveaux.
+func _page_aides(id: String, titre: String, donnees: Dictionary, textes: Dictionary, demander: Callable) -> Array:
+	var r := [_titre("Aide graduée")]
+	if id == "":
+		r.append(_texte("Plus rien à résoudre ici."))
+		return r
+	r.append(_texte("Énigme : %s." % titre.to_lower()))
+	var n: int = donnees.get(id, 0)
+	if n < 3:
+		r.append(_bouton("Demander un indice (niveau %d sur 3)" % (n + 1), func(): Jeu.dire(demander.call(), 6.0)))
+	for i in n:
+		r.append(_texte("• " + str(textes[id][i])))
 	return r
 
 
@@ -692,19 +728,11 @@ func _visite_carnet() -> Array:
 
 ## Les aides de la visite sont toujours ouvertes : ici, rien n'est noté dans un rapport.
 func _visite_aides() -> Array:
-	var r := [_titre("Aide graduée")]
 	var e := _enigmes_visite()
-	var id := e.etape_courante() if e != null else ""
-	if id == "":
-		r.append(_texte("Plus rien à résoudre ici."))
-		return r
-	r.append(_texte("Énigme : %s." % str(Pavillon.BORNES[id]["titre"]).to_lower()))
-	var n: int = e.aides.get(id, 0)
-	if n < 3:
-		r.append(_bouton("Demander un indice (niveau %d sur 3)" % (n + 1), func(): Jeu.dire(e.demander_aide(), 6.0)))
-	for i in n:
-		r.append(_texte("• " + str(EnigmesPavillon.AIDES[id][i])))
-	return r
+	if e == null:
+		return [_titre("Aide graduée")]
+	var id := e.etape_courante()
+	return _page_aides(id, "" if id == "" else str(Pavillon.BORNES[id]["titre"]), e.aides, EnigmesPavillon.AIDES, e.demander_aide)
 
 
 # --- Crédits et licences -----------------------------------------------------------
