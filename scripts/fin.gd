@@ -82,7 +82,14 @@ const TEXTE_PAVILLON := "On l'a fermé, mais le programme de la journée continu
 const INTRO_PAVILLON := "[Derrière toi, la porte de la cour s'est refermée. Devant, une réception vide et très bien rangée.]"
 const TITRE_8 := "Chapitre 8 terminé"
 const TEXTE_8 := "Le sas de sortie s'est refermé derrière toi. Le pavillon continue sans toi, au même programme."
-const SUITE_8 := "La suite de l'acte II : à venir dans une prochaine version."
+const SUITE_8 := "La suite t'attend derrière le sas : le chapitre 9, le centre de contrôle."
+const BOUTON_CONTROLE := "Continuer : chapitre 9, le centre de contrôle"
+const TITRE_CONTROLE := "Chapitre 9 : le centre de contrôle"
+const TEXTE_CONTROLE := "C'est ici que l'on écrivait la version officielle. Chaque salle a gardé un morceau de la séance n° 17 : une voix, une photo, une heure. Personne ne te poursuit, il faut retrouver ce qui a été changé, et par quoi. Ton passage au pavillon et son rapport sont gardés."
+const INTRO_CHAPITRE_9 := "[Derrière toi, la porte du pavillon s'est refermée. Devant, des machines tournent encore, sans personne.]"
+const TITRE_9 := "Chapitre 9 terminé"
+const TEXTE_9 := "Le dernier sas s'est refermé derrière toi. Dans ton dos, les machines ont recommencé à compter. Elles s'arrêtent à cinq."
+const SUITE_9 := "La suite de l'acte II : à venir dans une prochaine version."
 const INTRO_VISITE := "Le pavillon condamné. Une visite à part de la campagne, avec toutes ses énigmes. Ta partie est gardée à part."
 const REPRISE_VISITE := "La visite du pavillon reprend là où tu l'avais laissée."
 const TITRE_VISITE := "Visite terminée"
@@ -232,5 +239,5 @@ static func entrees_rapport() -> Array:
 	return [
 		{"type": "titre", "texte": Jeu.titre_bilan()},
 		{"type": "texte", "texte": "\n".join(Jeu.lignes_bilan())},
-		{"type": "texte", "texte": [SUITE, SUITE_2, SUITE_3, SUITE_4, SUITE_5, SUITE_6, SUITE_7, SUITE_8][clampi(Jeu.chapitre, 1, Jeu.CHAPITRES) - 1], "espace": true},
+		{"type": "texte", "texte": [SUITE, SUITE_2, SUITE_3, SUITE_4, SUITE_5, SUITE_6, SUITE_7, SUITE_8, SUITE_9][clampi(Jeu.chapitre, 1, Jeu.CHAPITRES) - 1], "espace": true},
 	]

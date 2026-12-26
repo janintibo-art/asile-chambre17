@@ -4,8 +4,11 @@ extends Node3D
 ## AMBIANCES ; v74 : les énigmes, dans controle_enigmes.gd ; v75 : sons dans controle_ambiance.gd,
 ## preuves et gags dans controle_extras.gd).
 ##
-## Le chapitre n'est pas encore dans la campagne (Jeu.CHAPITRES reste à 8) : ni drapeau, ni objet
-## dans la partie. La visite a son propre fichier. On y entre par le menu Partie ou « --visite-controle ».
+## Deux façons d'y être, avec le même décor et les mêmes énigmes (v76) :
+##   la campagne (« campagne » vrai) : le chapitre 9 de la partie. Jeu est seul à garder les étapes,
+##     les notes, les aides, les preuves, les bêtises, la durée et le rapport (controle_partie.gd) ;
+##   la visite d'essai : hors de la partie, avec son fichier à part (EnigmesControle), par le menu
+##     Partie ou « --visite-controle ». Rien ne passe de l'une à l'autre.
 ##
 ## Plan : on arrive par le sas de sortie du pavillon (reconstruit), puis la salle des postes. Au nord,
 ## les relais et les cabines de voix ; on redescend par la salle de repos, qui rouvre sur les postes
@@ -227,6 +230,7 @@ const ANGLE_PASSAGE := 80.0
 const DUREE_PORTE := 1.6
 
 signal fin_visite
+signal fin_chapitre
 
 var monde: StaticBody3D
 var objets_noeud: Node3D
@@ -238,6 +242,8 @@ var vantaux: Dictionary = {}
 var bloqueurs: Dictionary = {}
 var zone_niveau: Area3D
 var chapitre_fini := false
+## Vrai dans la campagne ; à choisir avant l'ajout à la scène.
+var campagne := false
 ## Étapes de la visite déjà faites (E65 à E71), dans l'ordre.
 var faits: Array = []
 ## Lieux où le joueur est vraiment passé.
@@ -304,6 +310,8 @@ func _ready() -> void:
 	for z in lots:
 		(lots[z] as Fab.Lot).valider(self, "Decor_" + z, COUCHES[z])
 	zone_niveau = _zone_joueur("ZoneNiveau", EMPRISE)
+	if campagne:
+		Jeu.source_pieces = enigmes.etat_decor
 	Sons.etouffer_couloir(false)
 
 
@@ -319,12 +327,32 @@ func _physics_process(delta: float) -> void:
 	if z != "":
 		visites[z] = true
 	if faits.has("E71") and porte_ouverte("sortie") and corps_au_seuil():
+		franchir_seuil()
+
+
+## La fin (E72), une seule fois : le rapport est figé avant le fondu.
+func franchir_seuil() -> void:
+	if chapitre_fini or not faits.has("E71"):
+		return
+	chapitre_fini = true
+	arreter_narration()
+	if campagne:
+		Jeu.figer_bilan()
+		Jeu.poser(PartieControle.FIN)
+		Jeu.sauvegarder()
+		fin_chapitre.emit()
+		return
+	rapport = {"duree": duree, "lieux": visites.size(), "notes": enigmes.notes.size(), "aides": enigmes.aides.values().reduce(func(a, b): return a + b, 0), "choix": enigmes.choix,
+		"preuves": extras.preuves.size(), "betises": extras.betises.size()}
+	fin_visite.emit()
+
+
+## Campagne : le centre tel que la partie relue le décrit, sans son ni animation.
+func restaurer_etat() -> void:
+	enigmes.restaurer(PartieControle.etat_complet())
+	if Jeu.a(PartieControle.FIN):
 		chapitre_fini = true
-		rapport = {"duree": duree, "lieux": visites.size(), "notes": enigmes.notes.size(), "aides": enigmes.aides.values().reduce(func(a, b): return a + b, 0), "choix": enigmes.choix,
-			"preuves": extras.preuves.size(), "betises": extras.betises.size()}
-		arreter_narration()
-		arreter_narration()
-		fin_visite.emit()
+		Jeu.figer_bilan()
 
 
 # =========================================================================
@@ -611,6 +639,8 @@ func valider(id: String) -> bool:
 		refuser(touche, raison)
 		return false
 	faits.append(id)
+	if campagne:
+		Jeu.poser(PartieControle.drapeau(id))
 	enigmes.figer(id)
 	Sons.jouer("sfx_succes", touche.global_position, -10.0)
 	var texte: String = BORNES[id]["fait"]
@@ -677,10 +707,7 @@ const OBJECTIFS := {
 
 
 func objectif() -> String:
-	if chapitre_fini:
-		return "Visite terminée."
-	var id := etape_courante()
-	return OBJECTIFS[id] if id != "" else "Entrer dans le dernier sas."
+	return "Visite terminée." if chapitre_fini else PartieControle.reste_a_faire(faits)
 
 
 ## La prochaine énigme de la visite ("" : toutes faites).

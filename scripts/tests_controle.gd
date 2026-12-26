@@ -51,8 +51,8 @@ func _oter(p: CentreControle) -> void:
 
 
 func _plan() -> void:
-	t.ok(CentreControle.CHAPITRE == 9 and Jeu.CHAPITRES == 8 and Jeu.chapitre_visite(["--visite-controle"]) == 9 and Jeu.chapitre_visite(["--visite-pavillon"]) == 8 and Jeu.chapitre_visite([]) == 0 and Jeu.chapitre_essai(["--essai-chapitre=9"]) == 8,
-		"CX01 le centre de contrôle se visite à part (« --visite-controle ») ; la campagne garde ses huit chapitres")
+	t.ok(CentreControle.CHAPITRE == 9 and Jeu.chapitre_visite(["--visite-controle"]) == 9 and Jeu.chapitre_visite(["--visite-pavillon"]) == 8 and Jeu.chapitre_visite([]) == 0 and not Jeu.visite_demandee(["--essai-chapitre=9"]),
+		"CX01 le centre de contrôle se visite à part (« --visite-controle ») ; « --essai-chapitre=9 » est le chapitre de la campagne (v76)")
 	var sans_mur := []
 	var segs := CentreControle.segments()
 	for nom in CentreControle.PORTES:
@@ -250,7 +250,7 @@ func _sauvegarde() -> void:
 	menu.changer_page("partie")
 	var propose := false
 	for e in menu.entrees():
-		propose = propose or str(e["texte"]).begins_with("Visiter le centre de contrôle")
+		propose = propose or str(e["texte"]).begins_with("Visite d'essai du centre de contrôle")
 	var temp: String = Jeu.CHEMIN_SAUVEGARDE
 	var temp2: String = Jeu.CHEMIN_TEMP
 	Jeu.CHEMIN_TEMP = "user://dossier_absent/partie.tmp"

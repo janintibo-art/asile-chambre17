@@ -22,7 +22,7 @@ var cour: CourSilence
 var visite_reprise := false
 ## Chapitre 8 : le pavillon condamné, dans la campagne (v71) ou en visite d'essai (v66). Null ailleurs.
 var pavillon: Pavillon
-## Chapitre 9 : le centre de contrôle, en maquette (v72). Null ailleurs.
+## Chapitre 9 : le centre de contrôle, dans la campagne (v76) ou en visite d'essai (v72). Null ailleurs.
 var controle: CentreControle
 ## Chapitre dont le décor est construit : 1 à 4.
 var chapitre_construit := 1
@@ -52,6 +52,7 @@ var _intro_fin_labo := 20.0
 var _intro_fin_sortie := 20.0
 var _intro_fin_cour := 20.0
 var _intro_fin_pavillon := 20.0
+var _intro_fin_controle := 20.0
 var _fin := false
 
 
@@ -295,12 +296,16 @@ func _construire() -> void:
 	elif chapitre_construit == CentreControle.CHAPITRE:
 		controle = CentreControle.new()
 		controle.name = "CentreControle"
+		# Les images et les parcours ne touchent ni à la partie, ni à la visite.
+		var en_jeu := not mode_test and dossier_captures == "" and parcours <= 0.0
+		controle.campagne = en_jeu and not Jeu.visite
 		add_child(controle)
 		Jeu.niveau = controle
 		controle.fin_visite.connect(_fin_visite)
-		# Les images et les parcours ne touchent pas à la visite.
-		if Jeu.visite and not mode_test and dossier_captures == "" and parcours <= 0.0:
+		controle.fin_chapitre.connect(_fin_controle)
+		if en_jeu:
 			controle.lire_cap = _cap_joueur
+		if en_jeu and Jeu.visite:
 			controle.enigmes.persistant = true
 			visite_reprise = controle.enigmes.reprendre()
 		depart = controle.depart
@@ -510,7 +515,9 @@ func _engager_depart(candidat: Dictionary, sans_ecrire := false) -> void:
 	Musique.chapitre(chapitre_construit)
 	Jeu.chrono_actif = true
 	_bloquer(false)
-	if chapitre_construit == 8:
+	if chapitre_construit == 9:
+		_lancer_intro_controle()
+	elif chapitre_construit == 8:
 		_lancer_intro_pavillon()
 	elif chapitre_construit == 7:
 		_lancer_intro_cour()
@@ -546,6 +553,8 @@ func _echec_depart(candidat: Dictionary) -> void:
 func _revenir() -> void:
 	if not Jeu.session_ouverte:
 		_demarrer()
+	elif _fin and chapitre_construit == 9 and Jeu.a("chapitre_10"):
+		_ecran_fin_controle()
 	elif _fin and chapitre_construit == 8 and Jeu.a("chapitre_9"):
 		_ecran_fin_pavillon()
 	elif _fin and chapitre_construit == 7 and Jeu.a("chapitre_8"):
@@ -608,6 +617,22 @@ func _reprendre() -> void:
 	interface.fermer_ecran()
 	# Un chapitre déjà fini affiche son rapport juste après : rapport() prend alors le relais.
 	Musique.chapitre(chapitre_construit)
+	if chapitre_construit == 9:
+		controle.restaurer_etat()
+		_placer_joueur(controle.depart, controle.cap_depart)
+		Jeu.chrono_actif = true
+		_bloquer(false)
+		if Jeu.a("chapitre_10"):
+			_fin = true
+			interface.regler_fondu(1.0)
+			_ecran_fin_controle()
+			return
+		if Jeu.intro_terminee:
+			interface.fondre(1.0, 0.0, 2.0)
+			Jeu.dire(Jeu.objectif(), 5.0)
+		else:
+			_lancer_intro_controle()
+		return
 	if chapitre_construit == 8:
 		pavillon.restaurer_etat()
 		_placer_joueur(pavillon.depart, pavillon.cap_depart)
@@ -846,6 +871,29 @@ func _intro_cour(t: float) -> void:
 				Jeu.demander_sauvegarde()
 
 
+## Arrivée au centre de contrôle (v76) : dans le sas du pavillon, tel qu'on l'a laissé.
+func _lancer_intro_controle() -> void:
+	_intro_active = true
+	_intro_t0 = Jeu.temps()
+	_intro_etape = 0
+	interface.fondre(1.0, 0.0, 3.0)
+
+
+func _intro_controle(t: float) -> void:
+	match _intro_etape:
+		0:
+			if t > 1.5:
+				Jeu.afficher_sous_titre(Fin.INTRO_CHAPITRE_9, 5.0)
+				_intro_fin_controle = t + 5.5
+				_intro_etape = 1
+		1:
+			if t > _intro_fin_controle:
+				Jeu.dire(Jeu.objectif(), 6.0)
+				_intro_active = false
+				Jeu.intro_terminee = true
+				Jeu.demander_sauvegarde()
+
+
 ## Arrivée au pavillon (v71) : dans le sas, tel qu'on l'a laissé à la fin de la cour. Rien ne s'ouvre
 ## tout seul, aucun déplacement de caméra.
 func _lancer_intro_pavillon() -> void:
@@ -971,6 +1019,9 @@ func _process(_delta: float) -> void:
 	if not _intro_active:
 		return
 	var t := Jeu.temps() - _intro_t0
+	if chapitre_construit == 9:
+		_intro_controle(t)
+		return
 	if chapitre_construit == 8:
 		_intro_pavillon(t)
 		return
@@ -1361,13 +1412,46 @@ func _fin_pavillon() -> void:
 	tw.tween_callback(_ecran_fin_pavillon)
 
 
-## Écran « Chapitre 8 terminé ». Pas de « Continuer » : la suite n'existe pas encore.
+## Écran « Chapitre 8 terminé » : rejouer, continuer vers le centre de contrôle (v76), revenir, quitter.
 func _ecran_fin_pavillon() -> void:
 	_bloquer(true)
 	Musique.rapport()
 	interface.regler_fondu(1.0)
 	interface.ouvrir_ecran(Fin.TITRE_8, Fin.TEXTE_8,
-		[["Rejouer le pavillon", func(): recommencer()], [Fin.BOUTON_AUTRE, func(): _choisir_chapitre(_ecran_fin_pavillon)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
+		[["Rejouer le pavillon", func(): recommencer()], [Fin.BOUTON_CONTROLE, func(): _proposer_controle()], [Fin.BOUTON_AUTRE, func(): _choisir_chapitre(_ecran_fin_pavillon)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
+	interface.fondre(1.0, 0.82, 2.0)
+
+
+## Avant le chapitre 9 (v76) : le pavillon et son rapport sont gardés.
+func _proposer_controle() -> void:
+	interface.ouvrir_ecran(Fin.TITRE_CONTROLE, Fin.TEXTE_CONTROLE,
+		[["Entrer dans le centre de contrôle", func(): aller_au_chapitre(9)], ["Retour au rapport de réadaptation", func(): _ecran_fin_pavillon()]])
+
+
+## Fin du chapitre 9 (v76) : le rapport est déjà figé et la partie écrite ; un fondu, puis le rapport.
+func _fin_controle() -> void:
+	if _fin:
+		return
+	_fin = true
+	Musique.arreter(2.0)
+	if _intro_active:
+		_intro_active = false
+		Jeu.intro_terminee = true
+	_bloquer(true)
+	interface.fermer_menu()
+	interface.fondre(0.0, 1.0, Fin.DUREE_FONDU)
+	var tw := create_tween()
+	tw.tween_interval(Fin.DUREE_FONDU + 0.3)
+	tw.tween_callback(_ecran_fin_controle)
+
+
+## Écran « Chapitre 9 terminé ». Pas de « Continuer » : la suite n'existe pas encore.
+func _ecran_fin_controle() -> void:
+	_bloquer(true)
+	Musique.rapport()
+	interface.regler_fondu(1.0)
+	interface.ouvrir_ecran(Fin.TITRE_9, Fin.TEXTE_9,
+		[["Rejouer le centre de contrôle", func(): recommencer()], [Fin.BOUTON_AUTRE, func(): _choisir_chapitre(_ecran_fin_controle)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
 	interface.fondre(1.0, 0.82, 2.0)
 
 
@@ -1447,7 +1531,7 @@ func aller_au_chapitre(n: int) -> void:
 	interface.regler_fondu(0.85)
 
 
-# --- Visite d'essai du pavillon (v66) --------------------------------------------------------------------
+# --- Visites d'essai du pavillon (v66) et du centre de contrôle (v72) --------------------------------------------------------------------
 
 ## Depuis le menu Partie : la partie est écrite et refermée, puis le pavillon est construit.
 func visiter_pavillon() -> void:

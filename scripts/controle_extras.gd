@@ -1,7 +1,8 @@
 class_name ExtrasControle
 extends Node
 ## Chapitre 9 : ce qui est facultatif dans le centre de contrôle (v75). Rien ici n'ouvre une porte
-## ni ne donne une réponse. Tout est gardé avec la visite.
+## ni ne donne une réponse. Tout est gardé avec la visite ; dans la campagne (v76), les preuves et les
+## bêtises sont celles de la partie (Jeu).
 ##
 ##   P91  étiquette d'une boîte de bande (cabines, étagère à bandes)
 ##   P92  étiquette du crochet vide (repos, vestiaire)
@@ -102,6 +103,8 @@ func _gag_permis() -> bool:
 func _betise(id: String) -> void:
 	if not betises.has(id):
 		betises.append(id)
+		if centre.campagne:
+			Jeu.noter_betise(id, 4.0)
 	centre.enigmes.enregistrer()
 
 
@@ -154,6 +157,8 @@ func _preuve(id: String, t: Transform3D, taille: Vector3, pastille: Vector3, ava
 func trouver(id: String) -> void:
 	if not preuves.has(id):
 		preuves.append(id)
+		if centre.campagne:
+			Jeu.ajouter_note(id, PREUVES[id][0], PREUVES[id][1])
 		Jeu.dire("Preuve trouvée : %s (%d sur %d). Elle est dans ton carnet." % [str(PREUVES[id][0]).to_lower(), preuves.size(), PREUVES.size()], 4.0)
 		centre.enigmes.enregistrer()
 	Sons.jouer("sfx_papier", (boutons["Preuve_" + id] as Node3D).global_position, -8.0)
@@ -313,7 +318,7 @@ func montrer() -> void:
 
 
 func etat() -> Dictionary:
-	return {"preuves": preuves.duplicate(), "betises": betises.duplicate(), "cafes": cafes, "mois": mois, "annonces": centre.ambiance.dites.duplicate()}
+	return {"cafes": cafes, "mois": mois, "annonces": centre.ambiance.dites.duplicate()}
 
 
 ## Relit les extras. Une valeur abîmée est ignorée ; une preuve d'un lieu encore fermé aussi.
@@ -321,7 +326,7 @@ func restaurer(d) -> void:
 	if not d is Dictionary:
 		return
 	for id in EnigmesPavillon._liste(d.get("preuves")):
-		if id is String and PREUVES.has(id) and not preuves.has(id) and centre.zone_accessible(LIEUX_PREUVES[id]):
+		if id is String and PREUVES.has(id) and not preuves.has(id) and (centre.campagne or centre.zone_accessible(LIEUX_PREUVES[id])):
 			preuves.append(id)
 	for id in EnigmesPavillon._liste(d.get("betises")):
 		if id is String and BETISES.has(id) and not betises.has(id):

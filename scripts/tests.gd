@@ -70,7 +70,7 @@ func _groupes() -> Array:
 		["credits", _credits_et_voix], ["gags", _gags], ["chocs", _chocs], ["gags16", _gags_v16],
 		["mains", _mains_vr], ["visee", _aide_visee], ["manette", _manette_pc], ["fin", _fin_du_chapitre],
 		["audit4", _audit_v20], ["campagne", _campagne], ["aile", _aile_abandonnee], ["enigmes", _enigmes_aile], ["extras", _extras_aile], ["audit5", _audit_v24], ["audit6", _audit_v25], ["archives", _archives_v26], ["archives_enigmes", _enigmes_archives], ["archives_extras", _extras_archives], ["gestes_aile", _gestes_aile],
-		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41], ["deplacement", _deplacement_v42], ["sous_sol_extras", _sous_sol_extras_v44], ["labo_ceinture", _labo_ceinture_v45], ["campagne6", _campagne6_v46], ["sortie_service", _sortie_v46], ["sortie_enigmes", _sortie_enigmes_v47], ["sortie_g61", _sortie_g61_v47], ["sortie_fin", _sortie_fin_v47], ["sortie_o61", _sortie_o61_v49], ["sortie_veilleur", _sortie_veilleur_v49], ["memoire6", _memoire6_v50], ["finitions6", _finitions6_v50], ["audit10", _audit10_v51], ["cour", _cour_v52], ["cour_enigmes", _cour_enigmes_v53], ["cour_combat", _cour_combat_v54], ["cour_finitions", _cour_finitions_v56], ["modeles", _modeles_v62], ["outils62", _outils_v62], ["qualite63", _qualite_v63], ["campagne64", _campagne_v64], ["musique65", _musique_v65], ["pavillon66", _pavillon_v66], ["pavillon67", _pavillon_v67], ["pavillon68", _pavillon_v68], ["pavillon69", _pavillon_v69], ["pavillon70", _pavillon_v70], ["pavillon71", _pavillon_v71], ["controle72", _controle_v72], ["controle74", _controle_v74], ["controle75", _controle_v75],
+		["audit7", _audit_v30], ["campagne4", _campagne_v31], ["sous_sol", _sous_sol_v31], ["sous_sol_enigmes", _sous_sol_v32], ["audit8", _audit_v33], ["combat", _combat_v34], ["adversaires", _adversaires_v35], ["carnet_global", _carnet_global_v36], ["finitions", _finitions_v36], ["ceinture", _ceinture_v37], ["eclairage", _eclairage_v37], ["suivi", _suivi_v38], ["trajet", _trajet_v38], ["protection", _protection_v38], ["audit9", _audit9_v38], ["registre", _registre_v39], ["laboratoire", _laboratoire_v39], ["labo_enigmes", _labo_enigmes_v40], ["labo_rencontres", _labo_rencontres_v40], ["labo_combat", _labo_combat_v41], ["labo_combat2", _labo_combat2_v41], ["labo_p51", _labo_p51_v41], ["deplacement", _deplacement_v42], ["sous_sol_extras", _sous_sol_extras_v44], ["labo_ceinture", _labo_ceinture_v45], ["campagne6", _campagne6_v46], ["sortie_service", _sortie_v46], ["sortie_enigmes", _sortie_enigmes_v47], ["sortie_g61", _sortie_g61_v47], ["sortie_fin", _sortie_fin_v47], ["sortie_o61", _sortie_o61_v49], ["sortie_veilleur", _sortie_veilleur_v49], ["memoire6", _memoire6_v50], ["finitions6", _finitions6_v50], ["audit10", _audit10_v51], ["cour", _cour_v52], ["cour_enigmes", _cour_enigmes_v53], ["cour_combat", _cour_combat_v54], ["cour_finitions", _cour_finitions_v56], ["modeles", _modeles_v62], ["outils62", _outils_v62], ["qualite63", _qualite_v63], ["campagne64", _campagne_v64], ["musique65", _musique_v65], ["pavillon66", _pavillon_v66], ["pavillon67", _pavillon_v67], ["pavillon68", _pavillon_v68], ["pavillon69", _pavillon_v69], ["pavillon70", _pavillon_v70], ["pavillon71", _pavillon_v71], ["controle72", _controle_v72], ["controle74", _controle_v74], ["controle75", _controle_v75], ["controle76", _controle_v76],
 	]
 
 
@@ -128,6 +128,10 @@ func _controle_v74() -> void:
 
 func _controle_v75() -> void:
 	await TestsControleExtras.new(self).lancer()
+
+
+func _controle_v76() -> void:
+	await TestsControleCampagne.new(self).lancer()
 
 
 func _pavillon_v71() -> void:
@@ -3209,7 +3213,7 @@ func _campagne() -> void:
 	var finie := '"schema_version": 1, "flags": {"porte_deverrouillee": true, "porte_ouverte": true, "chapitre_2": true}'
 	for cas in [
 		['{%s, "campagne": {"chapitre": 2, "ouvert": 1}}' % finie, "chapitre en cours pas ouvert"],
-		['{%s, "campagne": {"chapitre": 9, "ouvert": 9}}' % finie, "chapitre inconnu"],
+		['{%s, "campagne": {"chapitre": 10, "ouvert": 10}}' % finie, "chapitre inconnu"],
 		['{%s, "campagne": {"chapitre": 1.5, "ouvert": 2}}' % finie, "chapitre qui n'est pas un nombre entier"],
 		['{%s, "campagne": [2, 2]}' % finie, "campagne qui n'est pas un dictionnaire"],
 		['{%s, "campagne": {"chapitre": 2, "ouvert": 2, "aile": {"schema_version": 1, "flags": {"aile_porte_laterale": "oui"}}}}' % finie, "drapeau de l'aile qui n'est pas vrai/faux"],
@@ -4554,7 +4558,7 @@ func _archives_v26() -> void:
 	ok(ex["statut"] == "ok" and ouvert_finie == 3 and int(bilan_v25["preuves"]) == 2 and is_equal_approx(float(bilan_v25["duree"]), 1500.0) and Jeu.chapitre_ouvert == 2 and Jeu.chapitre == 2, "AR08 sauvegarde de la version 25 : aile terminée, le chapitre 3 s'ouvre sans rien rejouer et le rapport est intact ; aile non terminée, il reste fermé")
 	_ecrire(Jeu.CHEMIN_PRECEDENTE, '{"schema_version": 1, "flags": {"cle": true}}')
 	var refus := 0
-	for cas in ['"campagne": {"chapitre": 3, "ouvert": 2}', '"campagne": {"chapitre": 3, "ouvert": 3, "archives": {"schema_version": 1, "flags": {"a3_ticket": "oui"}}}', '"campagne": {"chapitre": 3, "ouvert": 3, "archives": {"schema_version": 1, "flags": {}, "room_state": [1]}}', '"campagne": {"chapitre": 9, "ouvert": 9}']:
+	for cas in ['"campagne": {"chapitre": 3, "ouvert": 2}', '"campagne": {"chapitre": 3, "ouvert": 3, "archives": {"schema_version": 1, "flags": {"a3_ticket": "oui"}}}', '"campagne": {"chapitre": 3, "ouvert": 3, "archives": {"schema_version": 1, "flags": {}, "room_state": [1]}}', '"campagne": {"chapitre": 10, "ouvert": 10}']:
 		_ecrire(Jeu.CHEMIN_SAUVEGARDE, '{"schema_version": 1, "flags": {"porte_deverrouillee": true, "porte_ouverte": true, "chapitre_2": true}, %s}' % cas)
 		if Jeu.examiner_sauvegarde()["statut"] == "precedente":
 			refus += 1
@@ -5859,7 +5863,7 @@ func _campagne_v31() -> void:
 		await get_tree().process_frame
 	var vr_avant: bool = Jeu.en_vr
 	Jeu.en_vr = false
-	ok(Jeu.CHAPITRES == 8 and Jeu.CLES_BLOC[4] == "sous_sol" and Jeu.FINS[4] == "chapitre_5" and Jeu.DEPARTS[4] == "sous_sol_entree" and Jeu.NOMS_CHAPITRE[4] == "le sous-sol" and not Jeu.CLES_BLOC.has(9), "Q401 le sous-sol a sa clé, sa fin, son départ et son nom (v71 : huit chapitres, rien n'annonce un neuvième jouable)")
+	ok(Jeu.CHAPITRES == 9 and Jeu.CLES_BLOC[4] == "sous_sol" and Jeu.FINS[4] == "chapitre_5" and Jeu.DEPARTS[4] == "sous_sol_entree" and Jeu.NOMS_CHAPITRE[4] == "le sous-sol" and not Jeu.CLES_BLOC.has(10), "Q401 le sous-sol a sa clé, sa fin, son départ et son nom (v76 : neuf chapitres, rien n'annonce un dixième jouable)")
 	# --- Migration des anciennes sauvegardes ---
 	_effacer_sauvegardes()
 	_ecrire(Jeu.CHEMIN_SAUVEGARDE, SAUVEGARDE_V20_FINIE)
@@ -5893,7 +5897,7 @@ func _campagne_v31() -> void:
 	Jeu.appliquer_donnees(Jeu.examiner_sauvegarde()["donnees"])
 	ok(cassees == 3 and Jeu.chapitre_ouvert == 3 and not Jeu.a("chapitre_4"), "Q407 fin des archives sans toute sa chaîne (porte, bande, catalogue manquants, ou drapeau de fin seul) : le chapitre 4 reste fermé")
 	var refus := 0
-	for cas in ['"campagne": {"chapitre": 9, "ouvert": 9}', '"campagne": {"chapitre": 4, "ouvert": 3}', '"campagne": {"chapitre": 4, "ouvert": 4, "sous_sol": {"schema_version": 1, "flags": {"s4_cle": "oui"}}}', '"campagne": {"chapitre": 4, "ouvert": 4, "sous_sol": {"schema_version": 1, "flags": {}, "room_state": [1]}}', '"campagne": {"chapitre": 4, "ouvert": 4, "sous_sol": {"schema_version": 1, "flags": {}, "duree": -3}}']:
+	for cas in ['"campagne": {"chapitre": 10, "ouvert": 10}', '"campagne": {"chapitre": 4, "ouvert": 3}', '"campagne": {"chapitre": 4, "ouvert": 4, "sous_sol": {"schema_version": 1, "flags": {"s4_cle": "oui"}}}', '"campagne": {"chapitre": 4, "ouvert": 4, "sous_sol": {"schema_version": 1, "flags": {}, "room_state": [1]}}', '"campagne": {"chapitre": 4, "ouvert": 4, "sous_sol": {"schema_version": 1, "flags": {}, "duree": -3}}']:
 		_ecrire(Jeu.CHEMIN_PRECEDENTE, '{"schema_version": 1, "flags": {"cle": true}}')
 		_ecrire(Jeu.CHEMIN_SAUVEGARDE, '{"schema_version": 1, "flags": {"porte_deverrouillee": true, "porte_ouverte": true, "chapitre_2": true}, %s}' % cas)
 		if Jeu.examiner_sauvegarde()["statut"] == "precedente":
@@ -5902,7 +5906,7 @@ func _campagne_v31() -> void:
 	_ecrire(Jeu.CHEMIN_SAUVEGARDE, '{"schema_version": 7, "flags": {}}')
 	var inconnue := Jeu.examiner_sauvegarde()
 	var garde := FileAccess.get_file_as_string(Jeu.CHEMIN_SAUVEGARDE) == '{"schema_version": 7, "flags": {}}'
-	ok(refus == 5 and inconnue["statut"] != "ok" and garde, "Q408 fichiers abîmés ou inconnus du chapitre 4 (chapitre 9 (v71), chapitre pas ouvert, drapeau mal typé, état ou durée invalides, version inconnue) : refusés, la copie précédente est proposée, rien n'est écrasé")
+	ok(refus == 5 and inconnue["statut"] != "ok" and garde, "Q408 fichiers abîmés ou inconnus du chapitre 4 (chapitre 10 (v76), chapitre pas ouvert, drapeau mal typé, état ou durée invalides, version inconnue) : refusés, la copie précédente est proposée, rien n'est écrasé")
 	# --- Changements de chapitre ---
 	_partie_archives_finie()
 	ok(Jeu.chapitre == 3 and Jeu.chapitre_ouvert == 4, "Q409 finir les archives ouvre le chapitre 4")
@@ -8325,7 +8329,7 @@ func _registre_v39() -> void:
 		concorde = concorde and (r["chaine_fin"] as Array).all(func(x): return x is String)
 		concorde = concorde and (n == Jeu.CHAPITRES or (r["chaine_fin"] as Array).has(r["fin"]))
 	ok(concorde, "RG01 le registre des chapitres concorde avec les anciennes tables (clé, fin, départ, nom, preuves, bêtises, titre du rapport) ; chaque fin relue exige sa chaîne")
-	ok(Jeu.CHAPITRES == 8 and Jeu.registre(5)["cle"] == "laboratoire" and Jeu.registre(5)["fin"] == "chapitre_6" and Jeu.registre(5)["depart"] == "labo_entree" and Jeu.registre(99) == Jeu.registre(8) and Jeu.registre(0) == Jeu.registre(1), "RG02 le laboratoire a sa clé, sa fin (chapitre_6), son départ ; un numéro hors bornes est ramené au plus proche (v71 : huit chapitres)")
+	ok(Jeu.CHAPITRES == 9 and Jeu.registre(5)["cle"] == "laboratoire" and Jeu.registre(5)["fin"] == "chapitre_6" and Jeu.registre(5)["depart"] == "labo_entree" and Jeu.registre(99) == Jeu.registre(9) and Jeu.registre(0) == Jeu.registre(1), "RG02 le laboratoire a sa clé, sa fin (chapitre_6), son départ ; un numéro hors bornes est ramené au plus proche (v76 : neuf chapitres)")
 	var menu_ok := Menu.texte_chapitre(5, "recommencer", "?") == "Recommencer le laboratoire" and Menu.texte_chapitre(4, "aller_vers", "?") == "au sous-sol (chapitre 4)" and Menu.texte_chapitre(1, "rien", "?") == "Plus rien à résoudre dans cette chambre." and Menu.texte_chapitre(5, "inconnue", "?") == "?"
 	ok(menu_ok, "RG03 menu Partie : les textes de chaque chapitre viennent du registre (recommencer, aller vers, rien à résoudre)")
 	# --- Migration ---
@@ -8396,15 +8400,15 @@ func _registre_v39() -> void:
 	c4["campagne"]["laboratoire"]["duree"] = -2
 	casses.append(c4)
 	var c5: Dictionary = base.duplicate(true)
-	c5["campagne"]["chapitre"] = 9
-	c5["campagne"]["ouvert"] = 9
+	c5["campagne"]["chapitre"] = 10
+	c5["campagne"]["ouvert"] = 10
 	casses.append(c5)
 	for c in casses:
 		_ecrire(Jeu.CHEMIN_PRECEDENTE, JSON.stringify(base))
 		_ecrire(Jeu.CHEMIN_SAUVEGARDE, JSON.stringify(c))
 		if Jeu.examiner_sauvegarde()["statut"] == "precedente":
 			refus += 1
-	ok(refus == 5, "RG09 fichiers abîmés du chapitre 5 (pas ouvert, drapeau mal typé, état ou durée invalides, chapitre 9 inconnu (v71)) : refusés, la copie précédente est proposée")
+	ok(refus == 5, "RG09 fichiers abîmés du chapitre 5 (pas ouvert, drapeau mal typé, état ou durée invalides, chapitre 10 inconnu (v76)) : refusés, la copie précédente est proposée")
 	# Un point de reprise inconnu ramène à l'entrée.
 	var c6: Dictionary = base.duplicate(true)
 	c6["campagne"]["laboratoire"]["checkpoint"] = "noyau_refuge"
@@ -10089,7 +10093,7 @@ func _campagne6_v46() -> void:
 	var vr_avant: bool = Jeu.en_vr
 	Jeu.en_vr = false
 	var r6: Dictionary = Jeu.registre(6)
-	ok(Jeu.CHAPITRES == 8 and r6["cle"] == "sortie_service" and r6["fin"] == "chapitre_7" and r6["depart"] == "sortie_entree" and r6["nom"] == "la dernière porte" and Jeu.CLES_BLOC.values().count("sortie_service") == 1 and (r6["chaine_fin"] as Array).has("chapitre_7") and (r6["chaine_fin"] as Array).has("s6_l61_valide") and not (r6["chaine_fin"] as Array).has("s6_o61") and Jeu.registre(6) == r6, "CA01 L6-07 (v71 : huit chapitres) : la sortie de service a une seule entrée (bloc sortie_service, fin chapitre_7, départ sortie_entree, nom « la dernière porte ») ; sa chaîne de fin ne demande pas l'émetteur O61")
+	ok(Jeu.CHAPITRES == 9 and r6["cle"] == "sortie_service" and r6["fin"] == "chapitre_7" and r6["depart"] == "sortie_entree" and r6["nom"] == "la dernière porte" and Jeu.CLES_BLOC.values().count("sortie_service") == 1 and (r6["chaine_fin"] as Array).has("chapitre_7") and (r6["chaine_fin"] as Array).has("s6_l61_valide") and not (r6["chaine_fin"] as Array).has("s6_o61") and Jeu.registre(6) == r6, "CA01 L6-07 (v76 : neuf chapitres) : la sortie de service a une seule entrée (bloc sortie_service, fin chapitre_7, départ sortie_entree, nom « la dernière porte ») ; sa chaîne de fin ne demande pas l'émetteur O61")
 	ok(Menu.texte_chapitre(6, "recommencer", "?") == "Recommencer la sortie de service" and Menu.texte_chapitre(6, "aller_vers", "?") == "à la sortie de service (chapitre 6)" and Jeu.TITRE_BILAN_SORTIE.contains("Sortie de service"), "CA02 menu Partie et rapport : textes de la sortie de service lus dans le registre")
 	# L6-01 : sauvegarde de la v45, laboratoire fini sans combat.
 	var f := _fichier_v45()
@@ -10117,11 +10121,11 @@ func _campagne6_v46() -> void:
 	# L6-07 : ancien fichier toujours valide, campagne qui accepte 6 et refuse 7.
 	var base := _fichier_v45()
 	var c7: Dictionary = base.duplicate(true)
-	c7["campagne"]["chapitre"] = 9
-	c7["campagne"]["ouvert"] = 9
+	c7["campagne"]["chapitre"] = 10
+	c7["campagne"]["ouvert"] = 10
 	var c6_ferme: Dictionary = base.duplicate(true)
 	c6_ferme["campagne"]["chapitre"] = 6
-	ok(Jeu.donnees_valides(base) and not Jeu.donnees_valides(c7) and not Jeu.donnees_valides(c6_ferme), "CA06 L6-07 fichier de la v45 valide tel quel ; chapitre 9 (inconnu, v71) ou chapitre 6 pas encore ouvert : refusés")
+	ok(Jeu.donnees_valides(base) and not Jeu.donnees_valides(c7) and not Jeu.donnees_valides(c6_ferme), "CA06 L6-07 fichier de la v45 valide tel quel ; chapitre 10 (inconnu, v76) ou chapitre 6 pas encore ouvert : refusés")
 	# Entrer dans le chapitre 6 : son bloc n'est créé qu'à l'entrée.
 	_relire(base)
 	var cand := Jeu.candidat_chapitre(6)
@@ -10184,7 +10188,7 @@ func _campagne6_v46() -> void:
 		nom_cache = nom_cache and not str(t).to_lower().contains("directeur")
 	ok(Fin.SUITE_5.contains("chapitre 6") and not Fin.SUITE_5.contains("prochaine version") and obj5.contains("chapitre 6") and not obj5.contains("prochaine version") and Fin.entrees_rapport().size() == 3 and not Fin.TITRE_6.to_lower().contains("jeu terminé") and nom_cache, "CA12 textes : la fin du laboratoire annonce le chapitre 6 (plus « prochaine version ») ; la fin future dira « Acte I terminé », jamais « jeu terminé » ; aucun texte ne nomme le directeur")
 	# Essai d'un chapitre choisi : le 6 est accepté.
-	ok(Jeu.chapitre_essai(PackedStringArray(["--essai-chapitre=6"])) == 6 and Jeu.chapitre_essai(PackedStringArray(["--essai-chapitre=99"])) == 8, "CA13 --essai-chapitre=6 lance la sortie de service (v71 : un numéro trop grand est ramené au 8)")
+	ok(Jeu.chapitre_essai(PackedStringArray(["--essai-chapitre=6"])) == 6 and Jeu.chapitre_essai(PackedStringArray(["--essai-chapitre=99"])) == 9, "CA13 --essai-chapitre=6 lance la sortie de service (v76 : un numéro trop grand est ramené au 9)")
 	_effacer_sauvegardes()
 	Jeu.nouvelle_partie()
 	Jeu.en_vr = vr_avant
@@ -11909,7 +11913,7 @@ func _cour_v52() -> void:
 	Jeu.en_vr = false
 	# ---------------------------------------------------------------- registre
 	var r7: Dictionary = Jeu.registre(7)
-	ok(Jeu.CHAPITRES == 8 and r7["cle"] == "cour" and r7["fin"] == "chapitre_8" and r7["depart"] == "cour_entree" and r7["nom"] == "la cour du silence" and Jeu.CLES_BLOC.values().count("cour") == 1 and not (r7["chaine_fin"] as Array).has("s7_o71") and (r7["chaine_fin"] as Array).has("s7_b71_valide") and Jeu.OUTILS_CEINTURE[7] == ["O71", "s7_o71"] and Menu.texte_chapitre(7, "recommencer", "?") == "Recommencer la cour" and Menu.texte_chapitre(7, "aller_vers", "?") == "à la cour (chapitre 7)", "CO01 la cour a une seule entrée (bloc cour, fin chapitre_8, départ cour_entree) ; sa chaîne de fin ne demande pas O71 ; textes du menu lus dans le registre")
+	ok(Jeu.CHAPITRES == 9 and r7["cle"] == "cour" and r7["fin"] == "chapitre_8" and r7["depart"] == "cour_entree" and r7["nom"] == "la cour du silence" and Jeu.CLES_BLOC.values().count("cour") == 1 and not (r7["chaine_fin"] as Array).has("s7_o71") and (r7["chaine_fin"] as Array).has("s7_b71_valide") and Jeu.OUTILS_CEINTURE[7] == ["O71", "s7_o71"] and Menu.texte_chapitre(7, "recommencer", "?") == "Recommencer la cour" and Menu.texte_chapitre(7, "aller_vers", "?") == "à la cour (chapitre 7)", "CO01 la cour a une seule entrée (bloc cour, fin chapitre_8, départ cour_entree) ; sa chaîne de fin ne demande pas O71 ; textes du menu lus dans le registre")
 	# ---------------------------------------------------------------- C7-01 migration
 	var f_t := await _fichier_v51_fini("temoin")
 	var f_c := await _fichier_v51_fini("copie")
@@ -12030,7 +12034,7 @@ func _cour_v52() -> void:
 	ok(noms6[1] == Fin.BOUTON_COUR and noms6.has("Revenir au laboratoire") and presente and revenu and Fin.SUITE_6.contains("chapitre 7") and not Fin.SUITE_6.contains("prochaine version") and not Fin.TEXTE_COUR.contains("version"), "CO12 C7-20 fin du chapitre 6 : « Continuer : chapitre 7 » présente la cour puis y conduit")
 	ok(noms7 == ["Rejouer la cour", Fin.BOUTON_PAVILLON, Fin.BOUTON_AUTRE, "Quitter"] and vers8 and liste7.has("1. La chambre 17") and liste7.has("6. La dernière porte") and not str(liste7).contains("7. ") and retour7 and Fin.SUITE_7.contains("chapitre 8") and not Fin.SUITE_7.contains("version") and Fin.entrees_rapport().size() == 3, "CO27 fin de la cour (v71) : « Continuer : chapitre 8 » présente le pavillon ; les autres chapitres sont sur leur propre écran, avec un retour au rapport")
 	p7.queue_free()
-	ok(Jeu.chapitre_essai(PackedStringArray(["--essai-chapitre=8"])) == 8 and Jeu.chapitre_essai(PackedStringArray(["--essai-chapitre=9"])) == 8 and Jeu.registre(9) == Jeu.registre(8) and Jeu.registre(8)["fin"] == "chapitre_9", "CO13 aucun chapitre 9 jouable : --essai-chapitre=9 est ramené au 8")
+	ok(Jeu.chapitre_essai(PackedStringArray(["--essai-chapitre=8"])) == 8 and Jeu.chapitre_essai(PackedStringArray(["--essai-chapitre=10"])) == 9 and Jeu.registre(10) == Jeu.registre(9) and Jeu.registre(9)["fin"] == "chapitre_10", "CO13 aucun chapitre 10 jouable : --essai-chapitre=10 est ramené au 9")
 	# ---------------------------------------------------------------- lieux (C7-11 à C7-19)
 	_relire(f_t)
 	Jeu.changer_chapitre(7)

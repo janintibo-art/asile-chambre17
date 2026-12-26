@@ -52,6 +52,11 @@ const AIDES := {
 		"Choisis une carte, relis ce qu'elle annonce, puis confirme. Tant que tu n'as pas confirmé, tu peux changer.",
 		"Prends celui qui te ressemble. L'histoire s'en souviendra, la porte non.",
 	],
+	"E72": [
+		"Ton choix est confirmé, il n'y a plus rien à résoudre.",
+		"La porte de la liaison s'est ouverte sur le dernier sas.",
+		"Entre tout entier dans le dernier sas, à l'est de la liaison.",
+	],
 }
 
 ## Preuves facultatives et bêtises (v75).

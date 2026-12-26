@@ -121,7 +121,7 @@ func _contrat() -> void:
 		var si: Array = (Pavillon.BORNES[id]["si"] as Array).map(PartiePavillon.drapeau)
 		accord = accord and ordre.get(PartiePavillon.drapeau(id), []) == si and (PartiePavillon.CHAINE_FIN).has(PartiePavillon.drapeau(id)) and (r["aides"][id] as Array).size() == 3
 	accord = accord and Carnet.FAITS[8].map(func(f): return f[0]) == EnigmesPavillon.ETAPES.map(PartiePavillon.drapeau) and Carnet.LIEUX[8] == Pavillon.NOMS
-	t.ok(Jeu.CHAPITRES == 8 and r["cle"] == "pavillon" and r["fin"] == "chapitre_9" and r["preuves"] == DonneesPavillon.PREUVES.keys() and r["betises"].size() == 4 and r["aides"].has("E64") and Menu.texte_chapitre(8, "recommencer", "?") == "Recommencer le pavillon", "PI01 le chapitre 8 est dans le registre : bloc, fin, preuves, bêtises, aides, textes du menu")
+	t.ok(r["cle"] == "pavillon" and r["fin"] == "chapitre_9" and r["preuves"] == DonneesPavillon.PREUVES.keys() and r["betises"].size() == 4 and r["aides"].has("E64") and Menu.texte_chapitre(8, "recommencer", "?") == "Recommencer le pavillon", "PI01 le chapitre 8 est dans le registre : bloc, fin, preuves, bêtises, aides, textes du menu")
 	t.ok(accord, "PI02 l'ordre des étapes relu dans une sauvegarde est celui des énigmes ; chaque étape a ses trois aides et sa ligne au carnet")
 
 
@@ -341,12 +341,12 @@ func _fin() -> void:
 	var pr = t._principal_essai(8)
 	pr.pavillon = p
 	pr._ecran_fin_pavillon()
-	var ecran: bool = pr.interface.titre == Fin.TITRE_8 and pr.interface.noms() == ["Rejouer le pavillon", Fin.BOUTON_AUTRE, "Quitter"] and Fin.entrees_rapport()[2]["texte"] == Fin.SUITE_8
-	pr.interface.boutons[1][1].call()
+	var ecran: bool = pr.interface.titre == Fin.TITRE_8 and pr.interface.noms() == ["Rejouer le pavillon", Fin.BOUTON_CONTROLE, Fin.BOUTON_AUTRE, "Quitter"] and Fin.entrees_rapport()[2]["texte"] == Fin.SUITE_8
+	pr.interface.boutons[2][1].call()
 	ecran = ecran and pr.interface.noms().has("7. La cour du silence")
 	pr.interface.boutons[-1][1].call()
 	ecran = ecran and pr.interface.titre == Fin.TITRE_8
-	t.ok(ecran, "PI19 écran de fin du chapitre 8 : rejouer, revenir à un autre chapitre, quitter ; la suite est seulement annoncée")
+	t.ok(ecran, "PI19 écran de fin du chapitre 8 : rejouer, continuer vers le chapitre 9 (v76), revenir à un autre chapitre, quitter")
 	pr.recommencer()
 	var d := _fichier()
 	t.ok(Jeu.drapeaux.is_empty() and Jeu.bilan_fige.is_empty() and Jeu.priorite_origine() == "copie" and d["campagne"]["cour"]["flags"].has("chapitre_8") and Jeu.chapitre == 8, "PI20 rejouer le pavillon ne remet à zéro que lui ; la cour et le choix de l'acte I restent")

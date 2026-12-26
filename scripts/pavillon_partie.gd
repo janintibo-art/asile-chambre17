@@ -53,7 +53,7 @@ static func etat_complet() -> Dictionary:
 # --- Ce qu'il reste à faire ---------------------------------------------------------------------
 
 static func objectif() -> String:
-	return "Chapitre 8 terminé. La suite de l'acte II : à venir." if Jeu.a(FIN) else reste_a_faire(faits())
+	return "Le pavillon est derrière toi : chapitre 9, le centre de contrôle, par l'écran de fin ou le menu Partie." if Jeu.a(FIN) else reste_a_faire(faits())
 
 
 static func reste_a_faire(faits: Array) -> String:

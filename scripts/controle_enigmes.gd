@@ -173,6 +173,11 @@ func _process(delta: float) -> void:
 # =========================================================================
 
 func texte_note(id: String) -> String:
+	return texte_de(id, choix)
+
+
+## Le texte d'une note pour un choix d'E71 donné (-1 : pas encore de choix).
+static func texte_de(id: String, c: int) -> String:
 	match id:
 		"N99":
 			var r := []
@@ -185,18 +190,20 @@ func texte_note(id: String) -> String:
 				r.append("%d. %s : %s" % [i + 1, DOCUMENTS[i][0], DOCUMENTS[i][1]])
 			return "\n".join(r)
 		"C94":
-			return "" if choix < 0 else str(CHOIX[choix][4])
+			return "" if c < 0 else str(CHOIX[c][4])
 	return NOTES[id][1]
 
 
 func _ajouter(id: String) -> void:
-	if not notes.has(id):
+	if centre.campagne:
+		Jeu.ajouter_note(id, NOTES[id][0], texte_note(id))
+	elif not notes.has(id):
 		notes.append(id)
 
 
-## Une note lue va au carnet de la visite.
+## Une note lue va au carnet, de la partie ou de la visite.
 func lire(id: String) -> void:
-	if not notes.has(id):
+	if not (Jeu.a_note(id) if centre.campagne else notes.has(id)):
 		_ajouter(id)
 		enregistrer()
 	Jeu.lire(NOTES[id][0], texte_note(id))
@@ -962,18 +969,31 @@ func demander_aide() -> String:
 
 
 func etat() -> Dictionary:
+	var d := etat_decor()
+	d.merge({"faits": centre.faits.duplicate(), "duree": centre.duree, "notes": notes.duplicate(), "aides": aides.duplicate()})
+	d["extras"].merge({"preuves": centre.extras.preuves.duplicate(), "betises": centre.extras.betises.duplicate()})
+	return d
+
+
+## Ce que seul le décor sait : c'est aussi tout ce que la campagne range pour lui (v76).
+func etat_decor() -> Dictionary:
 	# Tant que le corps n'est pas suivi (reprise, casque pas encore prêt), on garde l'endroit de reprise.
 	var c := centre.corps_joueur()
 	var p := c.global_position if c != null else centre.depart
 	var cap = centre.cap_depart if c == null else (float(centre.lire_cap.call()) if centre.lire_cap.is_valid() else null)
-	return {"version": VERSION_ETAT, "faits": centre.faits.duplicate(), "visites": centre.visites.keys(), "duree": centre.duree,
+	return {"version": VERSION_ETAT, "visites": centre.visites.keys(),
 		"pos": [p.x, p.z], "cap": cap, "cases": contenu.duplicate(), "fils": fils.duplicate(), "negatif": negatif.duplicate(),
-		"place": place, "natures": natures.duplicate(), "gardee": gardee_c, "choix": choix, "notes": notes.duplicate(), "aides": aides.duplicate(), "extras": centre.extras.etat()}
+		"place": place, "natures": natures.duplicate(), "gardee": gardee_c, "choix": choix, "extras": centre.extras.etat()}
 
 
 ## Écrit la visite. Faux si rien n'a été écrit ; « echec » dit si c'est une vraie panne.
+## Dans la campagne, c'est Jeu qui écrit la partie, avec ses propres essais en cas de panne.
 func enregistrer() -> bool:
 	_attente = 0.0
+	if centre.campagne:
+		if not centre.chapitre_fini:
+			Jeu.demander_sauvegarde()
+		return false
 	if not persistant or centre.chapitre_fini or not centre.is_inside_tree():
 		return false
 	var avant := echec

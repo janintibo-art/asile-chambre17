@@ -1,4 +1,4 @@
-# ASILE — Le Protocole 17 : huit chapitres, de la chambre 17 au pavillon condamné
+# ASILE — Le Protocole 17 : neuf chapitres, de la chambre 17 au centre de contrôle
 
 **Page du jeu (téléchargements et photos) : https://janintibo-art.github.io/asile-chambre17/**
 
@@ -196,6 +196,7 @@ L'artefact `asile-2-pc-vr-et-outils` contient aussi les fichiers `.bat` de test 
 - Version 73 : un décor différent pour chaque salle du centre de contrôle. `CentreControle.AMBIANCES` donne à chaque lieu sa hauteur, son mur, son sol, son plafond et ses lampes : régie en lames de bois, relais en béton, studio en mousse lie-de-vin, salon à papier peint rayé, chambre noire sous lampe rouge, registres en damier, salle du conseil lambrissée, puits de l'antenne, dernier sas blanc. `shaders/revetement.gdshader` dessine sept revêtements de mur sans texture. `outils/modeles/controle.py` fabrique `modeles/controle.glb` avec Blender : 26 modèles à la place des volumes gris. Même plan, mêmes portes, mêmes bornes. Tests : `controle72` (CX15 à CX17), `modeles`.
 - Version 74 : les énigmes du centre de contrôle, toujours en visite hors de la campagne. `scripts/controle_enigmes.gd` (classe `EnigmesControle`) : E65 le planning (jetons et plaques), E66 les relais (même couleur, forme retournée), E67 la conversation coupée (cinq bandes, transcription dès le début), E68 le négatif à superposer au tirage, E69 six documents à classer, E70 trois conclusions et leurs preuves, E71 un choix d'histoire qui ne bloque jamais ; E72 est le passage du dernier sas, qui fige le rapport. Textes et aides dans `controle_donnees.gd`. La visite a son carnet, ses aides à trois niveaux et son fichier `user://visite_controle.json`. Tests : groupe `controle74` (CE01 à CE19).
 - Version 75 : l'ambiance du centre de contrôle, toujours en visite. `scripts/controle_ambiance.gd` (classe `AmbianceControle`) : une machine par salle (relais, bandes, café, dalles, antenne), trois annonces sous-titrées, dites une fois. `scripts/controle_extras.gd` (classe `ExtrasControle`) : quatre preuves facultatives (P91 à P94) et quatre gags (machine à café, employé du mois, plante témoin, micro). Musique `mus_controle` : cinq bips, puis quatre. Sons `amb_relais`, `amb_bande`, `amb_onde`, `sfx_cafe`, voix `voix_controle_1` à `4`. Tout est gardé avec la visite, compté au carnet et dans le rapport. Tests : groupe `controle75` (CS01 à CS13).
+- Version 76 : le centre de contrôle devient le chapitre 9 de la campagne. `Jeu.CHAPITRES` vaut 9 : bloc `controle` dans la sauvegarde, étapes `s9_e65` à `s9_e71`, fin `chapitre_10`. On y entre depuis l'écran de fin du pavillon ou le menu Partie. Une partie d'avant la v76 dont le pavillon est vraiment fini ouvre le centre de contrôle ; une fin isolée ou incomplète n'ouvre rien. `scripts/controle_partie.gd` (classe `PartieControle`) porte ce qui est propre au chapitre, sur le modèle de `PartiePavillon`. Le choix d'E71 (garder, transmettre, demander à voir T-06) est gardé dans l'état du décor et figé dans le rapport. La visite d'essai reste à part, avec son fichier (menu Partie ou `--visite-controle`) ; `--essai-chapitre=9` démarre le chapitre de la campagne. Tests : groupe `controle76` (CI01 à CI20) ; `campagne64` va de 1 à 9.
 - Crédits et licences (v11) : `licences/CREDITS.txt`, `licences/GODOT_COPYRIGHT.txt` (licence MIT de Godot et composants tiers du moteur, tirée du moteur par `outils/licences/extraire.gd`) et `licences/AUTRES_LICENCES.txt` (greffon OpenXR, chargeurs OpenXR, voix, polices). Ils sont copiés à côté des jeux PC, dans les installateurs et à côté de l'APK. Dans le jeu : menu, onglet « Partie », boutons « Crédits » et « Licences ».
 
 ## Organisation
@@ -252,10 +253,12 @@ scripts/
   controle.gd            chapitre 9 : lieux, portes, vitres (v72), décor de chaque salle (v73), postes des énigmes (v74)
   controle_enigmes.gd    chapitre 9 : énigmes E65 à E71, fichier de la visite (v74)
   controle_donnees.gd    chapitre 9 : textes des notes et des aides (v74)
+  controle_partie.gd     chapitre 9 dans la partie : ordre des étapes, relecture, rapport, objectif (v76)
   controle_ambiance.gd   chapitre 9 : sons et annonces (v75)
   controle_extras.gd     chapitre 9 : preuves facultatives et gags (v75)
   tests_controle_enigmes.gd  tests des énigmes du centre de contrôle (v74)
   tests_controle_extras.gd  tests des preuves, des gags et des sons du centre de contrôle (v75)
+  tests_controle_campagne.gd  tests du chapitre 9 dans la partie (v76)
   tests_controle.gd      tests de la maquette du centre de contrôle (v72)
   pavillon_partie.gd     chapitre 8 dans la partie : étapes, relecture, rapport (v71)
   pavillon_donnees.gd    chapitre 8 : notes, aides, preuves et bêtises (v71)

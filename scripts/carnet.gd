@@ -33,6 +33,10 @@ const LIEUX := {
 	8: {"sas_cour": "le sas de la cour", "reception": "la réception", "activites": "la salle d'activités",
 		"souvenirs": "la salle des souvenirs", "atelier": "l'atelier des affiches", "observation": "la salle d'observation",
 		"salon": "le salon collectif", "bureau": "le bureau de validation", "sas_sortie": "le sas de sortie"},
+	9: {"sas_pavillon": "le sas du pavillon", "postes": "la salle des postes", "relais": "la salle des relais",
+		"cabines": "les cabines de voix", "repos": "la salle de repos", "traces": "la salle des traces",
+		"incidents": "la salle des incidents", "decision": "l'atelier de décision",
+		"liaison": "la liaison", "sas_sortie": "le dernier sas"},
 }
 
 ## Étapes faites, par chapitre, dans l'ordre de l'histoire : [drapeau, phrase].
@@ -73,6 +77,10 @@ const FAITS := {
 		["s8_e59", "Ligne changée retrouvée dans l'album."], ["s8_e60", "Message des affiches composé."],
 		["s8_e61", "Projection remise dans l'ordre."], ["s8_e62", "Conclusions reliées au tableau."],
 		["s8_e63", "Certification refusée, sas de sortie ouvert."]],
+	9: [["s9_e65", "Planning des postes complété."], ["s9_e66", "Lignes des relais rebranchées."],
+		["s9_e67", "Conversation coupée recollée."], ["s9_e68", "Différence trouvée entre le négatif et le tirage."],
+		["s9_e69", "Six documents triés : vu, noté ou corrigé."], ["s9_e70", "Conclusion soutenue par les preuves."],
+		["s9_e71", "Choix confirmé, dernier sas ouvert."]],
 }
 
 
@@ -104,6 +112,8 @@ static func nom_lieu(chapitre: int, p: Vector3) -> String:
 			cle = CourSilence.nom_zone(p)
 		8:
 			cle = Pavillon.nom_zone(p)
+		9:
+			cle = CentreControle.nom_zone(p)
 	return str((LIEUX.get(chapitre, {}) as Dictionary).get(cle, ""))
 
 
