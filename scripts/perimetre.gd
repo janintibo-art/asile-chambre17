@@ -1,10 +1,10 @@
 class_name Perimetre
 extends Node3D
-## Chapitre 10 : « Au-delà du périmètre » (v77 : plan, décor et visite ; les énigmes viendront après).
+## Chapitre 10 : « Au-delà du périmètre » (v77 : plan, décor et visite ; v78 : les énigmes, dans
+## perimetre_enigmes.gd, et leurs textes dans perimetre_donnees.gd).
 ##
-## Le chapitre n'est pas dans la campagne : ni drapeau, ni objet, ni sauvegarde (Jeu.CHAPITRES reste
-## à 9 tant que les énigmes ne sont pas faites). Tout l'avancement de la visite est ici, dans
-## « faits », et disparaît avec le décor. On y entre par le menu Partie ou « --visite-perimetre ».
+## Le chapitre n'est pas encore dans la campagne : ni drapeau, ni sauvegarde (Jeu.CHAPITRES reste à 9).
+## La visite a son propre fichier. On y entre par le menu Partie ou « --visite-perimetre ».
 ##
 ## Plan : le dernier sas du centre de contrôle (reconstruit) s'ouvre enfin dehors, à l'aube. Du quai
 ## de livraison on arrive à un carrefour, et on choisit son chemin : au nord le bois de bouleaux puis
@@ -125,25 +125,40 @@ const PORTES := {
 	"controle": {"de": "sas", "vers": "", "centre": Vector3(230, 0, 14.5), "angle": 90.0, "plaque": "CENTRE DE CONTRÔLE", "genre": "porte", "condamnee": true},
 }
 
-## Une borne par énigme à venir : un seul bouton, à l'endroit où l'énigme sera. « futur » : ce que
-## l'énigme demandera.
+## Un poste par énigme (E73 à E80), dessiné par EnigmesPerimetre._poste.
 const BORNES := {
-	"E73": {"zone": "quai", "pos": Vector3(242.5, 0, 8.6), "angle": 0.0, "titre": "LE REGISTRE DU QUAI", "si": [],
-		"futur": "Trouver qui est sorti par ici avant toi.", "fait": "Le portillon du quai s'ouvre. Au carrefour, deux chemins : le bois ou la voie ferrée. Prends celui que tu veux."},
-	"E74": {"zone": "bois", "pos": Vector3(259.4, 0, -10.6), "angle": 0.0, "titre": "LES BALISES", "si": ["E73"],
-		"futur": "Suivre les marques laissées sur les bouleaux.", "fait": "Le passage vers l'étang s'ouvre, à l'est."},
-	"E75": {"zone": "etang", "pos": Vector3(278.6, 0, -5.5), "angle": 0.0, "titre": "LA PASSERELLE", "si": ["E74"],
-		"futur": "Faire baisser l'eau pour voir ce qu'elle cache.", "fait": "Le verger s'ouvre, au sud. Le raccourci vers le carrefour aussi."},
-	"E76": {"zone": "voie", "pos": Vector3(249.4, 0, 24.2), "angle": 90.0, "titre": "L'AIGUILLAGE", "si": ["E73"],
-		"futur": "Donner la bonne voie au wagon.", "fait": "Le portillon de la halte s'ouvre, à l'est."},
-	"E77": {"zone": "halte", "pos": Vector3(286.2, 0, 26.4), "angle": -90.0, "titre": "L'HORLOGE ARRÊTÉE", "si": ["E76"],
-		"futur": "Comprendre l'heure que montre l'horloge.", "fait": "Le verger s'ouvre, au nord. Le raccourci vers le carrefour aussi."},
-	"E78": {"zone": "verger", "pos": Vector3(278.4, 0, 18.9), "angle": 180.0, "titre": "LES CINQ POMMIERS", "si": ["E75", "E77"],
-		"futur": "Cinq arbres, quatre étiquettes.", "fait": "Le belvédère s'ouvre, à l'est."},
-	"E79": {"zone": "belvedere", "pos": Vector3(293.0, 0, 9.0), "angle": 0.0, "titre": "LA LONGUE-VUE", "si": ["E78"],
-		"futur": "Reconnaître trois repères dans le paysage.", "fait": "Le portillon de la barrière s'ouvre."},
-	"E80": {"zone": "barriere", "pos": Vector3(308.6, 0, 8.9), "angle": 0.0, "titre": "LA DERNIÈRE BARRIÈRE", "si": ["E79"],
-		"futur": "Lever la barrière sans prévenir l'asile.", "fait": "La barrière se lève. La route est juste derrière."},
+	"E73": {"zone": "quai", "pos": Vector3(242.5, 0, 8.5), "angle": 0.0, "titre": "LE REGISTRE DU QUAI", "si": [], "largeur": 2.0, "haut": 1.06,
+		"bois": Color("#7d7f7a"), "bord": Color("#4a5a50"),
+		"consigne": "Cinq sorties cette nuit, cinq retours. Une ligne ment. Regarde ce qui manque sur le quai.",
+		"fait": "Quelqu'un est sorti avant toi, à 4 h 40. Le portillon du quai s'ouvre. Au carrefour, deux chemins : le bois ou la voie ferrée. Prends celui que tu veux."},
+	"E74": {"zone": "bois", "pos": Vector3(259.4, 0, -10.6), "angle": 0.0, "titre": "LES BALISES", "si": ["E73"], "largeur": 2.0, "haut": 1.1,
+		"bois": Color("#6b5640"), "bord": Color("#4c3b28"),
+		"consigne": "Quelqu'un a marqué les bouleaux. Suis ses flèches, puis trace le même chemin ici.",
+		"fait": "Un mot est accroché au dernier bouleau. Il est au carnet. Le passage vers l'étang s'ouvre, à l'est."},
+	"E75": {"zone": "etang", "pos": Vector3(278.6, 0, -5.5), "angle": 0.0, "titre": "LA PASSERELLE", "si": ["E74"], "largeur": 2.1, "haut": 1.0,
+		"bois": Color("#7a6d58"), "bord": Color("#3d5a5c"),
+		"consigne": "L'eau cache quelque chose. Amène son niveau au trait rouge. Essaie, rien ne casse.",
+		"fait": "Un panneau sort de l'eau, à droite : « Sortie des témoins ». Le verger s'ouvre, au sud. Le raccourci vers le carrefour aussi."},
+	"E76": {"zone": "voie", "pos": Vector3(248.6, 0, 24.2), "angle": 90.0, "titre": "L'AIGUILLAGE", "si": ["E73"], "largeur": 2.0, "haut": 1.08,
+		"bois": Color("#6a5f5a"), "bord": Color("#8a4a30"),
+		"consigne": "Range les wagons à la halte. Règle n° 1 : le VIDE ferme la marche.",
+		"fait": "Le signal passe au vert. Le portillon de la halte s'ouvre, à l'est."},
+	"E77": {"zone": "halte", "pos": Vector3(287.2, 0, 26.4), "angle": -90.0, "titre": "L'HORLOGE ARRÊTÉE", "si": ["E76"], "largeur": 2.0, "haut": 1.02,
+		"bois": Color("#d9d2bd"), "bord": Color("#2f5d46"),
+		"consigne": "Quand le car passe, quelle heure est-il à l'asile ?",
+		"fait": "6 h 29 à l'asile : voilà pourquoi tout le monde rate le car. Le verger s'ouvre, au nord. Le raccourci vers le carrefour aussi."},
+	"E78": {"zone": "verger", "pos": Vector3(278.4, 0, 19.6), "angle": 180.0, "titre": "LES CINQ POMMIERS", "si": ["E75", "E77"], "largeur": 2.0, "haut": 0.92,
+		"bois": Color("#8a7350"), "bord": Color("#5f7a34"),
+		"consigne": "Accroche chaque étiquette à son arbre.",
+		"fait": "Quatre arbres ont leur nom. Le cinquième a un numéro. Le belvédère s'ouvre, à l'est."},
+	"E79": {"zone": "belvedere", "pos": Vector3(293.0, 0, 8.6), "angle": 0.0, "titre": "LA LONGUE-VUE", "si": ["E78"], "largeur": 2.0, "haut": 1.06,
+		"bois": Color("#a08a6c"), "bord": Color("#b08a3c"),
+		"consigne": "Tourne la longue-vue. Pour chaque phrase, note la bonne direction.",
+		"fait": "Ce qui surveille, ce qui dort, ce qui attend : tout est à sa place. Le portillon de la barrière s'ouvre."},
+	"E80": {"zone": "barriere", "pos": Vector3(308.6, 0, 8.6), "angle": 0.0, "titre": "LA DERNIÈRE BARRIÈRE", "si": ["E79"], "largeur": 2.1, "haut": 1.04,
+		"bois": Color("#8f959b"), "bord": Color("#a3352c"),
+		"consigne": "Coupe les appareils dans l'ordre, puis lance le moteur. L'asile ne doit rien remarquer.",
+		"fait": "Pas une sonnerie. La barrière se lève. La route est juste derrière."},
 }
 ## Ce qui manque quand une borne ou un portillon refuse.
 const MANQUE := {
@@ -156,7 +171,7 @@ const MANQUE := {
 	"E79": "Il manque la longue-vue, au belvédère.",
 	"E80": "La barrière est encore baissée.",
 }
-const TAILLE_BORNE := Vector3(0.8, 0.96, 0.5)
+const PROFONDEUR_POSTE := 0.56
 
 ## Ce qui est solide : [lieu, taille droite, centre au sol (x, z), modèle, angle]. Modèle vide : une
 ## boîte seule, pour un morceau d'un grand modèle posé dans HABILLAGE.
@@ -166,6 +181,9 @@ const MEUBLES := [
 	["quai", Vector3(1.4, 0.9, 0.7), Vector2(239.6, 20.3), "PeFuts", 0.0],
 	["quai", Vector3(0.81, 1.16, 0.62), Vector2(241.4, 20.3), "Caisses", 0.0],
 	["quai", Vector3(0.6, 1.2, 0.6), Vector2(237.0, 10.0), "PeDiable", 40.0],
+	# Les bottes et les lanternes de l'énigme E73, dessinées par EnigmesPerimetre.
+	["quai", Vector3(1.94, 1.2, 0.4), Vector2(239.4, 8.45), "", 0.0],
+	["quai", Vector3(1.6, 1.9, 0.3), Vector2(245.5, 8.36), "", 0.0],
 	["quai", Vector3(0.35, 3.95, 0.35), Vector2(246.4, 20.0), "Lampadaire", 0.0],
 	["carrefour", Vector3(0.5, 2.88, 0.5), Vector2(259.4, 13.4), "PeIndicateur", 0.0],
 	["carrefour", Vector3(1.8, 2.1, 0.6), Vector2(251.6, 9.0), "PePlan", 0.0],
@@ -265,14 +283,24 @@ var lots: Dictionary = {}
 var decor: DecorGlb
 var vantaux: Dictionary = {}
 var bloqueurs: Dictionary = {}
-var bornes: Dictionary = {}
+var enigmes: EnigmesPerimetre
+## Le bilan, figé à l'abribus.
+var rapport: Dictionary = {}
+## Le regard du joueur (donné par la scène principale).
+var lire_cap := Callable()
+## Où l'on commence : le sas, ou l'endroit où l'on avait laissé la visite.
+var depart := DEPART
+var cap_depart := CAP_DEPART
 var zone_niveau: Area3D
 var chapitre_fini := false
-## Étapes de la visite déjà faites (E73 à E80), dans l'ordre choisi par le joueur. Jamais écrit.
+## Étapes de la visite déjà faites (E73 à E80), dans l'ordre choisi par le joueur.
 var faits: Array = []
 ## Lieux où le joueur est vraiment passé.
 var visites: Dictionary = {}
 var duree := 0.0
+var _lieu := ""
+var _eau: MeshInstance3D
+var _barque: Node3D
 var _ouvertes: Dictionary = {}
 var _en_ouverture: Dictionary = {}
 var _voyants: Dictionary = {}
@@ -310,16 +338,21 @@ func _ready() -> void:
 	for a in ARBRES:
 		_arbre(a)
 	for h in HABILLAGE:
-		decor.poser(h[0], h[1], Fab.t_pos(h[2], Vector3(0, h[3], 0)))
-	for id in BORNES:
-		_borne(id)
+		var n := decor.poser(h[0], h[1], Fab.t_pos(h[2], Vector3(0, h[3], 0)))
+		if h[1] == "PeBarque":
+			_barque = n
+	enigmes = EnigmesPerimetre.new(self)
+	add_child(enigmes)
+	enigmes.construire()
+	_voyants_poser()
 	_details()
 	_vegetation()
 	_asile()
 	_lointain()
 	_eclairer()
 	for l in find_children("*", "Label3D", true, false):
-		(l as Label3D).visibility_range_end = DISTANCE_TEXTES
+		if (l as Label3D).visibility_range_end == 0.0:
+			(l as Label3D).visibility_range_end = l.get_meta("vue", DISTANCE_TEXTES)
 	Charte.poser_repere(self, lots["sas"], CHAPITRE, Fab.t_pos(Vector3(235.91, 1.6, 12.6), Vector3(0, -90, 0)))
 	for z in lots:
 		(lots[z] as Fab.Lot).valider(self, "Decor_" + z, COUCHES[z])
@@ -337,8 +370,13 @@ func _physics_process(delta: float) -> void:
 		return
 	var z := nom_zone(c.global_position)
 	if z != "":
+		if z == "belvedere" and _lieu != z:
+			enigmes.rafraichir_vue()
+		_lieu = z
 		visites[z] = true
 	if faits.has("E80") and porte_ouverte("route") and corps_au_seuil():
+		enigmes._ajouter("C106")
+		rapport = {"duree": duree, "lieux": visites.size(), "notes": enigmes.notes.size(), "aides": enigmes.aides.values().reduce(func(a, b): return a + b, 0)}
 		chapitre_fini = true
 		arreter_narration()
 		fin_visite.emit()
@@ -457,8 +495,16 @@ func _creux() -> void:
 	for r in CREUX_SOLIDES:
 		var c: Vector2 = r.get_center()
 		Fab.collision(monde, Vector3(r.size.x, 1.2, r.size.y), Vector3(c.x, 0.6, c.y))
-	var eau := Fab.simple("eau_etang", Color("#1c2a2c"), 0.06, 0.55)
-	_fosse("etang", BASSIN, 0.22, eau, Fab.simple("berge", Color("#3a2f22"), 1.0))
+	# L'étang : un fond de vase, des bords, et l'eau à part : elle bouge avec les vannes (E75).
+	var vase := Fab.simple("berge", Color("#3a2f22"), 1.0)
+	_fosse("etang", BASSIN, 1.05, vase, vase)
+	_eau = Fab.boite(self, Vector3(BASSIN.size.x, 0.02, BASSIN.size.y), Vector3(BASSIN.get_center().x, -0.23, BASSIN.get_center().y), Fab.simple("eau_etang", Color("#1c2a2c"), 0.06, 0.55))
+	_eau.name = "Eau"
+	_eau.layers = COUCHES["etang"]
+	_eau.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Une marche de vase le long des bords : les roseaux y restent plantés quand l'eau descend.
+	for m in [[Vector2(278.25, -10.3), Vector2(14.5, 1.4)], [Vector2(284.9, -3.75), Vector2(1.2, 14.5)], [Vector2(273.8, 2.95), Vector2(5.6, 1.1)]]:
+		(lots["etang"] as Fab.Lot).boite(Vector3(m[1].x, 0.8, m[1].y), Fab.t_pos(Vector3(m[0].x, -0.66, m[0].y)), vase)
 	_fosse("halte", TRANCHEE, 0.85, _terrain([Color("#6b6468"), Color("#837a78"), Color("#6b4a38"), Color("#8a7a66"), 0.6, 0.6, 3.1, 0.0], []), CourSilence.beton_cour())
 
 
@@ -469,6 +515,21 @@ func _fosse(zone: String, r: Rect2, fond: float, mat: Material, bord: Material) 
 	for s in [-1.0, 1.0]:
 		lot.boite(Vector3(r.size.x + 0.1, fond + 0.1, 0.05), Fab.t_pos(Vector3(c.x, -(fond + 0.1) / 2 - 0.004, c.y + s * (r.size.y / 2 + 0.02))), bord)
 		lot.boite(Vector3(0.05, fond + 0.1, r.size.y), Fab.t_pos(Vector3(c.x + s * (r.size.x / 2 + 0.02), -(fond + 0.1) / 2 - 0.004, c.y)), bord)
+
+
+## Le niveau de l'eau (100 : plein ; voir EnigmesPerimetre.niveau). La barque descend avec elle.
+func regler_eau(niveau: int) -> void:
+	var y := -0.22 - (100 - niveau) * 0.007
+	_eau.position.y = y - 0.01
+	if _barque != null:
+		_barque.position.y = y - 0.1
+
+
+## Le projecteur de la barrière, coupé en premier pour ne prévenir personne (E80).
+func eteindre_projecteur(coupe: bool) -> void:
+	var l := lumieres.get_node_or_null("Projecteur") as OmniLight3D
+	if l != null:
+		l.visible = not coupe
 
 
 ## Hauteur du décor lointain : à plat autour du chapitre, des collines au nord et au sud, une vallée
@@ -818,88 +879,108 @@ func porte_ouverte(nom: String) -> bool:
 
 
 # =========================================================================
-# Bornes d'étape
+# Étapes
 # =========================================================================
 
-func _borne(id: String) -> void:
-	var b: Dictionary = BORNES[id]
-	var t := Fab.t_pos(b["pos"], Vector3(0, float(b["angle"]), 0))
-	var lot: Fab.Lot = lots[b["zone"]]
-	decor.poser(b["zone"], "PeBorne", t, true, DISTANCE_PETITS)
-	Fab.collision(monde, TAILLE_BORNE, b["pos"] + Vector3(0, TAILLE_BORNE.y / 2, 0), Vector3(0, float(b["angle"]), 0))
-	# Panneau au-dessus de la borne : le numéro, le nom et ce que l'énigme demandera.
-	lot.boite(Vector3(1.1, 0.62, 0.03), t * Fab.t_pos(Vector3(0, 1.62, -0.2)), Fab.simple("panneau_perimetre", Color("#ece8da"), 0.85))
-	for x in [-0.45, 0.45]:
-		lot.boite(Vector3(0.05, 1.0, 0.04), t * Fab.t_pos(Vector3(x, 1.42, -0.235)), Fab.simple("portique_bois", Color("#6b5640"), 0.95))
-	_texte_borne(t, "%s · %s" % [id, b["titre"]], Vector3(0, 1.80, -0.183), 46, 0.0011)
-	_texte_borne(t, b["futur"], Vector3(0, 1.57, -0.183), 40, 0.0011, 940.0)
-	var n := Bouton.new()
-	n.name = "Borne_" + id
-	n.nom = "Étape " + id
-	n.transform = t * Fab.t_pos(Vector3(0, TAILLE_BORNE.y + 0.03, 0.08))
-	add_child(n)
-	n.forme_boite(Vector3(0.36, 0.1, 0.26))
-	Fab.boite(n, Vector3(0.34, 0.06, 0.24), Vector3.ZERO, Fab.simple("touche_borne", Color("#d8cfae"), 0.6))
-	Fab.texte(n, "VALIDER", Vector3(0, 0.032, 0), 44, 0.0011, Vector3(-90, 0, 0))
-	n.fn_invite = func(_t): return "Étape déjà faite" if faits.has(id) else "Valider l'étape %s (essai)" % id
-	n.sur_activer = func(_t): valider(id)
-	bornes[id] = n
-	var voyant := MeshInstance3D.new()
-	var s := SphereMesh.new()
-	s.radius = 0.03
-	s.height = 0.06
-	s.radial_segments = 12
-	s.rings = 6
-	voyant.mesh = s
-	voyant.transform = t * Fab.t_pos(Vector3(0.3, TAILLE_BORNE.y + 0.03, 0.08))
-	voyant.material_override = Fab.emissif("voyant_attente", Color("#c9812a"), 1.2)
-	add_child(voyant)
-	_voyants[id] = voyant
+## Un voyant sur chaque poste : orange, puis vert une fois l'étape faite (VALIDÉ est aussi écrit dessous).
+func _voyants_poser() -> void:
+	for id in BORNES:
+		var b: Dictionary = BORNES[id]
+		var voyant := MeshInstance3D.new()
+		var s := SphereMesh.new()
+		s.radius = 0.03
+		s.height = 0.06
+		s.radial_segments = 12
+		s.rings = 6
+		voyant.mesh = s
+		voyant.transform = EnigmesPerimetre.repere(id) * Fab.t_pos(Vector3(float(b["largeur"]) / 2 - 0.09, EnigmesPerimetre.BAS + float(b["haut"]) - 0.065, -0.14))
+		voyant.visibility_range_end = DISTANCE_PETITS
+		add_child(voyant)
+		_voyants[id] = voyant
+		_voyant(id)
 
 
-func _texte_borne(t: Transform3D, texte: String, pos: Vector3, police: int, pixel: float, largeur_max := 0.0) -> void:
-	var l := Fab.texte(self, texte, Vector3.ZERO, police, pixel, Vector3.ZERO, Color("#22241f"))
-	l.transform = t * Fab.t_pos(pos)
-	if largeur_max > 0.0:
-		l.width = largeur_max
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+func _voyant(id: String) -> void:
+	(_voyants[id] as MeshInstance3D).material_override = Fab.emissif("voyant_fait", Color("#4fa35a"), 1.4) if faits.has(id) else Fab.emissif("voyant_attente", Color("#c9812a"), 1.2)
+	if faits.has(id):
+		(enigmes._textes["Valider_" + id] as Label3D).text = "VALIDÉ"
 
 
 ## Une étape de la visite. Refusée si une étape d'avant manque ; les passages qu'elle libère s'ouvrent.
 func valider(id: String) -> bool:
 	if chapitre_fini or faits.has(id) or not BORNES.has(id):
 		return false
+	var touche: Node3D = enigmes.boutons["Valider_" + id]
 	var raison := manque(BORNES[id]["si"])
 	if raison != "":
-		refuser(bornes[id], raison)
+		refuser(touche, raison)
 		return false
 	faits.append(id)
-	(_voyants[id] as MeshInstance3D).material_override = Fab.emissif("voyant_fait", Color("#4fa35a"), 1.4)
-	Sons.jouer("sfx_succes", (bornes[id] as Node3D).global_position, -10.0)
+	enigmes.figer(id)
+	_voyant(id)
+	Sons.jouer("sfx_succes", touche.global_position, -10.0)
 	var texte: String = BORNES[id]["fait"]
 	# Le deuxième chemin mène à un verger déjà connu.
 	if id in ["E75", "E77"] and faits.has("E75") and faits.has("E77"):
 		texte = "Les deux chemins sont faits. Il reste les cinq pommiers, au verger."
-	Jeu.dire(texte, 6.0)
+	Jeu.dire(texte, 8.0)
 	for nom in PORTES:
 		var p: Dictionary = PORTES[nom]
 		var liste: Array = p.get("si", []) + p.get("un_de", [])
 		if liste.has(id) and manque_porte(nom) == "":
 			ouvrir_porte(nom, true)
+	enigmes.enregistrer()
 	return true
+
+
+## Reprise de la visite : les passages comme on les avait laissés, sans son ni animation.
+func remettre_en_etat() -> void:
+	for nom in bloqueurs:
+		var libre: bool = (PORTES[nom]["si"] as Array).is_empty() and not PORTES[nom].has("un_de")
+		if (visites.size() > 1 or not faits.is_empty()) if libre else manque_porte(nom) == "":
+			ouvrir_porte(nom, false)
+	for id in faits:
+		_voyant(id)
+
+
+## Reprend à cette position si un corps y tient dans un lieu ouvert, sinon devant l'énigme du lieu,
+## sinon au départ.
+func choisir_reprise(p: Vector3, cap := NAN) -> void:
+	var zone := nom_zone(p)
+	if zone == "" or not zone_accessible(zone):
+		return
+	if place_libre(p):
+		depart = p
+		if is_finite(cap):
+			cap_depart = wrapf(cap, -PI, PI)
+		return
+	for id in BORNES:
+		if BORNES[id]["zone"] == zone:
+			depart = devant_borne(id)
+			var vers: Vector3 = BORNES[id]["pos"] - depart
+			cap_depart = atan2(-vers.x, -vers.z)
+
+
+## Assez de place pour le corps du joueur, d'après le plan seul (la physique n'est pas encore prête).
+static func place_libre(p: Vector3) -> bool:
+	var q := Vector2(p.x, p.z)
+	for r in emprises():
+		if (r as Rect2).grow(0.35).has_point(q):
+			return false
+	var zone := nom_zone(p)
+	return zone != "" and interieur(zone).grow(-0.35).has_point(q)
 
 
 ## Ce qu'il reste à faire, pour le menu de la visite.
 const OBJECTIFS := {
-	"E73": "Sortir enfin, et valider le registre du quai.",
-	"E74": "Trouver les balises, dans le bois de bouleaux.",
-	"E75": "Traverser l'étang par la passerelle.",
-	"E76": "Trouver l'aiguillage, sur la vieille voie ferrée.",
-	"E77": "Regarder l'horloge, à la halte.",
-	"E78": "Rejoindre les cinq pommiers, au verger.",
+	"E73": "Sortir enfin, et comprendre le registre du quai.",
+	"E74": "Suivre les balises du bois de bouleaux.",
+	"E75": "Faire baisser l'eau de l'étang, sur la passerelle.",
+	"E76": "Ranger les wagons, sur la vieille voie ferrée.",
+	"E77": "Comprendre l'horloge arrêtée, à la halte.",
+	"E78": "Rendre leurs étiquettes aux pommiers du verger.",
 	"E79": "Monter au belvédère et regarder dans la longue-vue.",
-	"E80": "Passer la dernière barrière.",
+	"E80": "Lever la dernière barrière sans prévenir l'asile.",
 }
 
 
@@ -975,7 +1056,7 @@ func _details() -> void:
 	for c in [[Vector3(278.6, 0, -5.97), 0.0, 1.4], [Vector3(279.97, 0, -4.0), 90.0, 2.0], [Vector3(277.23, 0, -5.4), 90.0, 0.55], [Vector3(277.23, 0, -2.6), 90.0, 0.55]]:
 		_noter("etang", "PeCorde", Fab.t_pos(c[0], Vector3(0, c[1], 0)) * Transform3D(Basis.from_scale(Vector3(c[2], 1, 1)), Vector3.ZERO))
 	for p in [Vector2(277.23, -5.97), Vector2(279.97, -5.97), Vector2(279.97, -2.03), Vector2(277.23, -2.03)]:
-		(lots["etang"] as Fab.Lot).cylindre(0.05, 1.7, Fab.t_pos(Vector3(p.x, 0.1, p.y)), Fab.simple("portique_bois", Color("#6b5640"), 0.95), 7)
+		(lots["etang"] as Fab.Lot).cylindre(0.05, 2.14, Fab.t_pos(Vector3(p.x, -0.12, p.y)), Fab.simple("portique_bois", Color("#6b5640"), 0.95), 7)
 	# La voie : au ras du ballast dans le lieu abandonné, au fond de la tranchée devant la halte.
 	var rails := []
 	for i in 8:
@@ -1303,7 +1384,7 @@ func _eclairer() -> void:
 	lumieres.add_child(soleil)
 	for d in LAMPES:
 		var l := OmniLight3D.new()
-		l.name = "Lampe_" + d[0]
+		l.name = "Projecteur" if d[1].y > 4.0 else "Lampe_" + d[0]
 		l.light_color = d[2]
 		l.light_energy = d[3]
 		l.omni_range = d[4]
@@ -1357,13 +1438,13 @@ func zone_accessible(zone: String, _vus := {}) -> bool:
 ## Où le joueur se tient pour lire une borne.
 static func devant_borne(id: String) -> Vector3:
 	var b: Dictionary = BORNES[id]
-	return Fab.t_pos(b["pos"], Vector3(0, float(b["angle"]), 0)) * Vector3(0, 0, 0.75)
+	return Fab.t_pos(b["pos"], Vector3(0, float(b["angle"]), 0)) * Vector3(0, 0, 0.85)
 
 
 ## Emprise au sol d'une borne (rectangle droit : les bornes sont tournées par quarts de tour).
 static func emprise_borne(id: String) -> Rect2:
 	var b: Dictionary = BORNES[id]
-	var t := Vector2(TAILLE_BORNE.x, TAILLE_BORNE.z)
+	var t := Vector2(b["largeur"], PROFONDEUR_POSTE)
 	if absf(float(b["angle"])) == 90.0:
 		t = Vector2(t.y, t.x)
 	return Rect2(Vector2(b["pos"].x, b["pos"].z) - t / 2, t)

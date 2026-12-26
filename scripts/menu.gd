@@ -47,7 +47,7 @@ func entrees() -> Array:
 	# Pendant la visite du pavillon, aucune partie n'est ouverte : elle a son carnet et ses aides.
 	if Jeu.visite and page in ["carnet", "aides", "partie", "enquete"]:
 		if Jeu.niveau is Perimetre:
-			return _visite_perimetre()
+			return _perimetre_aides() if page == "aides" else (_visite_perimetre() if page == "partie" else _perimetre_carnet())
 		if Jeu.niveau is CentreControle:
 			return _controle_aides() if page == "aides" else (_visite_controle() if page == "partie" else _controle_carnet())
 		return _visite_aides() if page == "aides" else (_visite() if page == "partie" else _visite_carnet())
@@ -613,9 +613,8 @@ func _partie() -> Array:
 	return r
 
 
-# --- Visite du périmètre (v77) ----------------------------------------------------------
+# --- Visite du périmètre (v77, énigmes en v78) ------------------------------------------
 
-## Pas encore de notes ni d'aides : une seule page, quel que soit l'onglet.
 func _visite_perimetre() -> Array:
 	var n: Perimetre = Jeu.niveau
 	var r := [_titre("Visite : au-delà du périmètre"), _texte(n.objectif())]
@@ -623,14 +622,36 @@ func _visite_perimetre() -> Array:
 	if ici != "":
 		r.append(_texte("Tu es ici : %s." % ici))
 	r.append(_bouton("Reprendre", func(): principal.fermer_menu()))
+	r.append(_bouton("Récupérer un objet perdu", func(): Jeu.recuperer_objets_perdus()))
 	if Jeu.en_vr:
 		r.append(_bouton("Recentrer la vue", func(): principal.recentrer()))
 		r.append(_bouton("Recalibrer la hauteur", func(): principal.recalibrer_hauteur()))
 	r.append(_bouton("Revenir à ma partie", func(): principal.quitter_visite()))
-	r.append(_bouton("Recommencer la visite", func(): principal.recommencer_visite()))
+	if _confirmer:
+		r.append(_bouton("Confirmer : reprendre la visite à zéro ?", func(): principal.recommencer_visite()))
+		r.append(_bouton("Annuler", func(): _confirmer = false))
+	else:
+		r.append(_bouton("Recommencer la visite", func(): _confirmer = true))
 	r.append(_bouton("Quitter le jeu", func(): principal.quitter()))
-	r.append(_texte("Rien n'est sauvegardé pendant cette visite. Ta partie est gardée comme tu l'as laissée."))
+	r.append(_texte("La visite est gardée à part. Ta partie reste comme tu l'as laissée."))
 	return r
+
+
+func _perimetre_carnet() -> Array:
+	var n: Perimetre = Jeu.niveau
+	var e := n.enigmes
+	var r := [_titre("Carnet de la visite"), _texte(n.objectif()), _titre("Documents lus")]
+	if e.notes.is_empty():
+		r.append(_texte("Rien pour l'instant."))
+	r.append_array(_paginer(e.notes.map(func(id): return _bouton("Relire : " + str(EnigmesPerimetre.NOTES[id][0]), func(): e.lire(id))),
+		"Documents plus anciens", "Documents les plus récents"))
+	return r
+
+
+func _perimetre_aides() -> Array:
+	var e := (Jeu.niveau as Perimetre).enigmes
+	var id := e.etape_aidee()
+	return _page_aides(id, "" if id == "" else str(Perimetre.BORNES[id]["titre"]), e.aides, EnigmesPerimetre.AIDES, e.demander_aide)
 
 
 # --- Visite du centre de contrôle (v72) -------------------------------------------------

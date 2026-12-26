@@ -1292,7 +1292,7 @@ func _sortie() -> void:
 	print("captures terminées")
 
 
-## Au-delà du périmètre (--chapitre=10) : r01 à r24, tous les passages ouverts.
+## Au-delà du périmètre (--chapitre=10) : r01 à r50, tous les passages ouverts.
 func _perimetre() -> void:
 	var a: Perimetre = principal.perimetre
 	var ui: CanvasLayer = principal.interface
@@ -1305,7 +1305,20 @@ func _perimetre() -> void:
 	await get_tree().create_timer(1.0).timeout
 	for nom in a.bloqueurs:
 		a.ouvrir_porte(nom, false)
-	for v in [
+	# Des énigmes en cours, comme on les voit en jouant.
+	var e := a.enigmes
+	e.sortie = 1
+	e.chemin = [4, 7, 2]
+	e.vannes = [1, 0, 1, 1, 0]
+	e.voies = [["LAIT", "CHARBON"], ["VIDE"], ["COURRIER"], []]
+	e.voie = 0
+	e.minutes = 397
+	e.cap = 5
+	e.reperes = [9, -1, -1]
+	e.ordre = ["PROJECTEUR", "LAMPE"]
+	e.placer("E78_1", e.pieces["E78_REINETTE"], false)
+	e._montrer()
+	var vues := [
 		["r01_sas_vers_dehors", Vector3(231.6, 1.62, 14.5), Vector3(240.0, 1.6, 14.5)],
 		["r02_quai", Vector3(236.8, 1.62, 13.0), Vector3(246.0, 1.3, 16.0)],
 		["r03_quai_facade", Vector3(247.2, 1.62, 11.0), Vector3(236.0, 3.4, 16.0)],
@@ -1330,8 +1343,34 @@ func _perimetre() -> void:
 		["r22_route", Vector3(315.0, 1.62, 16.4), Vector3(326.0, 1.4, 13.6)],
 		["r23_abribus_dehors", Vector3(325.4, 1.62, 14.5), Vector3(314.0, 1.6, 14.0)],
 		["r24_soleil", Vector3(320.0, 1.62, 18.0), Vector3(340.0, 2.6, 12.0)],
-	]:
+		["r33_bottes", Vector3(239.4, 1.6, 10.2), Vector3(239.4, 0.95, 8.4)],
+		["r34_lanternes", Vector3(245.5, 1.6, 10.2), Vector3(245.5, 1.2, 8.4)],
+		["r35_depart_des_balises", Vector3(258.2, 1.62, 2.6), Vector3(260.2, 1.7, 4.4)],
+		["r36_balise_croix", Vector3(251.6, 1.62, 3.6), Vector3(250.4, 1.8, 5.2)],
+		["r37_panneau_noye", Vector3(279.4, 1.62, -3.9), Vector3(281.9, -0.5, -3.9)],
+		["r38_feuille_du_wagon", Vector3(253.6, 1.62, 28.2), Vector3(253.2, 1.6, 29.8)],
+		["r39_feuille_du_heurtoir", Vector3(263.4, 1.62, 30.4), Vector3(265.2, 1.3, 31.0)],
+		["r40_affiche_de_la_halte", Vector3(275.0, 1.62, 25.7), Vector3(274.9, 1.6, 24.0)],
+		["r41_plaque_de_l_horloge", Vector3(282.0, 1.62, 27.7), Vector3(282.0, 1.8, 29.4)],
+		["r42_pommier_etiquete", Vector3(273.4, 1.62, 13.0), Vector3(271.8, 1.2, 12.1)],
+		["r43_cinquieme_pommier", Vector3(273.8, 1.62, 17.6), Vector3(272.5, 1.4, 18.5)],
+		["r44_feuille_de_la_guerite", Vector3(304.9, 1.62, 12.8), Vector3(304.9, 1.6, 11.0)],
+		["r45_plaque_du_projecteur", Vector3(303.4, 1.62, 18.4), Vector3(303.0, 1.5, 20.0)],
+		["r46_sous_le_banc", Vector3(324.4, 1.5, 15.2), Vector3(326.2, 0.2, 15.5)],
+		["r47_table_d_orientation", Vector3(294.4, 1.7, 17.9), Vector3(294.4, 0.8, 19.3)],
+	]
+	# Chaque poste, vu par le joueur debout devant.
+	for id in EnigmesPerimetre.ETAPES:
+		var r := EnigmesPerimetre.repere(id)
+		vues.append(["r%d_poste_%s" % [int(id.right(2)) - 48, id], r * Vector3(0, 1.62, 1.1), r * Vector3(0, 1.42, -0.16)])
+	var lv := EnigmesPerimetre.repere("E79")
+	for c in [["r48_oculaire_ouest", 9], ["r49_oculaire_est", 3], ["r50_oculaire_village", 5]]:
+		vues.append([c[0], lv * Vector3(-0.47, 1.5, 0.75), lv * Vector3(-0.47, 1.42, -0.16), c[1]])
+	for v in vues:
 		vue(v[1], v[2], 75.0)
+		if v.size() > 3:
+			e.cap = v[3]
+			e._montrer()
 		await capturer(v[0], 12)
 	print("captures terminées")
 

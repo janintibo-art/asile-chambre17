@@ -1,6 +1,6 @@
 class_name TestsPerimetre
 extends RefCounted
-## Tests de la v77 : « Au-delà du périmètre » (chapitre 10), en visite hors de la campagne.
+## Tests de la v77 : « Au-delà du périmètre » (chapitre 10), plan et visite. Énigmes : tests_perimetre_enigmes.gd.
 ## Groupe « perimetre77 ».
 
 const PAS := 0.25
@@ -287,10 +287,9 @@ func _sauvegarde() -> void:
 	var pendant := FileAccess.get_file_as_string(Jeu.CHEMIN_SAUVEGARDE)
 	var menu := Menu.new(null)
 	var bon_menu := true
-	for page in ["partie", "carnet", "aides"]:
-		menu.changer_page(page)
-		var l := "|".join(menu.entrees().map(func(e): return str(e["texte"])))
-		bon_menu = bon_menu and l.contains("Visite : au-delà du périmètre") and l.contains("Revenir à ma partie") and l.contains("Recommencer la visite") and l.contains(Perimetre.OBJECTIFS["E75"]) and l.contains(Perimetre.OBJECTIFS["E76"]) and not l.contains("chapitre")
+	menu.changer_page("partie")
+	var l := "|".join(menu.entrees().map(func(e): return str(e["texte"])))
+	bon_menu = l.contains("Visite : au-delà du périmètre") and l.contains("Revenir à ma partie") and l.contains("Recommencer la visite") and l.contains(Perimetre.OBJECTIFS["E75"]) and l.contains(Perimetre.OBJECTIFS["E76"]) and not l.contains("chapitre")
 	bon_menu = bon_menu and Mesures.chapitre_mesure() == 10 and Mesures.etape_mesure() == "E75"
 	menu.changer_page("affichage")
 	bon_menu = bon_menu and menu.entrees().size() > 8
@@ -305,4 +304,4 @@ func _sauvegarde() -> void:
 	var propose := menu.entrees().any(func(e): return str(e["texte"]).begins_with("Visiter « Au-delà du périmètre »"))
 	var e := Environment.new()
 	Perimetre.regler_environnement(e, true)
-	t.ok(propose and e.background_mode == Environment.BG_SKY and e.sky.sky_material is PanoramaSkyMaterial and Fin.texte_perimetre(65.0, 3, 11).contains("3 lieux sur 11 en 1 min 05"), "PX16 le menu de la partie propose la visite ; le ciel d'aube est là, et l'écran de fin compte les lieux vus")
+	t.ok(propose and e.background_mode == Environment.BG_SKY and e.sky.sky_material is PanoramaSkyMaterial and Fin.texte_perimetre({"duree": 65.0, "lieux": 3, "notes": 2, "aides": 1}).contains("1 min 05. Lieux vus : 3 sur 11"), "PX16 le menu de la partie propose la visite ; le ciel d'aube est là, et l'écran de fin compte les lieux vus")

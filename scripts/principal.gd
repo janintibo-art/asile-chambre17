@@ -320,8 +320,12 @@ func _construire() -> void:
 		add_child(perimetre)
 		Jeu.niveau = perimetre
 		perimetre.fin_visite.connect(_fin_visite)
-		depart = Perimetre.DEPART
-		cap = Perimetre.CAP_DEPART
+		if not mode_test and dossier_captures == "" and parcours <= 0.0:
+			perimetre.lire_cap = _cap_joueur
+			perimetre.enigmes.persistant = true
+			visite_reprise = perimetre.enigmes.reprendre()
+		depart = perimetre.depart
+		cap = perimetre.cap_depart
 		add_child(haut_parleur)
 		haut_parleur.position = Perimetre.HAUT_PARLEUR
 		# Le seul WorldEnvironment passe à l'aube.
@@ -1558,16 +1562,18 @@ func visiter_controle() -> void:
 	_visiter(CentreControle.CHAPITRE)
 
 
-## Le chapitre 10 (v77), par le même chemin. Rien n'y est écrit : la visite repart du début.
+## Le chapitre 10 (v77), par le même chemin. La visite reprend où on l'avait laissée (v78).
 func visiter_perimetre() -> void:
 	_visiter(Perimetre.CHAPITRE)
 
 
-## Les énigmes de la visite en cours, pavillon ou centre de contrôle (null : pas de visite). Les deux
-## savent persistant, gardee, enregistrer et effacer.
+## Les énigmes de la visite en cours, pavillon, centre de contrôle ou périmètre (null : pas de visite).
+## Toutes savent persistant, gardee, enregistrer et effacer.
 func _enigmes_visitees() -> Node:
 	if not Jeu.visite:
 		return null
+	if perimetre != null:
+		return perimetre.enigmes
 	return controle.enigmes if controle != null else (pavillon.enigmes if pavillon != null else null)
 
 
@@ -1633,7 +1639,7 @@ func _lancer_visite() -> void:
 	_bloquer(false)
 	interface.fondre(1.0, 0.0, 2.0)
 	if perimetre != null:
-		Jeu.dire(Fin.INTRO_PERIMETRE, 9.0)
+		Jeu.dire(Fin.REPRISE_PERIMETRE if visite_reprise else Fin.INTRO_PERIMETRE, 9.0)
 		return
 	if controle != null:
 		Jeu.dire(Fin.REPRISE_CONTROLE if visite_reprise else Fin.INTRO_CONTROLE, 9.0)
@@ -1652,6 +1658,8 @@ func _fin_visite() -> void:
 		EnigmesPavillon.effacer()
 	if controle != null and controle.enigmes.persistant:
 		EnigmesControle.effacer()
+	if perimetre != null and perimetre.enigmes.persistant:
+		EnigmesPerimetre.effacer()
 	_bloquer(true)
 	interface.fermer_menu()
 	interface.fondre(0.0, 1.0, 1.2)
@@ -1665,7 +1673,7 @@ func _ecran_fin_visite() -> void:
 	Musique.rapport()
 	var texte := Fin.TEXTE_VISITE if controle == null else Fin.texte_controle(controle.rapport)
 	if perimetre != null:
-		texte = Fin.texte_perimetre(perimetre.duree, perimetre.visites.size(), Perimetre.ZONES.size())
+		texte = Fin.texte_perimetre(perimetre.rapport)
 	var entrees := Fin.entrees_visite(pavillon.rapport) if pavillon != null else []
 	interface.ouvrir_ecran(Fin.TITRE_VISITE, texte,
 		[["Refaire la visite", func(): _changer_visite()], ["Revenir à ma partie", func(): quitter_visite()], ["Quitter le jeu", func(): quitter()]], false, entrees)
@@ -1726,4 +1734,6 @@ func _notification(what: int) -> void:
 			pavillon.enigmes.enregistrer()
 		if controle != null:
 			controle.enigmes.enregistrer()
+		if perimetre != null:
+			perimetre.enigmes.enregistrer()
 		Jeu.sauvegarder_pour_quitter()
