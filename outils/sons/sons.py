@@ -46,6 +46,12 @@ def rose(d):
 	return np.fft.irfft(f / np.sqrt(k), len(b))
 
 
+def air(d, f1, f2):
+	"""Un souffle entre deux fréquences, toujours de la même force (écart type 1)."""
+	x = passe_bande(rose(d), f1, f2)
+	return x / (np.std(x) + 1e-12)
+
+
 def passe_bas(x, fc, ordre=2):
 	b, a = signal.butter(ordre, fc / (SR / 2), "low")
 	return signal.lfilter(b, a, x)
@@ -966,7 +972,7 @@ def amb_bande():
 	"""Un magnétophone qui tourne sur une bande vide : souffle, moteur, et la bobine un peu voilée."""
 	d = 10.5
 	tt = t(d)
-	x = passe_bande(rose(d), 900, 6000) * (0.3 + 0.06 * np.sin(2 * np.pi * 0.8 * tt))
+	x = air(d, 900, 6000) * (0.1 + 0.02 * np.sin(2 * np.pi * 0.8 * tt))
 	x += 0.07 * np.sin(2 * np.pi * 50 * tt) + 0.03 * np.sin(2 * np.pi * 150 * tt)
 	m = int(0.16 * SR)
 	for k in range(int(d * 0.8)):
@@ -981,7 +987,7 @@ def amb_onde():
 	d = 16.5
 	tt = t(d)
 	lent = 0.6 + 0.4 * np.sin(2 * np.pi * tt / 8.0)
-	x = passe_bande(rose(d), 350, 2600) * 0.4 * lent
+	x = air(d, 350, 2600) * 0.09 * lent
 	f = 640 + 130 * np.sin(2 * np.pi * tt / 16.0) + 25 * np.sin(2 * np.pi * 0.31 * tt)
 	x += np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.045 * (1.3 - lent)
 	for k in range(5):
@@ -1003,6 +1009,221 @@ def sfx_cafe():
 		m = int(0.06 * SR)
 		poser(x, passe_bande(bruit(0.06), 200, 1400) * np.exp(-np.arange(m) / (0.012 * SR)) * 0.9, pos)
 	ecrire("sfx_cafe", passe_bas(x, 6500))
+
+
+# --- Au-delà du périmètre (v79, chapitre 10) : dehors, enfin, et les pas ne résonnent plus ----
+
+def _oiseau(f, notes):
+	"""Un petit sifflement par note : (début, durée, départ, arrivée) en fraction de f."""
+	d = max(a + l for a, l, _, _ in notes) + 0.05
+	x = np.zeros(int(d * SR))
+	for a, l, f0, f1 in notes:
+		n = int(l * SR)
+		ph = 2 * np.pi * np.cumsum(np.linspace(f * f0, f * f1, n)) / SR
+		poser(x, (np.sin(ph) + 0.12 * np.sin(2 * ph)) * np.hanning(n), a)
+	return x
+
+
+@son
+def amb_aube():
+	"""Le dehors au lever du jour : un air léger, une grive toute proche, deux merles plus loin."""
+	d = 24.5
+	tt = t(d)
+	x = air(d, 180, 1400) * 0.022 * (0.7 + 0.3 * np.sin(2 * np.pi * tt / 12.0))
+	grive = _oiseau(3300, [(0, 0.09, 1, 1.25), (0.13, 0.09, 1, 1.25), (0.26, 0.14, 1.3, 0.85)])
+	merle = _oiseau(2150, [(0, 0.22, 1, 1.12), (0.27, 0.18, 1.2, 0.95), (0.5, 0.3, 0.9, 1.05), (0.84, 0.12, 1.5, 1.7)])
+	pinson = _oiseau(4100, [(k * 0.085, 0.07, 1.1 - 0.05 * k, 0.95 - 0.05 * k) for k in range(7)])
+	for cri, places, force in ((grive, (1.2, 2.1, 9.4, 17.3, 18.2), 0.3), (merle, (5.0, 13.1, 20.8), 0.2), (pinson, (7.2, 15.9), 0.12)):
+		for p in places:
+			poser(x, cri * force * rng.uniform(0.7, 1.0), p)
+	ecrire("amb_aube", reverb(x, 1.2, 0.18, 4500)[:len(x)], True)
+
+
+@son
+def amb_feuilles():
+	"""Le bois : les feuilles bougent par vagues, une branche craque, un pic frappe cinq coups."""
+	d = 18.5
+	tt = t(d)
+	vagues = 0.45 + 0.35 * np.sin(2 * np.pi * tt / 9.0) + 0.2 * np.sin(2 * np.pi * tt / 3.6 + 1.0)
+	x = air(d, 1400, 7000) * 0.2 * np.clip(vagues, 0.1, 1.0)
+	n = int(0.05 * SR)
+	for k in range(5):
+		coup = passe_bande(rng.standard_normal(n), 600, 1900) * np.exp(-np.arange(n) / (0.006 * SR))
+		poser(x, coup * 0.9, 6.2 + k * 0.075)
+	for p in (2.4, 12.8, 13.0):
+		poser(x, passe_bande(rng.standard_normal(n), 300, 2400) * np.exp(-np.arange(n) / (0.01 * SR)) * 0.45, p)
+	ecrire("amb_feuilles", x, True)
+
+
+@son
+def amb_etang():
+	"""L'étang : un clapot contre les planches, un filet d'eau, deux grenouilles qui ne sont pas d'accord."""
+	d = 16.5
+	x = air(d, 350, 1800) * 0.02
+	for _ in range(42):
+		dd = rng.uniform(0.05, 0.16)
+		f0 = rng.uniform(260, 620)
+		n = int(dd * SR)
+		bulle = np.sin(2 * np.pi * np.cumsum(f0 * np.linspace(1, 1.5, n)) / SR) * np.hanning(n)
+		poser(x, bulle * rng.uniform(0.08, 0.3), rng.uniform(0.2, d - 0.8))
+	for p, f, k in ((3.0, 105, 5), (4.1, 82, 3), (10.2, 105, 6), (11.6, 82, 2)):
+		n = int(0.11 * SR)
+		for i in range(k):
+			tt = np.arange(n) / SR
+			coa = np.sign(np.sin(2 * np.pi * f * tt)) * np.hanning(n)
+			poser(x, passe_bande(coa, 500, 1700) * 0.55, p + i * 0.15)
+	ecrire("amb_etang", passe_bas(x, 5000), True)
+
+
+@son
+def amb_rails():
+	"""La voie abandonnée : le vent chante dans les fils, le vieux wagon grince un peu."""
+	d = 15.5
+	tt = t(d)
+	x = air(d, 150, 900) * 0.05
+	for f, a, l in ((293, 0.05, 7.5), (440, 0.03, 5.0), (587.5, 0.02, 3.75)):
+		x += a * np.sin(2 * np.pi * f * tt + 0.8 * np.sin(2 * np.pi * tt / l)) * (0.5 + 0.5 * np.sin(2 * np.pi * tt / l + f))
+	for p, f in ((3.6, 410), (9.8, 350)):
+		n = int(0.8 * SR)
+		g = np.cumsum(f * (1 + 0.1 * np.sin(2 * np.pi * 1.3 * np.arange(n) / SR)) + rng.standard_normal(n) * 60) / SR
+		x_g = passe_bande(np.sign(np.sin(2 * np.pi * g)), 500, 2600) * np.hanning(n)
+		poser(x, x_g * 0.12, p)
+	ecrire("amb_rails", passe_bas(x, 5000), True)
+
+
+@son
+def amb_horloge():
+	"""L'horloge arrêtée : le mécanisme essaie, à chaque seconde, et retombe. Des tics, jamais de tac."""
+	d = 12.5
+	x = 0.02 * np.sin(2 * np.pi * 100 * t(d)) + air(d, 200, 900) * 0.008
+	n = int(0.09 * SR)
+	for k in range(12):
+		tic = passe_bande(rng.standard_normal(n), 1500, 4200) * np.exp(-np.arange(n) / (0.004 * SR))
+		tic += 0.5 * partiels([620, 1480], 0.09, [0.02, 0.01])[:n]
+		poser(x, tic * (0.8 if k % 6 else 1.0), 0.15 + k)
+		poser(x, tic * 0.18, 0.31 + k)
+	ecrire("amb_horloge", x, True)
+
+
+@son
+def amb_ruches():
+	"""Trois ruches qui se réveillent : beaucoup d'ailes, presque la même note."""
+	d = 12.5
+	tt = t(d)
+	x = np.zeros(len(tt))
+	for _ in range(26):
+		f = rng.uniform(205, 255)
+		vib = f + 5 * np.sin(2 * np.pi * rng.uniform(0.2, 0.9) * tt + rng.uniform(0, 6))
+		ph = 2 * np.pi * np.cumsum(vib) / SR
+		x += (np.sin(ph) + 0.5 * np.sin(2 * ph) + 0.25 * np.sin(3 * ph)) * (0.6 + 0.4 * np.sin(2 * np.pi * rng.uniform(0.05, 0.4) * tt + rng.uniform(0, 6)))
+	x = passe_bas(x / np.std(x), 1800) * 0.3
+	# Une abeille passe plus près.
+	for p in (2.6, 8.1):
+		n = int(1.3 * SR)
+		f = np.linspace(262, 236, n)
+		poser(x, np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)) * np.hanning(n) * 0.22, p)
+	ecrire("amb_ruches", passe_bas(x, 2600), True)
+
+
+@son
+def amb_vallee():
+	"""Le belvédère : un vent plus fort, et tout en bas un chien et une cloche, très loin."""
+	d = 20.5
+	tt = t(d)
+	x = air(d, 120, 1100) * 0.16 * (0.6 + 0.3 * np.sin(2 * np.pi * tt / 10.0) + 0.1 * np.sin(2 * np.pi * tt / 2.9))
+	cloche = partiels([392, 784, 933, 1176], 3.0, [1.2, 0.7, 0.5, 0.3], [1.0, 0.5, 0.35, 0.2])
+	for p in (4.0, 6.4):
+		poser(x, passe_bas(cloche, 1200) * 0.1, p)
+	n = int(0.16 * SR)
+	for p in (12.0, 12.4, 13.6):
+		ouaf = np.sign(np.sin(2 * np.pi * np.cumsum(np.linspace(420, 260, n)) / SR)) * np.hanning(n)
+		poser(x, passe_bande(ouaf, 400, 1100) * 0.18, p)
+	ecrire("amb_vallee", x, True)
+
+
+@son
+def amb_grillons():
+	"""Le bord de la route : des grillons qui n'ont pas vu l'heure, et un fil électrique qui chante."""
+	d = 13.5
+	tt = t(d)
+	x = air(d, 250, 1300) * 0.03 + 0.02 * np.sin(2 * np.pi * 100 * tt)
+	for f, pas, dec, force in ((4300, 0.62, 0.1, 0.16), (3900, 0.81, 0.35, 0.09)):
+		p = dec
+		while p < d - 0.7:
+			for k in range(3):
+				n = int(0.035 * SR)
+				poser(x, np.sin(2 * np.pi * f * np.arange(n) / SR) * np.hanning(n) * force, p + k * 0.045)
+			p += pas
+	ecrire("amb_grillons", x, True)
+
+
+@son
+def sfx_plouf():
+	"""Un caillou dans l'étang."""
+	d = 1.1
+	x = np.zeros(int(d * SR))
+	n = int(0.3 * SR)
+	poser(x, passe_bande(bruit(0.3), 500, 4200) * np.exp(-np.arange(n) / (0.05 * SR)) * 0.5, 0.0)
+	for p, f in ((0.05, 240), (0.2, 420), (0.34, 560)):
+		m = int(0.14 * SR)
+		poser(x, np.sin(2 * np.pi * np.cumsum(np.linspace(f, f * 1.7, m)) / SR) * np.hanning(m) * 0.6, p)
+	ecrire("sfx_plouf", reverb(x, 0.6, 0.15, 3000))
+
+
+@son
+def sfx_abeilles():
+	"""Une ruche dérangée : le ton monte d'un coup, puis se calme."""
+	d = 1.7
+	tt = t(d)
+	x = np.zeros(len(tt))
+	for _ in range(14):
+		f = rng.uniform(215, 260) * (1 + 0.38 * np.exp(-((tt - 0.45) / 0.35) ** 2))
+		ph = 2 * np.pi * np.cumsum(f) / SR
+		x += np.sin(ph) + 0.6 * np.sin(2 * ph) + 0.4 * np.sin(3 * ph)
+	ecrire("sfx_abeilles", passe_bas(x, 3000) * enveloppe(len(tt), 0.08, 0.7))
+
+
+def _pas_mou(nom, bas, haut, grains, sourd):
+	"""Un pas dehors : le poids du corps, puis ce qui bouge sous la semelle."""
+	d = 0.34
+	x = np.zeros(int(d * SR))
+	n = int(0.09 * SR)
+	poser(x, passe_bas(rng.standard_normal(n), 170) * np.exp(-np.arange(n) / (0.022 * SR)) * sourd, 0.005)
+	for _ in range(grains):
+		m = int(rng.uniform(0.004, 0.02) * SR)
+		grain = passe_bande(rng.standard_normal(m + 200), bas, haut)[:m] * np.exp(-np.arange(m) / (m / 4))
+		poser(x, grain * rng.uniform(0.2, 0.8), min(0.27, abs(rng.normal(0.05, 0.055))))
+	ecrire(nom, x * enveloppe(len(x), 0.002, 0.08))
+
+
+def _pas_de(nom, bas, haut, grains, sourd):
+	for k in range(3):
+		_pas_mou(nom + ("" if k == 0 else "_%d" % (k + 1)), bas, haut, grains, sourd)
+
+
+@son
+def sfx_pas_herbe():
+	_pas_de("sfx_pas_herbe", 1200, 5200, 26, 2.2)
+
+
+@son
+def sfx_pas_feuilles():
+	_pas_de("sfx_pas_feuilles", 1800, 8000, 60, 0.9)
+
+
+@son
+def sfx_pas_gravier():
+	_pas_de("sfx_pas_gravier", 700, 4800, 40, 1.4)
+
+
+@son
+def sfx_pas_bois():
+	"""Une planche creuse, pas tout à fait clouée."""
+	for k in range(3):
+		x = partiels([118 + 9 * k, 236 + 14 * k, 402], 0.3, [0.05, 0.03, 0.02], [1.0, 0.6, 0.3])
+		n = int(0.02 * SR)
+		poser(x, passe_bande(rng.standard_normal(n), 400, 2600) * np.exp(-np.arange(n) / (0.003 * SR)) * 0.6, 0.0)
+		ecrire("sfx_pas_bois" + ("" if k == 0 else "_%d" % (k + 1)), x)
 
 
 def main():

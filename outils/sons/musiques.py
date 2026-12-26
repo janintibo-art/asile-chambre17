@@ -470,6 +470,43 @@ def mus_controle():
 	return salle(poste * 1.25, 2.2, 0.35, 3000) + salle(bande(voix, 0.005, 0.7), 5.0, 0.65, 2400) + salle(orgue * 0.45 + cordes * 0.4, 7.0, 0.8, 1700) + contre * 0.42 + salle(fin, 8.0, 0.9, 1600) * 0.8 + onde
 
 
+@musique(-24)
+def mus_perimetre():
+	"""Chapitre 10 : l'aube, dehors. Pour la première fois le motif 3-1-7 se termine : le si monte au do,
+	et la berceuse passe en majeur. Une cloche de village compte six coups ; tout à la fin,
+	le même motif revient de très loin, du côté de l'asile, et lui ne se termine toujours pas."""
+	D, T = 104.0, 0.86
+	# Des accords ouverts, sans tierce d'abord, puis mi bémol majeur : la lumière monte.
+	nappes = [(2, 15, (36, 43, 55)), (16, 14, (39, 46, 58, 65)), (29, 14, (32, 44, 51, 60)), (42, 14, (39, 51, 58, 67)),
+		(55, 14, (34, 46, 53, 62)), (68, 14, (32, 44, 51, 63, 68)), (81, 17, (39, 46, 55, 63, 70))]
+	cordes = jouer(CORDES_LENTES, [(x, l, h, 52) for x, l, hs in nappes for h in hs], D,
+		[(0, .15), (10, .4), (29, .5), (55, .75), (70, .95), (82, .6), (95, .15), (D, 0)])
+	# Le motif, à la clarinette, puis au cor : mi bémol, do, si... do.
+	appel = []
+	for x in (9.0, 32.0, 57.0):
+		appel += ligne([(75, 1.5), (72, 1), (71, 2), (72, 3.5)], x, T, 66, -12 if x > 50 else 0, 1.02, 0.03)
+	clar = jouer(CLARINETTE, [n for n in appel if n[0] < 50], D)
+	cor = jouer(COR, [n for n in appel if n[0] > 50], D)
+	# La berceuse en majeur, au piano, à peine jouée : mi bémol majeur au lieu de do mineur.
+	majeur = {75: 79, 72: 75, 71: 74, 80: 80, 79: 79, 78: 77, 74: 77, 77: 80, 68: 72}
+	air = ligne([(majeur[h], l) for h, l in BERCEUSE[:13]], 42.4, T, 50, 0, 1.6, 0.04)
+	piano = jouer(PIANO, air + [(x + k * T * 1.5, 4, h, 34) for x, _, hs in nappes[3:6] for k, h in enumerate((hs[0] + 12, hs[1], hs[2]))], D)
+	# Des oiseaux qui n'en sont pas : trois notes de célesta, jamais au même endroit.
+	oiseaux = []
+	for x in (14.2, 22.6, 27.9, 38.5, 52.1, 64.3, 73.8, 79.6):
+		oiseaux += [(x + k * 0.13, 0.5, 87 + d, 40 - 4 * k) for k, d in enumerate(((0, 3, 0), (7, 5, 3), (3, 0, 7))[int(x) % 3])]
+	celesta = jouer(CELESTA, oiseaux, D)
+	# Six coups au village ; à la fin, du côté de l'asile, trois coups faux.
+	cloche = jouer(CLOCHES, [(18 + k * 2.4, 4, 63, 44) for k in range(6)], D)
+	fausse = jouer(CLOCHES, [(83 + k * 2.4, 4, 59, 34) for k in range(3)], D, accord=-0.4)
+	loin = filtre(jouer(BOITE, ligne([(75, 1.5), (72, 1), (71, 6)], 90.5, T * 1.25, 58, 12), D, accord=-0.35), "low", 2600)
+	bas = grave(D, 41.2, 0.06) * courbe(D, [(0, 0), (4, .5), (30, .25), (55, .1), (80, .15), (90, .9), (99, .5), (D, 0)])
+	air_libre = souffle(D, 260, 1500, 7.0) * 0.022 * courbe(D, [(0, 0), (3, 1), (95, 1), (D, 0)])
+	return salle(cordes * 0.62, 6.0, 0.6, 3000) + salle(clar * 0.85 + cor * 0.7, 5.0, 0.6, 3200) + salle(piano, 3.5, 0.45, 3600) \
+		+ salle(place(celesta, 0.5) * 0.7, 5.0, 0.7, 5000) + salle(place(cloche, 0.6) * 0.35 + place(fausse, -0.7) * 0.4, 7.0, 0.85, 1500) \
+		+ salle(place(bande(loin, 0.006, 0.7), -0.6), 7.0, 0.85, 2200) * 0.9 + bas * 0.5 + air_libre
+
+
 def _menace(D, mesure, bars, aigu, cloche=False):
 	"""La menace : 17 petits temps par mesure (4+4+4+5), on ne peut jamais marcher dessus."""
 	q = mesure / 17

@@ -1,7 +1,7 @@
 class_name DonneesPerimetre
 extends RefCounted
-## Textes du chapitre 10 (v78) : notes et aides des énigmes E73 à E80. Seulement des données, sans
-## aucune dépendance (même principe que controle_donnees.gd).
+## Textes du chapitre 10 : notes et aides des énigmes E73 à E80 (v78), preuves facultatives et bêtises
+## (v79). Seulement des données, sans aucune dépendance (même principe que controle_donnees.gd).
 
 const NOTES := {
 	"N101": ["Le rangement à bottes", "Pointures 38, 40, 41, 43 et 45.\n\nDeux places sont vides : la 41 et la 45.\n\nÉtiquette sur la 45 : « Chez le cordonnier depuis mars. Le cordonnier aussi. »"],
@@ -62,4 +62,18 @@ const AIDES := {
 		"Commence par celui que personne ne surveille. Le moteur se lance en dernier.",
 		"Projecteur, lampe, téléphone, sirène, moteur.",
 	],
+}
+
+## Preuves facultatives et bêtises (v79).
+const PREUVES := {
+	"P101": ["Carte corrigée du domaine", "CARTE DE LA COMMUNE, ÉDITION CORRIGÉE\n\nÀ la place de l'asile : « forêt ».\n\nEn bas, au crayon :\n« Erreur signalée dix-sept fois à l'imprimeur. Il répond qu'il a dessiné ce qu'on lui a demandé de voir. »"],
+	"P102": ["Boîte à biscuits sur la souche", "Sur le couvercle : « Pour la personne suivante. »\n\nDedans, quatre biscuits, une place vide, et un papier :\n« J'en ai pris un. Les autres sont comptés, mais par moi. »"],
+	"P103": ["Compte des billets de la ligne 17", "LIGNE 17, LE SOIR DE LA SÉANCE\n\nBillets vendus : cinq.\nBillets compostés : quatre.\nÉcart : normal.\n\nDessous, une autre écriture :\n« Le cinquième est encore valable. Il n'y a pas de date dessus. »"],
+	"P104": ["Cahier d'observation du belvédère", "4 h 39 : rien.\n4 h 40 : quelqu'un, une lanterne, vers le bois.\n4 h 41 : rien, sur ordre.\n\nLes pages suivantes disent toutes « rien », d'une écriture de plus en plus appliquée."],
+}
+const BETISES := {
+	"caillou": "A jeté trois cailloux dans l'étang. L'étang en a rendu un.",
+	"guichet": "A sonné trois fois à un guichet fermé, ouvert, puis complet.",
+	"ruche": "A frappé à une ruche, par politesse. Les abeilles ont apprécié, de loin.",
+	"interphone": "A sonné à une guérite vide, qui a nié.",
 }

@@ -1,7 +1,8 @@
 class_name Perimetre
 extends Node3D
 ## Chapitre 10 : « Au-delà du périmètre » (v77 : plan, décor et visite ; v78 : les énigmes, dans
-## perimetre_enigmes.gd, et leurs textes dans perimetre_donnees.gd).
+## perimetre_enigmes.gd, et leurs textes dans perimetre_donnees.gd ; v79 : sons dans
+## perimetre_ambiance.gd, preuves et bêtises dans perimetre_extras.gd).
 ##
 ## Le chapitre n'est pas encore dans la campagne : ni drapeau, ni sauvegarde (Jeu.CHAPITRES reste à 9).
 ## La visite a son propre fichier. On y entre par le menu Partie ou « --visite-perimetre ».
@@ -248,6 +249,10 @@ const HABILLAGE := [
 ## Les bras du poteau du carrefour : texte, hauteur, angle (0 : l'est ; 90 : le nord).
 const FLECHES := [["LE BOIS · L'ÉTANG", 2.5, 90.0], ["LA VOIE · LA HALTE", 2.24, -90.0], ["LA ROUTE 0,1 km", 1.98, 0.0], ["L'ASILE", 1.72, 180.0]]
 
+## Ce que l'on entend sous la semelle ; ailleurs, le pas habituel (béton, pavés, enrobé).
+const PAS := {"carrefour": "gravier", "bois": "feuilles", "etang": "herbe", "voie": "gravier", "verger": "herbe",
+	"belvedere": "bois", "route": "herbe"}
+
 ## Fin de la visite : le corps entier sous l'abribus.
 const ZONE_FINALE := Rect2(323.4, 12.2, 3.0, 4.6)
 const MARGE_SEUIL := 0.25
@@ -284,6 +289,8 @@ var decor: DecorGlb
 var vantaux: Dictionary = {}
 var bloqueurs: Dictionary = {}
 var enigmes: EnigmesPerimetre
+var ambiance: AmbiancePerimetre
+var extras: ExtrasPerimetre
 ## Le bilan, figé à l'abribus.
 var rapport: Dictionary = {}
 ## Le regard du joueur (donné par la scène principale).
@@ -344,6 +351,12 @@ func _ready() -> void:
 	enigmes = EnigmesPerimetre.new(self)
 	add_child(enigmes)
 	enigmes.construire()
+	ambiance = AmbiancePerimetre.new(self)
+	add_child(ambiance)
+	ambiance.construire()
+	extras = ExtrasPerimetre.new(self)
+	add_child(extras)
+	extras.construire()
 	_voyants_poser()
 	_details()
 	_vegetation()
@@ -376,7 +389,8 @@ func _physics_process(delta: float) -> void:
 		visites[z] = true
 	if faits.has("E80") and porte_ouverte("route") and corps_au_seuil():
 		enigmes._ajouter("C106")
-		rapport = {"duree": duree, "lieux": visites.size(), "notes": enigmes.notes.size(), "aides": enigmes.aides.values().reduce(func(a, b): return a + b, 0)}
+		rapport = {"duree": duree, "lieux": visites.size(), "notes": enigmes.notes.size(), "aides": enigmes.aides.values().reduce(func(a, b): return a + b, 0),
+			"preuves": extras.preuves.size(), "betises": extras.betises.size()}
 		chapitre_fini = true
 		arreter_narration()
 		fin_visite.emit()
@@ -924,6 +938,9 @@ func valider(id: String) -> bool:
 	if id in ["E75", "E77"] and faits.has("E75") and faits.has("E77"):
 		texte = "Les deux chemins sont faits. Il reste les cinq pommiers, au verger."
 	Jeu.dire(texte, 8.0)
+	if id == "E80":
+		# Pas une sonnerie : tout se tait un instant, puis les oiseaux reviennent.
+		ambiance.faire_silence(5.0)
 	for nom in PORTES:
 		var p: Dictionary = PORTES[nom]
 		var liste: Array = p.get("si", []) + p.get("un_de", [])
@@ -1414,6 +1431,17 @@ static func nom_zone(p: Vector3) -> String:
 
 
 ## Aucun adversaire dans la visite : tout y est sûr.
+## Le bruit d'un pas ici (v79) : la terre, les feuilles, le gravier et les planches ne sonnent pas pareil.
+static func son_de_pas(p: Vector3) -> String:
+	var zone := nom_zone(p)
+	var genre: String = PAS.get(zone, "")
+	if zone == "etang" and BASSIN.has_point(Vector2(p.x, p.z)):
+		genre = "bois"
+	elif zone == "route" and p.x < 322.1:
+		genre = ""
+	return "sfx_pas" if genre == "" else "sfx_pas_" + genre
+
+
 static func zone_sure(p: Vector3) -> bool:
 	return nom_zone(p) != ""
 
@@ -1551,3 +1579,5 @@ func arreter_narration() -> void:
 		if (tw as Tween).is_valid():
 			(tw as Tween).kill()
 	_tweens.clear()
+	ambiance.arreter()
+	extras.arreter()

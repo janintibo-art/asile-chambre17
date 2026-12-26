@@ -168,7 +168,7 @@ func _physics_process(delta: float) -> void:
 		_pas += delta * vitesse
 		if _pas > 0.75:
 			_pas = 0.0
-			Sons.jouer("sfx_pas", global_position, -22.0, randf_range(0.85, 1.1))
+			Sons.pas(global_position, -22.0, randf_range(0.85, 1.1))
 	_viser()
 
 

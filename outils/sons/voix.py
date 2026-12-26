@@ -15,6 +15,7 @@ Usage :
   python3 -I outils/sons/voix.py consultation          l'appareil de consultation (v28) : audio/voix_consultation.ogg
   python3 -I outils/sons/voix.py niveau                au seuil du niveau -1 (v28) : audio/voix_niveau_moins1.ogg
   python3 -I outils/sons/voix.py controle              les quatre phrases du centre de contrôle (v75) : audio/voix_controle_1.ogg à 4
+  python3 -I outils/sons/voix.py perimetre             les quatre phrases du périmètre (v79) : audio/voix_perimetre_1.ogg à 4
   python3 -I outils/sons/voix.py pavillon              les trois annonces du pavillon (v69) : audio/voix_pavillon_1.ogg à 3
   python3 -I outils/sons/voix.py espeak [sortie.ogg]   voix eSpeak NG (sans MBROLA)
   python3 -I outils/sons/voix.py fichier.wav [sortie.ogg]  une voix déjà enregistrée (avec l'accord écrit de la personne)
@@ -188,6 +189,15 @@ CONTROLE = [
 ]
 
 
+# Chapitre 10 (v79) : trois annonces entendues de dehors, de plus en plus loin, et l'interphone de la guérite.
+PERIMETRE = [
+    [("Le personnel est informé que le dehors est fermé.", 500), ("Merci de rentrer.", 0)],
+    [("Si vous entendez cette annonce.", 450), ("Vous n'êtes pas encore assez loin.", 0)],
+    [("Vous quittez l'établissement.", 650), ("L'établissement ne vous quitte pas.", 0)],
+    [("Qui est là ?", 900), ("Non.", 600), ("Il n'y a personne, dehors.", 0)],
+]
+
+
 def cassette(sortie, phrases=None, graine=b"voix_cassette"):
     """Une voix d'homme fatigué sur une vieille bande. Pico n'a qu'une voix de femme en français :
     elle est descendue d'une quarte et ralentie, puis passée dans un magnétophone usé
@@ -250,6 +260,10 @@ def main():
     if source == "controle":
         for k, phrases in enumerate(CONTROLE, 1):
             fabriquer(phrases, os.path.join(PROJET, "audio", "voix_controle_%d.ogg" % k), "voix_controle_%d" % k)
+        return
+    if source == "perimetre":
+        for k, phrases in enumerate(PERIMETRE, 1):
+            fabriquer(phrases, os.path.join(PROJET, "audio", "voix_perimetre_%d.ogg" % k), "voix_perimetre_%d" % k)
         return
     if source == "alerte":
         fabriquer(ALERTE, os.path.join(PROJET, "audio", "voix_alerte.ogg"), "voix_alerte")

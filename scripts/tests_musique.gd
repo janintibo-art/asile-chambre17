@@ -62,7 +62,7 @@ func _fichiers() -> void:
 			manque.append(nom)
 		else:
 			durees[nom] = f.get_length()
-	t.ok(manque.is_empty() and m.MORCEAUX.keys() == range(1, Jeu.CHAPITRES + 1), "MU01 chaque chapitre a son morceau, et tous les fichiers existent %s" % [manque])
+	t.ok(manque.is_empty() and m.MORCEAUX.keys() == range(1, Perimetre.CHAPITRE + 1), "MU01 chaque chapitre, visite du périmètre comprise, a son morceau, et tous les fichiers existent %s" % [manque])
 	var longs := true
 	for nom in durees:
 		longs = longs and (durees[nom] <= 12.0 if nom in COURTS else (durees[nom] >= 60.0 if not nom.begins_with("mus_menace") else true))

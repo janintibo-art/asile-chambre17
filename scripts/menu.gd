@@ -645,6 +645,13 @@ func _perimetre_carnet() -> Array:
 		r.append(_texte("Rien pour l'instant."))
 	r.append_array(_paginer(e.notes.map(func(id): return _bouton("Relire : " + str(EnigmesPerimetre.NOTES[id][0]), func(): e.lire(id))),
 		"Documents plus anciens", "Documents les plus récents"))
+	var x := n.extras
+	r.append(_titre("Preuves facultatives : %d sur %d" % [x.preuves.size(), ExtrasPerimetre.PREUVES.size()]))
+	for id in x.preuves:
+		r.append(_bouton("Relire : " + str(ExtrasPerimetre.PREUVES[id][0]), func(): x.lire(id)))
+	r.append(_titre("Bêtises : %d sur %d" % [x.betises.size(), ExtrasPerimetre.BETISES.size()]))
+	for id in x.betises:
+		r.append(_texte("• " + str(ExtrasPerimetre.BETISES[id])))
 	return r
 
 

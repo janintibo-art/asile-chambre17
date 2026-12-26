@@ -1632,9 +1632,7 @@ func _changer_visite() -> void:
 
 
 func _lancer_visite() -> void:
-	# Le chapitre 10 n'a pas encore sa musique.
-	if perimetre == null:
-		Musique.chapitre(CentreControle.CHAPITRE if controle != null else Pavillon.CHAPITRE)
+	Musique.chapitre(Perimetre.CHAPITRE if perimetre != null else (CentreControle.CHAPITRE if controle != null else Pavillon.CHAPITRE))
 	interface.fermer_ecran()
 	_bloquer(false)
 	interface.fondre(1.0, 0.0, 2.0)

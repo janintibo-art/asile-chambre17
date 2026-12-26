@@ -304,4 +304,4 @@ func _sauvegarde() -> void:
 	var propose := menu.entrees().any(func(e): return str(e["texte"]).begins_with("Visiter « Au-delà du périmètre »"))
 	var e := Environment.new()
 	Perimetre.regler_environnement(e, true)
-	t.ok(propose and e.background_mode == Environment.BG_SKY and e.sky.sky_material is PanoramaSkyMaterial and Fin.texte_perimetre({"duree": 65.0, "lieux": 3, "notes": 2, "aides": 1}).contains("1 min 05. Lieux vus : 3 sur 11"), "PX16 le menu de la partie propose la visite ; le ciel d'aube est là, et l'écran de fin compte les lieux vus")
+	t.ok(propose and e.background_mode == Environment.BG_SKY and e.sky.sky_material is PanoramaSkyMaterial and Fin.texte_perimetre({"duree": 65.0, "lieux": 3, "notes": 2, "aides": 1, "preuves": 0, "betises": 0}).contains("1 min 05. Lieux vus : 3 sur 11"), "PX16 le menu de la partie propose la visite ; le ciel d'aube est là, et l'écran de fin compte les lieux vus")

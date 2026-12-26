@@ -110,7 +110,7 @@ static func texte_controle(r: Dictionary) -> String:
 		r["preuves"], ExtrasControle.PREUVES.size(), r["betises"], ExtrasControle.BETISES.size()]
 
 
-## Visite du chapitre 10 (v77, énigmes en v78).
+## Visite du chapitre 10 (v77, énigmes en v78, ambiance en v79).
 const INTRO_PERIMETRE := "Dehors. Le jour se lève, et quelqu'un est passé ici avant toi. Une visite à part, ta partie est gardée."
 const REPRISE_PERIMETRE := "La visite reprend dehors, là où tu l'avais laissée."
 
@@ -118,8 +118,9 @@ const REPRISE_PERIMETRE := "La visite reprend dehors, là où tu l'avais laissé
 ## Le rapport figé à l'abribus.
 static func texte_perimetre(r: Dictionary) -> String:
 	var s := int(r["duree"])
-	return "Sous le banc, une paire de bottes, pointure 41, et la lanterne n° 4, encore tiède. Dans une des bottes, un papier : « Merci de les rapporter. Moi, je ne peux pas. »\n\nDurée : %d min %02d. Lieux vus : %d sur %d. Documents au carnet : %d sur %d. Aides demandées : %d.\n\nLes sons et la musique arrivent dans la prochaine version." % [
-		s / 60, s % 60, r["lieux"], Perimetre.ZONES.size(), r["notes"], EnigmesPerimetre.NOTES.size(), r["aides"]]
+	return "Sous le banc, une paire de bottes, pointure 41, et la lanterne n° 4, encore tiède. Dans une des bottes, un papier : « Merci de les rapporter. Moi, je ne peux pas. »\n\nDurée : %d min %02d. Lieux vus : %d sur %d. Documents au carnet : %d sur %d. Aides demandées : %d. Preuves facultatives : %d sur %d. Bêtises : %d sur %d." % [
+		s / 60, s % 60, r["lieux"], Perimetre.ZONES.size(), r["notes"], EnigmesPerimetre.NOTES.size(), r["aides"],
+		r["preuves"], ExtrasPerimetre.PREUVES.size(), r["betises"], ExtrasPerimetre.BETISES.size()]
 
 
 ## Écran de fin de la visite du pavillon : le rapport figé au passage du sas (v70).

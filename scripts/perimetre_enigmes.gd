@@ -1120,7 +1120,7 @@ func etat() -> Dictionary:
 	return {"version": VERSION_ETAT, "faits": lieu.faits.duplicate(), "duree": lieu.duree, "visites": lieu.visites.keys(),
 		"pos": [p.x, p.z], "cap": regard, "notes": notes.duplicate(), "aides": aides.duplicate(),
 		"sortie": sortie, "chemin": chemin.duplicate(), "vannes": vannes.duplicate(), "voies": voies.duplicate(true), "minutes": minutes,
-		"cases": contenu.duplicate(), "longue_vue": cap, "reperes": reperes.duplicate(), "ordre": ordre.duplicate()}
+		"cases": contenu.duplicate(), "longue_vue": cap, "reperes": reperes.duplicate(), "ordre": ordre.duplicate(), "extras": lieu.extras.etat()}
 
 
 ## Écrit la visite. Faux si rien n'a été écrit ; « echec » dit si c'est une vraie panne.
@@ -1221,6 +1221,7 @@ func restaurer(d: Dictionary) -> bool:
 	for id in lieu.faits:
 		figer(id)
 	lieu.remettre_en_etat()
+	lieu.extras.restaurer(d.get("extras"))
 	_montrer()
 	var pos := EnigmesPavillon._liste(d.get("pos"))
 	if pos.size() == 2:

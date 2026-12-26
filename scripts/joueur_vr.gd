@@ -202,7 +202,7 @@ func _physics_process(delta: float) -> void:
 		_pas += delta * vitesse_lisse.length()
 		if _pas > 0.8:
 			_pas = 0.0
-			Sons.jouer("sfx_pas", corps.global_position, -22.0, randf_range(0.85, 1.1))
+			Sons.pas(corps.global_position, -22.0, randf_range(0.85, 1.1))
 
 
 func _tourner_selon(droite: Vector2, delta: float) -> void:
@@ -296,7 +296,7 @@ func confirmer_teleport() -> bool:
 		return false
 	interface.clignement()
 	placer(_cible_teleport, cap_actuel())
-	Sons.jouer("sfx_pas", _cible_teleport, -14.0)
+	Sons.pas(_cible_teleport, -14.0)
 	return true
 
 

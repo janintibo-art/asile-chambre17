@@ -121,6 +121,13 @@ func jouer(nom: String, position: Vector3, volume_db := 0.0, hauteur := 1.0, bus
 	return _dernier_jeton
 
 
+## Un pas du joueur : le niveau dit sur quoi il marche, s'il le sait (dehors, v79).
+func pas(position: Vector3, volume_db := -22.0, hauteur := 1.0) -> void:
+	var n = Jeu.niveau
+	var nom: String = n.son_de_pas(position) if is_instance_valid(n) and n.has_method("son_de_pas") else "sfx_pas"
+	jouer(nom, position, volume_db, hauteur)
+
+
 ## Coupe un son ponctuel lancé par jouer(), s'il passe encore. Les ambiances et les autres
 ## sons ne sont pas touchés.
 func arreter(jeton: int) -> void:

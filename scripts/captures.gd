@@ -1292,7 +1292,7 @@ func _sortie() -> void:
 	print("captures terminées")
 
 
-## Au-delà du périmètre (--chapitre=10) : r01 à r50, tous les passages ouverts.
+## Au-delà du périmètre (--chapitre=10) : r01 à r58, tous les passages ouverts.
 func _perimetre() -> void:
 	var a: Perimetre = principal.perimetre
 	var ui: CanvasLayer = principal.interface
@@ -1366,6 +1366,17 @@ func _perimetre() -> void:
 	var lv := EnigmesPerimetre.repere("E79")
 	for c in [["r48_oculaire_ouest", 9], ["r49_oculaire_est", 3], ["r50_oculaire_village", 5]]:
 		vues.append([c[0], lv * Vector3(-0.47, 1.5, 0.75), lv * Vector3(-0.47, 1.42, -0.16), c[1]])
+	# Ce qui est facultatif (v79).
+	vues.append_array([
+		["r51_carte_corrigee", Vector3(253.7, 1.6, 9.5), Vector3(252.5, 1.25, 9.0)],
+		["r52_boite_a_biscuits", Vector3(254.5, 1.55, -4.2), Vector3(254.0, 0.45, -5.4)],
+		["r53_compte_des_billets", Vector3(277.2, 1.6, 27.1), Vector3(276.9, 1.4, 28.3)],
+		["r54_cahier_du_belvedere", Vector3(294.0, 1.6, 18.2), Vector3(294.0, 0.9, 19.0)],
+		["r55_cailloux", Vector3(269.7, 1.55, 0.9), Vector3(270.9, 0.8, 0.5)],
+		["r56_guichet", Vector3(272.4, 1.6, 25.5), Vector3(272.2, 1.3, 24.0)],
+		["r57_ruche", Vector3(270.3, 1.55, 10.5), Vector3(270.2, 0.75, 9.1)],
+		["r58_interphone", Vector3(306.1, 1.6, 12.6), Vector3(305.94, 1.4, 11.3)],
+	])
 	for v in vues:
 		vue(v[1], v[2], 75.0)
 		if v.size() > 3:
