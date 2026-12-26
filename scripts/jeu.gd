@@ -1678,8 +1678,11 @@ static func visite_demandee(args: PackedStringArray) -> bool:
 	return chapitre_visite(args) > 0
 
 
-## Le chapitre à visiter demandé au lancement, ou 0. « --visite-controle » (v72) : le centre de contrôle.
+## Le chapitre à visiter demandé au lancement, ou 0. « --visite-controle » (v72) : le centre de contrôle ;
+## « --visite-perimetre » (v77) : au-delà du périmètre, chapitre 10, qui n'est pas encore dans la campagne.
 static func chapitre_visite(args: PackedStringArray) -> int:
+	if args.has("--visite-perimetre"):
+		return 10
 	if args.has("--visite-controle"):
 		return 9
 	return 8 if args.has("--visite-pavillon") else 0

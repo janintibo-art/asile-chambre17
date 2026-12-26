@@ -46,6 +46,8 @@ func onglet_actif() -> String:
 func entrees() -> Array:
 	# Pendant la visite du pavillon, aucune partie n'est ouverte : elle a son carnet et ses aides.
 	if Jeu.visite and page in ["carnet", "aides", "partie", "enquete"]:
+		if Jeu.niveau is Perimetre:
+			return _visite_perimetre()
 		if Jeu.niveau is CentreControle:
 			return _controle_aides() if page == "aides" else (_visite_controle() if page == "partie" else _controle_carnet())
 		return _visite_aides() if page == "aides" else (_visite() if page == "partie" else _visite_carnet())
@@ -595,6 +597,7 @@ func _partie() -> Array:
 			r.append(_bouton(("Revenir " if autre < Jeu.chapitre else "Aller ") + texte, func(): _confirmer_chapitre = autre))
 	r.append(_bouton("Visite d'essai du pavillon (à part de la partie)", func(): principal.visiter_pavillon()))
 	r.append(_bouton("Visite d'essai du centre de contrôle (à part de la partie)", func(): principal.visiter_controle()))
+	r.append(_bouton("Visiter « Au-delà du périmètre » (chapitre 10, en préparation)", func(): principal.visiter_perimetre()))
 	r.append(_bouton("Quitter le jeu", func(): principal.quitter()))
 	match Jeu.etat_sauvegarde():
 		"attente":
@@ -607,6 +610,26 @@ func _partie() -> Array:
 	r.append(_texte(VersionJeu.texte()))
 	r.append(_bouton("Crédits", func(): Jeu.lire("Crédits", texte_credits())))
 	r.append(_bouton("Licences (Godot Engine, OpenXR)", func(): Jeu.lire("Licences", texte_licences())))
+	return r
+
+
+# --- Visite du périmètre (v77) ----------------------------------------------------------
+
+## Pas encore de notes ni d'aides : une seule page, quel que soit l'onglet.
+func _visite_perimetre() -> Array:
+	var n: Perimetre = Jeu.niveau
+	var r := [_titre("Visite : au-delà du périmètre"), _texte(n.objectif())]
+	var ici: String = Perimetre.NOMS.get(Perimetre.nom_zone(n.position_joueur()), "")
+	if ici != "":
+		r.append(_texte("Tu es ici : %s." % ici))
+	r.append(_bouton("Reprendre", func(): principal.fermer_menu()))
+	if Jeu.en_vr:
+		r.append(_bouton("Recentrer la vue", func(): principal.recentrer()))
+		r.append(_bouton("Recalibrer la hauteur", func(): principal.recalibrer_hauteur()))
+	r.append(_bouton("Revenir à ma partie", func(): principal.quitter_visite()))
+	r.append(_bouton("Recommencer la visite", func(): principal.recommencer_visite()))
+	r.append(_bouton("Quitter le jeu", func(): principal.quitter()))
+	r.append(_texte("Rien n'est sauvegardé pendant cette visite. Ta partie est gardée comme tu l'as laissée."))
 	return r
 
 

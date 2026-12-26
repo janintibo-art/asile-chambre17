@@ -24,6 +24,8 @@ var visite_reprise := false
 var pavillon: Pavillon
 ## Chapitre 9 : le centre de contrôle, dans la campagne (v76) ou en visite d'essai (v72). Null ailleurs.
 var controle: CentreControle
+## Chapitre 10 : au-delà du périmètre, en visite seulement (v77). Null ailleurs.
+var perimetre: Perimetre
 ## Chapitre dont le décor est construit : 1 à 4.
 var chapitre_construit := 1
 var joueur: Node3D
@@ -233,7 +235,7 @@ var _qualite_en_place := {}
 
 ## Renfort de lumière par chapitre (v45, retour de Tibo : sous-sol et laboratoire trop sombres) :
 ## [exposition, lumière ambiante], multipliés au réglage Luminosité. Les lampes ne changent pas.
-const RENFORT_LUMIERE := {4: [1.5, 2.2], 5: [1.4, 2.0], 7: [1.0, 1.5], 8: [1.5, 2.2], 9: [1.5, 2.2]}
+const RENFORT_LUMIERE := {4: [1.5, 2.2], 5: [1.4, 2.0], 7: [1.0, 1.5], 8: [1.5, 2.2], 9: [1.5, 2.2], 10: [1.0, 1.5]}
 
 
 func _appliquer_luminosite() -> void:
@@ -253,7 +255,7 @@ func _chapitre_a_construire(args: PackedStringArray) -> int:
 	if mode_test or dossier_captures != "":
 		for a in args:
 			if a.begins_with("--chapitre="):
-				return clampi(int(a.substr(11)), 1, CentreControle.CHAPITRE)
+				return clampi(int(a.substr(11)), 1, Perimetre.CHAPITRE)
 	if Jeu.visite and not mode_test:
 		return Jeu.visite_chapitre
 	# La scène vient d'être rechargée : la partie en mémoire dit où l'on est.
@@ -312,6 +314,19 @@ func _construire() -> void:
 		cap = controle.cap_depart
 		add_child(haut_parleur)
 		haut_parleur.position = CentreControle.HAUT_PARLEUR
+	elif chapitre_construit == Perimetre.CHAPITRE:
+		perimetre = Perimetre.new()
+		perimetre.name = "Perimetre"
+		add_child(perimetre)
+		Jeu.niveau = perimetre
+		perimetre.fin_visite.connect(_fin_visite)
+		depart = Perimetre.DEPART
+		cap = Perimetre.CAP_DEPART
+		add_child(haut_parleur)
+		haut_parleur.position = Perimetre.HAUT_PARLEUR
+		# Le seul WorldEnvironment passe à l'aube.
+		if env != null:
+			Perimetre.regler_environnement(env.environment, Jeu.mobile)
 	elif chapitre_construit == 7:
 		cour = CourSilence.new()
 		cour.name = "CourSilence"
@@ -1531,7 +1546,7 @@ func aller_au_chapitre(n: int) -> void:
 	interface.regler_fondu(0.85)
 
 
-# --- Visites d'essai du pavillon (v66) et du centre de contrôle (v72) --------------------------------------------------------------------
+# --- Visites d'essai du pavillon (v66), du centre de contrôle (v72) et du périmètre (v77) --------------------------------------------------------------------
 
 ## Depuis le menu Partie : la partie est écrite et refermée, puis le pavillon est construit.
 func visiter_pavillon() -> void:
@@ -1541,6 +1556,11 @@ func visiter_pavillon() -> void:
 ## Le chapitre 9 (v72), par le même chemin.
 func visiter_controle() -> void:
 	_visiter(CentreControle.CHAPITRE)
+
+
+## Le chapitre 10 (v77), par le même chemin. Rien n'y est écrit : la visite repart du début.
+func visiter_perimetre() -> void:
+	_visiter(Perimetre.CHAPITRE)
 
 
 ## Les énigmes de la visite en cours, pavillon ou centre de contrôle (null : pas de visite). Les deux
@@ -1606,10 +1626,15 @@ func _changer_visite() -> void:
 
 
 func _lancer_visite() -> void:
-	Musique.chapitre(CentreControle.CHAPITRE if controle != null else Pavillon.CHAPITRE)
+	# Le chapitre 10 n'a pas encore sa musique.
+	if perimetre == null:
+		Musique.chapitre(CentreControle.CHAPITRE if controle != null else Pavillon.CHAPITRE)
 	interface.fermer_ecran()
 	_bloquer(false)
 	interface.fondre(1.0, 0.0, 2.0)
+	if perimetre != null:
+		Jeu.dire(Fin.INTRO_PERIMETRE, 9.0)
+		return
 	if controle != null:
 		Jeu.dire(Fin.REPRISE_CONTROLE if visite_reprise else Fin.INTRO_CONTROLE, 9.0)
 		return
@@ -1639,6 +1664,8 @@ func _ecran_fin_visite() -> void:
 	interface.regler_fondu(1.0)
 	Musique.rapport()
 	var texte := Fin.TEXTE_VISITE if controle == null else Fin.texte_controle(controle.rapport)
+	if perimetre != null:
+		texte = Fin.texte_perimetre(perimetre.duree, perimetre.visites.size(), Perimetre.ZONES.size())
 	var entrees := Fin.entrees_visite(pavillon.rapport) if pavillon != null else []
 	interface.ouvrir_ecran(Fin.TITRE_VISITE, texte,
 		[["Refaire la visite", func(): _changer_visite()], ["Revenir à ma partie", func(): quitter_visite()], ["Quitter le jeu", func(): quitter()]], false, entrees)

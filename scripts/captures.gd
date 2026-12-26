@@ -56,6 +56,10 @@ func _lancer() -> void:
 		await _sortie()
 		get_tree().quit()
 		return
+	if principal.perimetre != null:
+		await _perimetre()
+		get_tree().quit()
+		return
 	if principal.controle != null:
 		await _controle()
 		get_tree().quit()
@@ -1285,6 +1289,50 @@ func _sortie() -> void:
 	cam.rotation_degrees = Vector3(-90, 0, 0)
 	await capturer("f15_plan_vu_de_dessus")
 	soleil.queue_free()
+	print("captures terminées")
+
+
+## Au-delà du périmètre (--chapitre=10) : r01 à r24, tous les passages ouverts.
+func _perimetre() -> void:
+	var a: Perimetre = principal.perimetre
+	var ui: CanvasLayer = principal.interface
+	ui.regler_fondu(0.0)
+	ui.visible = false
+	cam = Camera3D.new()
+	add_child(cam)
+	cam.current = true
+	cam.near = 0.02
+	await get_tree().create_timer(1.0).timeout
+	for nom in a.bloqueurs:
+		a.ouvrir_porte(nom, false)
+	for v in [
+		["r01_sas_vers_dehors", Vector3(231.6, 1.62, 14.5), Vector3(240.0, 1.6, 14.5)],
+		["r02_quai", Vector3(236.8, 1.62, 13.0), Vector3(246.0, 1.3, 16.0)],
+		["r03_quai_facade", Vector3(247.2, 1.62, 11.0), Vector3(236.0, 3.4, 16.0)],
+		["r04_carrefour", Vector3(249.0, 1.62, 15.5), Vector3(262.0, 1.6, 13.6)],
+		["r05_plan", Vector3(251.6, 1.62, 11.0), Vector3(251.6, 1.4, 9.0)],
+		["r06_bois_entree", Vector3(256.0, 1.62, 7.0), Vector3(256.0, 1.8, -8.0)],
+		["r07_bois", Vector3(263.6, 1.62, -4.6), Vector3(252.0, 1.8, 0.0)],
+		["r08_etang", Vector3(269.4, 1.62, -4.0), Vector3(280.0, 0.9, -3.6)],
+		["r09_etang_plateforme", Vector3(278.2, 1.62, -3.0), Vector3(273.0, 0.2, 3.0)],
+		["r10_etang_vers_le_verger", Vector3(278.0, 1.62, -1.0), Vector3(278.0, 1.5, 8.0)],
+		["r11_voie", Vector3(255.6, 1.62, 22.4), Vector3(261.0, 1.0, 32.0)],
+		["r12_wagon", Vector3(259.6, 1.62, 26.6), Vector3(253.0, 1.6, 31.0)],
+		["r13_halte", Vector3(269.0, 1.62, 26.0), Vector3(280.0, 1.6, 26.6)],
+		["r14_halte_batiment", Vector3(279.4, 1.62, 29.6), Vector3(273.0, 1.9, 23.0)],
+		["r15_tranchee", Vector3(277.6, 1.62, 29.6), Vector3(290.0, -0.4, 33.0)],
+		["r16_verger", Vector3(269.4, 1.62, 15.4), Vector3(282.0, 1.4, 13.0)],
+		["r17_verger_ruches", Vector3(274.4, 1.62, 13.8), Vector3(268.8, 1.0, 9.0)],
+		["r18_belvedere", Vector3(289.2, 1.62, 14.0), Vector3(301.0, 1.4, 16.0)],
+		["r19_belvedere_village", Vector3(295.6, 1.62, 16.8), Vector3(312.0, 0.6, 44.0)],
+		["r20_belvedere_asile", Vector3(300.6, 1.62, 13.4), Vector3(280.0, 3.4, 14.0)],
+		["r21_barriere", Vector3(303.0, 1.62, 15.6), Vector3(314.0, 1.5, 12.8)],
+		["r22_route", Vector3(315.0, 1.62, 16.4), Vector3(326.0, 1.4, 13.6)],
+		["r23_abribus_dehors", Vector3(325.4, 1.62, 14.5), Vector3(314.0, 1.6, 14.0)],
+		["r24_soleil", Vector3(320.0, 1.62, 18.0), Vector3(340.0, 2.6, 12.0)],
+	]:
+		vue(v[1], v[2], 75.0)
+		await capturer(v[0], 12)
 	print("captures terminées")
 
 

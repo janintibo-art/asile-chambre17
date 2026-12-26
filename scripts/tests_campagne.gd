@@ -520,7 +520,7 @@ func _charte() -> void:
 	for s in Charte.REPERES:
 		mots[Charte.REPERES[s]["mot"]] = true
 		lisibles = lisibles and _contraste(Charte.CLAIR, Charte.REPERES[s]["fond"]) >= 4.5
-	t.ok(mots.size() == 8 and lisibles, "CH02 A09 un repère par secteur (chapitres 2 à 9) : un mot différent et un contraste d'au moins 4,5 pour 1")
+	t.ok(mots.size() == 9 and lisibles, "CH02 A09 un repère par secteur (chapitres 2 à 10) : un mot différent et un contraste d'au moins 4,5 pour 1")
 	var poses := true
 	var petites := []
 	var debordent := []

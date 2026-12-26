@@ -67,6 +67,11 @@ void fragment() {
 		float bord = 1.0 - smoothstep(epaisseur_joint, epaisseur_joint * 2.2, d);
 		vec2 dir = dx < dy ? vec2(f.x < longueur * 0.5 ? -1.0 : 1.0, 0.0) : vec2(0.0, f.y < rang * 0.5 ? -1.0 : 1.0);
 		relief = dir * bord * (1.0 - j) * 0.6;
+		// De loin (v77), une brique tient dans moins d'un pixel : sa couleur moyenne remplace le dessin,
+		// sinon les joints forment des vagues qui bougent avec la tête.
+		float loin = smoothstep(rang * 0.2, rang * 0.5, max(fwidth(h), fwidth(wp.y)));
+		col = mix(col, mix(brique_a, joint, 0.2) * (0.9 + 0.2 * n2), loin);
+		relief *= 1.0 - loin;
 	}
 	// Crasse au pied, taches, coulures depuis le haut, mousse rare près du sol.
 	float pied = 1.0 - smoothstep(0.0, 0.9, wp.y);

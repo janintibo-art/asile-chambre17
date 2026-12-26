@@ -110,6 +110,14 @@ static func texte_controle(r: Dictionary) -> String:
 		r["preuves"], ExtrasControle.PREUVES.size(), r["betises"], ExtrasControle.BETISES.size()]
 
 
+## Visite du chapitre 10 (v77) : le décor est là, les énigmes pas encore.
+const INTRO_PERIMETRE := "Dehors. Le jour se lève. Une visite sans énigme pour l'instant : rien n'est sauvegardé ici, ta partie est gardée."
+
+
+static func texte_perimetre(secondes: float, vus: int, total: int) -> String:
+	return "Tu as vu %d lieux sur %d en %d min %02d. Les énigmes, les sons et la musique arrivent dans les prochaines versions." % [vus, total, int(secondes) / 60, int(secondes) % 60]
+
+
 ## Écran de fin de la visite du pavillon : le rapport figé au passage du sas (v70).
 static func entrees_visite(rapport: Dictionary) -> Array:
 	return [{"type": "titre", "texte": RapportPavillon.TITRE}, {"type": "texte", "texte": RapportPavillon.texte(rapport)}]
