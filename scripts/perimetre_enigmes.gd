@@ -113,6 +113,8 @@ var cap := 0
 var reperes: Array = [-1, -1, -1]
 var ordre: Array = []
 var notes: Array = []
+## Le courrier reçu sur le quai, dans la campagne : le choix d'E71 ("" : pas de boîte aux lettres).
+var courrier := ""
 var aides: Dictionary = {}
 var _textes: Dictionary = {}
 var _marques: Dictionary = {}
@@ -164,13 +166,15 @@ func _process(delta: float) -> void:
 # =========================================================================
 
 func _ajouter(id: String) -> void:
-	if not notes.has(id):
+	if lieu.campagne:
+		Jeu.ajouter_note(id, NOTES[id][0], NOTES[id][1])
+	elif not notes.has(id):
 		notes.append(id)
 
 
-## Une note lue va au carnet de la visite.
+## Une note lue va au carnet, de la partie ou de la visite.
 func lire(id: String) -> void:
-	if not notes.has(id):
+	if not (Jeu.a_note(id) if lieu.campagne else notes.has(id)):
 		_ajouter(id)
 		enregistrer()
 	Jeu.lire(NOTES[id][0], NOTES[id][1])
@@ -1038,6 +1042,39 @@ func _abribus() -> void:
 
 
 # =========================================================================
+# Le courrier du quai (campagne, v80)
+# =========================================================================
+
+## Une boîte aux lettres près de la porte du sas, et la lettre qui en dépasse. Rien si aucun choix
+## n'a été fait au centre de contrôle.
+func _poser_courrier(c: String) -> void:
+	if c == "" or courrier != "":
+		return
+	courrier = c
+	var t := Fab.t_pos(Vector3(236.13, 1.36, 12.5), Vector3(0, 90, 0))
+	var b := _bouton("Courrier", "Lire le courrier", t * Fab.t_pos(Vector3(0, 0.05, 0.1)), Vector3(0.42, 0.56, 0.16))
+	Fab.boite(b, Vector3(0.36, 0.34, 0.14), Vector3(0, -0.07, -0.02), Fab.simple("boite_lettres", Color("#c9a53a"), 0.5, 0.2))
+	Fab.boite(b, Vector3(0.38, 0.03, 0.17), Vector3(0, 0.11, -0.01), Fab.simple("boite_lettres_toit", Color("#8a6d22"), 0.5, 0.2))
+	Fab.boite(b, Vector3(0.24, 0.17, 0.006), Vector3(0.02, 0.16, 0.02), _papier(), Vector3(0, 0, -7))
+	Fab.texte(b, "COURRIER\nSORTANT", Vector3(0, -0.06, 0.0515), 48, 0.001)
+	Fab.texte(b, "T-06", Vector3(0.02, 0.19, 0.0245), 34, 0.001, Vector3(0, 0, -7), ROUGE)
+	for g in b.find_children("*", "GeometryInstance3D", true, false):
+		(g as GeometryInstance3D).visibility_range_end = VUE
+	b.sur_activer = func(_tenu): lire_courrier()
+
+
+func lire_courrier() -> void:
+	if courrier == "":
+		return
+	var texte: String = DonneesPerimetre.COURRIER[courrier][0]
+	if not Jeu.a_note(DonneesPerimetre.ID_COURRIER):
+		Jeu.ajouter_note(DonneesPerimetre.ID_COURRIER, DonneesPerimetre.TITRE_COURRIER, texte)
+		enregistrer()
+	Sons.jouer("sfx_papier", (boutons["Courrier"] as Node3D).global_position, -8.0)
+	Jeu.lire(DonneesPerimetre.TITRE_COURRIER, texte)
+
+
+# =========================================================================
 # État visible
 # =========================================================================
 
@@ -1113,19 +1150,31 @@ func demander_aide() -> String:
 
 
 func etat() -> Dictionary:
+	var d := etat_decor()
+	d.merge({"faits": lieu.faits.duplicate(), "duree": lieu.duree, "notes": notes.duplicate(), "aides": aides.duplicate()})
+	d["extras"].merge({"preuves": lieu.extras.preuves.duplicate(), "betises": lieu.extras.betises.duplicate()})
+	return d
+
+
+## Ce que seul le décor sait : c'est aussi tout ce que la campagne range pour lui (v80).
+func etat_decor() -> Dictionary:
 	# Tant que le corps n'est pas suivi (reprise, casque pas encore prêt), on garde l'endroit de reprise.
 	var c := lieu.corps_joueur()
 	var p := c.global_position if c != null else lieu.depart
 	var regard = lieu.cap_depart if c == null else (float(lieu.lire_cap.call()) if lieu.lire_cap.is_valid() else null)
-	return {"version": VERSION_ETAT, "faits": lieu.faits.duplicate(), "duree": lieu.duree, "visites": lieu.visites.keys(),
-		"pos": [p.x, p.z], "cap": regard, "notes": notes.duplicate(), "aides": aides.duplicate(),
+	return {"version": VERSION_ETAT, "visites": lieu.visites.keys(), "pos": [p.x, p.z], "cap": regard, "courrier": courrier,
 		"sortie": sortie, "chemin": chemin.duplicate(), "vannes": vannes.duplicate(), "voies": voies.duplicate(true), "minutes": minutes,
 		"cases": contenu.duplicate(), "longue_vue": cap, "reperes": reperes.duplicate(), "ordre": ordre.duplicate(), "extras": lieu.extras.etat()}
 
 
 ## Écrit la visite. Faux si rien n'a été écrit ; « echec » dit si c'est une vraie panne.
+## Dans la campagne, c'est Jeu qui écrit la partie, avec ses propres essais en cas de panne.
 func enregistrer() -> bool:
 	_attente = 0.0
+	if lieu.campagne:
+		if not lieu.chapitre_fini:
+			Jeu.demander_sauvegarde()
+		return false
 	if not persistant or lieu.chapitre_fini or not lieu.is_inside_tree():
 		return false
 	var avant := echec
@@ -1222,6 +1271,8 @@ func restaurer(d: Dictionary) -> bool:
 		figer(id)
 	lieu.remettre_en_etat()
 	lieu.extras.restaurer(d.get("extras"))
+	if lieu.campagne:
+		_poser_courrier(PartiePerimetre.courrier_propre(d.get("courrier", "")))
 	_montrer()
 	var pos := EnigmesPavillon._liste(d.get("pos"))
 	if pos.size() == 2:

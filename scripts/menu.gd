@@ -597,7 +597,7 @@ func _partie() -> Array:
 			r.append(_bouton(("Revenir " if autre < Jeu.chapitre else "Aller ") + texte, func(): _confirmer_chapitre = autre))
 	r.append(_bouton("Visite d'essai du pavillon (à part de la partie)", func(): principal.visiter_pavillon()))
 	r.append(_bouton("Visite d'essai du centre de contrôle (à part de la partie)", func(): principal.visiter_controle()))
-	r.append(_bouton("Visiter « Au-delà du périmètre » (chapitre 10, en préparation)", func(): principal.visiter_perimetre()))
+	r.append(_bouton("Visite d'essai du périmètre (à part de la partie)", func(): principal.visiter_perimetre()))
 	r.append(_bouton("Quitter le jeu", func(): principal.quitter()))
 	match Jeu.etat_sauvegarde():
 		"attente":

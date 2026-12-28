@@ -50,8 +50,8 @@ func _oter(p: Perimetre) -> void:
 
 
 func _plan() -> void:
-	t.ok(Perimetre.CHAPITRE == 10 and Jeu.CHAPITRES == 9 and Jeu.chapitre_visite(["--visite-perimetre"]) == 10 and Jeu.chapitre_visite(["--visite-controle"]) == 9 and Jeu.chapitre_visite([]) == 0 and Jeu.chapitre_essai(["--essai-chapitre=10"]) == 9,
-		"PX01 le chapitre 10 se visite à part (« --visite-perimetre ») ; la campagne garde ses neuf chapitres")
+	t.ok(Perimetre.CHAPITRE == 10 and Jeu.CHAPITRES == 10 and Jeu.chapitre_visite(["--visite-perimetre"]) == 10 and Jeu.chapitre_visite(["--visite-controle"]) == 9 and Jeu.chapitre_visite([]) == 0 and Jeu.chapitre_essai(["--essai-chapitre=10"]) == 10,
+		"PX01 le chapitre 10 se visite à part (« --visite-perimetre ») ; la campagne l'a aussi, par « --essai-chapitre=10 » (v80)")
 	var faux := []
 	var segs := Perimetre.segments()
 	for nom in Perimetre.PORTES:
@@ -301,7 +301,7 @@ func _sauvegarde() -> void:
 	t.ok(bon_menu, "PX15 menu de la visite : objectif avec les deux chemins, retour à la partie, réglages ; rien qui touche à la campagne, et les mesures disent chapitre 10")
 	Jeu.appliquer_donnees(ex["donnees"])
 	menu.changer_page("partie")
-	var propose := menu.entrees().any(func(e): return str(e["texte"]).begins_with("Visiter « Au-delà du périmètre »"))
+	var propose := menu.entrees().any(func(e): return str(e["texte"]).begins_with("Visite d'essai du périmètre"))
 	var e := Environment.new()
 	Perimetre.regler_environnement(e, true)
 	t.ok(propose and e.background_mode == Environment.BG_SKY and e.sky.sky_material is PanoramaSkyMaterial and Fin.texte_perimetre({"duree": 65.0, "lieux": 3, "notes": 2, "aides": 1, "preuves": 0, "betises": 0}).contains("1 min 05. Lieux vus : 3 sur 11"), "PX16 le menu de la partie propose la visite ; le ciel d'aube est là, et l'écran de fin compte les lieux vus")

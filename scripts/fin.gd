@@ -89,7 +89,14 @@ const TEXTE_CONTROLE := "C'est ici que l'on écrivait la version officielle. Cha
 const INTRO_CHAPITRE_9 := "[Derrière toi, la porte du pavillon s'est refermée. Devant, des machines tournent encore, sans personne.]"
 const TITRE_9 := "Chapitre 9 terminé"
 const TEXTE_9 := "Le dernier sas s'est refermé derrière toi. Dans ton dos, les machines ont recommencé à compter. Elles s'arrêtent à cinq."
-const SUITE_9 := "La suite de l'acte II : à venir dans une prochaine version."
+const SUITE_9 := "La suite t'attend derrière le dernier sas : le chapitre 10, au-delà du périmètre."
+const BOUTON_PERIMETRE := "Continuer : chapitre 10, au-delà du périmètre"
+const TITRE_PERIMETRE := "Chapitre 10 : au-delà du périmètre"
+const TEXTE_PERIMETRE := "Le dernier sas donne dehors. Le jour se lève, et quelqu'un est déjà passé par là. Un bois, un étang, une vieille voie ferrée, et une route au bout. Personne ne te poursuit : l'asile est sûr que tu vas revenir. Ton passage au centre de contrôle et son rapport sont gardés."
+const INTRO_CHAPITRE_10 := "[Derrière toi, le centre de contrôle a verrouillé sa porte. Devant, de l'air froid passe sous la dernière.]"
+const TITRE_10 := "Chapitre 10 terminé"
+const TEXTE_10 := "Sous le banc de l'abribus, une paire de bottes, pointure 41, et la lanterne n° 4, encore tiède. Dans une des bottes, un papier : « Merci de les rapporter. Moi, je ne peux pas. »\n\nLa route est vide. Pour l'instant."
+const SUITE_10 := "La suite de l'acte II : à venir dans une prochaine version."
 const INTRO_VISITE := "Le pavillon condamné. Une visite à part de la campagne, avec toutes ses énigmes. Ta partie est gardée à part."
 const REPRISE_VISITE := "La visite du pavillon reprend là où tu l'avais laissée."
 const TITRE_VISITE := "Visite terminée"
@@ -252,5 +259,5 @@ static func entrees_rapport() -> Array:
 	return [
 		{"type": "titre", "texte": Jeu.titre_bilan()},
 		{"type": "texte", "texte": "\n".join(Jeu.lignes_bilan())},
-		{"type": "texte", "texte": [SUITE, SUITE_2, SUITE_3, SUITE_4, SUITE_5, SUITE_6, SUITE_7, SUITE_8, SUITE_9][clampi(Jeu.chapitre, 1, Jeu.CHAPITRES) - 1], "espace": true},
+		{"type": "texte", "texte": [SUITE, SUITE_2, SUITE_3, SUITE_4, SUITE_5, SUITE_6, SUITE_7, SUITE_8, SUITE_9, SUITE_10][clampi(Jeu.chapitre, 1, Jeu.CHAPITRES) - 1], "espace": true},
 	]

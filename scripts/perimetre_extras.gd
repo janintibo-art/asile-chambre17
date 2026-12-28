@@ -1,7 +1,8 @@
 class_name ExtrasPerimetre
 extends Node
 ## Chapitre 10 : ce qui est facultatif dehors (v79). Rien ici n'ouvre un portillon ni ne donne une
-## réponse. Tout est gardé avec la visite.
+## réponse. Tout est gardé avec la visite ; dans la campagne (v80), les preuves et les bêtises sont celles
+## de la partie (Jeu).
 ##
 ##   P101  carte corrigée, accrochée au côté du panneau (carrefour)
 ##   P102  boîte à biscuits sur la souche (bois)
@@ -110,6 +111,8 @@ func _gag_permis(duree := 1.0) -> bool:
 func _betise(id: String) -> void:
 	if not betises.has(id):
 		betises.append(id)
+		if lieu.campagne:
+			Jeu.noter_betise(id, 4.0)
 	lieu.enigmes.enregistrer()
 
 
@@ -161,6 +164,8 @@ func _preuve(id: String, t: Transform3D, taille: Vector3, pastille: Vector3, ava
 func trouver(id: String) -> void:
 	if not preuves.has(id):
 		preuves.append(id)
+		if lieu.campagne:
+			Jeu.ajouter_note(id, PREUVES[id][0], PREUVES[id][1])
 		Jeu.dire("Preuve trouvée : %s (%d sur %d). Elle est dans ton carnet." % [str(PREUVES[id][0]).to_lower(), preuves.size(), PREUVES.size()], 4.0)
 		lieu.enigmes.enregistrer()
 	Sons.jouer("sfx_papier", (boutons["Preuve_" + id] as Node3D).global_position, -8.0)
@@ -349,7 +354,7 @@ func montrer() -> void:
 
 
 func etat() -> Dictionary:
-	return {"preuves": preuves.duplicate(), "betises": betises.duplicate(), "cailloux": cailloux, "guichet": guichet, "ruche": ruche,
+	return {"cailloux": cailloux, "guichet": guichet, "ruche": ruche,
 		"annonces": lieu.ambiance.dites.duplicate()}
 
 
@@ -357,7 +362,7 @@ func etat() -> Dictionary:
 func restaurer(d) -> void:
 	if not d is Dictionary:
 		return
-	preuves = EnigmesPerimetre._connus(d.get("preuves"), PREUVES.keys()).filter(func(id): return lieu.zone_accessible(LIEUX_PREUVES[id]))
+	preuves = EnigmesPerimetre._connus(d.get("preuves"), PREUVES.keys()).filter(func(id): return lieu.campagne or lieu.zone_accessible(LIEUX_PREUVES[id]))
 	betises = EnigmesPerimetre._connus(d.get("betises"), BETISES.keys())
 	cailloux = EnigmesPerimetre._entier(d.get("cailloux"), 0, 0, CAILLOUX.size())
 	guichet = EnigmesPerimetre._entier(d.get("guichet"), 0, 0, GUICHET.size() - 1)

@@ -108,16 +108,17 @@ var source_pieces: Callable
 
 ## Campagne (v21). Chapitre en cours : 1 (la chambre 17) ou 2 (l'aile abandonnée).
 ## Tout ce qui précède (drapeaux, carnet, durée, objets...) est l'état du chapitre en cours.
-const CHAPITRES := 9
+const CHAPITRES := 10
 const PREUVES_PAVILLON := ["P81", "P82", "P83", "P84"]
 const PREUVES_CONTROLE := ["P91", "P92", "P93", "P94"]
+const PREUVES_PERIMETRE := ["P101", "P102", "P103", "P104"]
 ## Où est rangé chaque chapitre dans le fichier : la chambre 17 à la racine, les autres sous
 ## « campagne » (v26).
-const CLES_BLOC := {2: "aile", 3: "archives", 4: "sous_sol", 5: "laboratoire", 6: "sortie_service", 7: "cour", 8: "pavillon", 9: "controle"}
+const CLES_BLOC := {2: "aile", 3: "archives", 4: "sous_sol", 5: "laboratoire", 6: "sortie_service", 7: "cour", 8: "pavillon", 9: "controle", 10: "perimetre"}
 ## Drapeau posé quand un chapitre est terminé, et point de départ de chaque chapitre.
-const FINS := {1: "chapitre_2", 2: "chapitre_3", 3: "chapitre_4", 4: "chapitre_5", 5: "chapitre_6", 6: "chapitre_7", 7: "chapitre_8", 8: "chapitre_9", 9: "chapitre_10"}
-const DEPARTS := {1: "chambre17", 2: "aile_entree", 3: "archives_entree", 4: "sous_sol_entree", 5: "labo_entree", 6: "sortie_entree", 7: "cour_entree", 8: "pavillon_entree", 9: "controle_entree"}
-const NOMS_CHAPITRE := {1: "la chambre 17", 2: "l'aile abandonnée", 3: "les archives interdites", 4: "le sous-sol", 5: "le Protocole 17", 6: "la dernière porte", 7: "la cour du silence", 8: "le pavillon condamné", 9: "le centre de contrôle"}
+const FINS := {1: "chapitre_2", 2: "chapitre_3", 3: "chapitre_4", 4: "chapitre_5", 5: "chapitre_6", 6: "chapitre_7", 7: "chapitre_8", 8: "chapitre_9", 9: "chapitre_10", 10: "chapitre_11"}
+const DEPARTS := {1: "chambre17", 2: "aile_entree", 3: "archives_entree", 4: "sous_sol_entree", 5: "labo_entree", 6: "sortie_entree", 7: "cour_entree", 8: "pavillon_entree", 9: "controle_entree", 10: "perimetre_entree"}
+const NOMS_CHAPITRE := {1: "la chambre 17", 2: "l'aile abandonnée", 3: "les archives interdites", 4: "le sous-sol", 5: "le Protocole 17", 6: "la dernière porte", 7: "la cour du silence", 8: "le pavillon condamné", 9: "le centre de contrôle", 10: "au-delà du périmètre"}
 ## Registre des chapitres (v39, audit n°9 GA09) : tout ce qui change d'un chapitre à l'autre, à un
 ## seul endroit. Les tables ci-dessus restent (anciens appels, format du fichier) et doivent
 ## concorder avec lui (test RG01). Ajouter un chapitre = une entrée ici, son niveau dans
@@ -163,6 +164,10 @@ const REGISTRE := {
 		"preuves": PREUVES_CONTROLE, "betises": DonneesControle.BETISES, "aides": DonneesControle.AIDES, "recommencer": "Recommencer le centre de contrôle",
 		"aller_vers": "au centre de contrôle (chapitre 9)", "rien": "Plus rien à résoudre dans le centre de contrôle.",
 		"chaine_fin": PartieControle.CHAINE_FIN},
+	10: {"cle": "perimetre", "fin": "chapitre_11", "depart": "perimetre_entree", "nom": "au-delà du périmètre", "titre_bilan": PartiePerimetre.TITRE_BILAN,
+		"preuves": PREUVES_PERIMETRE, "betises": DonneesPerimetre.BETISES, "aides": DonneesPerimetre.AIDES, "recommencer": "Recommencer le chapitre 10",
+		"aller_vers": "au-delà du périmètre (chapitre 10)", "rien": "Plus rien à résoudre dehors.",
+		"chaine_fin": PartiePerimetre.CHAINE_FIN},
 }
 
 
@@ -476,6 +481,8 @@ static func betises_de(ch: int) -> Dictionary:
 
 
 func objectif() -> String:
+	if chapitre == 10:
+		return PartiePerimetre.objectif()
 	if chapitre == 9:
 		return PartieControle.objectif()
 	if chapitre == 8:
@@ -715,6 +722,8 @@ func _calculer_bilan() -> Dictionary:
 		b.merge(PartiePavillon.complement_bilan())
 	elif chapitre == 9:
 		b.merge(PartieControle.complement_bilan())
+	elif chapitre == 10:
+		b.merge(PartiePerimetre.complement_bilan())
 	return b
 
 
@@ -951,7 +960,9 @@ static func lignes_bilan_de(b: Dictionary, ch: int) -> Array:
 			r.append("Preuves trouvées : %d sur %d" % [b["preuves"], b["preuves_total"]])
 		if int(b["betises_total"]) > 0:
 			r.append("Bêtises : %d sur %d" % [b["betises"], b["betises_total"]])
-		if ch == 9:
+		if ch == 10:
+			r.append_array(PartiePerimetre.lignes_bilan(b))
+		elif ch == 9:
 			r.append_array(PartieControle.lignes_bilan(b))
 		elif ch == 8:
 			r.append_array(PartiePavillon.lignes_bilan(b))
@@ -1505,6 +1516,8 @@ func _etape_aile() -> String:
 
 
 func etape_courante() -> String:
+	if chapitre == 10:
+		return PartiePerimetre.etape()
 	if chapitre == 9:
 		return PartieControle.etape()
 	if chapitre == 8:
@@ -2029,8 +2042,9 @@ static func bloc_valide(d, ch := 1) -> bool:
 		var r = e.get("rot", [])
 		if typeof(p) != TYPE_ARRAY or p.size() != 3 or typeof(r) != TYPE_ARRAY or r.size() != 4:
 			return false
-		# v53 : la cour s'étend jusqu'à X 144 ; v76 : le centre de contrôle jusqu'à X 236.
-		var portee := 300.0 if ch >= 9 else (200.0 if ch >= 7 else 100.0)
+		# v53 : la cour s'étend jusqu'à X 144 ; v76 : le centre de contrôle jusqu'à X 236 ;
+		# v80 : la route du chapitre 10 jusqu'à X 328.
+		var portee := 400.0 if ch >= 10 else 300.0 if ch == 9 else (200.0 if ch >= 7 else 100.0)
 		for x in p:
 			if not _nombre_fini(x) or abs(float(x)) > portee:
 				return false
@@ -2082,6 +2096,7 @@ static func bloc_valide(d, ch := 1) -> bool:
 		7: pieces_ok = CourSilence.pieces_valides(pieces)
 		8: pieces_ok = PartiePavillon.pieces_valides(pieces)
 		9: pieces_ok = PartieControle.pieces_valides(pieces)
+		10: pieces_ok = PartiePerimetre.pieces_valides(pieces)
 	if not pieces_ok:
 		return false
 	# Ajouts de la version 19 : absents des sauvegardes plus anciennes.
@@ -2153,6 +2168,8 @@ static func bilan_propre(b: Dictionary, ch := 1) -> Dictionary:
 		r.merge(PartiePavillon.complement_propre(b))
 	elif ch == 9:
 		r.merge(PartieControle.complement_propre(b))
+	elif ch == 10:
+		r.merge(PartiePerimetre.complement_propre(b))
 	return r
 
 
@@ -2255,6 +2272,10 @@ func appliquer_donnees(d: Dictionary) -> void:
 	# contrôle. Un drapeau chapitre_9 isolé n'ouvre rien.
 	if PartieControle.pavillon_termine(campagne.get("pavillon", {})):
 		chapitre_ouvert = maxi(chapitre_ouvert, 9)
+	# Sauvegarde d'avant la version 80 : même règle, le centre de contrôle vraiment fini (chaîne E65–E71)
+	# ouvre le chapitre 10.
+	if PartiePerimetre.controle_termine(campagne.get("controle", {})):
+		chapitre_ouvert = maxi(chapitre_ouvert, 10)
 	# Sauvegarde d'avant la version 39 : le sous-sol terminé (toute sa chaîne validée) ouvre le
 	# chapitre 5. Sans ces traces (sous-sol rejoué depuis), rien n'est inventé.
 	if sous_sol_termine((campagne.get("sous_sol", {}) as Dictionary).get("flags", {})):
@@ -2690,6 +2711,8 @@ func _appliquer_bloc(d: Dictionary) -> void:
 		PartiePavillon.normaliser(drapeaux)
 	elif chapitre == 9:
 		PartieControle.normaliser(drapeaux)
+	elif chapitre == 10:
+		PartiePerimetre.normaliser(drapeaux)
 	elif chapitre == 5:
 		# Laboratoire (v40) : du début vers la fin, une étape sans ses prérequis est retirée ;
 		# un objet pris avant d'exister aussi (il reviendra à sa place).
@@ -2766,6 +2789,8 @@ func _appliquer_bloc(d: Dictionary) -> void:
 		PartiePavillon.reconcilier()
 	elif chapitre == 9:
 		PartieControle.reconcilier()
+	elif chapitre == 10:
+		PartiePerimetre.reconcilier()
 	# Ceinture (v37) : champ facultatif ; abîmé ou incohérent, la ceinture est vide.
 	equipement = equipement_propre(d.get("equipement"), drapeaux, etats_objets, chapitre) if OUTILS_CEINTURE.has(chapitre) else {}
 	_annonce_betise = -1.0

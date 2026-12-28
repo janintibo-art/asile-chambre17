@@ -1292,7 +1292,7 @@ func _sortie() -> void:
 	print("captures terminées")
 
 
-## Au-delà du périmètre (--chapitre=10) : r01 à r58, tous les passages ouverts.
+## Au-delà du périmètre (--chapitre=10) : r01 à r60, tous les passages ouverts.
 func _perimetre() -> void:
 	var a: Perimetre = principal.perimetre
 	var ui: CanvasLayer = principal.interface
@@ -1317,6 +1317,7 @@ func _perimetre() -> void:
 	e.reperes = [9, -1, -1]
 	e.ordre = ["PROJECTEUR", "LAMPE"]
 	e.placer("E78_1", e.pieces["E78_REINETTE"], false)
+	e._poser_courrier("transmettre")
 	e._montrer()
 	var vues := [
 		["r01_sas_vers_dehors", Vector3(231.6, 1.62, 14.5), Vector3(240.0, 1.6, 14.5)],
@@ -1376,6 +1377,9 @@ func _perimetre() -> void:
 		["r56_guichet", Vector3(272.4, 1.6, 25.5), Vector3(272.2, 1.3, 24.0)],
 		["r57_ruche", Vector3(270.3, 1.55, 10.5), Vector3(270.2, 0.75, 9.1)],
 		["r58_interphone", Vector3(306.1, 1.6, 12.6), Vector3(305.94, 1.4, 11.3)],
+		# Le courrier du quai (campagne, v80).
+		["r59_courrier", Vector3(237.4, 1.6, 12.9), Vector3(236.13, 1.36, 12.5)],
+		["r60_courrier_depuis_le_quai", Vector3(243.0, 1.62, 16.5), Vector3(236.2, 1.5, 13.4)],
 	])
 	for v in vues:
 		vue(v[1], v[2], 75.0)

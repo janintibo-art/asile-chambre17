@@ -4,8 +4,11 @@ extends Node3D
 ## perimetre_enigmes.gd, et leurs textes dans perimetre_donnees.gd ; v79 : sons dans
 ## perimetre_ambiance.gd, preuves et bêtises dans perimetre_extras.gd).
 ##
-## Le chapitre n'est pas encore dans la campagne : ni drapeau, ni sauvegarde (Jeu.CHAPITRES reste à 9).
-## La visite a son propre fichier. On y entre par le menu Partie ou « --visite-perimetre ».
+## Deux façons d'y être, avec le même décor et les mêmes énigmes (v80) :
+##   la campagne (« campagne » vrai) : le chapitre 10 de la partie. Jeu est seul à garder les étapes,
+##     les notes, les aides, les preuves, les bêtises, la durée et le rapport (perimetre_partie.gd) ;
+##   la visite d'essai : hors de la partie, avec son fichier à part (EnigmesPerimetre), par le menu
+##     Partie ou « --visite-perimetre ». Rien ne passe de l'une à l'autre.
 ##
 ## Plan : le dernier sas du centre de contrôle (reconstruit) s'ouvre enfin dehors, à l'aube. Du quai
 ## de livraison on arrive à un carrefour, et on choisit son chemin : au nord le bois de bouleaux puis
@@ -279,6 +282,7 @@ const VILLAGES := {"PeHameau": [Vector3(352, 104, 15), Vector3(385, 122, 200), V
 	"PeClocher": [Vector3(366, 92, 30), Vector3(440, 28, 100)]}
 
 signal fin_visite
+signal fin_chapitre
 
 var monde: StaticBody3D
 var objets_noeud: Node3D
@@ -300,6 +304,8 @@ var depart := DEPART
 var cap_depart := CAP_DEPART
 var zone_niveau: Area3D
 var chapitre_fini := false
+## Vrai dans la campagne ; à choisir avant l'ajout à la scène.
+var campagne := false
 ## Étapes de la visite déjà faites (E73 à E80), dans l'ordre choisi par le joueur.
 var faits: Array = []
 ## Lieux où le joueur est vraiment passé.
@@ -370,6 +376,8 @@ func _ready() -> void:
 	for z in lots:
 		(lots[z] as Fab.Lot).valider(self, "Decor_" + z, COUCHES[z])
 	zone_niveau = _zone_joueur("ZoneNiveau", EMPRISE)
+	if campagne:
+		Jeu.source_pieces = enigmes.etat_decor
 	Sons.etouffer_couloir(false)
 
 
@@ -385,15 +393,38 @@ func _physics_process(delta: float) -> void:
 	if z != "":
 		if z == "belvedere" and _lieu != z:
 			enigmes.rafraichir_vue()
+		if z == "quai" and not visites.has(z) and enigmes.courrier != "":
+			Jeu.dire("À côté de la porte, une lettre dépasse d'une boîte jaune.", 6.0)
 		_lieu = z
 		visites[z] = true
 	if faits.has("E80") and porte_ouverte("route") and corps_au_seuil():
-		enigmes._ajouter("C106")
-		rapport = {"duree": duree, "lieux": visites.size(), "notes": enigmes.notes.size(), "aides": enigmes.aides.values().reduce(func(a, b): return a + b, 0),
-			"preuves": extras.preuves.size(), "betises": extras.betises.size()}
+		franchir_seuil()
+
+
+## L'arrivée à l'abribus, une seule fois : le rapport est figé avant le fondu.
+func franchir_seuil() -> void:
+	if chapitre_fini or not faits.has("E80"):
+		return
+	enigmes._ajouter("C106")
+	chapitre_fini = true
+	arreter_narration()
+	if campagne:
+		Jeu.figer_bilan()
+		Jeu.poser(PartiePerimetre.FIN)
+		Jeu.sauvegarder()
+		fin_chapitre.emit()
+		return
+	rapport = {"duree": duree, "lieux": visites.size(), "notes": enigmes.notes.size(), "aides": enigmes.aides.values().reduce(func(a, b): return a + b, 0),
+		"preuves": extras.preuves.size(), "betises": extras.betises.size()}
+	fin_visite.emit()
+
+
+## Campagne : le dehors tel que la partie relue le décrit, sans son ni animation.
+func restaurer_etat() -> void:
+	enigmes.restaurer(PartiePerimetre.etat_complet())
+	if Jeu.a(PartiePerimetre.FIN):
 		chapitre_fini = true
-		arreter_narration()
-		fin_visite.emit()
+		Jeu.figer_bilan()
 
 
 # =========================================================================
@@ -930,6 +961,8 @@ func valider(id: String) -> bool:
 		refuser(touche, raison)
 		return false
 	faits.append(id)
+	if campagne:
+		Jeu.poser(PartiePerimetre.drapeau(id))
 	enigmes.figer(id)
 	_voyant(id)
 	Sons.jouer("sfx_succes", touche.global_position, -10.0)
@@ -1004,17 +1037,25 @@ const OBJECTIFS := {
 func objectif() -> String:
 	if chapitre_fini:
 		return "Visite terminée."
-	if etape_courante() == "":
+	return reste_a_faire(faits)
+
+
+static func reste_a_faire(deja: Array) -> String:
+	var reste := possibles(deja)
+	if reste.is_empty():
 		return "Traverser la route jusqu'à l'abribus."
-	var possibles := etapes_possibles()
-	if possibles.size() == 2:
-		return "Deux chemins, dans l'ordre que tu veux. Au nord : %s Au sud : %s" % [OBJECTIFS[possibles[0]], OBJECTIFS[possibles[1]]]
-	return OBJECTIFS[possibles[0]]
+	if reste.size() == 2:
+		return "Deux chemins, dans l'ordre que tu veux. Au nord : %s Au sud : %s" % [OBJECTIFS[reste[0]], OBJECTIFS[reste[1]]]
+	return OBJECTIFS[reste[0]]
 
 
 ## Les étapes que l'on peut faire maintenant : deux tant que les deux chemins sont ouverts.
 func etapes_possibles() -> Array:
-	return BORNES.keys().filter(func(id): return not faits.has(id) and manque(BORNES[id]["si"]) == "")
+	return possibles(faits)
+
+
+static func possibles(deja: Array) -> Array:
+	return BORNES.keys().filter(func(id): return not deja.has(id) and (BORNES[id]["si"] as Array).all(func(e): return deja.has(e)))
 
 
 ## La prochaine énigme de la visite ("" : toutes faites).

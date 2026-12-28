@@ -37,6 +37,7 @@ const LIEUX := {
 		"cabines": "les cabines de voix", "repos": "la salle de repos", "traces": "la salle des traces",
 		"incidents": "la salle des incidents", "decision": "l'atelier de décision",
 		"liaison": "la liaison", "sas_sortie": "le dernier sas"},
+	10: Perimetre.NOMS,
 }
 
 ## Étapes faites, par chapitre, dans l'ordre de l'histoire : [drapeau, phrase].
@@ -81,6 +82,10 @@ const FAITS := {
 		["s9_e67", "Conversation coupée recollée."], ["s9_e68", "Différence trouvée entre le négatif et le tirage."],
 		["s9_e69", "Six documents triés : vu, noté ou corrigé."], ["s9_e70", "Conclusion soutenue par les preuves."],
 		["s9_e71", "Choix confirmé, dernier sas ouvert."]],
+	10: [["s10_e73", "Sortie de 4 h 40 retrouvée dans le registre."], ["s10_e74", "Balises du bois suivies jusqu'au bout."],
+		["s10_e75", "Eau de l'étang baissée, panneau noyé retrouvé."], ["s10_e76", "Wagons rangés à la halte."],
+		["s10_e77", "Heure de l'asile comprise."], ["s10_e78", "Pommiers étiquetés, sauf le cinquième."],
+		["s10_e79", "Trois repères trouvés à la longue-vue."], ["s10_e80", "Dernière barrière levée, sans alerte."]],
 }
 
 
@@ -114,6 +119,8 @@ static func nom_lieu(chapitre: int, p: Vector3) -> String:
 			cle = Pavillon.nom_zone(p)
 		9:
 			cle = CentreControle.nom_zone(p)
+		10:
+			cle = Perimetre.nom_zone(p)
 	return str((LIEUX.get(chapitre, {}) as Dictionary).get(cle, ""))
 
 

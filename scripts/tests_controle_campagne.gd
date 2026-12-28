@@ -119,7 +119,7 @@ func _contrat() -> void:
 		var si: Array = (CentreControle.BORNES[id]["si"] as Array).map(PartieControle.drapeau)
 		accord = accord and ordre.get(PartieControle.drapeau(id), []) == si and PartieControle.CHAINE_FIN.has(PartieControle.drapeau(id)) and (r["aides"][id] as Array).size() == 3
 	accord = accord and Carnet.FAITS[9].map(func(f): return f[0]) == EnigmesControle.ETAPES.map(PartieControle.drapeau) and Carnet.LIEUX[9] == CentreControle.NOMS
-	t.ok(Jeu.CHAPITRES == 9 and r["cle"] == "controle" and r["fin"] == "chapitre_10" and r["preuves"] == DonneesControle.PREUVES.keys() and r["betises"].size() == 4 and (r["aides"]["E72"] as Array).size() == 3 and Menu.texte_chapitre(9, "recommencer", "?") == "Recommencer le centre de contrôle", "CI01 le chapitre 9 est dans le registre : bloc, fin, preuves, bêtises, aides, textes du menu")
+	t.ok(r["cle"] == "controle" and r["fin"] == "chapitre_10" and r["preuves"] == DonneesControle.PREUVES.keys() and r["betises"].size() == 4 and (r["aides"]["E72"] as Array).size() == 3 and Menu.texte_chapitre(9, "recommencer", "?") == "Recommencer le centre de contrôle", "CI01 le chapitre 9 est dans le registre : bloc, fin, preuves, bêtises, aides, textes du menu")
 	t.ok(accord and PartieControle.CHOIX.keys() == EnigmesControle.CHOIX.map(func(c): return c[0]), "CI02 l'ordre des étapes relu dans une sauvegarde est celui des énigmes ; chaque étape a ses trois aides et sa ligne au carnet")
 
 
@@ -338,7 +338,7 @@ func _fin() -> void:
 	await t._images_physiques(6)
 	corps.queue_free()
 	var b := Jeu.bilan_fige.duplicate(true)
-	t.ok(bord and fins[0] == 1 and Jeu.a("chapitre_10") and Jeu.chapitre_ouvert == 9 and b.get("choix") == "transmettre" and b.get("preuves") == 1 and not _fichier()["campagne"]["controle"]["bilan"].is_empty(), "CI15 la fin demande le corps entier dans le dernier sas, une seule fois ; le rapport est figé et la partie écrite avant le fondu")
+	t.ok(bord and fins[0] == 1 and Jeu.a("chapitre_10") and Jeu.chapitre_ouvert == 10 and b.get("choix") == "transmettre" and b.get("preuves") == 1 and not _fichier()["campagne"]["controle"]["bilan"].is_empty(), "CI15 la fin demande le corps entier dans le dernier sas, une seule fois ; le rapport est figé et la partie écrite avant le fondu")
 	var lignes := "|".join(PackedStringArray(Jeu.lignes_bilan()))
 	var attendues := ["Preuves trouvées : 1 sur 4", PartieControle.AVIS_PREUVES, PartieControle.CONCLUSIONS, "Lieux visités : "]
 	# Après la fin : rien ne change plus le rapport, même en revenant plus tard par le menu.
@@ -354,12 +354,12 @@ func _fin() -> void:
 	var pr = t._principal_essai(9)
 	pr.controle = p
 	pr._ecran_fin_controle()
-	var ecran: bool = pr.interface.titre == Fin.TITRE_9 and pr.interface.noms() == ["Rejouer le centre de contrôle", Fin.BOUTON_AUTRE, "Quitter"] and Fin.entrees_rapport()[2]["texte"] == Fin.SUITE_9
-	pr.interface.boutons[1][1].call()
+	var ecran: bool = pr.interface.titre == Fin.TITRE_9 and pr.interface.noms() == ["Rejouer le centre de contrôle", Fin.BOUTON_PERIMETRE, Fin.BOUTON_AUTRE, "Quitter"] and Fin.entrees_rapport()[2]["texte"] == Fin.SUITE_9
+	pr.interface.boutons[2][1].call()
 	ecran = ecran and pr.interface.noms().has("8. Le pavillon condamné")
 	pr.interface.boutons[-1][1].call()
 	ecran = ecran and pr.interface.titre == Fin.TITRE_9
-	t.ok(ecran, "CI17 écran de fin du chapitre 9 : rejouer, revenir à un autre chapitre, quitter ; la suite est seulement annoncée")
+	t.ok(ecran, "CI17 écran de fin du chapitre 9 : rejouer, continuer vers le chapitre 10 (v80), revenir à un autre chapitre, quitter")
 	pr.recommencer()
 	var d := _fichier()
 	t.ok(Jeu.drapeaux.is_empty() and Jeu.bilan_fige.is_empty() and d["campagne"]["pavillon"]["flags"].has("chapitre_9") and Jeu.chapitre == 9, "CI18 rejouer le centre de contrôle ne remet à zéro que lui ; le pavillon reste fini")

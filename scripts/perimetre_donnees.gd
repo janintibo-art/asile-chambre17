@@ -62,6 +62,11 @@ const AIDES := {
 		"Commence par celui que personne ne surveille. Le moteur se lance en dernier.",
 		"Projecteur, lampe, téléphone, sirène, moteur.",
 	],
+	"E81": [
+		"La barrière est levée, il n'y a plus rien à résoudre.",
+		"L'abribus est juste en face, de l'autre côté de la route.",
+		"Traverse la route et entre tout entier sous l'abribus.",
+	],
 }
 
 ## Preuves facultatives et bêtises (v79).
@@ -76,4 +81,14 @@ const BETISES := {
 	"guichet": "A sonné trois fois à un guichet fermé, ouvert, puis complet.",
 	"ruche": "A frappé à une ruche, par politesse. Les abeilles ont apprécié, de loin.",
 	"interphone": "A sonné à une guérite vide, qui a nié.",
+}
+
+## Le courrier de T-06, dans la boîte du quai (v80). Il dépend du choix d'E71, dans la campagne
+## seulement : [la lettre, le mot dans la marge du rapport].
+const ID_COURRIER := "C107"
+const TITRE_COURRIER := "Le courrier de la sortie"
+const COURRIER := {
+	"garder": ["Une chemise cartonnée, vide, marquée 17.\n\n« Pour ranger votre copie. Dehors, il y a du vent, et les faits s'envolent plus vite que les versions officielles.\n\nT-06 »", "Dans la marge : « Un dossier manque. L'asile n'a pas osé demander lequel. T-06 »"],
+	"transmettre": ["Un télégramme, reçu au village : « BIEN REÇU. CINQ. »\n\n« Ils recomptent depuis cette nuit. Ils tombent juste à chaque fois, et ça les inquiète.\n\nT-06 »", "Dans la marge : « Au village, on recompte. Toujours cinq. T-06 »"],
+	"voir": ["Un carton d'invitation. Lieu : « plus loin ». Heure : « à l'heure ».\n\n« Vous êtes sur le bon chemin. C'est le seul qui sorte. J'ai prévu deux chaises.\n\nT-06 »", "Dans la marge : « Rendez-vous maintenu. Les deux chaises aussi. T-06 »"],
 }

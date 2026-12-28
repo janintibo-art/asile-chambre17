@@ -24,7 +24,7 @@ var visite_reprise := false
 var pavillon: Pavillon
 ## Chapitre 9 : le centre de contrôle, dans la campagne (v76) ou en visite d'essai (v72). Null ailleurs.
 var controle: CentreControle
-## Chapitre 10 : au-delà du périmètre, en visite seulement (v77). Null ailleurs.
+## Chapitre 10 : au-delà du périmètre, dans la campagne (v80) ou en visite d'essai (v77). Null ailleurs.
 var perimetre: Perimetre
 ## Chapitre dont le décor est construit : 1 à 4.
 var chapitre_construit := 1
@@ -55,6 +55,7 @@ var _intro_fin_sortie := 20.0
 var _intro_fin_cour := 20.0
 var _intro_fin_pavillon := 20.0
 var _intro_fin_controle := 20.0
+var _intro_fin_perimetre := 20.0
 var _fin := false
 
 
@@ -317,11 +318,16 @@ func _construire() -> void:
 	elif chapitre_construit == Perimetre.CHAPITRE:
 		perimetre = Perimetre.new()
 		perimetre.name = "Perimetre"
+		# Les images et les parcours ne touchent ni à la partie, ni à la visite.
+		var en_jeu := not mode_test and dossier_captures == "" and parcours <= 0.0
+		perimetre.campagne = en_jeu and not Jeu.visite
 		add_child(perimetre)
 		Jeu.niveau = perimetre
 		perimetre.fin_visite.connect(_fin_visite)
-		if not mode_test and dossier_captures == "" and parcours <= 0.0:
+		perimetre.fin_chapitre.connect(_fin_perimetre)
+		if en_jeu:
 			perimetre.lire_cap = _cap_joueur
+		if en_jeu and Jeu.visite:
 			perimetre.enigmes.persistant = true
 			visite_reprise = perimetre.enigmes.reprendre()
 		depart = perimetre.depart
@@ -534,7 +540,9 @@ func _engager_depart(candidat: Dictionary, sans_ecrire := false) -> void:
 	Musique.chapitre(chapitre_construit)
 	Jeu.chrono_actif = true
 	_bloquer(false)
-	if chapitre_construit == 9:
+	if chapitre_construit == 10:
+		_lancer_intro_perimetre()
+	elif chapitre_construit == 9:
 		_lancer_intro_controle()
 	elif chapitre_construit == 8:
 		_lancer_intro_pavillon()
@@ -572,6 +580,8 @@ func _echec_depart(candidat: Dictionary) -> void:
 func _revenir() -> void:
 	if not Jeu.session_ouverte:
 		_demarrer()
+	elif _fin and chapitre_construit == 10 and Jeu.a("chapitre_11"):
+		_ecran_fin_perimetre()
 	elif _fin and chapitre_construit == 9 and Jeu.a("chapitre_10"):
 		_ecran_fin_controle()
 	elif _fin and chapitre_construit == 8 and Jeu.a("chapitre_9"):
@@ -636,6 +646,22 @@ func _reprendre() -> void:
 	interface.fermer_ecran()
 	# Un chapitre déjà fini affiche son rapport juste après : rapport() prend alors le relais.
 	Musique.chapitre(chapitre_construit)
+	if chapitre_construit == 10:
+		perimetre.restaurer_etat()
+		_placer_joueur(perimetre.depart, perimetre.cap_depart)
+		Jeu.chrono_actif = true
+		_bloquer(false)
+		if Jeu.a("chapitre_11"):
+			_fin = true
+			interface.regler_fondu(1.0)
+			_ecran_fin_perimetre()
+			return
+		if Jeu.intro_terminee:
+			interface.fondre(1.0, 0.0, 2.0)
+			Jeu.dire(Jeu.objectif(), 5.0)
+		else:
+			_lancer_intro_perimetre()
+		return
 	if chapitre_construit == 9:
 		controle.restaurer_etat()
 		_placer_joueur(controle.depart, controle.cap_depart)
@@ -890,6 +916,29 @@ func _intro_cour(t: float) -> void:
 				Jeu.demander_sauvegarde()
 
 
+## Arrivée au chapitre 10 (v80) : dans le dernier sas du centre de contrôle, la porte du dehors fermée.
+func _lancer_intro_perimetre() -> void:
+	_intro_active = true
+	_intro_t0 = Jeu.temps()
+	_intro_etape = 0
+	interface.fondre(1.0, 0.0, 3.0)
+
+
+func _intro_perimetre(t: float) -> void:
+	match _intro_etape:
+		0:
+			if t > 1.5:
+				Jeu.afficher_sous_titre(Fin.INTRO_CHAPITRE_10, 5.0)
+				_intro_fin_perimetre = t + 5.5
+				_intro_etape = 1
+		1:
+			if t > _intro_fin_perimetre:
+				Jeu.dire(Jeu.objectif(), 6.0)
+				_intro_active = false
+				Jeu.intro_terminee = true
+				Jeu.demander_sauvegarde()
+
+
 ## Arrivée au centre de contrôle (v76) : dans le sas du pavillon, tel qu'on l'a laissé.
 func _lancer_intro_controle() -> void:
 	_intro_active = true
@@ -1038,6 +1087,9 @@ func _process(_delta: float) -> void:
 	if not _intro_active:
 		return
 	var t := Jeu.temps() - _intro_t0
+	if chapitre_construit == 10:
+		_intro_perimetre(t)
+		return
 	if chapitre_construit == 9:
 		_intro_controle(t)
 		return
@@ -1464,13 +1516,46 @@ func _fin_controle() -> void:
 	tw.tween_callback(_ecran_fin_controle)
 
 
-## Écran « Chapitre 9 terminé ». Pas de « Continuer » : la suite n'existe pas encore.
+## Écran « Chapitre 9 terminé » : rejouer, continuer dehors (v80), revenir, quitter.
 func _ecran_fin_controle() -> void:
 	_bloquer(true)
 	Musique.rapport()
 	interface.regler_fondu(1.0)
 	interface.ouvrir_ecran(Fin.TITRE_9, Fin.TEXTE_9,
-		[["Rejouer le centre de contrôle", func(): recommencer()], [Fin.BOUTON_AUTRE, func(): _choisir_chapitre(_ecran_fin_controle)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
+		[["Rejouer le centre de contrôle", func(): recommencer()], [Fin.BOUTON_PERIMETRE, func(): _proposer_perimetre()], [Fin.BOUTON_AUTRE, func(): _choisir_chapitre(_ecran_fin_controle)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
+	interface.fondre(1.0, 0.82, 2.0)
+
+
+## Avant le chapitre 10 (v80) : le centre de contrôle et son rapport sont gardés.
+func _proposer_perimetre() -> void:
+	interface.ouvrir_ecran(Fin.TITRE_PERIMETRE, Fin.TEXTE_PERIMETRE,
+		[["Sortir", func(): aller_au_chapitre(10)], ["Retour au rapport de cohérence", func(): _ecran_fin_controle()]])
+
+
+## Fin du chapitre 10 (v80) : le rapport est déjà figé et la partie écrite ; un fondu, puis le rapport.
+func _fin_perimetre() -> void:
+	if _fin:
+		return
+	_fin = true
+	Musique.arreter(2.0)
+	if _intro_active:
+		_intro_active = false
+		Jeu.intro_terminee = true
+	_bloquer(true)
+	interface.fermer_menu()
+	interface.fondre(0.0, 1.0, Fin.DUREE_FONDU)
+	var tw := create_tween()
+	tw.tween_interval(Fin.DUREE_FONDU + 0.3)
+	tw.tween_callback(_ecran_fin_perimetre)
+
+
+## Écran « Chapitre 10 terminé ». Pas de « Continuer » : la suite n'existe pas encore.
+func _ecran_fin_perimetre() -> void:
+	_bloquer(true)
+	Musique.rapport()
+	interface.regler_fondu(1.0)
+	interface.ouvrir_ecran(Fin.TITRE_10, Fin.TEXTE_10,
+		[["Rejouer le chapitre 10", func(): recommencer()], [Fin.BOUTON_AUTRE, func(): _choisir_chapitre(_ecran_fin_perimetre)], ["Quitter", func(): quitter()]], false, Fin.entrees_rapport())
 	interface.fondre(1.0, 0.82, 2.0)
 
 
